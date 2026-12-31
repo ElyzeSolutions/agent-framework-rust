@@ -1,0 +1,100 @@
+[[exclude]]
+reason = "The test loads the log modules of the Python package of OpenTelemetry, which have two names. A Rust program has them at build time."
+tests = [
+  "core/tests/core/test_observability.py::test_import_otel_logs_prefers_public_module",
+  "core/tests/core/test_observability.py::test_import_otel_logs_falls_back_to_legacy_module",
+  "core/tests/core/test_observability.py::test_import_otel_logs_does_not_hide_missing_dependencies",
+]
+
+[[exclude]]
+reason = "The test calls a private filter of the Python log that gives the messages of one request rising times. In Rust each message event has its time when it is made, and `test_capture_messages_reads_time_once_then_steps_per_event` checks it."
+tests = [
+  "core/tests/core/test_observability.py::test_filter_without_index_key",
+  "core/tests/core/test_observability.py::test_filter_with_index_key",
+  "core/tests/core/test_observability.py::test_index_key_constant",
+]
+
+[[exclude]]
+reason = "The test gives a header without a value. A header in Rust always has a value."
+tests = [
+  "core/tests/core/test_observability.py::test_prepend_user_agent_with_none_value",
+]
+
+[[exclude]]
+reason = "The test checks how the names of a Python enum are printed. In Rust the names are texts."
+tests = [
+  "core/tests/core/test_observability.py::test_otel_attr_repr_and_str",
+  "core/tests/core/test_observability.py::test_edge_group_delivery_status_str_and_repr",
+]
+
+[[exclude]]
+reason = "Python keeps the switch for the output on the terminal in one object with the other switches, and the test checks that a call for the other switches does not change it. In Rust it is only a value of the set-up, so no other call can reach it."
+tests = [
+  "core/tests/core/test_observability.py::test_enable_instrumentation_does_not_touch_console_exporters",
+  "core/tests/core/test_observability.py::test_enable_instrumentation_does_not_clobber_console_exporters",
+  "core/tests/core/test_observability.py::test_enable_instrumentation_with_sensitive_data_does_not_touch_console_exporters",
+  "core/tests/core/test_observability.py::test_enable_instrumentation_preserves_console_exporters_after_env_removed",
+  "core/tests/core/test_observability.py::test_enable_sensitive_telemetry_does_not_touch_console_exporters",
+  "core/tests/core/test_observability.py::test_enable_sensitive_telemetry_does_not_clobber_console_exporters",
+  "core/tests/core/test_observability.py::test_enable_sensitive_telemetry_preserves_console_exporters_after_env_removed",
+]
+
+[[exclude]]
+reason = "The test writes to a field of the switches past their functions. In Rust the fields are private."
+tests = [
+  "core/tests/core/test_observability.py::test_disable_instrumentation_intercepts_direct_attribute_writes",
+]
+
+[[exclude]]
+reason = "The test checks the list of public names of a Python module."
+tests = [
+  "core/tests/core/test_observability.py::test_disable_instrumentation_in_all",
+]
+
+[[exclude]]
+reason = "The arguments of a call are any Python object, and the test checks that this object is not copied. In Rust they are JSON."
+tests = [
+  "core/tests/core/test_observability.py::test_to_otel_part_function_call_reuses_prepared_arguments",
+]
+
+[[exclude]]
+reason = "The test turns Python objects, enums or keys that are no text into JSON. In Rust a type says itself how it becomes JSON, with serde."
+tests = [
+  "core/tests/core/test_observability.py::test_make_json_safe_non_callable_method_attribute",
+  "core/tests/core/test_observability.py::test_make_json_safe_callable_method_type_error_falls_through",
+  "core/tests/core/test_observability.py::test_make_json_safe_plain_enum_uses_its_value",
+  "core/tests/core/test_observability.py::test_make_json_safe_enum_with_serializer_hook_keeps_it",
+  "core/tests/core/test_observability.py::test_make_json_safe_mixin_enums_are_unchanged",
+  "core/tests/core/test_observability.py::test_make_json_safe_dict_with_non_string_keys",
+]
+
+[[exclude]]
+reason = "The test builds an agent class without the method that runs it, or gives options that are no mapping. Rust does not compile such a program."
+tests = [
+  "core/tests/core/test_observability.py::test_agent_telemetry_layer_missing_run",
+  "core/tests/core/test_observability.py::test_get_instructions_from_options_non_dict",
+  "core/tests/core/test_observability.py::test_get_span_attributes_with_non_dict_options",
+]
+
+[[exclude]]
+reason = "A tool in Python can be any object: a Pydantic model, a mapping class or an object with `to_dict`. In Rust a tool is a function or the JSON of a service, and `test_build_tool_otel_definition_omits_secrets_from_mcp_tool_spec` checks that only the known fields are told."
+tests = [
+  "core/tests/core/test_observability.py::test_build_tool_otel_definition_supports_pydantic_tool_models",
+  "core/tests/core/test_observability.py::test_build_tool_otel_definition_omits_secrets_from_mcp_tool_mapping",
+  "core/tests/core/test_observability.py::test_build_tool_otel_definition_warns_for_unknown_tool_object",
+  "core/tests/core/test_observability.py::test_build_tool_otel_definition_supports_serialization_protocol_tool",
+]
+
+[[exclude]]
+reason = "The test looks into a private cache of Python, which exists because Python makes the schema of a tool from its function again each time. In Rust a tool has its schema ready."
+tests = [
+  "core/tests/core/test_observability.py::test_tool_to_otel_json_caches_per_tool_object",
+  "core/tests/core/test_observability.py::test_tool_to_otel_json_skips_cache_for_unhashable_specs",
+  "core/tests/core/test_observability.py::test_tool_to_otel_json_caches_none_for_unparseable_weakrefable_tool",
+]
+
+[[exclude]]
+reason = "The test is about an old version of the Python package of OpenTelemetry without one of the arguments."
+tests = [
+  "core/tests/core/test_observability.py::test_get_meter_typeerror_fallback",
+]

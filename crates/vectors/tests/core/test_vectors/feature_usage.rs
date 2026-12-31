@@ -15,10 +15,8 @@ async fn test_runtime_operations_mark_vector_store_feature_usage() {
         process.reset();
     };
     let record = Record::with_vector("one", "hello", &[1.0, 0.0]);
-    let as_given = UpsertOptions {
-        generate: Generate::None,
-        ..UpsertOptions::new()
-    };
+    let mut as_given = UpsertOptions::new();
+    as_given.generate = Generate::None;
     records.upsert_with(&[record], &as_given).await.unwrap();
     check("upsert");
     records.get(["one"]).await.unwrap();

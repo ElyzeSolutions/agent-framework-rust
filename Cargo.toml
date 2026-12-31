@@ -16,6 +16,7 @@ agent-framework-rust-anthropic = { path = "crates/anthropic", version = "0.1.0" 
 agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0" }
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
+agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }

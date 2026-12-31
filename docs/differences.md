@@ -2,6 +2,23 @@
 
 This file lists what this version does in another way on purpose.
 
+## Contents and messages
+
+- When the parts of two reasonings come in turns, each signature goes to its own reasoning. Python makes a separate content of it.
+- An approval request that uses the call id of a finished call again belongs to its own result. In Python a compaction can separate them.
+- `Debug` shows no text of an exception, no header value, no query of an address and no value of an open field.
+
+## OpenAI client
+
+- An output item or a part of a message with an unknown type stays in its place as an unknown content. The next request sends the item
+  back. Python leaves it out.
+- A result, a citation or a search that comes two times without an id appears once.
+- A request that names a conversation and a previous response is an error before it is sent, because the service refuses it. So are two
+  different conversations. Python sends both or drops one of them.
+- A strict schema with an object that is open on purpose is an error that names the place. Python sends it, and the service refuses it.
+- A schema without a format around it closes its nested objects too. Python closes only the outer one. If an object is open on purpose,
+  the strict mode is off, because nobody asked for it.
+
 ## Skills
 
 **Files**

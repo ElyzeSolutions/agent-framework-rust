@@ -35,9 +35,7 @@ const NOT_FIELDS: [&str; 17] = [
 /// The option `store` says nothing about it: it is about the answer, not about the past.
 pub(crate) fn stored_conversation(options: &ChatOptions) -> Option<&str> {
     let extra = |key: &str| options.extra.get(key);
-    let conversation = extra("conversation");
-    let conversation =
-        conversation.and_then(|value| value.as_str().or_else(|| value.get("id")?.as_str()));
+    let conversation = extra("conversation").and_then(conversation_of);
     [
         conversation_id(options),
         extra("previous_response_id").and_then(Value::as_str),
@@ -93,9 +91,31 @@ pub(super) fn fields(options: &ChatOptions, default_model: Option<&str>) -> Resu
         } else {
             "previous_response_id"
         };
+        let other = fields.get("conversation").and_then(conversation_of);
+        if field == "conversation" && other.is_some_and(|other| other != id) {
+            let text = "conversation_id and conversation name two different conversations. Set only one of them.";
+            return Err(wrong(text));
+        }
+        // An older `previous_response_id` gives way: after each answer of a run, `conversation_id` names the newest one.
         set(&mut fields, field, Some(id));
     }
     Ok(fields)
+}
+
+/// The id in the field `conversation`: a text, or an object with it.
+fn conversation_of(value: &Value) -> Option<&str> {
+    not_empty(value.as_str().or_else(|| value.get("id")?.as_str()))
+}
+
+/// The service refuses a request that continues a conversation and an answer. Nobody but the program knows which one it wants.
+pub(super) fn check_conversation(fields: &JsonMap) -> Result<()> {
+    let is_set = |key: &str| fields.get(key).is_some_and(super::item::is_set);
+    if is_set("conversation") && is_set("previous_response_id") {
+        let text = "A request can continue a conversation or a previous response, and not both. Set only one of conversation \
+                    (or a conversation_id that starts with 'conv_') and previous_response_id.";
+        return Err(wrong(text));
+    }
+    Ok(())
 }
 
 fn set(fields: &mut JsonMap, key: &str, value: Option<impl Into<Value>>) {

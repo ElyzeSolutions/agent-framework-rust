@@ -1,0 +1,14 @@
+[[exclude]]
+reason = "Python gives data to a check by the names of its parameters. In Rust a check gets the whole item, and the compiler checks its type."
+tests = [
+  "core/tests/core/test_local_eval.py::TestErrorHandling::test_unknown_required_param_raises",
+  "core/tests/core/test_local_eval.py::TestErrorHandling::test_unknown_optional_param_ok",
+]
+
+[[exclude]]
+reason = "The number of repetitions is an unsigned number in Rust, so it cannot be negative."
+tests = ["core/tests/core/test_local_eval.py::TestNumRepetitions::test_num_repetitions_validation_rejects_negative"]
+
+[[exclude]]
+reason = "Checks the order of fields in a Python subclass of a dataclass. Rust has no subclasses."
+tests = ["core/tests/core/test_local_eval.py::TestAssertScoreAtLeast::test_check_result_subclass_can_add_required_fields"]

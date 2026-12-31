@@ -1,10 +1,11 @@
 //! One call: from the request to the start of the answer.
 
+use std::fmt;
 use std::time::Duration;
 
 use agent_framework_core::types::{ContinuationToken, Error, ErrorKind, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, ChatStream, Delivery};
-use agent_framework_transport::TransportRequest;
+use agent_framework_transport::{HeaderNames, TransportRequest};
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
 use http::{Method, StatusCode};
 use serde_json::Value;
@@ -18,8 +19,16 @@ const LONGEST_BODY: usize = 256 * 1024 * 1024;
 const LONGEST_ERROR: usize = 1024 * 1024;
 
 /// Headers for one call. Put them into the values of the run: `Values::new().with(ExtraHeaders(headers))`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct ExtraHeaders(pub HeaderMap);
+
+/// A value can be a credential, so only the names are shown.
+impl fmt::Debug for ExtraHeaders {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names = HeaderNames(&self.0);
+        f.debug_tuple("ExtraHeaders").field(&names).finish()
+    }
+}
 
 impl Inner {
     /// Sends the request and waits for the head of the answer.

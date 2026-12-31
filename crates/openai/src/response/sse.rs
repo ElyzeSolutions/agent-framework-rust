@@ -31,6 +31,10 @@ pub(super) struct EventReader {
 impl EventReader {
     /// Reads the next part of the body and adds each event that is complete now.
     pub(super) fn read(&mut self, mut part: &[u8], events: &mut Vec<Event>) {
+        // A part without bytes says nothing about the byte after `\r`.
+        if part.is_empty() {
+            return;
+        }
         if take(&mut self.after_return) {
             part = part.strip_prefix(b"\n").unwrap_or(part);
         }

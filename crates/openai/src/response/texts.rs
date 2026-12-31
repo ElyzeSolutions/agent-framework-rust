@@ -8,7 +8,7 @@ use agent_framework_core::types::{
 use serde_json::Value;
 
 use super::json::{Fields, is_said, take_text};
-use super::text::{Place, annotation, citations, refusal, text_part};
+use super::text::{Place, annotation, citations, refusal, text_part, unknown_part};
 
 /// Knows the texts of one answer that are out already.
 #[derive(Default)]
@@ -119,7 +119,12 @@ impl Texts {
         let part = event.field("part").unwrap_or(&Value::Null);
         match self.last_words(part, place) {
             (Ending::Known, contents) if contents.is_empty() => TextUpdate::default(),
-            (_, contents) => self.update(place, contents),
+            (_, contents) if text_of(part).is_some() => self.update(place, contents),
+            // Only a text has a place for the reader.
+            (_, contents) => TextUpdate {
+                place: None,
+                ..self.update(place, contents)
+            },
         }
     }
 
@@ -129,14 +134,11 @@ impl Texts {
         let mut contents = Vec::new();
         let mut last = None;
         for (index, part) in (0..).zip(item.list("content")) {
-            if text_of(part).is_none() {
-                continue;
-            }
             let place = Place::of_item(event, item, Some(index));
             let (ending, words) = self.last_words(part, place);
             if ending != Ending::Known || !words.is_empty() {
                 is_new = true;
-                last = Some(place);
+                last = text_of(part).map(|_| place).or(last);
             }
             contents.extend(words);
         }
@@ -162,7 +164,7 @@ impl Texts {
     /// The end of a part, and all that nobody has seen of it.
     fn last_words(&mut self, part: &Value, place: Place<'_>) -> (Ending, Vec<Content>) {
         let Some((text, is_refusal)) = text_of(part) else {
-            return (Ending::Known, Vec::new());
+            return self.unknown(part, place);
         };
         // An empty copy takes no text away that is out already.
         let text = text.filter(|text| !text.is_empty());
@@ -175,6 +177,18 @@ impl Texts {
         }
         let content = content.map(|content| marked(content, is_refusal));
         (ending, content.into_iter().collect())
+    }
+
+    /// A part that nobody knows comes one time, when it is complete.
+    fn unknown(&mut self, part: &Value, place: Place<'_>) -> (Ending, Vec<Content>) {
+        // The text of a reasoning comes in events of its own.
+        if matches!(part.kind(), "" | "reasoning_text" | "summary_text") {
+            return (Ending::Known, Vec::new());
+        }
+        match self.end(place, None) {
+            Ending::Known => (Ending::Known, Vec::new()),
+            ending => (ending, vec![unknown_part(part)]),
+        }
     }
 
     /// Keeps the letters until the end of the text.
@@ -251,10 +265,13 @@ impl Texts {
         place: Place<'_>,
         first: i64,
     ) -> Option<Vec<Annotation>> {
-        let part = place.item_id.filter(|id| !id.is_empty()).zip(place.index);
+        let id = place.item_id.filter(|id| !id.is_empty());
         let mut found = Vec::new();
         for (number, note) in (first..).zip(notes) {
-            let key = part.map(|(item_id, index)| (item_id.to_owned(), index, number));
+            // A service can leave the id of the message out. Then the source must be the same too, so that no citation is lost.
+            let id = id.map(str::to_owned);
+            let id = id.or_else(|| Some(format!("{} {note}", place.output?)));
+            let key = id.zip(place.index).map(|(id, index)| (id, index, number));
             if key.as_ref().is_some_and(|key| self.cited.contains(key)) {
                 continue;
             }

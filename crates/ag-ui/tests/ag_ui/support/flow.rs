@@ -59,6 +59,40 @@ impl Flow {
         json!(self.0.state())
     }
 
+    /// Opens a text message and gives its id.
+    pub fn open_message(&mut self) -> Value {
+        as_json(self.0.open_message())["messageId"].clone()
+    }
+
+    /// Makes the run wait for a person.
+    pub fn wait(&mut self) {
+        self.emit(&json!({
+            "type": "function_approval_request",
+            "id": "question",
+            "function_call": {"type": "function_call", "call_id": "asked", "name": "tool"},
+        }));
+    }
+
+    pub fn text(&self) -> &str {
+        self.0.text()
+    }
+
+    pub fn message_id(&self) -> Value {
+        json!(self.0.message_id())
+    }
+
+    pub fn call_id(&self) -> Value {
+        json!(self.0.call_id())
+    }
+
+    pub fn is_waiting(&self) -> bool {
+        self.0.is_waiting()
+    }
+
+    pub fn interrupts(&self) -> Value {
+        json!(self.0.interrupts())
+    }
+
     /// The results in the form of the store.
     pub fn results(&self) -> Value {
         as_json(self.0.results())
@@ -103,4 +137,24 @@ pub fn of_type(events: &Value, name: &str) -> Value {
 /// This field of each place.
 pub fn each(list: &Value, name: &str) -> Value {
     items(list).map(|item| item[name].clone()).collect()
+}
+
+/// The place `index` of each list in this list.
+pub fn each_at(list: &Value, index: usize) -> Value {
+    items(list).map(|item| item[index].clone()).collect()
+}
+
+/// `_emit_text_reasoning` without a flow: a whole reasoning.
+pub fn whole(content: &Value) -> Value {
+    let mut flow = Flow::new();
+    let start = flow.emit(content);
+    super::values::chain(&[start, flow.finish()])
+}
+
+/// `_extract_resume_payload`
+pub fn resume_of(input: &Value) -> Value {
+    let props = input
+        .get("forwarded_props")
+        .or_else(|| input.get("forwardedProps"));
+    agent_framework_ag_ui::find_resume(input.get("resume"), props).unwrap_or_default()
 }

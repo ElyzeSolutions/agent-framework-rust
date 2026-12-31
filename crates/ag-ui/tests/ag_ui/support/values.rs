@@ -1,5 +1,6 @@
 //! JSON values as Python uses its own values.
 
+use std::borrow::Borrow;
 use std::collections::BTreeSet;
 
 use agent_framework_core::types::{JsonMap, Letters, spaced_json};
@@ -131,8 +132,9 @@ pub fn joined(values: &[Value]) -> Value {
 }
 
 /// These lists in a row.
-pub fn chain(lists: &[Value]) -> Value {
-    lists.iter().flat_map(items).cloned().collect()
+pub fn chain<T: Borrow<Value>>(lists: &[T]) -> Value {
+    let places = lists.iter().flat_map(|list| items(list.borrow()));
+    places.cloned().collect()
 }
 
 pub fn push(list: &mut Value, item: Value) {

@@ -162,7 +162,7 @@ fn test_agent_framework_to_agui_text_before_result_deferred_after_result() {
     assert_eq!(tool_msg["role"], "tool");
     assert_eq!(tool_msg["toolCallId"], "weather-call");
     assert_eq!(text_msg["role"], "assistant");
-    assert!(!has(&text_msg, "tool_calls"));
+    assert!(!has(text_msg, "tool_calls"));
     assert_eq!(text_msg["content"], "Here is the weather.");
 }
 

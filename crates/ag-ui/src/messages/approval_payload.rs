@@ -72,10 +72,7 @@ pub(super) fn answer(reader: &mut Reader, tool_call_id: &str, mut payload: JsonM
     }
 }
 
-fn call_at(
-    reader: &mut Reader,
-    (message, part): Place,
-) -> Option<(&mut FunctionCall, &mut bool)> {
+fn call_at(reader: &mut Reader, (message, part): Place) -> Option<(&mut FunctionCall, &mut bool)> {
     let read = reader.read.get_mut(message)?.as_mut()?;
     let call = read
         .message

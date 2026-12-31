@@ -9,6 +9,7 @@ mod logs;
 mod support;
 mod test_message_adapters;
 mod test_predictive_state;
+mod test_run;
 mod test_run_common;
 mod test_tooling;
 mod test_types;

@@ -1,6 +1,4 @@
-use agent_framework_ag_ui::{
-    Event, RunInput, find_resume, read_answers, read_answers_strictly, run_finished,
-};
+use agent_framework_ag_ui::{Event, RunInput, read_answers, read_answers_strictly, run_finished};
 
 use super::super::logs::logs_of;
 use super::super::support::*;
@@ -8,14 +6,6 @@ use super::super::support::*;
 /// `_normalize_resume_interrupts`
 fn answers(resume: &Value) -> Value {
     as_json(read_answers(resume))
-}
-
-/// `_extract_resume_payload`
-fn resume_of(input: &Value) -> Value {
-    let props = input
-        .get("forwarded_props")
-        .or_else(|| input.get("forwardedProps"));
-    find_resume(input.get("resume"), props).unwrap_or_default()
 }
 
 fn finished(run_id: &str, thread_id: &str, interrupts: &Value) -> Event {

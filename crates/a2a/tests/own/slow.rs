@@ -99,6 +99,39 @@ async fn a_reader_that_leaves_does_not_hold_the_agent() {
     assert_eq!(task.artifacts.unwrap()[0].parts.len(), PARTS);
 }
 
+/// Somebody who comes back to a task can be slow too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_slow_second_reader_gets_the_rest() {
+    let agent = long();
+    let server = server(&agent);
+    let headers = ServiceParams::new();
+    for _ in 0..2 {
+        let stream = server.send_streaming_message(&headers, hello()).await;
+        let mut stream = stream.unwrap();
+        let first = in_time(stream.next()).await.unwrap().unwrap();
+        let StreamResponse::Task(task) = first else {
+            panic!("a stream begins with the task");
+        };
+        let request = SubscribeToTaskRequest {
+            id: task.id.clone(),
+            tenant: None,
+        };
+        let second = server.subscribe_to_task(&headers, request).await;
+        ended(&server, &task.id).await;
+        let mut second = second.unwrap();
+        let Some(Ok(StreamResponse::Task(known))) = in_time(second.next()).await else {
+            panic!("a second stream begins with the task too");
+        };
+        let known = known.artifacts.unwrap_or_default();
+        let known = known.first().map_or(0, |artifact| artifact.parts.len());
+        let mut rest = Vec::new();
+        while let Some(event) = in_time(second.next()).await {
+            rest.push(event.unwrap());
+        }
+        assert_eq!(known + results(&rest), PARTS);
+    }
+}
+
 /// All messages of a whole answer come at once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_whole_answer_can_have_many_messages() {

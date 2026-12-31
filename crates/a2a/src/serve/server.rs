@@ -115,12 +115,12 @@ pub(super) struct Shared {
     input_modes: Vec<String>,
     /// The tasks of the callers that are here now.
     callers: Mutex<HashMap<Option<String>, Arc<Tasks>>>,
-    pub paces: Paces,
 }
 
 /// The tasks of one caller.
 pub(super) struct Tasks {
     pub handler: DefaultRequestHandler,
+    pub paces: Paces,
     /// Each run has a clone.
     runs: Arc<()>,
     used: Mutex<Instant>,
@@ -218,11 +218,12 @@ impl A2AServer {
         }
         callers.retain(|_, tasks| tasks.is_used());
         let runs = Arc::new(());
+        let paces = Paces::default();
         let executor = ForCaller {
             executor: shared.executor.clone(),
             caller: caller.clone(),
             runs: Arc::clone(&runs),
-            paces: shared.paces.clone(),
+            paces: paces.clone(),
         };
         let store = IsolatedTaskStore::for_caller(Arc::clone(&shared.store), caller.clone());
         let handler = DefaultRequestHandler::new(executor, store)
@@ -230,6 +231,7 @@ impl A2AServer {
             .with_default_input_modes(shared.input_modes.clone());
         let tasks = Arc::new(Tasks {
             handler,
+            paces,
             runs,
             used: Mutex::new(Instant::now()),
         });
@@ -253,8 +255,10 @@ impl AgentExecutor for ForCaller {
         context: ExecutorContext,
     ) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
         let reader = reader_of(&context.service_params).map(str::to_owned);
+        let names = reader.into_iter().chain([context.task_id.clone()]);
+        let names = names.collect();
         let events = self.executor.start(context, self.caller.clone());
-        let events = self.paces.hold(events, reader.as_deref());
+        let events = self.paces.hold(events, names);
         keeping(events, Arc::clone(&self.runs))
     }
 
@@ -339,7 +343,6 @@ impl A2AServerBuilder {
             capabilities,
             input_modes: self.input_modes,
             callers: Mutex::default(),
-            paces: Paces::default(),
         }))
     }
 }

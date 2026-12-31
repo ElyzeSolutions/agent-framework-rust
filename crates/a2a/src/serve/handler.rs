@@ -17,7 +17,7 @@ use tracing::Instrument as _;
 
 use super::events::{TaskPlace, new_id};
 use super::executor::StopAtDrop;
-use super::pace::read_ahead;
+use super::pace::{Reader, read_ahead};
 use super::run::{Order, answer};
 use super::server::{A2AServer, Answers, Tasks};
 
@@ -70,6 +70,15 @@ pub(super) fn keeping<T: Send + 'static>(events: Events, kept: T) -> Events {
         Some((event, state))
     })
     .boxed()
+}
+
+impl Tasks {
+    /// A reader for the run of a request, and the headers that tell the run about it.
+    fn reader(&self, mut params: ServiceParams) -> (ServiceParams, Reader) {
+        let name = new_id();
+        params.insert(READER.to_owned(), vec![name.clone()]);
+        (params, self.paces.join(name))
+    }
 }
 
 impl A2AServer {
@@ -158,8 +167,9 @@ impl RequestHandler for A2AServer {
             return Ok(SendMessageResponse::Message(message));
         }
         let tasks = self.tasks(caller);
-        let params = Hints::add(params, &request, false);
-        tasks.handler.send_message(&params, request).await
+        let (params, reader) = tasks.reader(Hints::add(params, &request, false));
+        let work = tasks.handler.send_message(&params, request);
+        reader.follow(work).await
     }
 
     async fn send_streaming_message(
@@ -174,14 +184,12 @@ impl RequestHandler for A2AServer {
             return Ok(stream::iter([Ok(StreamResponse::Message(message))]).boxed());
         }
         let tasks = self.tasks(caller);
-        let mut params = Hints::add(params, &request, true);
-        let reader = self.0.paces.begin();
-        params.insert(READER.to_owned(), vec![reader.name.clone()]);
+        let (params, reader) = tasks.reader(Hints::add(params, &request, true));
         let events = tasks
             .handler
             .send_streaming_message(&params, request)
             .await?;
-        Ok(read_ahead(events, Some(reader), tasks))
+        Ok(read_ahead(events, reader, tasks))
     }
 
     async fn get_task(
@@ -217,8 +225,9 @@ impl RequestHandler for A2AServer {
         request: SubscribeToTaskRequest,
     ) -> Result<Events, A2AError> {
         let tasks = self.of_caller(params)?;
+        let reader = tasks.paces.join(request.id.clone());
         let events = tasks.handler.subscribe_to_task(params, request).await?;
-        Ok(read_ahead(events, None, tasks))
+        Ok(read_ahead(events, reader, tasks))
     }
 
     async fn create_push_config(

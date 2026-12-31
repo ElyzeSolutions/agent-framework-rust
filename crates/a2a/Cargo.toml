@@ -36,7 +36,7 @@ schemars = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 serde_path_to_error = { version = "0.1", optional = true }
-tokio = { workspace = true, features = ["macros", "rt", "sync", "time"], optional = true }
+tokio = { workspace = true, features = ["macros", "rt", "sync"], optional = true }
 tracing.workspace = true
 uuid = { workspace = true, features = ["v5"] }
 

@@ -254,7 +254,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
 - Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
 - A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
-- A slow reader gets the whole answer. The SDK alone ends the stream after 32 events that the reader did not take.
+- A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
+  after 32 events that nobody took.
 
 **Conversions for a server of your own**
 

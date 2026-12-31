@@ -1,47 +1,48 @@
-//! Keeps the agent and the reader of a stream together.
+//! Keeps the agent and the readers of its events together.
 //!
-//! The SDK has room for 32 events. A reader that is further behind gets an error in place of the rest of the answer, for example a person
-//! with a slow connection. So a task of its own takes the events at once and keeps them for the reader, and the agent gives the next
-//! event only when that task is close behind.
+//! The SDK has room for 32 events. A reader that is further behind gets an error in place of the rest of the answer: a person with a
+//! slow connection, but also the SDK itself when an answer has many messages. So a task of its own takes the events of a stream at once
+//! and keeps them for the person, and the agent gives the next event only when each reader is close behind.
 
 use std::collections::HashMap;
+use std::future::poll_fn;
+use std::pin::pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
 
 use futures_util::StreamExt as _;
 use futures_util::stream;
 use tokio::sync::{Semaphore, mpsc};
 use tracing::Instrument as _;
-use uuid::Uuid;
 
 use super::handler::Events;
 
 /// How many events the agent may be in front.
-const AHEAD: usize = 16;
-/// The agent goes on without the reader after this time. It only counts when the SDK lost an event.
-const PATIENCE: Duration = Duration::from_secs(5);
+const AHEAD: usize = 8;
 
-/// The streams that begin now. The executor finds the one of its run by name.
+type Rooms = HashMap<String, Vec<Arc<Semaphore>>>;
+
+/// The readers of now. Each waits for a task, or for the run of a request whose task has no id yet.
 #[derive(Clone, Default)]
-pub(super) struct Paces(Arc<Mutex<HashMap<String, Arc<Semaphore>>>>);
+pub(super) struct Paces(Arc<Mutex<Rooms>>);
 
-/// The side of the reader. The agent is free when it goes away.
+/// The side of a reader. The agent is free when it goes away.
 pub(super) struct Reader {
-    pub name: String,
+    name: String,
     room: Arc<Semaphore>,
     paces: Paces,
 }
 
 impl Paces {
-    fn all(&self) -> MutexGuard<'_, HashMap<String, Arc<Semaphore>>> {
+    fn all(&self) -> MutexGuard<'_, Rooms> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// A new stream.
-    pub(super) fn begin(&self) -> Reader {
-        let name = Uuid::new_v4().to_string();
+    /// Adds a reader of a task or of a run.
+    pub(super) fn join(&self, name: String) -> Reader {
         let room = Arc::new(Semaphore::new(AHEAD));
-        self.all().insert(name.clone(), Arc::clone(&room));
+        let mut all = self.all();
+        all.entry(name.clone()).or_default().push(Arc::clone(&room));
+        drop(all);
         Reader {
             name,
             room,
@@ -49,19 +50,20 @@ impl Paces {
         }
     }
 
-    /// The events of a run, not faster than its reader. Without a reader they come as they are.
-    pub(super) fn hold(&self, events: Events, name: Option<&str>) -> Events {
-        let Some(room) = name.and_then(|name| self.all().get(name).cloned()) else {
-            return events;
-        };
+    /// The events of a run, not faster than the readers with one of these names.
+    pub(super) fn hold(&self, events: Events, names: Vec<String>) -> Events {
+        let paces = self.clone();
         let paced = events.then(move |event| {
-            let room = Arc::clone(&room);
+            let all = paces.all();
+            let rooms = names.iter().filter_map(|name| all.get(name)).flatten();
+            let rooms: Vec<_> = rooms.cloned().collect();
+            drop(all);
             async move {
-                match tokio::time::timeout(PATIENCE, room.acquire()).await {
-                    Ok(Ok(place)) => place.forget(),
-                    // The reader is gone.
-                    Ok(Err(_)) => {}
-                    Err(_) => room.close(),
+                for room in rooms {
+                    // The room is closed when the reader is gone.
+                    if let Ok(place) = room.acquire().await {
+                        place.forget();
+                    }
                 }
                 event
             }
@@ -70,9 +72,32 @@ impl Paces {
     }
 }
 
+impl Reader {
+    /// Waits for something that reads the events inside. When it has to wait, it has taken all events that are there.
+    pub(super) async fn follow<F: Future>(&self, work: F) -> F::Output {
+        let mut work = pin!(work);
+        poll_fn(|context| {
+            let polled = work.as_mut().poll(context);
+            if polled.is_pending() {
+                let used = AHEAD.saturating_sub(self.room.available_permits());
+                self.room.add_permits(used);
+            }
+            polled
+        })
+        .await
+    }
+}
+
 impl Drop for Reader {
     fn drop(&mut self) {
-        self.paces.all().remove(&self.name);
+        let mut all = self.paces.all();
+        if let Some(rooms) = all.get_mut(&self.name) {
+            rooms.retain(|room| !Arc::ptr_eq(room, &self.room));
+            if rooms.is_empty() {
+                all.remove(&self.name);
+            }
+        }
+        drop(all);
         self.room.close();
     }
 }
@@ -80,23 +105,16 @@ impl Drop for Reader {
 /// Takes the events at once and keeps them until somebody reads them. `kept` lives as long as the events come.
 ///
 /// The events that wait here are a part of the answer, and the task has the whole answer too.
-pub(super) fn read_ahead<T: Send + 'static>(
-    mut events: Events,
-    reader: Option<Reader>,
-    kept: T,
-) -> Events {
+pub(super) fn read_ahead<T: Send + 'static>(mut events: Events, reader: Reader, kept: T) -> Events {
     let (out, waiting) = mpsc::unbounded_channel();
     let work = async move {
         let _kept = kept;
         loop {
             let event = tokio::select! {
-                event = events.next() => event,
+                event = reader.follow(events.next()) => event,
                 () = out.closed() => None,
             };
             let Some(event) = event else { break };
-            if let Some(reader) = &reader {
-                reader.room.add_permits(1);
-            }
             if out.send(event).is_err() {
                 break;
             }

@@ -120,7 +120,7 @@ async fn a_failure_shows_no_secret() {
     drop(logs);
 }
 
-/// A long answer takes a time that grows with its length and not faster.
+/// The parts come faster than HTTP can send them.
 #[tokio::test]
 async fn a_long_stream_arrives() {
     let parts: Vec<_> = (0..2000).map(|_| part(Some("m"), "0123456789")).collect();

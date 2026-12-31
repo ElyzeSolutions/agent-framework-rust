@@ -1,0 +1,284 @@
+//! The record of tool results that no history has yet. It is in the session, in the form of the Python version.
+
+use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Message, Result, Role};
+use agent_framework_core::{Session, keys};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use super::digest::{Counted, keys_of, results_of};
+
+const DAMAGED: &str = "The session contains an invalid pending function-settlement record.";
+const DAMAGED_MESSAGE: &str =
+    "The session contains an invalid message in its pending function-settlement record.";
+
+/// What failed runs left. Each one has its own segment, so the conversation stays in its order.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(try_from = "SavedSettlement")]
+pub(super) struct Settlement {
+    runs: Vec<Segment>,
+    /// The run that works now has its segment already.
+    run_inputs_added: bool,
+    /// The marks of the whole input of the run that works now, until it has a segment.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    next_request_keys: Option<Vec<String>>,
+    /// Fields that this version does not know.
+    #[serde(flatten)]
+    other: JsonMap,
+}
+
+/// What one failed run left.
+#[derive(Debug, Clone, Serialize)]
+struct Segment {
+    /// The input that the model got.
+    input_messages: Vec<Message>,
+    /// The marks of the input that the caller sent.
+    request_keys: Vec<String>,
+    /// The calls and the results.
+    messages: Vec<Message>,
+    #[serde(flatten)]
+    other: JsonMap,
+}
+
+#[derive(Deserialize)]
+struct SavedSettlement {
+    runs: Vec<SavedSegment>,
+    #[serde(default)]
+    run_inputs_added: bool,
+    #[serde(default)]
+    next_request_keys: Option<Vec<String>>,
+    #[serde(flatten)]
+    other: JsonMap,
+}
+
+#[derive(Deserialize)]
+struct SavedSegment {
+    input_messages: Vec<Value>,
+    request_keys: Vec<String>,
+    messages: Vec<Value>,
+    #[serde(flatten)]
+    other: JsonMap,
+}
+
+impl TryFrom<SavedSettlement> for Settlement {
+    type Error = &'static str;
+
+    fn try_from(saved: SavedSettlement) -> Result<Self, Self::Error> {
+        if saved.runs.is_empty() {
+            return Err(DAMAGED);
+        }
+        let read = |messages: Vec<Value>| -> Result<Vec<Message>, &'static str> {
+            let messages = messages.into_iter().map(serde_json::from_value);
+            messages.collect::<Result<_, _>>().or(Err(DAMAGED_MESSAGE))
+        };
+        let mut runs = Vec::with_capacity(saved.runs.len());
+        for run in saved.runs {
+            runs.push(Segment {
+                input_messages: read(run.input_messages)?,
+                request_keys: run.request_keys,
+                messages: read(run.messages)?,
+                other: run.other,
+            });
+        }
+        Ok(Self {
+            runs,
+            run_inputs_added: saved.run_inputs_added,
+            next_request_keys: saved.next_request_keys,
+            other: saved.other,
+        })
+    }
+}
+
+/// The input of a run, as its record keeps it.
+#[derive(Default)]
+pub(super) struct Input {
+    pub(super) messages: Vec<Message>,
+    /// `None`: the marks of `messages`.
+    pub(super) keys: Option<Vec<String>>,
+}
+
+impl Settlement {
+    fn messages(&self) -> impl Iterator<Item = &Message> {
+        let runs = self.runs.iter();
+        runs.flat_map(|run| run.input_messages.iter().chain(&run.messages))
+    }
+
+    pub(super) fn results(&self) -> impl Iterator<Item = &Content> {
+        let contents = self.messages().flat_map(|message| &message.contents);
+        contents.filter(|content| content.as_function_result().is_some())
+    }
+
+    /// The marks of the request that failed last. An older text that the caller sends again on purpose is new.
+    pub(super) fn last_request(&self) -> Counted {
+        let keys = self.runs.last().map(|run| run.request_keys.clone());
+        keys.unwrap_or_default().into_iter().collect()
+    }
+
+    /// All messages in the order of the conversation.
+    ///
+    /// A segment that starts with results answers calls that a history has. No service takes another message between a call and its
+    /// result. So decisions of a person go before these results, and everything else goes behind them.
+    pub(super) fn restore(&self) -> Vec<Message> {
+        let mut restored = Vec::new();
+        for run in &self.runs {
+            let is_result = |message: &&Message| message.role == Role::TOOL;
+            let answered = run.messages.iter().take_while(is_result).count();
+            let (answers, rest) = run
+                .messages
+                .split_at_checked(answered)
+                .unwrap_or((&[], &run.messages));
+            let is_first = |message: &Message| answers.is_empty() || has_only_answers(message);
+            let input = || run.input_messages.iter();
+            restored.extend(input().filter(|message| is_first(message)).cloned());
+            restored.extend_from_slice(answers);
+            restored.extend(input().filter(|message| !is_first(message)).cloned());
+            restored.extend_from_slice(rest);
+        }
+        restored
+    }
+
+    /// Adds what a run made. The first time, its input goes before it.
+    fn add(&mut self, input: Input, made: Vec<Message>) {
+        if let Some(run) = self.runs.last_mut().filter(|_| self.run_inputs_added) {
+            run.messages.extend(made);
+            return;
+        }
+        let keys = self.next_request_keys.take().or(input.keys);
+        self.runs.push(Segment {
+            request_keys: keys.unwrap_or_else(|| keys_of(&input.messages)),
+            input_messages: input.messages,
+            messages: made,
+            other: JsonMap::new(),
+        });
+        self.run_inputs_added = true;
+    }
+
+    /// True when these results are all that the record has. A record without a result has nothing to compare.
+    fn is_covered_by(&self, results: impl IntoIterator<Item = String>) -> bool {
+        let mut own = results_of(self.messages()).peekable();
+        if own.peek().is_none() {
+            return false;
+        }
+        let mut known: Counted = results.into_iter().collect();
+        own.all(|result| known.take(&result))
+    }
+}
+
+fn has_only_answers(message: &Message) -> bool {
+    message.contents.iter().all(|content| {
+        content.as_approval_response().is_some() || content.as_function_result().is_some()
+    })
+}
+
+/// A record that cannot be read is an error. Without the error, the next run would take its results for new, or run a tool again.
+fn damaged(error: Error) -> Error {
+    let is_message = std::error::Error::source(&error)
+        .is_some_and(|source| source.to_string().contains(DAMAGED_MESSAGE));
+    let text = if is_message { DAMAGED_MESSAGE } else { DAMAGED };
+    Error::new(ErrorKind::Storage, text).with_source(error)
+}
+
+/// Looks at the record of a session.
+pub(super) fn look<O>(session: &Session, look: impl FnOnce(Option<&Settlement>) -> O) -> Result<O> {
+    session.read(keys::SETTLEMENT, look).map_err(damaged)
+}
+
+/// Writes what a run made into the record. Without a result there is nothing to keep: the caller sends the same input again.
+pub(super) fn add(session: &Session, input: Input, made: Vec<Message>) -> Result<()> {
+    let mut contents = made.iter().flat_map(|message| &message.contents);
+    if !contents.any(|content| content.as_function_result().is_some()) {
+        return Ok(());
+    }
+    session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            record.add(input, made);
+        })
+        .map_err(damaged)
+}
+
+/// Adds messages to the segment of this run, when it has one.
+pub(super) fn add_later(session: &Session, message: &Message) -> Result<bool> {
+    if !has_input(session)? {
+        return Ok(false);
+    }
+    session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            record.add(Input::default(), vec![message.clone()]);
+        })
+        .map_err(damaged)?;
+    Ok(true)
+}
+
+/// True when the record has a segment of the run that works now.
+pub(super) fn has_input(session: &Session) -> Result<bool> {
+    look(session, |record| {
+        record.is_some_and(|record| record.run_inputs_added)
+    })
+}
+
+/// True when the record has a result of a call with such an id.
+pub(super) fn has_result_of(session: &Session, is_own: impl Fn(&str) -> bool) -> Result<bool> {
+    look(session, |record| {
+        let mut results = record.into_iter().flat_map(Settlement::results);
+        results.any(|result| crate::contents::id_of(result).is_some_and(&is_own))
+    })
+}
+
+/// A new run starts. Its input goes into a segment of its own.
+pub(super) fn start_run(session: &Session, request_keys: Vec<String>) -> Result<()> {
+    session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            record.run_inputs_added = false;
+            record.next_request_keys = Some(request_keys);
+        })
+        .map_err(damaged)
+}
+
+/// Removes the record when these messages have all its results.
+pub(super) fn forget<'a>(
+    session: &Session,
+    messages: impl IntoIterator<Item = &'a Message>,
+) -> Result<()> {
+    if is_covered(session, || results_of(messages))? {
+        session.remove(keys::SETTLEMENT);
+    }
+    Ok(())
+}
+
+/// The results do not exist as messages any more, only as texts.
+pub(super) fn is_covered<I: IntoIterator<Item = String>>(
+    session: &Session,
+    results: impl FnOnce() -> I,
+) -> Result<bool> {
+    look(session, |record| {
+        record.is_some_and(|record| record.is_covered_by(results()))
+    })
+}
+
+/// A history has all results so far, and the input of the run that works now. Later results of the run must not bring the input
+/// back. So the record keeps one empty segment with the marks of the input.
+pub(super) fn commit(session: &Session) -> Result<()> {
+    session
+        .update(keys::SETTLEMENT, |record: &mut Settlement| {
+            let last = record.runs.pop().map(|run| run.request_keys);
+            let request_keys = record.next_request_keys.take().or(last);
+            record.runs = vec![Segment {
+                input_messages: Vec::new(),
+                request_keys: request_keys.unwrap_or_default(),
+                messages: Vec::new(),
+                other: JsonMap::new(),
+            }];
+            record.run_inputs_added = true;
+        })
+        .map_err(damaged)
+}
+
+/// Removes a record without a result. The run ended, and a history has everything.
+pub(super) fn drop_empty(session: &Session) -> Result<()> {
+    let is_empty = look(session, |record| {
+        record.is_some_and(|record| record.results().next().is_none())
+    })?;
+    if is_empty {
+        session.remove(keys::SETTLEMENT);
+    }
+    Ok(())
+}

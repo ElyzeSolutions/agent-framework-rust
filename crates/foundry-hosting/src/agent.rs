@@ -1,13 +1,11 @@
 //! What the hosts for an agent share: where the agent comes from, and what a request asks from it.
 
-use std::any::Any;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{Agent, BoxFuture, ChatOptions, IntoMessages};
-use agent_framework_workflows::WorkflowAgent;
 
 use crate::InvalidHostedRequest;
 use crate::config::wrong;
@@ -204,8 +202,8 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
     }
 }
 
-fn refuse_workflow(agent: &dyn Any) -> Result<()> {
-    if agent.is::<WorkflowAgent>() {
+fn refuse_workflow(agent: &dyn Agent) -> Result<()> {
+    if agent.keeps_state() {
         return Err(wrong(
             "Agent hosts do not support WorkflowAgent. Use ResponsesWorkflowHost or InvocationsWorkflowHost with a function that \
              gives a new Workflow.",

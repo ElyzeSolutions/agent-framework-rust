@@ -27,12 +27,20 @@ pub(crate) fn id_of(content: &Content) -> Option<&str> {
     }
 }
 
-/// True for an approval request that the service made for a tool of its own.
+/// True for an approval request that the service made for a tool of its own, and for the answer to it.
 pub(crate) fn is_hosted_approval(content: &Content) -> bool {
-    let Some(request) = content.as_approval_request() else {
-        return false;
-    };
-    let call = &request.function_call;
+    match &content.kind {
+        ContentKind::ApprovalRequest(request) => is_hosted_call(&request.function_call),
+        ContentKind::ApprovalResponse(response) => response
+            .function_call
+            .as_deref()
+            .is_some_and(is_hosted_call),
+        _ => false,
+    }
+}
+
+/// True for a call that the service runs. Old data has only the name of the server.
+pub(crate) fn is_hosted_call(call: &Content) -> bool {
     let label = call.additional_properties.get("server_label");
     call.as_function_call().is_none_or(|call| call.hosted)
         || label

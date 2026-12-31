@@ -1,5 +1,6 @@
 //! The calls of one answer: sort them, run them, and make their results.
 
+mod changed;
 pub(crate) mod classify;
 mod one_call;
 pub(crate) mod result;
@@ -13,6 +14,8 @@ pub(crate) enum Step {
     Run(Executable),
     /// Shows this part to the caller. The call does not run.
     Show(Content),
+    /// The call waits for the others of its batch. The caller sees nothing of it.
+    Wait(Content),
 }
 
 /// A call that may run. Only [`classify`](classify::classify) and the approvals make one.

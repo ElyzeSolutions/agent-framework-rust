@@ -23,6 +23,7 @@ impl Run {
         for (place, step) in steps.into_iter().enumerate() {
             calls.push(match step {
                 Step::Show(content) => shown(content),
+                Step::Wait(call) => silent(call),
                 Step::Run(executable) => {
                     let call = executable.call.clone();
                     waiting.push((place, executable));
@@ -202,6 +203,18 @@ fn ended_event(call: &Content, status: ToolStatus) -> RunEvent {
         id: crate::contents::id_of(call).unwrap_or_default().to_owned(),
         status,
         duration: std::time::Duration::ZERO,
+    }
+}
+
+/// A call that waits. It gives nothing now.
+fn silent(call: Content) -> Slot {
+    Slot {
+        ended: Some(Ended {
+            contents: Vec::new(),
+            after: After::Next,
+            counts: false,
+        }),
+        ..Slot::waiting(call)
     }
 }
 

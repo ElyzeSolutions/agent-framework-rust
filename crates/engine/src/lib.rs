@@ -32,6 +32,10 @@ mod run;
 mod tool_loop;
 mod usage;
 
+pub use approvals::pending::{
+    collected_approval_ids, pending_approval_ids, pending_approvals, queued_approval_ids,
+    waiting_host_calls,
+};
 pub use config::LoopConfig;
 pub use recovery::LOCAL_HISTORY_CONVERSATION;
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};

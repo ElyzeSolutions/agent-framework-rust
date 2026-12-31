@@ -12,6 +12,7 @@ use agent_framework_core::{
 
 use futures_util::FutureExt as _;
 
+use super::changed::{Approved, is_replacement};
 use super::waves::counts;
 use super::{After, Ended, Executable, result};
 use crate::run::Setup;
@@ -48,11 +49,13 @@ impl Track {
 struct Body {
     /// Arguments that are checked already. Middleware that does not change them causes no second check.
     checked: Option<JsonMap>,
+    approved: Approved,
 }
 
 impl Endpoint<ToolCall> for Body {
     fn call<'a>(&'a self, call: &'a mut ToolCall) -> MiddlewareFuture<'a, ToolCall> {
         Box::pin(async move {
+            self.approved.check(&call.arguments)?;
             if self.checked.as_ref() != Some(&call.arguments) {
                 call.arguments = call.tool().check_arguments(call.arguments.clone())?;
             }
@@ -128,12 +131,19 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
     let mut state = prepare(scope, &call, tool, is_approved);
     let body = Body {
         checked: state.checked,
+        approved: Approved::of(&call, &state.call),
     };
     let next = Next::new(&scope.setup.tool_middleware, &body);
     // A tool that panics is a tool that failed. The other calls and the run go on.
     let end = AssertUnwindSafe(next.run(&mut state.call));
     let end = end.catch_unwind().await;
     let end = end.unwrap_or_else(|panic| Err(ToolError::message(panic_text(&*panic))));
+    let new_request = body.approved.check_end(&state.call, &end);
+    let end = new_request.map_or(end, |request| Err(ToolError::EndRun(Some(vec![request]))));
+    if matches!(&end, Err(ToolError::EndRun(Some(own))) if own.iter().any(is_replacement)) {
+        // A result of middleware is not for the arguments that the person sees now.
+        state.call.output = None;
+    }
     let (mut ended, status) = finish(&scope.setup, &call, state.call.output, end);
     ended.counts &= is_counted;
     (ended, status)
@@ -200,7 +210,15 @@ fn finish(
     };
     match error {
         ToolError::EndRun(own) => {
+            let is_new_request = own.iter().flatten().any(is_replacement);
             let contents = last_result(call, output.or(own).unwrap_or_default());
+            if is_new_request {
+                let waiting = Ended {
+                    counts: false,
+                    ..ended(contents, After::End)
+                };
+                return (waiting, ToolStatus::NeedsInput);
+            }
             (ended(contents, After::End), ToolStatus::Completed)
         }
         ToolError::NeedsInput(contents) => {

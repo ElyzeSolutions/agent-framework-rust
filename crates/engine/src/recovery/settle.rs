@@ -75,7 +75,11 @@ impl Run {
         let is_result = |content: &&Content| content.as_function_result().is_some();
         let results: Vec<Content> = contents().filter(is_result).cloned().collect();
         let has_consent = contents().any(is_consent);
-        if results.is_empty() || !(has_consent || is_ended) || has_waiting(contents(), &results) {
+        if results.is_empty() || !(has_consent || is_ended) {
+            return Ok(None);
+        }
+        if has_waiting(contents(), &results) {
+            self.store_finished(&contents().cloned().collect::<Vec<_>>(), input.as_deref())?;
             return Ok(None);
         }
         let mut messages = input

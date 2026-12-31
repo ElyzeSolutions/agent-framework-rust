@@ -248,7 +248,13 @@ async fn test_function_invocation_scenarios() {
                 assert_eq!(response.messages.len(), 1, "{case}");
                 let mut expected = vec!["function_call"; calls.len()];
                 // The requests stand beside the calls, in the same message.
-                expected.extend(vec![REQUEST; calls.len()]);
+                // With a session, the call that needs no approval waits there and nobody is asked for it.
+                let asked_for = if conversation == "local" {
+                    1
+                } else {
+                    calls.len()
+                };
+                expected.extend(vec![REQUEST; asked_for]);
                 assert_eq!(kinds(&response.messages), expected, "{case}");
                 let requests = contents(&response.messages).into_iter();
                 let requests = requests.filter_map(Content::as_approval_request);
@@ -259,7 +265,7 @@ async fn test_function_invocation_scenarios() {
                 if is_streamed {
                     let last = played.updates.last().unwrap();
                     assert_eq!(played.updates.len(), calls.len() + 1, "{case}");
-                    assert_eq!(last.contents.len(), calls.len(), "{case}");
+                    assert_eq!(last.contents.len(), asked_for, "{case}");
                     assert_eq!(played.kinds(), expected, "{case}");
                 }
             }

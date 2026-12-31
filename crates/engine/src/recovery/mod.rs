@@ -64,7 +64,7 @@ impl Run {
     }
 
     /// The conversation that the service keeps.
-    fn service_conversation(&self) -> Option<&str> {
+    pub(crate) fn service_conversation(&self) -> Option<&str> {
         let id = self.options.conversation_id.as_deref();
         id.filter(|id| *id != LOCAL_HISTORY_CONVERSATION)
     }

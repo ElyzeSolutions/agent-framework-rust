@@ -12,6 +12,7 @@ use agent_framework_core::{
     StopReason, StopToken, ToolCall, Values, Verdict, join_tools,
 };
 
+use crate::approvals::saved_budget;
 use crate::budget::Budget;
 use crate::usage::Usage;
 use crate::{HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, RunEnd, RunSession, limits};
@@ -98,8 +99,6 @@ pub(crate) struct Run {
     pub(crate) taken: HashSet<String>,
     /// The revision of the session that the observer knows.
     pub(crate) saved_revision: Option<u64>,
-    /// The session holds requests that wait for a person.
-    pub(crate) has_pending_requests: bool,
 }
 
 impl Run {
@@ -122,7 +121,7 @@ impl Run {
             RunSession::Caller(session) => Some(session),
             _ => None,
         };
-        let budget = Budget::of_session(saved, &*config.clock);
+        let budget = saved_budget(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
             setup: Arc::new(Setup {
@@ -155,7 +154,6 @@ impl Run {
             last: ChatResponse::default(),
             taken: HashSet::new(),
             saved_revision,
-            has_pending_requests: false,
         })
     }
 

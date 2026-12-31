@@ -1,0 +1,141 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`. These are the tests of the toolbox. They are in
+# the crate `foundry`.
+new = [
+  "FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::DiscoveredTool_RequiresDecisionForEachCallAsync",
+  "FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::ResolveAsync_ToolboxRecoversForLaterResponse_RequiresApprovalAsync",
+  "FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::DiscoveredTool_ApprovalWrapperPreservesConsentAsync",
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_ForwardsConnectionCallIdAsync",
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_OmitsCallIdWhenAbsentAsync",
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::ToolboxTransport_ServerSelectedCrossOriginEndpoint_DoesNotReceiveBearerTokenAsync",
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::CreateToolboxPrimaryHttpMessageHandler_DisablesAmbientCredentialFlow",
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_UsesConfiguredTokenScopeAsync",
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_NonRetryableStatusCode_ReturnsImmediatelyAsync",
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::ResolveAsync_OversizedDiscoverResponse_RejectsToolboxAsync",
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::ResolveAsync_OversizedInitializeResponse_RejectsToolboxAsync",
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::ResolveAsync_OversizedToolsListResponse_RejectsToolboxAsync",
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::InvokeToolAsync_OversizedToolCallResponse_IsRejectedAsync",
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::InvokeToolAsync_MultiEventSseWithinPerEventLimit_SucceedsAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_EndpointOverrideWinsOverEnvAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::StartAsync_WithEndpointAndNoToolboxes_CompletesAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::StartAsync_DuplicateNames_OpensEachToolboxOncePerResponseAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::StartAsync_AllowsWellFormedSingleSegmentNameAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::StartAsync_OpensNoToolboxAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_UnreachableToolbox_ContinuesWithoutItsToolsAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_ConsentMixedWithOtherFailure_LogsNoConsentLinkAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_ToolboxTimesOutWithoutResponseCancellation_ContinuesWithOtherToolboxesAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_ResponseCanceled_PropagatesAndScopeEndsOpenedConnectionsAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_ConsentRequired_ReturnsConsentsWithoutToolsAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_ConcurrentScopes_OpenIndependentConnectionsAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::DisposeAsync_EndsEveryConnectionTheScopeOpenedAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::DisposeAsync_DisposalFailure_DisposesRemainingResourcesAndDoesNotThrowAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_OpensEveryToolboxWithTheScopeCallIdAsync",
+  "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::IsAllowed_NullAllowlist_AcceptsAnyValidHttpsOrigin",
+  "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::IsAllowed_NullAllowlist_RejectsInvalidLinks",
+  "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::IsAllowed_EmptyAllowlist_RejectsEveryLink",
+  "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::IsAllowed_ConfiguredAllowlist_MatchesExactOrigins",
+  "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::Constructor_InvalidConfiguredOrigin_Throws",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_SingleConsentError_ReturnsTrueWithUrlAndToolName",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_IsSourceTypeAgnostic_ReturnsTrue",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MultipleConsentErrors_ReturnsAll",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MixedWithNonConsentError_ReturnsFalse",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_NoJsonPayload_ReturnsFalse",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_CodePresentButMalformedJson_ReturnsFalse",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_ConsentErrorWithoutUrl_ReturnsFalse",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MissingToolName_FallsBackToToolboxName",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_PayloadDoesNotMatchFailureShape_ReturnsFalse",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_NullOrEmptyMessage_ReturnsFalse",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_FailureWithoutConsent_ReturnsFalse",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_ValueIsNotAnIdentifier_ReplacesIt",
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_PayloadDoesNotMatchFailureShape_OmitsConsentLink",
+]
+
+[same]
+"FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::DiscoveredTool_ApprovalMetadataIsAppliedAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_discovered_tool_honors_metadata"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_InjectsBearerTokenAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_UsesDefaultPublicCloudScopeAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token"
+"FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::TokenScope_DefaultsToAzurePublicCloud" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_CrossOriginRequest_DoesNotInjectFoundryHeadersAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_attaches_credentials_only_to_pinned_origin"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::CreateToolboxHttpMessageHandler_AttachesCredentialsOnlyForSameOriginAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_attaches_credentials_only_to_pinned_origin"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::CreateToolboxHttpMessageHandler_CrossOriginRequestStripsCredentialHeadersAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_attaches_credentials_only_to_pinned_origin"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_AlwaysInjectsMandatoryFoundryFeaturesHeaderAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_foundry_features_header"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_MergesMandatoryAndOverrideFeaturesAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_foundry_features_header"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_DoesNotDuplicateMandatoryFlagAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_foundry_features_header"
+"FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_PropagatesTraceContextFromActivityAsync" = "core/tests/core/test_mcp.py::test_mcp_tool_call_tool_otel_meta"
+"FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::StartAsync_WithoutEndpoint_DisablesToolboxSupportAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_resolve_endpoint_missing_inputs_raises"
+"FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_OpensToolboxAtProjectEndpointFromEnvironmentAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_resolve_endpoint_builds_from_project_and_name"
+"FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::StartAsync_RejectsNonSingleSegmentToolboxNameAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_resolve_endpoint_rejects_unsafe_toolbox_name"
+"ServiceCollectionExtensionsTests.cs::ServiceCollectionExtensionsTests::AddFoundryToolboxService_MarksFeatureUsed" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_toolbox_marks_feature_on_successful_connect_not_construction"
+
+[[skip]]
+reason = "C# only: it looks for a wrapper type around a function. Here a tool says itself whether it needs an approval."
+tests = [
+  "FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::RequiresToolApproval_ExistingApprovalService_ReturnsTrueAsync",
+]
+
+[[skip]]
+reason = "C# only: the host keeps a note in the session for each call of a local MCP tool, and takes it out after a stop. Here no such note exists: the call and its result are in the history."
+tests = [
+  "FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::MarkedLocalMcpExecution_Cancellation_RemovesInvocationMarkerAsync",
+  "FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::ToolboxExecution_Cancellation_RemovesInvocationMarkerAsync",
+]
+
+[[skip]]
+reason = "C# only: it reads the settings of a .NET class of the MCP SDK, or checks that .NET handlers and options exist or are released."
+tests = [
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::CreateToolboxTransportOptions_UsesStreamableHttp",
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::CreateToolboxHttpMessageHandler_Dispose_DisposesOwnedInnerHandler",
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::LimitedReadStream_ReadAfterLimitExceeded_ContinuesToThrowAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_ResponsesShareOnePrimaryHttpHandlerAsync",
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::ResolveAsync_InactiveScope_ReturnsNoToolsAsync",
+  "ServiceCollectionExtensionsTests.cs::ServiceCollectionExtensionsTests::AddFoundryToolboxService_DoesNotChangeHealthChecks",
+  "ServiceCollectionExtensionsTests.cs::ServiceCollectionExtensionsTests::AddFoundryToolboxService_OptionsObject_CopiesOptionalBehaviorAsync",
+]
+
+[[skip]]
+reason = "The trace context goes to the server in `_meta` of a call, as in Python. No caller can set such a header before."
+tests = [
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_DoesNotOverrideExistingTraceparentAsync",
+]
+
+[[skip]]
+reason = "Python does not repeat a request to a toolbox after a status, and neither do we: the server can have done the work of a call, for example sent a mail."
+tests = [
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_RetryableStatusCode_RetriesMaxTimesAsync",
+  "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_RetryableStatusCode_SucceedsOnSecondAttemptAsync",
+]
+
+[[skip]]
+reason = "The type of the limit has no zero and no negative number."
+tests = [
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::Options_NonPositiveResponseLimits_AreRejected",
+]
+
+[[skip]]
+reason = "One limit holds for a whole answer and for one event. .NET has two limits."
+tests = [
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::InvokeToolAsync_ConfiguredResponseLimits_ApplyToSelectedResponseTypeAsync",
+]
+
+[[skip]]
+reason = "The HTTP client asks for no compressed answer and reads none."
+tests = [
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::InvokeToolAsync_CompressedToolCallResponse_UsesDecodedSizeAsync",
+]
+
+[[skip]]
+reason = "The body of an error answer has a small limit of its own in the crate `mcp`, and only the status goes to the program."
+tests = [
+  "FoundryToolboxResponseLimitTests.cs::FoundryToolboxResponseLimitTests::CreateToolboxHttpMessageHandler_NonSuccessEventStream_EnforcesBodyLimitAsync",
+]
+
+[[skip]]
+reason = "The list of allowed origins is a type that is checked when it is made: see `Constructor_InvalidConfiguredOrigin_Throws`."
+tests = [
+  "FoundryToolboxServiceTests.cs::FoundryToolboxServiceTests::Constructor_InvalidAllowedOAuthConsentOrigin_Throws",
+]
+
+[[skip]]
+reason = "C# only: it looks for a text in a tree of exceptions. An error of the server is one value here."
+tests = [
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_UninspectedAggregateBranch_ReturnsSafeDescription",
+]

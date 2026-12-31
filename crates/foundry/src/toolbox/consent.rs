@@ -79,7 +79,10 @@ fn content(need: &ConsentNeed) -> Content {
         consent_link: need.link.clone(),
     });
     let label = JsonMap::from_iter([("server_label".to_owned(), need.source.as_str().into())]);
-    content.additional_properties = JsonMap::from_iter([("openai".to_owned(), label.into())]);
+    // The same places as in a request for a consent of the model service.
+    let mut both = label.clone();
+    both.insert("openai".to_owned(), label.into());
+    content.additional_properties = both;
     content
 }
 
@@ -118,6 +121,11 @@ pub(super) fn explain(toolbox: &str, origins: &ConsentOrigins, error: &McpError)
     let Some(needs) = shown else {
         let sources = failures.as_deref().map(describe);
         let sources = sources.unwrap_or_else(|| "unreadable".to_owned());
+        tracing::warn!(
+            toolbox,
+            sources,
+            "a toolbox failed, and a consent alone does not help"
+        );
         let text = format!(
             "The toolbox '{toolbox}' failed, and the program cannot ask for a consent. Failed tool sources: {sources}."
         );

@@ -23,7 +23,7 @@
 //! [`metadata_needs_approval`]. A tool without such a rule needs one.
 //!
 //! **Consent.** A tool can need a sign-in of the person on a page. Then the run pauses with a request for a consent. The link is never in
-//! a log or in the text of an error.
+//! a log or in the text of an error. Only the level `trace` of the target `rmcp` has it, as each message of the server.
 
 mod address;
 mod builder;

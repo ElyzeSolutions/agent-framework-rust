@@ -36,7 +36,10 @@ pub(super) fn contents(
     let refused = message.filled("refusal");
     let refused = refused.map(|text| refusal(mark(Content::text(text))));
     let calls = message.list("tool_calls").iter();
-    let calls = calls.filter_map(|tool| call(tool, piece)).map(mark);
+    // A stream brings an unknown call in pieces too. `UnknownCalls` joins them.
+    let unknown = |tool: &Value| super::unknown::content(tool).filter(|_| piece.is_none());
+    let calls = calls.filter_map(|tool| call(tool, piece).or_else(|| unknown(tool)));
+    let calls = calls.map(mark);
     if piece.is_some() {
         out.extend(calls);
         out.extend(text.into_iter().chain(refused));
@@ -54,7 +57,7 @@ pub(super) fn contents(
     Ok(out)
 }
 
-/// A call of a function. Another kind of tool has no `function` and is left out.
+/// A call of a function. Another kind of tool has no `function`.
 fn call(tool: &Value, piece: Option<i64>) -> Option<Content> {
     let function = tool.field("function")?;
     let mut content = Content::from(FunctionCall::new(

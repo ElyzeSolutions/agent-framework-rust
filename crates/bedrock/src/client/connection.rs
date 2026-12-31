@@ -7,11 +7,10 @@ use std::time::Duration;
 use agent_framework_aws::{
     CredentialSource, Credentials, EnvironmentCredentials, Login, SigningTransport,
 };
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Secret, Settings};
-use agent_framework_transport::{
-    Login as HeadersOf, PRODUCT_SWITCH, Transport, TransportError, name_product,
-};
+use agent_framework_transport::{Login as HeadersOf, Transport, TransportError};
 use http::HeaderMap;
 
 use super::builder::Builder;
@@ -111,7 +110,7 @@ pub(super) fn open<C>(mut builder: Builder<C>, settings: &Settings) -> Result<Co
     let signed = inner.and_then(|inner| SigningTransport::new(inner, &url, &region, login));
     let mut headers = HeaderMap::new();
     headers.extend(builder.headers);
-    name_product(&mut headers, plain.text(PRODUCT_SWITCH).as_deref());
+    UserAgent::new(&plain).name_client(&mut headers);
     Ok(Connection {
         region,
         url,

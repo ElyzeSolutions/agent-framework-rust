@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "Rust functions have no name at run time, so each condition and each selection gets its name from the author, also a short one."
+tests = [
+  "core/tests/workflow/test_serialization.py::TestSerializationWorkflowClasses::test_edge_serialization_with_lambda_condition",
+  "core/tests/workflow/test_serialization.py::TestSerializationWorkflowClasses::test_fan_out_edge_group_serialization_with_lambda_selection_func",
+]

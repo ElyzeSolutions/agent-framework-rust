@@ -1,0 +1,7 @@
+whole.turns[0].session.state.in_memory.messages[1].author_name: expected "UnnamedAgent", got nothing
+whole.turns[0].session.state.in_memory.messages[2].author_name: expected "UnnamedAgent", got nothing
+whole.turns[0].session.state.in_memory.messages[3].author_name: expected "UnnamedAgent", got nothing
+whole.turns[1].session.state.in_memory.messages[1].author_name: expected "UnnamedAgent", got nothing
+whole.turns[1].session.state.in_memory.messages[2].author_name: expected "UnnamedAgent", got nothing
+whole.turns[1].session.state.in_memory.messages[3].author_name: expected "UnnamedAgent", got nothing
+whole.turns[1].session.state.in_memory.messages[5].author_name: expected "UnnamedAgent", got nothing

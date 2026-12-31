@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "The type of the save function allows only a JSON object, so the compiler refuses another value."
+tests = [
+    "core/tests/workflow/test_runner.py::test_save_executor_states_rejects_non_dict_on_checkpoint_save",
+]
+
+[[exclude]]
+reason = "The keys of a JSON object are always texts, so a key of another type cannot exist."
+tests = [
+    "core/tests/workflow/test_runner.py::test_runner_restore_executor_states_invalid_executor_id_type",
+    "core/tests/workflow/test_runner.py::test_runner_restore_executor_states_invalid_state_keys",
+]

@@ -1,5 +1,6 @@
 //! The history in the session.
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{JsonMap, Message, Result};
 use agent_framework_core::{BoxFuture, HistoryStore, Session, keys, stored_json};
 use serde::{Deserialize, Serialize};
@@ -84,6 +85,7 @@ impl HistoryStore for SessionHistory {
     }
 
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        mark_feature_used(features::IN_MEMORY_HISTORY_PROVIDER);
         let loaded = session.read(&self.id, |saved: Option<&Saved>| {
             let messages = saved.iter().flat_map(|saved| &saved.messages);
             let is_hidden = |message: &&Message| self.skip_excluded && is_excluded(message);
@@ -100,6 +102,7 @@ impl HistoryStore for SessionHistory {
         session: &'a Session,
         messages: &'a [Message],
     ) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::IN_MEMORY_HISTORY_PROVIDER);
         Box::pin(std::future::ready(self.add(session, messages)))
     }
 }

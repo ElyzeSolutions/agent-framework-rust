@@ -34,6 +34,7 @@ uuid = { workspace = true, features = ["serde", "v5"] }
 
 [dev-dependencies]
 agent-framework-rust-testkit.workspace = true
+agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-vectors = { path = ".", features = ["conformance"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "parity", "versus"]
+members = ["crates/*", "parity", "versus", "versus/rust"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,7 @@ authors = ["Carvalh0XYZ <david@carvalh0.xyz>"]
 repository = "https://github.com/ElyzeSolutions/agent-framework-rust"
 
 [workspace.dependencies]
+agent-framework-rust-a2a = { path = "crates/a2a", version = "0.1.0" }
 agent-framework-rust-agent = { path = "crates/agent", version = "0.1.0" }
 agent-framework-rust-anthropic = { path = "crates/anthropic", version = "0.1.0" }
 agent-framework-rust-aws = { path = "crates/aws", version = "0.1.0" }
@@ -26,6 +27,7 @@ agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
+agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0" }
 agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }
@@ -33,6 +35,8 @@ agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0
 agent-framework-rust-transport = { path = "crates/transport", version = "0.1.0" }
 agent-framework-rust-types = { path = "crates/types", version = "0.1.0" }
 agent-framework-rust-vectors = { path = "crates/vectors", version = "0.1.0" }
+agent-framework-rust-workflows = { path = "crates/workflows", version = "0.1.0" }
+async-trait = "0.1"
 base64 = "0.22"
 bytes = "1.11"
 futures-core = "0.3"

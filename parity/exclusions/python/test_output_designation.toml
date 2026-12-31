@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "A finished workflow gives out its designation only for reading, and the compiler checks this."
+tests = ["core/tests/workflow/test_output_designation.py::test_designation_is_frozen"]

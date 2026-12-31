@@ -63,7 +63,7 @@ impl Refusal {
     }
 }
 
-pub(super) fn too_large() -> Refusal {
+fn too_large() -> Refusal {
     Refusal::new(StatusCode::PAYLOAD_TOO_LARGE, "The body is too large.")
 }
 

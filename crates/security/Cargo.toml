@@ -42,7 +42,9 @@ agent-framework-rust-compaction = { path = "../compaction" }
 agent-framework-rust-mcp = { path = "../mcp" }
 agent-framework-rust-telemetry = { path = "../telemetry" }
 agent-framework-rust-testkit = { path = "../testkit" }
+bytes.workspace = true
 futures-util.workspace = true
+http.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "time"] }
 
 [lints]

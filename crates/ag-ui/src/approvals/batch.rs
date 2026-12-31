@@ -317,22 +317,30 @@ impl ApprovalStore {
 
     /// Takes the kept yes decisions of a thread again, see [`retain`](Self::retain). Each run of the thread needs them: the agent
     /// can use them in any of its runs.
-    #[must_use]
-    pub fn claim_retained(&self, thread: &ApprovalThread) -> Vec<(Permit, Approval)> {
+    ///
+    /// # Errors
+    ///
+    /// One of them was not used in time. The session of the agent still has it, so the store forgets this session: the call must
+    /// not run later.
+    pub fn claim_retained(
+        &self,
+        thread: &ApprovalThread,
+    ) -> Result<Vec<(Permit, Approval)>, ApprovalError> {
         let mut book = self.open();
-        let is_kept = |approval: &&Approval| {
-            approval.status == ApprovalStatus::Pending
-                && !approval.question.asks_client
-                && approval.decision.as_ref().is_some_and(|it| it.is_yes)
-        };
-        let kept: Vec<Approval> = book.of_thread(thread).filter(is_kept).cloned().collect();
+        if book.is_outdated(thread) {
+            book.remove_session(thread);
+            return Err(refuse("Collected approval authority is no longer pending."));
+        }
+        let kept = book.of_thread(thread).filter(|it| it.is_kept());
+        let kept: Vec<Approval> = kept.cloned().collect();
         for approval in &kept {
             book.hold(approval.id, ApprovalStatus::Claimed);
             book.log("claim", approval.id);
         }
-        kept.into_iter()
+        Ok(kept
+            .into_iter()
             .map(|approval| (approval.permit(), approval))
-            .collect()
+            .collect())
     }
 
     /// Cleans up after a run that is gone. What did not start waits again. What can have started is uncertain, except

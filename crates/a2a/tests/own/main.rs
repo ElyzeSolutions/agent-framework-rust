@@ -26,6 +26,7 @@ mod client;
 mod executors;
 mod hostile;
 mod memory;
+mod notes;
 mod sessions;
 mod slow;
 mod stops;

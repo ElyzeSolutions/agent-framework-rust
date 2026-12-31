@@ -66,3 +66,15 @@ reason = "Python fails while the program runs when a held answer changes and not
 tests = [
     "core/tests/core/test_types.py::TestResponseStreamGatesAndBuffering::test_buffered_result_replacement_requires_result_to_updates",
 ]
+
+[[exclude]]
+reason = "The test fills a Python dictionary and reads it again. No code uses these types."
+tests = [
+    "ag-ui/tests/ag_ui/test_types.py::TestRunMetadata::test_run_metadata_creation",
+    "ag-ui/tests/ag_ui/test_types.py::TestRunMetadata::test_run_metadata_with_none_predict_state",
+    "ag-ui/tests/ag_ui/test_types.py::TestRunMetadata::test_run_metadata_empty_predict_state",
+    "ag-ui/tests/ag_ui/test_types.py::TestAgentState::test_agent_state_creation",
+    "ag-ui/tests/ag_ui/test_types.py::TestAgentState::test_agent_state_with_none_messages",
+    "ag-ui/tests/ag_ui/test_types.py::TestAgentState::test_agent_state_empty_messages",
+    "ag-ui/tests/ag_ui/test_types.py::TestAgentState::test_agent_state_complex_messages",
+]

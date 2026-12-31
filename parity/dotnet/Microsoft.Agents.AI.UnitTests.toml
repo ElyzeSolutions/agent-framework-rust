@@ -66,6 +66,18 @@ new = [
   "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PerServiceCallPersistence_ApprovedToolThenCancellation_NextTurnDoesNotSettleCallAgainAsync",
   "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PerServiceCallPersistence_ApprovedToolThenCancellationInLaterServiceCall_NextTurnDoesNotSettleCallAgainAsync",
   "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PerServiceCallPersistence_AutoApprovedToolThenCancellation_NextTurnDoesNotExecuteAgainAsync",
+  # agents: with the option `save_stopped_runs`, a stopped run leaves its question and the half answer, which has a mark.
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PersistsRequestAndPartialResponseAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_CancelledBeforeFirstUpdate_PersistsOnlyRequestAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_RunOptionsFalse_OverridesAgentLevelTrueAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_RunOptionsTrue_OverridesAgentLevelFalseAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_KeepsMatchedFunctionCallAndResultAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_NonCallerCancellation_DoesNotPersistAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PersistenceFailure_RethrowsOriginalCancellationAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_PerServiceCallPersistence_PersistsEachMessageOnceAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_BackgroundResponses_DoesNotPersistAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_ServiceManagedHistory_DoesNotPersistAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_NextRunIncludesPersistedPartialInteractionAsync",
   # agents: the response format of the agent or of the run arrives at the model client, and the run wins. The Python tests check only the parsed value.
   "ChatClient/ChatClientAgent_StructuredOutput_WithFormatResponseTests.cs::ChatClientAgent_StructuredOutput_WithFormatResponseTests::RunAsync_ResponseFormatProvidedAtAgentInitialization_IsPropagatedToChatClientAsync",
   "ChatClient/ChatClientAgent_StructuredOutput_WithFormatResponseTests.cs::ChatClientAgent_StructuredOutput_WithFormatResponseTests::RunAsync_ResponseFormatProvidedAtAgentInvocation_IsPropagatedToChatClientAsync",
@@ -801,10 +813,36 @@ new = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
   # chat memory: message invoking, before the call, no results, returns only input messages
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
+  # telemetry: the program switches off the spans of the requests to the model. The span of the run stays.
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_Disabled_DoesNotEmitChatSpan_Async",
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_StreamingDisabled_DoesNotEmitChatSpan_Async",
+  # copilotstudio: a session that is JSON null, a list or a text is an error.
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::DeserializeSession_NonObjectState_ThrowsArgumentExceptionAsync",
+  # copilotstudio: a service id of another agent (not a text) is refused before any request, whole and streamed.
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::IncompatibleSession_IsRejectedBeforeContactingServiceAsync",
+  # copilotstudio: two runs of one session send three requests: the start, and two questions in the same conversation. Whole and streamed.
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::Run_StartsAndReusesConversationAsync",
+  # copilotstudio: the id, the author, the time, the activity itself and its unknown fields arrive at the message and at the update.
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_NonStreaming_MapsActivityMetadataToChatMessageAsync",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_Streaming_MapsActivityMetadataToChatMessageAsync",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_NoActivityProperties_LeavesAdditionalPropertiesNullAsync",
+  # copilotstudio: blank texts are left out, and an activity of an unknown type gives a warning. .NET also warns about `typing` in a whole answer and about `message` in a stream, but these come in each normal run.
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::ProcessActivity_FiltersActivitiesAndWarnsWhenEnabledAsync",
+  # copilotstudio: the whole answer has the agent, the time, the activity and its fields from the last message, and the finish reason `stop`, also without a message. The id of the answer is the one of the first message (Python; .NET: the last).
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponse_PopulatesResponseMetadata",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponse_NoMessages_ReportsSuccessfulCompletion",
+  # copilotstudio: only the last update has a finish reason. When the stream breaks, the update before still arrives, without a finish reason, and then the error.
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_SetsFinishReasonOnTerminalUpdateOnlyAsync",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_SingleMessage_SetsFinishReasonAsync",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_SourceFaultsMidStream_EmitsReceivedContentThenThrowsAsync",
+  # tracing: a run marks the Copilot Studio bit, also when the client fails. A stream that nobody reads marks nothing. This needs the mask of used features.
+  "CopilotStudio/FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_WhenClientFails_ActivatesCopilotStudioAsync",
+  "CopilotStudio/FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunStreamingAsync_IsColdAndActivatesCopilotStudioAsync",
 ]
 
 # The Python test with the same behavior.
 [same]
+"CopilotStudioAgentTests.cs::CopilotStudioAgentTests::SerializeAndDeserializeSession_RestoresConversationAndStateAsync" = "core/tests/core/test_sessions.py::TestAgentSession::test_from_dict"
 "AIAgentBuilderTests.cs::AIAgentBuilderTests::BuildsPipelineInOrderAdded" = "core/tests/core/test_middleware.py::TestMultipleMiddlewareOrdering::test_agent_middleware_execution_order"
 "AIAgentBuilderTests.cs::AIAgentBuilderTests::Use_WithMultipleMiddleware_AppliesInCorrectOrder" = "core/tests/core/test_middleware.py::TestMultipleMiddlewareOrdering::test_agent_middleware_execution_order"
 "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetResponseAsync_OnSuccess_InvokedAsyncCalledAsync" = "core/tests/core/test_agents.py::test_chat_agent_context_providers_messages_adding"
@@ -1569,6 +1607,14 @@ tests = [
 [[skip]]
 reason = "C# only: `GetService` looks up an object by its type at run time. Python and Rust have no such lookup."
 tests = [
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentMetadata_ReturnsConsistentMetadata",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentMetadata_ReturnsMetadata",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingAIAgentType_ReturnsBaseImplementation",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingCopilotClientWithServiceKey_CallsBaseFirstThenDerivedLogic",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingCopilotClient_ReturnsCopilotClient",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingCopilotStudioAgentType_ReturnsBaseImplementation",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_RequestingUnknownServiceType_ReturnsNull",
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::GetService_WithServiceKey_ReturnsNull",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetService_WithAgentType_ReturnsAgent",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetService_WithChatClientMetadataProvidedByAgent_ReturnsAgentInstance",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetService_WithChatClientMetadata_SynthesizesFromAgentMetadata",
@@ -3422,4 +3468,35 @@ tests = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullVectorStore",
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullCollectionName",
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullStateInitializer",
+]
+
+[[skip]]
+reason = "C# only: the test chooses how the JSON library writes names and null values. A session has one JSON form in Python and in Rust."
+tests = [
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::DeserializeAndSerializeSession_WithCustomOptions_HonorsOptionsAsync",
+]
+
+[[skip]]
+reason = "C# only: `Dispose` of a stream can throw. In Rust a dropped stream cannot fail."
+tests = [
+  "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::CreateAgentResponseUpdates_WhenSourceDisposalFails_PropagatesPrimaryFailureAsync",
+]
+
+[[skip]]
+reason = "With `save_stopped_runs`, an open call with complete arguments stays and gets a result that says what happened, so the model knows of it. .NET removes the call."
+tests = [
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_RemovesUnmatchedFunctionCallAsync",
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::CreatePartialResponseMessages_RemovesOnlyUnsettledToolCalls",
+]
+
+[[skip]]
+reason = "A stopped answer without content is not kept: model services refuse an empty message."
+tests = [
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::CreatePartialResponseMessages_PreservesEmptyMessageWithProviderMetadata",
+]
+
+[[skip]]
+reason = "The tool loop of .NET does not look at the token, so a run that is stopped at the call of a declared tool ends as complete. Here the run hears the stop: it ends as stopped, and the call gets a result as each open call."
+tests = [
+  "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_CancelledAfterDeclarationOnlyFunctionCall_PersistsCallAsCompletedRunAsync",
 ]

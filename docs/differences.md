@@ -8,6 +8,26 @@ This file lists what this version does in another way on purpose.
 - An approval request that uses the call id of a finished call again belongs to its own result. In Python a compaction can separate them.
 - `Debug` shows no text of an exception, no header value, no query of an address and no value of an open field.
 
+## Calls at the end of an answer
+
+A model writes a call of a tool before its provider knows how the answer ends. So each chat client confirms the calls at the end.
+
+- A call for this program runs only when the finish reason is `tool_calls` or `stop`. After a limit, a filter, a guardrail, a refusal, a
+  failure or a reason that the client does not know, the answer is an error of the kind `ResponseInvalidated`. The tool loop then goes
+  back to the state before the request. Python has this rule only for Anthropic, and runs the call at the other providers.
+- A stream that stops without a reason and without the last mark of the service (`[DONE]`) was cut, and it is the same error. With the
+  mark and without a reason, the call runs. Tests of Python ask for this at Mistral and at Chat Completions.
+- When a service gives several choices, each one needs its own good end.
+- An answer without a call for this program stays an answer, whatever its reason is.
+- Ollama keeps an answer that reached a limit, because a test of Python asks for the answer and its reason. Its calls are then only
+  there for information (`informational_only`), also in the updates, and nobody runs them.
+- A call in an answer of the Responses API that still runs in the background is only there for information. The complete answer brings
+  it again.
+- An AG-UI server confirms a call with the end of the run (`RUN_FINISHED`). When an answer has several runs, the run of the call
+  counts, and each later run must end too. Python refuses a call only after `RUN_ERROR`, and runs it when the stream was cut.
+- When an answer of an AG-UI server has several runs, their messages and calls stay apart also when the server uses an id again. The open
+  questions, the result and the finish reason are those of the last run. Python keeps the old ones.
+
 ## OpenAI client
 
 - An output item or a part of a message with an unknown type stays in its place as an unknown content. The next request sends the item
@@ -178,6 +198,7 @@ This file lists what this version does in another way on purpose.
   tool choice `none` the calls and results go out as text. The service refuses both cases as Python sends them.
 - Neighboring messages of one role become one message, and results find all calls before them. In Python this is so only for results.
 - An id of a call that Bedrock refuses, for example of another provider, is replaced by a stable one in the call and in its result.
+  No other open call has the new id.
 - `additionalProperties: false` goes only into schemas, and not into a property or a default value that looks like one. The name of a schema
   has only letters that the service takes.
 - The response format "JSON without a schema" is an error, because the service has no such form.
@@ -374,6 +395,9 @@ This file lists what this version does in another way on purpose.
 **Contents and answers**
 
 - A block of an unknown type stays in its place as an unknown content, and the next request sends it back. Python leaves it out.
+- A tool of the program can have `code_execution` in its name, for example `audit_code_execution`. Python takes its call for code of the
+  sandbox, and nobody runs the tool. A `tool_use` with the name `code_execution_tool` still means the sandbox, as a test of Python asks,
+  but only when the program has no tool with this name.
 - The code that the sandbox of the service runs is also in a streamed answer. It comes when its block ends, and it is JSON. Python
   drops it from a stream, and writes it in the form of a Python dictionary in a whole answer.
 - The arguments of a tool of an MCP server are in the final answer of a stream. Python drops them.
@@ -439,6 +463,78 @@ This file lists what this version does in another way on purpose.
 - `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
 
+## Copilot Studio agent
+
+- The token comes from the program: a text, a function that gives it for each request, or a `SignIn` of the program. Python signs the
+  person in with the library MSAL one time, and an agent that lives longer than the token stops working. There is no such library of
+  Microsoft for Rust. The order is the same: first a saved sign-in, then the person.
+- The right that a sign-in asks for belongs to the chosen cloud. Python asks for the public cloud also when the agent is in another
+  one.
+- A line of an answer can have 2 MiB. Python gives the number 1 MiB to its HTTP library, and this library stops at two times the number.
+- The token goes only to an address with `https`, and each id is one part of the path. Python writes ids from a saved session into the
+  address as they are.
+- The client sends each request to the address of the settings. The newest client for Python first asks the service for the address.
+- An answer has the id of the agent, its time and the finish reason `stop`, as in .NET. In a stream the last part of the text has the
+  finish reason, so each part waits for the next one.
+- A second run of a session that is still busy is an error. In Python two first runs start two conversations.
+- The agent takes no context providers. Python takes them and never calls them. Middleware of a run works; Python does not call it.
+
+## Claude agent
+
+- There is no official library for Rust, so the crate has a small client for the messages between the library for Python and the Claude
+  Code program. It has no saved sessions of its own, no rewind of files and no own Claude Code program.
+- A call that a person must allow ends the run with an approval request when the caller has a session. The answer goes into the next
+  run, and only the call that waited runs, one time. Python can only decide at once with a function, and it refuses the call without
+  one. A question of Claude Code itself becomes an approval request in the same way. For it, Claude makes the call a second time.
+- When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
+- Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
+  all variables, also the secrets of the program. `inherit_environment` does the same.
+- A stop, a dropped stream and an error end the program and the commands in its group. In Python the program can live on for a time.
+- After a run that stopped in the middle, a program of the caller starts again with the same conversation. In Python the next run reads
+  the rest of the old answer.
+- The tools of a run count, and Python ignores them. A tool with a name that has other signs than letters, numbers, `_` and `-` is an
+  error, because the name stands in a list of rules.
+- `session_id` and `continue_conversation` are not there: the session of the framework says which conversation goes on.
+- A sandbox does not go together with a file of settings. Python reads the file and changes the paths in it.
+- The value for the schema of an answer is in the additional properties. `structured_output` reads it.
+- A run of a session that is still busy is an error. The agent has no `start` and `stop`: each run has its own program.
+- An error without a text shows the list of errors of Claude Code. Python says "Unknown error".
+
+## GitHub Copilot agent
+
+- The crate uses version 2 of the official library, as .NET does. It works with the Copilot program from 1.0.113 on. The library that
+  Python uses is older and takes 1.0.85. A session approval for `extension-permission-access` does not exist any more. The kinds
+  `extension-launch` and `extension-env-access` took its place.
+- A question of Copilot ends the run with an approval request when the caller has a session and no function answers it. The answer goes
+  into the next run, and Copilot goes on with the same call. Python can only decide at once with a function, and it refuses without
+  one.
+- Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
+  and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
+- When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
+- A function for permissions that fails, or that panics, means no for this one question.
+- An answer "for the session" gets a scope only when Copilot named it completely. With a command or a tool that has no name, it is an
+  answer for one time.
+- The Copilot program gets the usual variables and the ones that start with `COPILOT_`, `GH_` or `GITHUB_`. Python gives it all
+  variables, also the secrets of the program. `inherit_environment` does the same.
+- A message of the program can have 64 MiB. A longer one ends the program. Python has no limit.
+- A stop, a dropped stream and an error stop the work of Copilot in this conversation, and then the conversation closes. The next run of
+  the session waits for that. In Python Copilot can work on. The program itself goes on for the other runs, and it ends with the last
+  copy of the agent.
+- After a crash the next run starts a new program and goes on with the conversation. In Python the agent keeps the client of the
+  program that ended.
+- All runs of one session go one after the other, also the ones of two agents, and also the first one. A run inside of a tool of the
+  same conversation is an error. In Python it waits until the time of the outer run is over, and a stream waits
+  for ever.
+- `CopilotOptions` is a value of the run. An unknown name in `options.extra` is an error. Python gives it to the library.
+- The end of the time for an answer is an error of the kind `TimedOut`, with the number of seconds.
+- `provider` also switches the models of GitHub off, because version 2 can have both.
+- A message that Copilot sends without its parts is also in the stream. Python leaves it out.
+- An update has its time. The token counts also have `cost` and `duration`. A tool that failed without a text says "Tool execution
+  failed". Arguments that are no object stand below the name `value`. All of this is as in .NET.
+- A tool of the service, for example the search of a chat service, is left out with a warning.
+- An error of a context provider after the answer ends a stream with this error. Python writes it into the log.
+- The span of a run has the instructions of the system message when sensitive data is on.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.
@@ -469,8 +565,19 @@ This file lists what this version does in another way on purpose.
 - A run that its caller left saves no history: no half text, and no call without a result, which the service would refuse in each later
   turn. Finished results, and a note for each tool that was stopped, wait in the session. The next run sends them, and the same
   question again is not doubled. In Python the history has the half text or nothing, depending on the moment.
-- When no tool had started, the session has nothing of this run, also not the question. A program that wants to keep the half text has to
-  save it itself.
+- When no tool had started, the session has nothing of this run, also not the question.
+- `ChatAgentBuilder::save_stopped_runs`, or the value `SaveStoppedRuns` for one run, keeps the question and the half answer. Python does
+  not have it. It is off, unless the program asks for it. .NET has it as `PersistPartialMessagesOnCancellation`, and the mark on the
+  messages has the same name. These points differ from .NET:
+  - It also works when the reader drops the stream, and for a run without a stream (then only the question and the finished rounds
+    exist). After a drop, the session has the messages, and the next run writes them to the history.
+  - An open call stays, and gets a result that says if its tool had started. .NET removes the call, so the model does not know that a
+    tool can have had an effect.
+  - A call without the end of its arguments, a reasoning without its signature, and an empty message go away. A service refuses them.
+  - When the save fails, the next run saves the messages.
+  - When a middleware refused the answer or tried again, nothing of that answer stays. With a closed `SaveGate`, only the question
+    stays. Without a gate, the session gets the text of the model as it came, also when a middleware had not shown it yet.
+  - A stop while an agent middleware works before the run keeps nothing, because nobody has allowed the question yet.
 - What a failed run left goes to the service as history does: without the item ids of the older answer.
 
 **History**
@@ -482,10 +589,20 @@ This file lists what this version does in another way on purpose.
   answer to a question that is not in the history.
 - The counters of a run wait in the session also when a batch has an approval and a call of the host. Python loses them.
 
+**An agent as a tool that shares the session**
+
+- The inner agent gets the values of the program, and nothing that the framework or the outer agent keeps in the session. A key that
+  starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
+- The conversation of the outer agent is private too. With Python, both agents use the key `in_memory`: the inner agent reads the outer
+  conversation, and writes its own one into it. With one save for each model call, its messages come between a call and its result, and
+  the service refuses the next request. An inner agent with a history under its own id still remembers its earlier calls.
+
 **Compaction**
 
-- The answer and the history have only what the model and the tools said. The marks, the ids and the short texts of compaction stay inside
-  of the framework. In Python they are visible without a stream, but not with one.
+- The answer has only what the model and the tools said. The history also has the marks, the ids and the summaries of compaction, with a
+  stream and without one, so the next run leaves out the same messages. Python writes them into the answer and into the history, but
+  only without a stream. A group or a summary that also has messages from before the run stays out of the history.
+- The id that compaction gives to a message has a random part. In Python the messages of two runs get the same ids.
 - A summary replaces its messages for good. In Python they come back when the summary also has the message of the person, and the next
   summary costs one more request.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
@@ -611,6 +728,56 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An index that fits is used as it is. After an error the next run looks at the index again, so a deleted index comes back.
 - An empty name for the application, the agent or the user is an error. `overwrite_index` works one time.
 
+## Telemetry
+
+**What a span says**
+
+- `error.type` is the kind of the error, for example `TimedOut`. Rust has no name of a class.
+- The status and the event `exception` have the text of an error only when the program allows private data. There is no stack trace.
+- A question for a person and an early end of a loop are no errors of the tool.
+- The arguments of a call without arguments are `{}`. Python writes `None`.
+- `server.address` is the host. The address has no user, no password and no path.
+- A list of texts, for example the reasons of the end, is a text with JSON, because `tracing` has no lists.
+- The settings of a request are also on the span `chat`, as in .NET. Python has them only on the span of the agent.
+- The tool definitions have the tools of the run too. The work of a compaction is not inside the span `chat`.
+- A stream that the program drops counts as closed early: the span has what is known, and the time is measured without an error.
+- The sum of a run has the tokens of its last request too, when the run ends early.
+
+**What a program does**
+
+- A wrong value of a switch in the environment of the process counts as off, with a warning. It does not stop the program.
+- An embedding client tells nothing by itself. The program puts an `ObservedEmbeddingClient` around it.
+- `observes_requests` in the settings of the tool loop switches off the spans of the requests, for a client with spans of its own.
+  It comes from .NET.
+- `LoggedClient` and `LoggedAgent` come from .NET. They write private data only when the program allows it, also on the level "trace".
+- The time until the first part of a stream and between two parts is measured, as in .NET.
+
+**Workflows**
+
+- One run has one span. .NET also has a span for the session around it.
+- `error.type` is the kind of the Rust error. The text of an error follows the switch for private data.
+- A blank name of a workflow and a blank id of a conversation are left out, as in .NET.
+- The build of a workflow counts as a used feature only when it works, as in .NET. Python counts it before the checks.
+- A message carries the trace context of its sender, also in a checkpoint. It has the id of the span inside, so there is no second
+  list with ids. Python stores both.
+- Links between spans need a place that knows the numbers of a trace, for example the crate `agent-framework-rust-opentelemetry`.
+- A message that a task of an executor sends belongs to the span of the executor.
+- A run that is stopped or dropped is no error on its span.
+- The texts of errors in the events of a run follow the telemetry switch, until the program decides with `sensitive_data`.
+- `hide_span` leaves out one kind of span. It comes from .NET.
+
+**Exporters**
+
+- The set-up gives a layer for `tracing`. The program adds it to its subscriber, because a process has only one.
+- `OTEL_EXPORTER_OTLP_TIMEOUT` counts milliseconds, as the specification says. Python counts seconds.
+- The values in `OTEL_EXPORTER_OTLP_HEADERS` and `OTEL_RESOURCE_ATTRIBUTES` can have escaped letters such as `%20`, as the specification
+  says. Python sends `%20` as it is.
+- A wrong protocol, compression, time or address is an error at the start. The compression `deflate` is not there.
+- The extension of VS Code gets no headers. Python sends it the ones of the environment.
+- No request follows a redirect, so a header with a key stays with its service.
+- The crate `opentelemetry-otlp` has no variables for own certificates (`OTEL_EXPORTER_OTLP_CERTIFICATE`). Give the set-up an own
+  exporter for them.
+
 ## Workflows
 
 **Checkpoints and state**
@@ -618,12 +785,23 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A checkpoint is JSON without code and without names of classes. It names the types of messages in words that the program chose. Python
   stores other values as pickle with a list of allowed classes. A checkpoint of Python that has pickle in it is refused.
 - A value that the program stores under a name of the runner cannot damage a checkpoint.
+- A workflow with a name refuses a checkpoint of a workflow with another name, also when both graphs are equal. Python compares only the
+  graphs. A workflow without a name takes each checkpoint of an equal graph, as in Python.
+- The order of the sources of a join, and the order of the targets of a selection, belong to the signature of the graph.
 - A checkpoint that cannot be read is always the same kind of error, and it has the reason.
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
+- A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
+  saved. The checkpoint before it stays the last good one.
+- `Debug` shows the types of values, not the values. Python writes the data of an event into its text.
 
 **Requests and answers**
 
-- When one answer of several is wrong, none of them is used. A wrong answer of a sub-workflow is refused before anything runs.
+- When one answer of several is wrong, none of them is used, and no request is taken back. A wrong answer of a sub-workflow is refused
+  before anything runs.
+- One run cannot answer a request and take it back.
+- A second question with the ID of an open one is an error, and the first question stays open. In Python the second one takes its place,
+  so an answer to the first question counts for the second one.
+- An answer reaches a sub-workflow only when its question is still the open one, not another question with the same ID.
 - The error of a sub-workflow that fails keeps its kind in the outer workflow. Python makes a new general error with the text.
 
 **Graph**
@@ -641,6 +819,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **A workflow as an agent**
 
 - Only the new input answers open requests. Python also reads old messages of the session.
+- Only the session that got a question can answer it, also after a restore from a checkpoint. In Python each caller of the agent can. The
+  ID of the session is in the facts of the checkpoint (`session_id`). A run without a session counts as a caller of its own.
 - The outputs of a restored run reach the caller. A restore without input shows the open requests again.
 - A whole answer has the id of the agent, the finish reason, the token to continue and the properties, as a stream has.
 - When the first executor does not take text, a text that is JSON is read as its type.
@@ -652,6 +832,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A step has a name and a version that the program gives. Python finds a step by its code, so a small change of the code loses the
   progress. Two different steps with the same name are an error.
 - A function can ask several questions at the same time. Answers of earlier runs stay known.
+- An answer counts only for a question that was asked. Python also takes an answer next to it that nobody asked for, so a person
+  could agree before the question exists. An answer that was given does not change, but the same one can come again.
+- Each question of a run needs an ID of its own, and an answer does not count when the question has changed since. Python compares only
+  the ID.
+- The results of steps inside of a step belong to it. A later call with the same input runs, also after a restart. In Python it gets the
+  result from the inside.
 - Events reach the reader while the function works.
 - Work outside of a step stops at a pause. What must happen one time belongs into a step.
 - A checkpoint that cannot be saved is an error, because a step with an effect could run again.
@@ -663,3 +849,86 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Nested workflows with the same names stay apart.
 - Words of Mermaid, for example `end`, get another name inside of the drawing.
 - A picture needs a path and the program `dot`. There is no library for it.
+
+**Evaluation of a workflow**
+
+- An answer without a question of a person is scored with an empty question. Python leaves it out.
+- When some runs have an output and others do not, the results are `partial` and say how many. In Python the missing ones are not seen.
+- A finished run can also have an expected output.
+- When a program scores only the agents, the results of the workflow have no counts. Python adds the numbers of the agents.
+- A streamed answer is joined before it is scored. Python scores only its last part.
+- `WorkflowEvaluation::new_for_each_run` keeps the questions apart. In Python a question can see the conversations of the ones before it.
+
+## Microsoft Foundry
+
+**Connection**
+
+- No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
+- A token that still works stays in use when a new one cannot be fetched, with a warning.
+- An address with a name or a password in it is refused. An error about an address never repeats it.
+- A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
+
+**Requests for a consent**
+
+- A link needs `https` and a host that a person can see. A link with a name before the host, a space, a control character or a backslash
+  is left out, because it can hide the real host. Python looks only at `https` and at the host.
+- The same request comes one time in a stream, also when the service sends it in two events. One that comes only with the end of its
+  item is shown too.
+- The log has the id of the request and never its link, because the link can hold a code for one sign-in.
+
+**Tools of the service**
+
+- The code interpreter keeps all fields of its container.
+- The headers of an MCP server are not sent together with a connection of the project, as in Python. Here a warning says it.
+- `browser_automation` is the current tool. Python has only the preview, which is `browser_automation_preview` here.
+- `OpenApi` and `StructuredOutput` come from .NET.
+
+**Agents of the project**
+
+- A system or developer message of the program is not sent, because the instructions belong to the agent in the project. A warning says it.
+- `extra_body` of the agent and of the run are put together. In Python the one of the run replaces the other one.
+- The name of an agent is checked before a request.
+- The handle of a hosted agent comes from the options of the run, then from the program, then from the session.
+- When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
+  with their names.
+- `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
+
+**Files and vector stores**
+
+- Python has none. As in .NET, a project can keep files and make a vector store with them.
+- When a file or the store is refused, or when nobody waits for the call any more, the files that it uploaded are deleted. .NET leaves
+  them there when the store is refused. A store that exists already stays, and the error has its id.
+- A short problem of the service during the wait is no error. The request goes out again, up to 3 times.
+
+**Memory**
+
+- The general memories stay in the prompt when the search with the input fails.
+- A memory without a text adds no message.
+- The state in the session starts again when the scope changes, so memories of one person never reach another one.
+- The text of an error of the service is not in the log, because it can repeat what a person wrote.
+
+**Definition of an agent (`to_prompt_agent`)**
+
+- A function is `strict` only when the service can follow its schema exactly.
+- A tool that the model finds only by a search, and a tool in a group, stay in the definition.
+- A local MCP server is an error, because the service cannot reach it.
+- Unknown fields of a definition from the service are kept. A definition can be published and read again, as in .NET.
+
+**Evaluations**
+
+- An unknown short name of an evaluator is an error when the evaluators are built. An unknown `builtin.` name is a warning.
+- An empty list of evaluators means the default ones.
+- A run that failed, was cancelled or took too long gives results with this status, and no error.
+- A score that is missing is `NaN`, and a check without a name is `unknown`. Neither looks like a good result.
+- When a page of the results cannot be read, the results have the items so far and an error text.
+- An evaluation without items, without questions or with a pause of zero is an error before something is sent.
+- A list of evaluators that the program gives is never extended. .NET adds one for tools.
+- The scores of a workflow are not ready yet.
+
+**Embeddings**
+
+- The models of a project are at the address of its resource and need the login of the project. A program can still use a key with the
+  address of the models.
+- `extra_parameters` cannot contain `input`.
+- Headers are not saved with the settings, because they can hold a secret. Python saves them.
+- Pictures go to `CohereEmbeddingClient::foundry()`.

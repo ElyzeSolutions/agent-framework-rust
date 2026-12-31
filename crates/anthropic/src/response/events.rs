@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 
+use agent_framework_core::is_local_call;
 use agent_framework_core::types::{
     Arguments, ChatResponse, ChatResponseUpdate, Content, ContentKind, FinishReason, FunctionCall,
     MergeMode, Raw, ReasoningContent, Result, Role, TextPlace,
@@ -12,7 +13,6 @@ use super::blocks::{self, merge_mode, raw};
 use super::errors::{Interrupted, failed, invalidated, read_error};
 use super::json::{Fields, RawJson};
 use super::usage::Running;
-use super::whole::is_local_call;
 use super::{AnswerContext, citations};
 
 /// What is known about the answer while its events come.
@@ -171,7 +171,7 @@ impl Events {
     }
 
     fn content(&self, block: Value) -> Content {
-        let mut content = blocks::whole(block, self.context.local_shell.as_deref());
+        let mut content = blocks::whole(block, &self.context);
         content.merge_mode = merge_mode(&content);
         content
     }

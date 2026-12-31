@@ -13,6 +13,7 @@ use tracing::{debug, warn};
 use super::WorkflowAgent;
 use super::host::{Given, Hosted};
 use super::show::Show;
+use crate::run::Caller;
 use crate::{CheckpointStorage, RunValues, WorkflowEvent, WorkflowRun};
 
 /// The checkpoints of one run of a [`WorkflowAgent`]. Give it with [`Run::value`](agent_framework_core::Run::value).
@@ -113,6 +114,7 @@ async fn prepare<W: Hosted>(
         values: request.values.clone(),
         storage: checkpoints.storage.or_else(|| agent.0.storage.clone()),
         checkpoint: checkpoints.id,
+        caller: Caller::Session(request.session.as_ref().map(|one| one.id().to_owned())),
         agent,
     };
     if work.checkpoint.is_some() && !work.has_storage() {
@@ -148,6 +150,7 @@ struct Work<W> {
     values: Values,
     storage: Option<Arc<dyn CheckpointStorage>>,
     checkpoint: Option<String>,
+    caller: Caller,
 }
 
 impl<W: Hosted> Work<W> {
@@ -198,7 +201,7 @@ impl<W: Hosted> Work<W> {
             values: self.values.clone(),
             tools: self.tools.clone(),
         };
-        let mut run = W::give(run, given);
+        let mut run = W::give(run, given).caller(self.caller.clone());
         if let Some(storage) = &self.storage {
             run = run.storage(Arc::clone(storage));
         }

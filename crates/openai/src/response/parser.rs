@@ -4,8 +4,8 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::types::{
-    ChatResponseUpdate, Content, ContinuationToken, ErrorKind, FunctionCall, JsonMap, MergeMode,
-    OperationState, Raw, Result, Role,
+    ChatResponseUpdate, Content, ContinuationToken, ErrorKind, FinishReason, FunctionCall, JsonMap,
+    MergeMode, OperationState, Raw, Result, Role,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -41,6 +41,8 @@ pub(super) struct Parser {
     is_background: bool,
     events: usize,
     end: End,
+    /// Why the answer ended, for the question if its calls may run.
+    pub(super) end_reason: Option<FinishReason>,
 }
 
 struct KnownCall {
@@ -77,6 +79,7 @@ impl Parser {
             is_background: context.continues.is_some(),
             events: 0,
             end: End::Open,
+            end_reason: None,
             context,
         }
     }
@@ -136,15 +139,17 @@ impl Parser {
                 let event: Value = json.parse()?;
                 return Err(failed(read_error(&event)));
             }
-            "response.created" => self.lifecycle(head.response, Stage::Created, &mut update)?,
+            "response.created" => {
+                self.lifecycle(head.response, kind, Stage::Created, &mut update)?;
+            }
             "response.in_progress" | "response.queued" => {
-                self.lifecycle(head.response, Stage::Running, &mut update)?;
+                self.lifecycle(head.response, kind, Stage::Running, &mut update)?;
             }
             "response.completed"
             | "response.incomplete"
             | "response.failed"
             | "response.cancelled" => {
-                self.lifecycle(head.response, Stage::Ended, &mut update)?;
+                self.lifecycle(head.response, kind, Stage::Ended, &mut update)?;
             }
             _ if has_contents(kind) => {
                 let mut event: Value = json.parse()?;
@@ -172,17 +177,22 @@ impl Parser {
     fn lifecycle(
         &mut self,
         response: Option<&RawValue>,
+        kind: &str,
         stage: Stage,
         update: &mut ChatResponseUpdate,
     ) -> Result<()> {
         let text = response.map_or("{}", RawValue::get);
         let reply: Reply<ItemType> = serde_json::from_str(text).map_err(unreadable)?;
         self.is_background |= reply.background == Some(true);
+        let event = kind.strip_prefix("response.");
+        let reason = reply.end_reason(event.filter(|_| stage == Stage::Ended));
         let (store, headers) = (self.context.store, &self.context.headers);
         reply.describe(update, stage, store, headers);
         if update.response_id.is_some() {
             self.response_id.clone_from(&update.response_id);
         }
+        self.end_reason =
+            reason.filter(|_| update.operation_state == Some(OperationState::Terminal));
         if stage == Stage::Ended {
             self.end = End::Reached;
         } else if update.operation_state == Some(OperationState::Terminal) {

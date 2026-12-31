@@ -25,6 +25,7 @@ fn id_of(question: &Content) -> Option<&str> {
     let id = match &question.kind {
         ContentKind::ApprovalRequest(request) => Some(request.id.as_str()),
         ContentKind::ComputerCall(call) => Some(call.id.as_str()),
+        ContentKind::ConsentRequest(request) => request.id.as_deref(),
         ContentKind::FunctionCall(call) => call.id.as_deref(),
         ContentKind::Other(other) => other.fields.get("id").and_then(|id| id.as_str()),
         _ => None,
@@ -154,7 +155,7 @@ impl Shared {
         for question in questions {
             let id = id_of(question)
                 .ok_or_else(|| invalid("User input requests must have non-empty IDs."))?;
-            if !seen.insert(id) {
+            if !seen.insert(id) || ctx.is_open_request(id) {
                 return Err(invalid(format!("Duplicate user input request ID: {id}")));
             }
             named.push((id.to_owned(), question));

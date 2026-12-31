@@ -30,7 +30,7 @@ use serde_json::Value;
 pub(crate) use calls::EDITOR_RESULT;
 pub use hosted::{McpServer, code_interpreter, shell, web_search, web_search_version};
 pub(crate) use item::wrong;
-pub(crate) use tools::shell_name;
+pub(crate) use tools::{has_tool, shell_name};
 
 use item::{Item, not_empty};
 

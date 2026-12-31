@@ -21,6 +21,7 @@ testing = ["http", "tokio/rt"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
+agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-transcript.workspace = true
 # Its texts for times.
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
@@ -41,8 +42,8 @@ tracing.workspace = true
 uuid = { workspace = true, features = ["serde", "v5"] }
 
 [dev-dependencies]
-agent-framework-rust-testkit.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-testkit.workspace = true
 agent-framework-rust-vectors = { path = ".", features = ["conformance", "testing"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
 

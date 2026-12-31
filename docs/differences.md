@@ -1358,6 +1358,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Concurrent**
 
 - The usual aggregator writes the name of the agent on an answer that has none.
+- A participant that says nothing has no part in the joined answer. Python then takes the last answer of an agent in the input.
 - One participant alone is allowed.
 
 **Group chat**

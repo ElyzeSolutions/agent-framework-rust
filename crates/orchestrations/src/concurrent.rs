@@ -196,9 +196,9 @@ fn last_messages(answers: Vec<AgentExecutorResponse>) -> Result<AgentResponse> {
     let is_answer = |message: &Message| message.role == Role::ASSISTANT;
     let mut messages = Vec::with_capacity(answers.len());
     for answer in answers {
-        let own = answer.agent_response.messages.into_iter().rev();
-        let all = answer.full_conversation.into_iter().rev();
-        if let Some(mut message) = own.chain(all).find(is_answer) {
+        // The conversation can have old answers from before this run, so only the answer itself counts.
+        let mut own = answer.agent_response.messages.into_iter().rev();
+        if let Some(mut message) = own.find(is_answer) {
             // The reader of the joined answer must know who says what.
             message.author_name.get_or_insert(answer.executor_id);
             messages.push(message);

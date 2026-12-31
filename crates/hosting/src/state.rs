@@ -206,13 +206,32 @@ impl AgentState {
         Ok(session)
     }
 
-    /// Saves a session.
+    /// Saves a session. For an empty one in the place of the old one use [`start_again`](Self::start_again).
     ///
     /// # Errors
     ///
-    /// The store failed.
+    /// The store failed. A store can refuse a session that takes the place of one that nobody loaded.
     pub async fn set_session(&self, key: &SessionKey, session: &Session) -> Result<()> {
         self.0.store.save(key, session).await
+    }
+
+    /// Puts an empty session in the place of the old one, for a person who wants a new conversation. A run that still works in the old one
+    /// ends first, else it would save the old one again.
+    ///
+    /// The new session has an id of its own, not the one of the key: a history outside of the agent finds its messages with the id, so
+    /// the id of the key would bring the old conversation back.
+    ///
+    /// # Errors
+    ///
+    /// The store failed, or somebody stopped it while it waited.
+    pub async fn start_again(&self, key: &SessionKey, stop: &StopToken) -> Result<()> {
+        let work = async {
+            let _turn = self.0.turns.wait(key).await;
+            // A store can refuse a session that takes the place of one that nobody loaded.
+            self.0.store.delete(key).await?;
+            self.0.store.save(key, &Session::new()).await
+        };
+        unless_stopped(stop, work).await
     }
 
     /// Opens a session for a run, or starts a new one. The next run with the same key waits until this one is dropped: else the last

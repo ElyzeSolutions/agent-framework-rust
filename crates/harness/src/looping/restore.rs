@@ -1,5 +1,7 @@
 //! Takes a session back to what it was before the loop.
 
+use std::collections::BTreeSet;
+
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{Session, keys};
 use serde_json::Value;
@@ -13,15 +15,22 @@ pub(super) struct Snapshot {
     session: Session,
     service_id: Option<Value>,
     state: JsonMap,
+    /// Keys of the conditions that stay too.
+    live: BTreeSet<String>,
 }
 
 impl Snapshot {
-    pub(super) fn of(session: &Session) -> Result<Self> {
+    pub(super) fn of(session: &Session, live: BTreeSet<String>) -> Result<Self> {
         Ok(Self {
+            live,
             session: session.clone(),
             service_id: session.service_id(),
             state: session.state()?,
         })
+    }
+
+    fn is_live(&self, key: &str) -> bool {
+        LIVE.contains(&key) || self.live.contains(key)
     }
 
     /// Takes the session back. It can be done several times.
@@ -30,12 +39,12 @@ impl Snapshot {
         let lease = self.session.begin_run()?;
         let session = lease.session();
         for key in session.state()?.keys() {
-            if !self.state.contains_key(key) && !LIVE.contains(&key.as_str()) {
+            if !self.state.contains_key(key) && !self.is_live(key) {
                 session.remove(key);
             }
         }
         for (key, value) in &self.state {
-            if !LIVE.contains(&key.as_str()) {
+            if !self.is_live(key) {
                 session.set(key, value.clone());
             }
         }

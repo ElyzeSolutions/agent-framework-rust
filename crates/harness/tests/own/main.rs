@@ -2,11 +2,17 @@
 #![cfg(test)]
 
 mod approval;
+#[path = "../core/background.rs"]
+mod background;
+mod background_agents;
 mod border;
 mod looping;
 mod names;
 mod patterns;
 mod reference;
+#[path = "../core/support.rs"]
+#[expect(dead_code, reason = "this test program uses a part of it")]
+mod support;
 #[path = "../core/talk.rs"]
 mod talk;
 mod todo_storage;

@@ -2,10 +2,17 @@
 #![cfg(test)]
 
 mod ai_judge_loop_evaluator_tests;
+#[path = "../core/background.rs"]
+mod background;
+mod background_agents_provider_tests;
+mod background_task_completion_loop_evaluator_tests;
 mod completion_marker_loop_evaluator_tests;
 mod feature_usage_activation_tests;
 mod loop_agent_tests;
 mod loop_evaluation_tests;
+#[path = "../core/support.rs"]
+#[expect(dead_code, reason = "this test program uses a part of it")]
+mod support;
 #[path = "../core/talk.rs"]
 mod talk;
 mod todo_completion_loop_evaluator_tests;

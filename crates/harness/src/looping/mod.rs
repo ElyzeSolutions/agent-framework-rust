@@ -8,7 +8,8 @@
 //! - a function of the program: `|round: &LoopRound| !round.answer.text().contains("DONE")`, or one that waits, with [`ask`],
 //! - [`Judge`]: another model says whether the request has its answer,
 //! - [`CompletionMarker`]: the agent writes a word when it is done,
-//! - [`TodosRemaining`]: the todo list has open items.
+//! - [`TodosRemaining`]: the todo list has open items,
+//! - [`BackgroundTasksRunning`]: a background agent still works.
 //!
 //! A loop always has an end: 10 rounds, or 5 with a judge, if the program does not set another number. A [`LoopBudget`] also limits the
 //! tokens, the cost and the time.
@@ -31,7 +32,7 @@ use agent_framework_core::{
 pub use budget::{LoopBudget, Prices, Pricing};
 pub use judge::{Judge, JudgeVerdict};
 pub use meter::LoopReport;
-pub use ready::{CompletionMarker, TodosRemaining};
+pub use ready::{BackgroundTasksRunning, CompletionMarker, TodosRemaining};
 pub use round::{Decision, IntoDecision, LoopCondition, LoopRound, ask};
 
 use crate::rounds::Rounds;

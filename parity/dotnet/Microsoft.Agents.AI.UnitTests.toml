@@ -838,6 +838,26 @@ new = [
   "Harness/Loop/LoopEvaluationTests.cs::LoopEvaluationTests::Continue_WhitespaceFeedback_NormalizesToNull",
   # harness: the ready rule that approves each call. The rule does not look at the call, so the run covers the test of the rule alone too.
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AllToolsAutoApprovalRule_ApprovesAnyToolAsync",
+  # harness: background agents
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::DefaultInstructions_ContainsToolReferenceAndAgentListAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::CustomAgentListBuilder_UsedForAgentListAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StateKeys_ReturnsExpectedKeys",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::GetAllTasks_ReturnsRunningTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::GetAllTasks_ShowsCompletedTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_ConcurrentSessionCreation_RetainsDistinctTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::WaitForFirstCompletion_StaleWaiterLeavesContinuationRunningAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::WaitForFirstCompletion_CancellationLeavesTaskRunningAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_DoesNotCorruptCurrentRunContextAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CancelRunningFalseWithCompletedTask_SucceedsAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_MarksRunningTasksAsFailedAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CompletedButUnrefreshedTask_KeepsResultAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentWithStart_LeavesNoRegisteredSessionsAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentReleases_AllWaitForCleanupAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentRelease_ObservesOwnCancellationAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentRelease_DoesNotInheritFirstCallerFailureAsync",
+  # harness: background agents
+  "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::EvaluateAsync_CustomTemplate_IsHonoredAsync",
+  "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::GetIncompleteTasks_TaskWithNoInFlightReference_IsTreatedAsLostAndExcludedAsync",
 ]
 
 # The Python test with the same behavior.
@@ -3434,4 +3454,26 @@ tests = [
 reason = "Rust: a rule is asked only about a function call. The type does not accept another content."
 tests = [
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::MatchesRule_NonFunctionCallContent_ReturnsFalse",
+]
+
+[[skip]]
+reason = "The timer of .NET has a longest time. The one of Rust takes each time."
+tests = [
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::Constructor_ExcessiveWaitTimeout_Throws",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::Constructor_MaximumWaitTimeout_Succeeds",
+]
+
+[[skip]]
+reason = "In .NET an agent makes its session with a call that waits and can fail. In Rust a session is there at once, so nothing can come in between."
+tests = [
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::StartBackgroundTask_SessionCreationFails_DoesNotLeaveTaskAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_ConcurrentPendingStarts_LeavesNoTasksAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_DuringStart_RefusesToRegisterTaskAsync",
+]
+
+[[skip]]
+reason = "The types do not allow it: a time cannot be negative, and nobody can put code into the stop of a task."
+tests = [
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_NegativeTimeout_ThrowsWithoutReleasingAsync",
+  "Harness/BackgroundAgents/BackgroundAgentsProviderTests.cs::BackgroundAgentsProviderTests::ReleaseSessionAsync_CancellationThrows_LeavesSessionUnreleasedAsync",
 ]

@@ -65,6 +65,10 @@ pub(super) async fn run(setup: AgentLoop, mut rounds: Rounds) -> Result<AgentRes
     input.append(&mut rounds.request.input);
     let session = rounds.request.session.clone();
     let snapshot = session.as_ref().filter(|_| setup.is_fresh);
+    let snapshot = snapshot.map(|session| {
+        let live = setup.conditions.iter().flat_map(|it| it.live_keys());
+        Snapshot::of(session, live.collect())
+    });
     let mut round = LoopRound::new(rounds.agent().clone(), session.clone());
     round.input.clone_from(&input);
     round.original_input = input;
@@ -73,7 +77,7 @@ pub(super) async fn run(setup: AgentLoop, mut rounds: Rounds) -> Result<AgentRes
     let values = std::mem::take(&mut rounds.request.values);
     rounds.request.values = values.with(RunEnd::Iteration);
     let mut run = Run {
-        snapshot: snapshot.map(Snapshot::of).transpose()?,
+        snapshot: snapshot.transpose()?,
         total: Total::new(if setup.is_only_last || is_streamed {
             Keep::Last
         } else {

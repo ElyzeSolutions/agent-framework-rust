@@ -16,6 +16,8 @@ features! {
     AGENT = 0, "core.agent";
     /// A program used the tools or the prompts of an MCP server.
     MCP = 3, "core.mcp";
+    /// The middleware for approvals of tools took part in a run.
+    TOOL_APPROVAL = 4, "core.tool_approval";
     /// A provider for skills took part in a run.
     SKILLS_PROVIDER = 6, "core.skills_provider";
     /// A provider for file access took part in a run.
@@ -26,6 +28,8 @@ features! {
     TODO_PROVIDER = 9, "core.todo_provider";
     /// The provider for the mode of an agent took part in a run.
     AGENT_MODE_PROVIDER = 10, "core.agent_mode_provider";
+    /// The provider for background agents took part in a run.
+    BACKGROUND_AGENTS_PROVIDER = 11, "core.background_agents_provider";
     /// A history in the session was read or written.
     IN_MEMORY_HISTORY_PROVIDER = 12, "core.in_memory_history_provider";
     /// A history in files was read or written.

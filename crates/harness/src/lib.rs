@@ -1,6 +1,7 @@
 //! Parts that give an agent more to work with. Each one works without the others.
 //!
 //! - [`approval`]: approvals that count for several calls, and approvals without a person.
+//! - [`background`]: other agents that work while the agent goes on.
 //! - [`file_access`]: reads, writes and searches files that sessions can share. A person approves each call, unless the program says
 //!   otherwise.
 //! - [`file_memory`]: notes that the model writes for itself, one folder for each session.
@@ -10,6 +11,7 @@
 //! - [`mode`]: ways to work, for example `plan` and `execute`.
 
 pub mod approval;
+pub mod background;
 pub mod file_access;
 pub mod file_memory;
 pub mod files;
@@ -23,6 +25,7 @@ mod tools;
 mod work;
 
 pub use approval::ToolApproval;
+pub use background::BackgroundAgentsProvider;
 pub use file_access::FileAccessProvider;
 pub use file_memory::FileMemoryProvider;
 pub use looping::AgentLoop;

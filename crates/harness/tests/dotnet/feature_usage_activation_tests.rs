@@ -13,6 +13,8 @@ use agent_framework_skills::{
     SkillsSource, SkillsSourceContext,
 };
 
+use crate::background::{Worker, provider};
+
 fn skills() -> InMemorySkillsSource {
     let facts = SkillFrontmatter::new("inline", "Inline skill.").unwrap();
     InMemorySkillsSource::new([InlineSkill::new(facts, "Instructions.")])
@@ -41,6 +43,7 @@ fn construction_does_not_activate_core_features() {
     let _ = CompactionProvider::new();
     let _ = TodoProvider::new();
     let _ = ModeProvider::default();
+    let _ = provider(&[&Worker::new("background")]);
     let _ = FileSkillsSource::new(["missing"]);
     assert_eq!(process.token(), None);
 }
@@ -53,6 +56,8 @@ async fn core_providers_activate_their_assigned_features_async() {
     assert_eq!(token_of(CompactionProvider::new()).await, bit(8));
     assert_eq!(token_of(TodoProvider::new()).await, bit(9));
     assert_eq!(token_of(ModeProvider::default()).await, bit(10));
+    let background = provider(&[&Worker::new("background")]);
+    assert_eq!(token_of(background).await, bit(11));
     // The provider reads a source, so there are two bits: 6 and 15.
     let both = format!("v1.{:x}", 1 << 6 | 1 << 15);
     assert_eq!(token_of(SkillsProvider::from_source(skills())).await, both);

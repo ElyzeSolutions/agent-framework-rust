@@ -3,13 +3,14 @@
 use std::collections::BTreeSet;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{BoxFuture, Session};
+use agent_framework_core::{BoxFuture, ContextProvider as _, Session};
 
 use super::{Decision, LoopCondition, LoopRound};
+use crate::background::BackgroundTaskInfo;
 use crate::mode::Modes;
 use crate::texts::fill;
 use crate::todo::TodoItem;
-use crate::{ModeProvider, TodoProvider};
+use crate::{BackgroundAgentsProvider, ModeProvider, TodoProvider};
 
 /// Goes on until the answer has a word that the agent writes when it is done.
 ///
@@ -173,6 +174,82 @@ impl LoopCondition for TodosRemaining {
             ];
             Ok(remind(fill(&self.text, &values)))
         })
+    }
+}
+
+/// Goes on while background agents of the session work. The agent reads which ones.
+///
+/// A task that this process does not have any more does not count, so a loaded session never waits for it. With a fresh context the tasks
+/// stay. Without a session there is no second round.
+///
+/// ```
+/// use std::sync::Arc;
+///
+/// use agent_framework_core::{Agent, types::Result};
+/// use agent_framework_harness::BackgroundAgentsProvider;
+/// use agent_framework_harness::looping::{AgentLoop, BackgroundTasksRunning};
+///
+/// # fn example(expert: Arc<dyn Agent>) -> Result<()> {
+/// // The agent and the loop need the same provider.
+/// let background = BackgroundAgentsProvider::new([expert])?;
+/// let agent_loop = AgentLoop::new(BackgroundTasksRunning::new(&background));
+/// # Ok(())
+/// # }
+/// ```
+#[derive(Debug, Clone)]
+pub struct BackgroundTasksRunning {
+    background: BackgroundAgentsProvider,
+    text: String,
+}
+
+impl BackgroundTasksRunning {
+    /// Looks at the tasks of this provider.
+    #[must_use]
+    pub fn new(background: &BackgroundAgentsProvider) -> Self {
+        Self {
+            background: background.clone(),
+            text: "You still have {incomplete_task_count} background task(s) running that must finish before you can complete the work:\n\
+                   {incomplete_tasks}\n\nWait for these tasks to complete, retrieve their results, and incorporate them. Only stop once \
+                   every background task has finished."
+                .to_owned(),
+        }
+    }
+
+    /// Sets the input of the next round. `{incomplete_tasks}` becomes the list, and `{incomplete_task_count}` the number.
+    #[must_use]
+    pub fn with_text(mut self, text: impl Into<String>) -> Self {
+        self.text = text.into();
+        self
+    }
+
+    fn look(&self, session: Option<&Session>) -> Result<Decision> {
+        let Some(session) = session else {
+            return Ok(Decision::stop());
+        };
+        let running = self.background.running_tasks(session)?;
+        if running.is_empty() {
+            return Ok(Decision::stop());
+        }
+        let line = |task: &BackgroundTaskInfo| {
+            format!("- #{} ({}): {}", task.id, task.agent_name, task.description)
+        };
+        let lines: Vec<_> = running.iter().map(line).collect();
+        let values = [
+            ("incomplete_task_count", running.len().to_string()),
+            ("incomplete_tasks", lines.join("\n")),
+        ];
+        Ok(remind(fill(&self.text, &values)))
+    }
+}
+
+impl LoopCondition for BackgroundTasksRunning {
+    fn decide<'a>(&'a self, round: &'a LoopRound) -> BoxFuture<'a, Result<Decision>> {
+        let decision = self.look(round.session.as_ref());
+        Box::pin(std::future::ready(decision))
+    }
+
+    fn live_keys(&self) -> Vec<String> {
+        vec![self.background.id().to_owned()]
     }
 }
 

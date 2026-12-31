@@ -349,6 +349,23 @@ This file lists what this version does in another way on purpose.
 - The turn of a loop inside of a loop ends one time, at the end of the outer one.
 - `count_all_rounds` gives the tokens of all rounds also when the answer has only the last one (.NET). Without it, the count is the one of Python.
 - A budget with a negative number, two kinds of prices or a price without a default cannot be written. The types refuse it.
+- The condition for background agents looks if a task really runs, as in .NET. Python believes the entry in the session, and after a
+  restart it would go on without end. With a fresh context the running tasks stay in the session.
+
+## Background agents
+
+- A task that asks for an approval or another answer of a person has failed, and the error says which tool. Python gives the text of such an
+  answer, which is mostly empty, so nobody knows why.
+- A release writes into the session how each task ended (.NET). In Python the tasks are "lost" after it, also the ones with an answer.
+- A second release waits for the first one (.NET). When the caller of a release goes away, the release comes to its end.
+- A task that does not stop in time is aborted. In Python and .NET it works on without an owner.
+- The tasks also stop when nobody has the provider any more. A program that builds its agents for each request keeps the tasks in a
+  `BackgroundTasks` of its own.
+- When another agent with the same session, but without the task, wrote "lost" into the session, the agent with the task corrects it.
+- A panic of an agent is a failed task.
+- The program can limit how many tasks run at the same time, give each task limits of its own, and give the values of the run to the tasks.
+  Without that, a task gets only its text, as in Python.
+- The span of a task has a link to the call that started it. In Python it is a child of it, also when the call ended long before.
 
 ## Vector stores in SQL databases
 

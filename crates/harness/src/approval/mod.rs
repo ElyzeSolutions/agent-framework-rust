@@ -18,6 +18,7 @@ mod state;
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, FunctionCall, Result};
 use agent_framework_core::{
     AgentContext, BoxFuture, Middleware, MiddlewareFuture, Next, Session, keys,
@@ -166,6 +167,7 @@ impl Middleware<AgentContext> for ToolApproval {
         context: &'a mut AgentContext,
         next: Next<'a, AgentContext>,
     ) -> MiddlewareFuture<'a, AgentContext> {
+        mark_feature_used(features::TOOL_APPROVAL);
         Box::pin(async move {
             let Some(session) = &context.request.session else {
                 // The name is the one of the Python version.

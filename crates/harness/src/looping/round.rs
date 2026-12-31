@@ -183,6 +183,12 @@ pub trait LoopCondition: Send + Sync {
     fn check(&self) -> Result<()> {
         Ok(())
     }
+
+    /// The keys of a session that stay as they are when a fresh context takes the session back. They are for facts that a new context does
+    /// not change, for example work that still goes on.
+    fn live_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 impl<F, D> LoopCondition for F

@@ -1,5 +1,7 @@
 //! A tool tells how far it is.
 
+use std::fmt;
+
 use serde_json::Value;
 use tokio::sync::watch;
 
@@ -9,12 +11,22 @@ use tokio::sync::watch;
 #[derive(Debug, Clone, Default)]
 pub struct Progress(watch::Sender<Newest>);
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct Newest {
     value: Option<Value>,
     /// How many values came so far.
     count: u64,
     is_closed: bool,
+}
+
+/// Without the value: it can be private, and the context of a tool can be in a log.
+impl fmt::Debug for Newest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut newest = f.debug_struct("Newest");
+        newest.field("count", &self.count);
+        newest.field("is_closed", &self.is_closed);
+        newest.finish_non_exhaustive()
+    }
 }
 
 impl Progress {

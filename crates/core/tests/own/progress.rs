@@ -76,3 +76,13 @@ async fn a_closed_progress_gives_its_last_value_and_then_nothing() {
     assert_eq!(reader.next().await, Some(json!("last")));
     assert_eq!(reader.next().await, None);
 }
+
+/// A context of a tool can be in a log. What the tool says can be private.
+#[test]
+fn debug_shows_no_value() {
+    let context = ToolContext::default();
+    let reader = context.progress.reader();
+    context.progress.report("SECRET");
+    let text = format!("{context:?} {reader:?}");
+    assert!(!text.contains("SECRET"), "{text}");
+}

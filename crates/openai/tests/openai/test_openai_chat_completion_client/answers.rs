@@ -1,9 +1,11 @@
 //! Texts and calls of an answer, and its probabilities.
 
+use http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::answers::types;
-use crate::completions::{choice, delta, message, stream};
+use crate::completions::{choice, client_of, completion, delta, message, send, stream};
+use crate::requests::{Service, hello, open, whole};
 
 #[test]
 fn test_chat_response_content_order_text_before_tool_calls() {
@@ -56,4 +58,15 @@ fn test_streaming_final_response_without_logprobs_has_no_logprobs_metadata() {
     assert_eq!(read.answer().text(), "ordinary text");
     let properties = &read.answer().additional_properties;
     assert!(!properties.contains_key("logprobs"));
+}
+
+#[test]
+fn test_parse_response_with_dict_response_format() {
+    let text = json!({"role": "assistant", "content": r#"{"answer": "Hello"}"#});
+    let service = Service::with(StatusCode::OK, &completion(text));
+    let schema = json!({"type": "object", "properties": {"answer": {"type": "string"}}});
+    let request = whole(hello(open(json!({"response_format": schema}))));
+    let answer = send(&client_of(&service), request).unwrap();
+    let value: Value = answer.parse().unwrap().unwrap();
+    assert_eq!(value, json!({"answer": "Hello"}));
 }

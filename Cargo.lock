@@ -918,6 +918,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-hosting-openai",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "bytes",
@@ -1010,6 +1011,7 @@ dependencies = [
 name = "agent-framework-rust-openai"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-ag-ui",
  "agent-framework-rust-agent",
  "agent-framework-rust-compaction",
  "agent-framework-rust-core",
@@ -1017,6 +1019,7 @@ dependencies = [
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
  "base64 0.22.1",
  "bytes",
  "futures-util",
@@ -1275,7 +1278,9 @@ dependencies = [
 name = "agent-framework-rust-tools"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-security",
  "agent-framework-rust-testkit",
  "base64 0.22.1",
  "fancy-regex 0.17.0",

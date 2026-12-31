@@ -30,6 +30,7 @@ uuid.workspace = true
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
 agent-framework-rust-engine.workspace = true
+agent-framework-rust-hosting-openai.workspace = true
 agent-framework-rust-testkit.workspace = true
 bytes.workspace = true
 futures-util.workspace = true

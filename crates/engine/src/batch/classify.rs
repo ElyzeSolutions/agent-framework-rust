@@ -35,7 +35,7 @@ pub(crate) struct Sorted {
 ///
 /// With a session that holds approvals, a call that could run waits beside a call that must wait. Then all results come in the
 /// order of the model, and the caller sees no request for it. Without such a session nobody could release it later: it needs an
-/// approval of its own, or it runs now beside a call of the host.
+/// approval of its own, or it runs now beside a call of the host. A tool that is [immediate](Tool::immediate) never waits for the host.
 ///
 /// # Errors
 ///
@@ -94,7 +94,7 @@ fn sort(calls: Vec<Content>, answers: Vec<Option<Answered>>, run: &Run) -> Resul
                 sorted.held.hidden.push(approval_request(call.clone()));
                 Step::Wait(call)
             }
-            Owner::Loop if has_host && can_wait && !must_ask => {
+            Owner::Loop if has_host && can_wait && !must_ask && !is_immediate(&call, &tools) => {
                 sorted.held.deferred.push(call.clone());
                 Step::Wait(call)
             }
@@ -126,6 +126,10 @@ fn owner(call: &Content, tools: &[Tool], host_tools: &[Tool]) -> Owner {
         Some(_) => Owner::Loop,
         None => Owner::Nobody,
     }
+}
+
+fn is_immediate(call: &Content, tools: &[Tool]) -> bool {
+    find(name_of(call), tools).is_some_and(|tool| tool.spec().is_immediate)
 }
 
 /// The tool with a name. A tool of the service has no name of its own.

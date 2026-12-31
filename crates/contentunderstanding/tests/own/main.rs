@@ -3,6 +3,7 @@
 
 mod client;
 mod hostile;
+mod marks;
 mod rendering;
 mod search;
 #[path = "../support/mod.rs"]

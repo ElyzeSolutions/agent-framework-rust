@@ -12,6 +12,8 @@ use agent_framework_engine::{
     HistoryOwner, LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox,
 };
 
+use agent_framework_telemetry::{RunFacts, RunSpan};
+
 use super::ChatAgent;
 use super::conversation::Conversation;
 use super::each_call::Histories;
@@ -59,6 +61,30 @@ pub(super) fn approval_keys(middleware: &MiddlewareSet) -> Vec<String> {
     let tool = middleware.tool.iter().flat_map(|one| one.session_keys());
     let keys: BTreeSet<String> = agent.chain(chat).chain(tool).collect();
     keys.into_iter().collect()
+}
+
+/// Opens the span of the run.
+pub(super) fn span(agent: &ChatAgent, request: &mut RunRequest) -> RunSpan {
+    let RunRequest {
+        input,
+        session,
+        options,
+        values,
+        stop,
+        ..
+    } = request;
+    RunSpan::open(values, || {
+        let mut facts = RunFacts::new(agent.info(), input);
+        let settings = &agent.0.settings;
+        if let Some(provider) = &settings.telemetry_provider {
+            facts.provider = provider;
+        }
+        facts.options = settings.options.merge(options);
+        let id = session.as_ref().and_then(Session::service_id);
+        facts.conversation = id.and_then(|id| id.as_str().map(str::to_owned));
+        facts.stop = stop.clone();
+        facts
+    })
 }
 
 /// Does everything that comes before the first model call. An error leaves the session as it was, except for what a provider wrote.

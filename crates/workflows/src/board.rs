@@ -1,0 +1,151 @@
+//! Where all executions of one workflow put their messages, events and requests.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::{Context, Poll, Waker};
+
+use agent_framework_core::{Tool, Values};
+
+use crate::graph::Designation;
+use crate::{RequestInfo, State, WorkflowEvent, WorkflowMessage};
+
+/// Lives as long as the workflow. A run empties it in rounds.
+#[derive(Default)]
+pub(crate) struct Board {
+    place: Mutex<Place>,
+    pub(crate) state: State,
+}
+
+#[derive(Default)]
+struct Place {
+    messages: Vec<WorkflowMessage>,
+    events: VecDeque<WorkflowEvent>,
+    /// Open requests in the order in which they came.
+    requests: Vec<RequestInfo>,
+    waiting: Vec<Waker>,
+}
+
+/// What an execution must know about the run around it.
+#[derive(Clone, Default)]
+pub(crate) struct RunFacts {
+    pub(crate) streaming: bool,
+    /// Tools of the caller for this run only. They never go into a checkpoint.
+    pub(crate) tools: Vec<Tool>,
+    /// Rust values of the caller for this run only.
+    pub(crate) values: Values,
+    pub(crate) designation: Arc<Designation>,
+    pub(crate) sensitive: bool,
+    /// Somebody reads the events while the executors work.
+    pub(crate) live: bool,
+}
+
+impl Board {
+    fn lock(&self) -> MutexGuard<'_, Place> {
+        self.place.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn send(&self, message: WorkflowMessage) {
+        self.lock().messages.push(message);
+    }
+
+    pub(crate) fn has_messages(&self) -> bool {
+        !self.lock().messages.is_empty()
+    }
+
+    pub(crate) fn take_messages(&self) -> Vec<WorkflowMessage> {
+        std::mem::take(&mut self.lock().messages)
+    }
+
+    pub(crate) fn messages(&self) -> Vec<WorkflowMessage> {
+        self.lock().messages.clone()
+    }
+
+    pub(crate) fn emit(&self, event: WorkflowEvent) {
+        let waiting = {
+            let mut place = self.lock();
+            place.events.push_back(event);
+            std::mem::take(&mut place.waiting)
+        };
+        waiting.into_iter().for_each(Waker::wake);
+    }
+
+    pub(crate) fn next_event(&self) -> Option<WorkflowEvent> {
+        let (event, waiting) = {
+            let mut place = self.lock();
+            let event = place.events.pop_front();
+            let empty = place.events.is_empty();
+            let waiting = if empty {
+                std::mem::take(&mut place.waiting)
+            } else {
+                Vec::new()
+            };
+            (event, waiting)
+        };
+        waiting.into_iter().for_each(Waker::wake);
+        event
+    }
+
+    /// Ready when an event waits.
+    pub(crate) fn poll_event(&self, context: &Context<'_>) -> Poll<()> {
+        self.poll(context, |place| !place.events.is_empty())
+    }
+
+    /// Ready when the reader has all events.
+    pub(crate) fn poll_read(&self, context: &Context<'_>) -> Poll<()> {
+        self.poll(context, |place| place.events.is_empty())
+    }
+
+    fn poll(&self, context: &Context<'_>, ready: impl Fn(&Place) -> bool) -> Poll<()> {
+        let mut place = self.lock();
+        if ready(&place) {
+            return Poll::Ready(());
+        }
+        let known = |waker: &Waker| waker.will_wake(context.waker());
+        if !place.waiting.iter().any(known) {
+            place.waiting.push(context.waker().clone());
+        }
+        Poll::Pending
+    }
+
+    /// Remembers the request until its answer comes, and shows it to the reader.
+    pub(crate) fn ask(&self, request: RequestInfo) {
+        {
+            let mut place = self.lock();
+            place
+                .requests
+                .retain(|open| open.request_id != request.request_id);
+            place.requests.push(request.clone());
+        }
+        self.emit(WorkflowEvent::Request(request));
+    }
+
+    pub(crate) fn requests(&self) -> Vec<RequestInfo> {
+        self.lock().requests.clone()
+    }
+
+    /// Closes a request. It is then unknown.
+    pub(crate) fn close_request(&self, id: &str) -> Option<RequestInfo> {
+        let mut place = self.lock();
+        let index = place
+            .requests
+            .iter()
+            .position(|open| open.request_id == id)?;
+        // An event that nobody read yet would show a request that is closed.
+        place.events.retain(
+            |event| !matches!(event, WorkflowEvent::Request(request) if request.request_id == id),
+        );
+        Some(place.requests.remove(index))
+    }
+
+    /// Forgets everything but the state.
+    pub(crate) fn reset(&self) {
+        let mut place = self.lock();
+        place.messages.clear();
+        place.events.clear();
+        place.requests.clear();
+    }
+
+    pub(crate) fn drop_events(&self) {
+        self.lock().events.clear();
+    }
+}

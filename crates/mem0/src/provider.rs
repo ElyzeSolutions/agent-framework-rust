@@ -5,6 +5,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, Message, Result, Role};
 use agent_framework_core::{BoxFuture, ContextProvider, FinishedTurn, Session, Turn, Values};
 use futures_util::future::join_all;
@@ -232,6 +233,7 @@ impl ContextProvider for Mem0Provider {
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
+            mark_feature_used(features::MEM0);
             let scopes = self.scopes(&turn.session)?;
             let Some(scope) = scopes.search else {
                 if !self.warned.swap(true, Ordering::Relaxed) {
@@ -265,6 +267,7 @@ impl ContextProvider for Mem0Provider {
 
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
+            mark_feature_used(features::MEM0);
             let scope = self.scopes(&turn.session)?.storage;
             let mut messages = match &self.stored {
                 Some(choose) => choose(turn),

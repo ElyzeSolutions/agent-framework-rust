@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "In Rust the options and the values of a run have types of their own, and neither has a place for a session or a switch for streams."
+tests = ["a2a/tests/test_a2a_executor.py::TestA2AExecutorInitialization::test_initialization_with_invalid_run_kwargs"]
+
+[[exclude]]
+reason = "In Python the messages of an answer can be one object by mistake. In Rust they are always a list."
+tests = ["a2a/tests/test_a2a_executor.py::TestA2AExecutorHandleEvents::test_run_method_with_single_message"]

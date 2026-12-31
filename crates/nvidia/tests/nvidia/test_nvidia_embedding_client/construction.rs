@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
-use agent_framework_core::embedding::EmbeddingClient as _;
-use agent_framework_core::types::ErrorKind;
+use agent_framework_core::embedding::{EmbeddingClient as _, EmbeddingOptions};
+use agent_framework_core::telemetry::FreshProcess;
+use agent_framework_core::types::{Content, ErrorKind};
 use agent_framework_core::{Environment, Secret};
 use agent_framework_nvidia::{NvidiaEmbeddingClient, NvidiaSettings};
 use serde_json::json;
@@ -129,10 +130,18 @@ fn test_serialization_keeps_an_injected_clients_endpoint() {
     assert_eq!(restored(&client, url).service_url(), url);
 }
 
-#[test]
-fn test_provider_identity() {
-    let builder = builder().model("test-model").api_key("test-key");
-    let info = builder.build().unwrap().info();
+#[tokio::test]
+async fn test_provider_identity() {
+    let process = FreshProcess::start();
+    let client = builder().model("test-model").transport(Service::one());
+    let client = client.build().unwrap();
+    let texts = [Content::text("hello")];
+    client
+        .embed(&texts, &EmbeddingOptions::new())
+        .await
+        .unwrap();
+    assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 89)));
+    let info = client.info();
     assert_eq!(info.provider.as_deref(), Some("nvidia"));
     assert_eq!(info.default_model.as_deref(), Some("test-model"));
 }

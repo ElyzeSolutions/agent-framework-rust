@@ -1,0 +1,52 @@
+[[exclude]]
+reason = "These functions turn annotations of Python into types. The compiler of Rust does this."
+tests = [
+    "core/tests/workflow/test_typing_utils.py::test_normalize_type_to_list_single_type",
+    "core/tests/workflow/test_typing_utils.py::test_normalize_type_to_list_none",
+    "core/tests/workflow/test_typing_utils.py::test_normalize_type_to_list_union_pipe_syntax",
+    "core/tests/workflow/test_typing_utils.py::test_normalize_type_to_list_union_typing_syntax",
+    "core/tests/workflow/test_typing_utils.py::test_normalize_type_to_list_optional",
+    "core/tests/workflow/test_typing_utils.py::test_normalize_type_to_list_custom_types",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_none",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_actual_types",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_string_builtin",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_string_union",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_string_custom_type",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_string_typing_union",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_string_optional",
+    "core/tests/workflow/test_typing_utils.py::test_resolve_type_annotation_unresolvable_raises",
+    "core/tests/workflow/test_typing_utils.py::test_custom_generic_type",
+    "core/tests/workflow/test_typing_utils.py::test_type_compatibility_bare_container_and_protocol",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_dict_to_dataclass_allows_annotations_isinstance_cannot_check",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_dict_to_dataclass_falls_back_when_hints_do_not_resolve",
+]
+
+[[exclude]]
+reason = "Messages are JSON on their way out of a process, and JSON has lists, not tuples and sets. Fields of a type can still be tuples and sets, and a test covers them."
+tests = [
+    "core/tests/workflow/test_typing_utils.py::test_tuple_types",
+    "core/tests/workflow/test_typing_utils.py::test_set_types",
+    "core/tests/workflow/test_typing_utils.py::test_type_compatibility_tuples",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_tuple_target_rejects_length_mismatch",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_variadic_tuple_target",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_frozenset_target_checks_item_type",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_set_target_rejects_unhashable_items",
+]
+
+[[exclude]]
+reason = "The name of a type in a checkpoint is only a name. Nothing is imported or loaded because of it, so there is nothing to protect."
+tests = [
+    "core/tests/workflow/test_typing_utils.py::test_deserialize_type_does_not_import_unknown_module",
+    "core/tests/workflow/test_typing_utils.py::test_deserialize_type_does_not_subscript_untrusted_generic_origin",
+    "core/tests/workflow/test_typing_utils.py::test_deserialize_type_accepts_explicit_allowed_type",
+    "core/tests/workflow/test_typing_utils.py::test_deserialize_type_rejects_spoofed_allowed_type",
+    "core/tests/workflow/test_typing_utils.py::test_deserialize_type_rejects_spoofed_loaded_type",
+]
+
+[[exclude]]
+reason = "The test is about a detail of Python data classes or of pydantic. Rust types read their JSON with serde, and the other tests cover it."
+tests = [
+    "core/tests/workflow/test_typing_utils.py::test_coerce_dict_to_pydantic_model",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_dict_to_dataclass_accepts_init_only_variables",
+    "core/tests/workflow/test_typing_utils.py::test_coerce_dict_to_dataclass_rejects_non_init_fields",
+]

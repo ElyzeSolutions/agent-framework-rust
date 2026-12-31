@@ -1,0 +1,16 @@
+[[exclude]]
+reason = "Rust has no annotations that are read at run time, so there is no import that changes them."
+tests = [
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_handler_decorator_future_annotations",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_handler_decorator_future_annotations_single_type_arg",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_handler_decorator_future_annotations_complex",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_handler_decorator_future_annotations_bare_context",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_handler_decorator_future_annotations_explicit_types",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_handler_decorator_future_annotations_union_context",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_response_handler_decorator_future_annotations",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_response_handler_unresolvable_annotation_raises",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_response_handler_rejects_unresolved_typevar_in_request_annotation",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_response_handler_rejects_unresolved_typevar_in_response_annotation",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_annotation_resolver_falls_back_to_raw_annotations",
+    "core/tests/workflow/test_executor_future.py::TestExecutorFutureAnnotations::test_handler_unresolvable_annotation_raises",
+]

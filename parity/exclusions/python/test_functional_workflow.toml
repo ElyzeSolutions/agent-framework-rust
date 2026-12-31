@@ -1,0 +1,144 @@
+[[exclude]]
+reason = "Python keeps the state and the results of steps as live objects, so it must copy them with care. This crate keeps them as JSON, so later changes of an object cannot reach them."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_completed_event_isolated_from_mutable_result",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_preheld_mutable_state_cannot_change_after_pause",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_non_deepcopyable_state_pauses_without_checkpoint_storage",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_nested_mutable_state_isolated_with_non_deepcopyable_leaf",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_mutable_dict_key_isolated_with_non_deepcopyable_value",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_repeated_key_with_unhashable_copy_preserves_original",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_tuple_alias_uses_finalized_hashable_key_snapshot",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_tuple_alias_revisited_when_later_used_as_state_dict_key",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_mutable_container_subclass_isolated_with_non_deepcopyable_leaf",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_custom_object_state_isolated_with_non_deepcopyable_leaf",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_tuple_cycle_preserved_with_non_deepcopyable_leaf",
+]
+
+[[exclude]]
+reason = "The function catches the exception with which Python ends a run at a question. In Rust a question without an answer never returns, so there is nothing to catch."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_swallowed_pause_still_surfaces_unhandled_sibling_failure",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_user_cancellation_after_swallowed_pause_is_not_reclassified",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_empty_root_cancellation_after_swallowed_pause_is_not_reclassified",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_helper_empty_cancellation_after_swallowed_pause_is_not_reclassified",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_later_task_cancel_after_swallowed_pause_is_not_suppressed",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_later_empty_cancellation_after_swallowed_pause_is_not_suppressed",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_step_cannot_cache_descendant_swallowed_interruption",
+]
+
+[[exclude]]
+reason = "The test raises or sends the cancel exception of Python. In Rust a run, a step or a task is stopped by dropping it, and no code of it runs after that."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointing::test_caller_cancellation_skips_checkpoint_save_from_step_finishing_during_teardown",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointing::test_caller_cancellation_before_save_starts_closes_storage_coroutine",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointing::test_double_caller_cancellation_drains_checkpoint_save_and_background_tasks",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointing::test_pause_sibling_cancellation_preserves_in_flight_checkpoint",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointing::test_second_cancellation_during_pause_settlement_finishes_save",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_concurrent_user_cancellation_replaces_pause",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_explicit_sibling_task_cancel_replaces_pause",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_preexisting_child_cancel_is_not_claimed_by_cleanup",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_swallowed_child_cancel_can_be_cancelled_by_cleanup",
+]
+
+[[exclude]]
+reason = "The test starts a task that nobody waits for and wants the workflow to find and stop it. Tokio does not tell a library which tasks a function started. Such a task cannot change the run after a pause, which other tests check."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_unawaited_background_task_is_cancelled_before_pause_returns",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_step_failure_spawned_during_settlement_replaces_pause",
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_unawaited_child_of_settled_sibling_is_cancelled",
+]
+
+[[exclude]]
+reason = "Python finds the identity of a step in its byte code, its defaults and its captured variables. A Rust program cannot read these. The author gives the step a name and a version."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_same_named_wrappers_keep_distinct_concurrent_identities",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_factory_generated_wrappers_use_canonical_default_identity",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_changed_immutable_kwdefault_fails_closed",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_rebound_default_change_rejects_versioned_checkpoint",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_rebound_helper_body_rejects_checkpoint",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_rebound_imported_workflow_helper_rejects_checkpoint",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_rebound_step_helper_body_rejects_checkpoint",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_rebound_imported_step_helper_rejects_checkpoint",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_nested_helper_rebound_global_step_rejects_checkpoint",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointValidation::test_wrapper_identity_includes_code_constants",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointValidation::test_wrapper_identity_includes_defaults_and_closure_state",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointValidation::test_wrapper_identity_marks_mutable_closure_state_non_durable",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointValidation::test_attribute_name_does_not_discover_same_named_global_helper",
+]
+
+[[exclude]]
+reason = "The test reads step results in the older format of Python, which has the order of the calls as key. This crate never wrote that format."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_legacy_checkpoint_replays_sequential_step",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_legacy_checkpoint_rejects_concurrent_cache_hit",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_legacy_checkpoint_rejects_root_hit_while_child_is_active",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_legacy_sequential_replay_ignores_unrelated_caller_task",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_versioned_identity_precedes_unrelated_legacy_entry",
+    "core/tests/workflow/test_functional_workflow.py::TestCheckpointValidation::test_import_step_cache_non_integer_index",
+]
+
+[[exclude]]
+reason = "The test passes an argument without a JSON form, for which Python needs a rule at run time. In Rust the input and the result of a step must be serializable, and the compiler checks it."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_factory_generated_wrappers_with_opaque_state_require_replay_key",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_cyclic_arguments_use_sequential_fallback",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_cyclic_concurrent_arguments_require_replay_key",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_concurrent_opaque_arguments_require_replay_key",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_explicit_replay_key_supports_opaque_concurrent_arguments",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_non_deepcopyable_result_succeeds_without_replay",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_non_deepcopyable_result_rejects_checkpointing",
+    "core/tests/workflow/test_functional_workflow.py::TestDeepcopyOnCacheHit::test_step_with_non_deepcopyable_arg_replays",
+]
+
+[[exclude]]
+reason = "The test is about decorators, optional arguments or keyword arguments of Python. A Rust workflow is made from a function with one input and a context, and the compiler checks this."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestBasicExecution::test_workflow_name_defaults_to_function_name",
+    "core/tests/workflow/test_functional_workflow.py::TestHITL::test_untyped_ctx_parameter",
+    "core/tests/workflow/test_functional_workflow.py::TestStepPassthrough::test_step_wrapper_is_step_wrapper",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_automatic_identity_normalizes_bound_arguments",
+    "core/tests/workflow/test_functional_workflow.py::TestDecoratorForms::test_step_bare_decorator",
+    "core/tests/workflow/test_functional_workflow.py::TestDecoratorForms::test_workflow_bare_decorator",
+    "core/tests/workflow/test_functional_workflow.py::TestRecoveryAfterErrors::test_step_sync_function_raises",
+    "core/tests/workflow/test_functional_workflow.py::TestRequestInfoInStep::test_step_injects_ctx_before_user_positional_parameters",
+    "core/tests/workflow/test_functional_workflow.py::TestArityValidation::test_multi_non_ctx_param_rejected_at_decoration",
+    "core/tests/workflow/test_functional_workflow.py::TestArityValidation::test_ctx_only_workflow_with_message_raises_clear_error",
+    "core/tests/workflow/test_functional_workflow.py::TestArityValidation::test_ctx_only_workflow_decoration_succeeds",
+    "core/tests/workflow/test_functional_workflow.py::TestKeywordOnlyRunContext::test_workflow_with_keyword_only_run_context",
+    "core/tests/workflow/test_functional_workflow.py::TestKeywordOnlyRunContext::test_workflow_with_both_keyword_only_parameters",
+    "core/tests/workflow/test_functional_workflow.py::TestKeywordOnlyRunContext::test_workflow_with_keyword_only_ctx_named_param",
+    "core/tests/workflow/test_functional_workflow.py::TestKeywordOnlyRunContext::test_workflow_streaming_with_keyword_only_run_context",
+]
+
+[[exclude]]
+reason = "The test is about the task factory of the event loop of Python, which this crate does not have."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_task_tracking_preserves_existing_loop_factory",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_eager_task_factory_preserves_concurrent_replay_guard",
+    "core/tests/workflow/test_functional_workflow.py::TestStepReplayIdentity::test_eager_task_factory_registers_pause_owned_child_before_step_entry",
+]
+
+[[exclude]]
+reason = "Python writes a warning for the answer None, because it can be a mistake. In Rust the type of the answer says if it can be empty."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestNoneResponseHandling::test_none_response_logs_warning",
+]
+
+[[exclude]]
+reason = "The test asks for the states inside of the list of events. In this crate the result has a method for the states, and the stream has them in order with the other events."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestIncludeStatusEvents::test_status_events_included_when_requested",
+]
+
+[[exclude]]
+reason = "The test checks private helper functions. The tests that go on after a question check the same."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestHITLInStepWithCaching::test_replay_state_helpers_restore_and_clear_the_full_bundle",
+]
+
+[[exclude]]
+reason = "The test checks a documentation text or a marker for experimental classes of Python."
+tests = [
+    "core/tests/workflow/test_functional_workflow.py::TestRunDocstringAllowsResponsesAndCheckpoint::test_docstring_says_at_least_one",
+    "core/tests/workflow/test_functional_workflow.py::TestFunctionalWorkflowExperimentalStage::test_public_symbols_are_marked_experimental",
+]

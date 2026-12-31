@@ -10,6 +10,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, Clock, ContextProvider, Session, SystemClock, Turn};
 
@@ -186,7 +187,10 @@ impl ContextProvider for ContentUnderstandingProvider {
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.prepare(turn))
+        Box::pin(async move {
+            mark_feature_used(features::AZURE_CONTENTUNDERSTANDING);
+            self.prepare(turn).await
+        })
     }
 }
 

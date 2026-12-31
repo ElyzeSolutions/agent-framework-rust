@@ -1,0 +1,263 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # a2a: a run writes nothing into the log.
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_DoesNotLogInvocationAsync",
+  # a2a: a message without anything that can be sent is an error, and nothing goes out.
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithoutSupportedMessageParts_ThrowsArgumentExceptionAsync",
+  # a2a: messages of other roles do not disturb a run. As in Python only the last message goes out.
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_AllowsNonUserRoleMessagesAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_AllowsNonUserRoleMessagesAsync",
+  # a2a: the token for each state of a task. For a question of the other agent there is one, as in Python.
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithVariousTaskStates_ReturnsCorrectTokenAsync",
+  # a2a: the text of a state reaches the caller when the task did not reach its goal; Python loses it. The text of a completed task beside its artifacts does not.
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithTaskStatusMessage_PreservesMessageAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithRoutineStatusMessage_ReturnsOnlyArtifactsAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithTaskStatusMessage_PreservesContentsAsync",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToChatMessages_WithStatusMessage_IncludesStatusContents",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToChatMessages_WithArtifactsAndStatusMessage_IncludesBoth",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::WithNullOrEmptyStatusMessage_PreservesArtifacts",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToAIContents_WithMultipleArtifacts_FlattenAllContents",
+  "Extensions/AgentTaskStatusExtensionsTests.cs::AgentTaskStatusExtensionsTests::ToChatMessage_WithNullMessage_ReturnsNull",
+  "Extensions/AgentTaskStatusExtensionsTests.cs::AgentTaskStatusExtensionsTests::ToChatMessage_WithEmptyMessageParts_ReturnsNull",
+  "Extensions/AgentTaskStatusExtensionsTests.cs::AgentTaskStatusExtensionsTests::ToChatMessage_WithStatusMessage_ReturnsStatusContents",
+  "Extensions/AgentTaskStatusExtensionsTests.cs::AgentTaskStatusExtensionsTests::ToChatMessage_WithTextParts_SetsRawRepresentationAndAdditionalPropertiesCorrectly",
+  "Extensions/AgentTaskStatusExtensionsTests.cs::AgentTaskStatusExtensionsTests::ToChatMessage_WithNonTextParts_PreservesContentAndMetadata",
+  # a2a: a stream of another conversation fails and leaves the session as it was.
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithSessionHavingDifferentContextId_ThrowsInvalidOperationExceptionAsync",
+  # a2a: a run with a token names the task, and reads it one time when nobody can follow it.
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationToken_PassesCorrectTaskIdAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationToken_WhenSubscribeFailsWithUnsupportedOperation_FallsBackToGetTaskAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationToken_WhenSubscribeFailsWithUnsupportedOperation_UpdatesSessionAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationToken_WhenSubscribeFallsBack_LogsSensitiveDetailsOnlyAtTraceAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationToken_WhenSubscribeFailsWithNonUnsupportedError_PropagatesWithoutFallbackAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationToken_WhenSubscribeAndGetTaskBothFail_PropagatesExceptionAsync",
+  # a2a: an answer never looks like words of the user. Python takes the role that the other agent wrote.
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithNonAgentRoleInMessageResponse_ReturnsAssistantMessageAsync",
+  # a2a: metadata of the program goes out with the request. In Rust it is the value `RequestMetadata` of the run.
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithAdditionalProperties_PropagatesThemAsMetadataToSendMessageRequestAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithAdditionalProperties_PropagatesThemAsMetadataToSendMessageRequestAsync",
+  # a2a: an item of a stream without anything in it is an error. The session keeps the place of the item before it, because the caller has that item.
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithMissingPayloadAfterUpdate_ThrowsWithoutUpdatingSessionAsync",
+  # a2a: a program can go on with a conversation that it knows from elsewhere.
+  "A2AAgentTests.cs::A2AAgentTests::CreateSessionAsync_WithContextId_CreatesSessionWithContextIdAsync",
+  "A2AAgentTests.cs::A2AAgentTests::CreateSessionAsync_WithContextIdAndTaskId_CreatesSessionWithBothIdsAsync",
+  # a2a: the state of a conversation is whole after JSON.
+  "A2AAgentSessionTests.cs::A2AAgentSessionTests::SerializeAndDeserializeSessionAsync_PreservesPendingTaskAndStateBagAsync",
+  "A2AAgentSessionTests.cs::A2AAgentSessionTests::SerializeAndDeserializeSessionAsync_PreservesContextWithoutPendingTaskAsync",
+  "A2AAgentSessionTests.cs::A2AAgentSessionTests::DeserializeSessionAsync_RejectsNonObjectSnapshotAsync",
+  # a2a: the JSON of a token, and tokens that are not from an A2A agent.
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::ToBytes_WithValidToken_SerializesToJsonBytes",
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::FromToken_RoundTrip_PreservesTaskId",
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::FromToken_WithEmptyData_ThrowsArgumentException",
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::FromToken_WithNullTaskIdValue_ThrowsJsonException",
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::FromToken_WithMissingTaskIdProperty_ThrowsException",
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::FromToken_WithValidTaskId_ParsesTaskIdCorrectly",
+  # a2a: no contents give no parts.
+  "Extensions/A2AAIContentExtensionsTests.cs::A2AAIContentExtensionsTests::ToA2AParts_WithEmptyCollection_ReturnsNull",
+  # a2a: an agent around a client of the program.
+  "Extensions/A2AClientExtensionsTests.cs::A2AClientExtensionsTests::AsAIAgent_WithoutOptions_ReturnsA2AAgentWithDefaultProperties",
+  "Extensions/A2AClientExtensionsTests.cs::A2AClientExtensionsTests::AsAIAgent_WithIA2AClient_ExposesClientViaGetService",
+  # a2a: the card comes from the server of the agent.
+  "Extensions/A2ACardResolverExtensionsTests.cs::A2ACardResolverExtensionsTests::GetAIAgentAsync_WithValidAgentCard_ReturnsA2AAgentAsync",
+  "Extensions/A2ACardResolverExtensionsTests.cs::A2ACardResolverExtensionsTests::RunIAgentAsync_WithUrlFromAgentCard_SendsRequestToTheUrlAsync",
+  "Extensions/A2ACardResolverExtensionsTests.cs::A2ACardResolverExtensionsTests::GetAIAgentAsync_WithHostNotInAllowedHosts_ThrowsInvalidOperationExceptionAsync",
+  # a2a: a card may name only good addresses. Python has no such rule.
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithNoSupportedInterfaces_ThrowsException",
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithOnlyDisallowedAddresses_ThrowsInvalidOperationException",
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithEmptyAllowedHosts_ThrowsInvalidOperationException",
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithInvalidAllowedHostsEntry_ThrowsArgumentException",
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithAllowedHostAndPort_SendsRequestToAddressAsync",
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithAllowAgentCardHostsInsecureHttp_SendsRequestToHttpAddressAsync",
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithMixedAddresses_SkipsDisallowedAddressesAsync",
+  # a2a: the ready HTTP client follows no redirect and keeps no cookie. The library for TLS decides about certificates that were taken back.
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::CreateDefaultHttpMessageHandler_DisablesRedirectsAndCookiesAndChecksRevocation",
+]
+
+# The Python test with the same behavior.
+[same]
+"A2AAgentTests.cs::A2AAgentTests::Constructor_WithIA2AClient_InitializesCorrectly" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_initialization_with_client"
+"A2AAgentTests.cs::A2AAgentTests::Constructor_WithOptions_InitializesPropertiesCorrectly" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_initialization_with_client"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithTextPart_SendsMessageAsync" = "a2a/tests/test_a2a_agent.py::test_run_with_message_response"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithValidUserMessage_RunsSuccessfullyAsync" = "a2a/tests/test_a2a_agent.py::test_run_with_message_response"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithNewSession_UpdatesSessionConversationIdAsync" = "a2a/tests/test_a2a_agent.py::test_context_id_assigned_from_response"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithExistingSession_SetConversationIdToMessageAsync" = "a2a/tests/test_a2a_agent.py::test_run_passes_session_service_session_id_as_context_id"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithSessionHavingDifferentContextId_ThrowsInvalidOperationExceptionAsync" = "a2a/tests/test_a2a_agent.py::test_context_id_mismatch_raises_error"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithValidUserMessage_YieldsAgentResponseUpdatesAsync" = "a2a/tests/test_a2a_agent.py::test_run_streaming_with_message_response"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithSession_UpdatesSessionConversationIdAsync" = "a2a/tests/test_a2a_agent.py::test_context_id_tracked_from_message_payload"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithExistingSession_SetConversationIdToMessageAsync" = "a2a/tests/test_a2a_agent.py::test_run_passes_session_service_session_id_as_context_id"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithHostedFileContent_ConvertsToFilePartAsync" = "a2a/tests/test_a2a_agent.py::test_prepare_message_for_a2a_with_hosted_file"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithContinuationToken_CallsGetTaskAsyncAsync" = "a2a/tests/test_a2a_agent.py::test_poll_task_completed"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithTaskInSessionAndMessage_AddTaskAsReferencesToMessageAsync" = "a2a/tests/test_a2a_agent.py::test_follow_up_message_includes_reference_task_ids"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithTaskInSessionAndMessage_AddTaskAsReferencesToMessageAsync" = "a2a/tests/test_a2a_agent.py::test_follow_up_message_includes_reference_task_ids"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithInputRequiredTaskState_SetsTaskIdOnMessageAsync" = "a2a/tests/test_a2a_agent.py::test_input_required_sets_task_id_instead_of_reference"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithInputRequiredTaskState_SetsTaskIdOnMessageAsync" = "a2a/tests/test_a2a_agent.py::test_input_required_sets_task_id_instead_of_reference"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithAgentTask_UpdatesSessionTaskIdAsync" = "a2a/tests/test_a2a_agent.py::test_task_state_tracked_on_session"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithAgentTask_UpdatesSessionTaskIdAsync" = "a2a/tests/test_a2a_agent.py::test_task_id_tracked_from_status_update_events"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithAgentTaskResponse_ReturnsTaskResponseCorrectlyAsync" = "a2a/tests/test_a2a_agent.py::test_continuation_token_update_carries_task_metadata"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationToken_UsesSubscribeToTaskMethodAsync" = "a2a/tests/test_a2a_agent.py::test_resume_streaming_via_continuation_token"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithAgentMessage_YieldsResponseUpdateAsync" = "a2a/tests/test_a2a_agent.py::test_run_streaming_with_message_response"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithAgentTask_YieldsResponseUpdateAsync" = "a2a/tests/test_a2a_agent.py::test_streaming_emits_continuation_token"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithTaskStatusUpdateEventAndMessageId_YieldsMessageIdAsync" = "a2a/tests/test_a2a_agent.py::test_streaming_status_update_event_yields_content"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithInputRequiredStatusUpdate_YieldsStatusContentsAsync" = "a2a/tests/test_a2a_agent.py::test_streaming_input_required_emits_content"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithTaskArtifactUpdateEvent_YieldsResponseUpdateAsync" = "a2a/tests/test_a2a_agent.py::test_streaming_artifact_update_event_yields_content"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithAgentMessageResponseMetadata_ReturnsMetadataAsAdditionalPropertiesAsync" = "a2a/tests/test_a2a_agent.py::test_message_metadata_propagated"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithNullAdditionalProperties_DoesNotSetMetadataAsync" = "a2a/tests/test_a2a_agent.py::test_run_forwards_nothing_by_default"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithNullAdditionalProperties_DoesNotSetMetadataAsync" = "a2a/tests/test_a2a_agent.py::test_run_forwards_nothing_by_default"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithDefaultOptions_SetsBlockingToTrueAsync" = "a2a/tests/test_a2a_agent.py::test_foreground_does_not_set_return_immediately"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithAllowBackgroundResponsesTrue_SetsReturnImmediatelyToTrueAsync" = "a2a/tests/test_a2a_agent.py::test_background_sets_return_immediately_on_request"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithAllowBackgroundResponsesFalse_SetsReturnImmediatelyToFalseAsync" = "a2a/tests/test_a2a_agent.py::test_foreground_does_not_set_return_immediately"
+"A2AAgentTests.cs::A2AAgentTests::RunAsync_WithNullOptions_SetsReturnImmediatelyToFalseAsync" = "a2a/tests/test_a2a_agent.py::test_foreground_does_not_set_return_immediately"
+"A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_SendMessageRequest_DoesNotSetReturnImmediatelyConfigurationAsync" = "a2a/tests/test_a2a_agent.py::test_streaming_background_does_not_set_return_immediately"
+"A2AAgentSessionTests.cs::A2AAgentSessionTests::Constructor_RoundTrip_SerializationPreservesState" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_session_serialization"
+"A2AAgentSessionTests.cs::A2AAgentSessionTests::Constructor_RoundTrip_SerializationPreservesStateBag" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_session_serialization"
+"Extensions/A2AAIContentExtensionsTests.cs::A2AAIContentExtensionsTests::ToA2AParts_WithMultipleContents_ReturnsListWithAllParts" = "a2a/tests/test_a2a_agent.py::test_prepare_message_for_a2a_with_multiple_contents"
+"Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToChatMessages_WithEmptyArtifactsAndNoUserInputRequests_ReturnsNull" = "a2a/tests/test_a2a_agent.py::test_parse_messages_from_task_empty_artifacts"
+"Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToChatMessages_WithNullArtifactsAndNoUserInputRequests_ReturnsNull" = "a2a/tests/test_a2a_agent.py::test_run_with_task_response_no_artifacts"
+"Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToChatMessages_WithValidArtifact_ReturnsChatMessages" = "a2a/tests/test_a2a_agent.py::test_parse_messages_from_task_with_artifacts"
+"Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToChatMessages_WithMultipleArtifacts_PreservesMessageBoundaries" = "a2a/tests/test_a2a_agent.py::test_run_with_task_response_multiple_artifacts"
+"Extensions/A2AArtifactExtensionsTests.cs::A2AArtifactExtensionsTests::ToChatMessage_WithMultiplePartsMetadataAndRawRepresentation_ReturnsCorrectChatMessage" = "a2a/tests/test_a2a_agent.py::test_parse_message_from_artifact"
+"Extensions/A2AArtifactExtensionsTests.cs::A2AArtifactExtensionsTests::ToAIContents_WithMultipleParts_ReturnsCorrectList" = "a2a/tests/test_a2a_agent.py::test_parse_message_from_artifact"
+"Extensions/A2ACardResolverExtensionsTests.cs::A2ACardResolverExtensionsTests::GetAIAgentAsync_WithOptions_PassesOptionsToFactoryAsync" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_initialization_with_supported_protocol_bindings"
+"Extensions/A2ACardResolverExtensionsTests.cs::A2ACardResolverExtensionsTests::GetAIAgentAsync_WithAgentOptions_OverridesCardValuesAsync" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_explicit_name_description_overrides_agent_card"
+"Extensions/A2ACardResolverExtensionsTests.cs::A2ACardResolverExtensionsTests::GetAIAgentAsync_WithAgentOptions_FallsBackToCardValuesAsync" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_defaults_name_description_from_agent_card"
+"Extensions/A2AClientExtensionsTests.cs::A2AClientExtensionsTests::AsAIAgent_WithIA2AClient_ReturnsA2AAgentWithSpecifiedProperties" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_initialization_with_client"
+"Extensions/A2AClientExtensionsTests.cs::A2AClientExtensionsTests::AsAIAgent_WithOptions_ReturnsA2AAgentWithSpecifiedProperties" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_initialization_with_client"
+"Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_ReturnsA2AAgent" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_defaults_name_description_from_agent_card"
+"Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithPreferredBindings_UsesMatchingInterfaceAsync" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_initialization_with_supported_protocol_bindings"
+"Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithNullOptions_UsesDefaultBindingPreference" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_initialization_defaults_to_jsonrpc"
+"Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithNoMatchingBinding_ThrowsException" = "a2a/tests/test_a2a_agent.py::test_transport_negotiation_both_fail"
+"Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithAgentOptions_OverridesCardValues" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_explicit_name_description_overrides_agent_card"
+"Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithAgentOptions_FallsBackToCardValues" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_defaults_name_description_from_agent_card"
+"Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::AsAIAgent_WithEmptyAgentOptions_UsesCardValues" = "a2a/tests/test_a2a_agent.py::test_a2a_agent_defaults_name_description_from_agent_card"
+"Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToA2AMessage_WithMessageContainingMultipleContents_AddsAllContentsAsParts" = "a2a/tests/test_a2a_agent.py::test_prepare_message_for_a2a_with_multiple_contents"
+
+[[skip]]
+reason = "C# only: a check for null arguments. In Rust an argument cannot be null."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::Constructor_WithoutOptions_NullA2AClient_ThrowsArgumentNullException",
+  "A2AAgentTests.cs::A2AAgentTests::Constructor_WithOptions_NullA2AClient_ThrowsArgumentNullException",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToChatMessages_WithNullAgentTask_ThrowsArgumentNullException",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToAIContents_WithNullAgentTask_ThrowsArgumentNullException",
+  "Extensions/A2AClientExtensionsTests.cs::A2AClientExtensionsTests::AsAIAgent_WithNullClient_ThrowsArgumentNullException",
+  "Extensions/AgentTaskStatusExtensionsTests.cs::AgentTaskStatusExtensionsTests::ToChatMessage_WithNullStatus_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "C# only: the settings are an object that the program can change later. In Rust `build` takes the settings."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::Constructor_WithOptions_IsolatesAgentFromOptionsMutation",
+]
+
+[[skip]]
+reason = "The same rule as AsAIAgent_WithoutOptions_ReturnsA2AAgentWithDefaultProperties, which is in `new`, with another C# overload. Rust has one way to build the agent."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::Constructor_WithoutOptions_UsesBaseProperties",
+  "A2AAgentTests.cs::A2AAgentTests::Constructor_WithEmptyOptions_UsesBaseProperties",
+  "Extensions/A2AClientExtensionsTests.cs::A2AClientExtensionsTests::AsAIAgent_WithEmptyOptions_ReturnsA2AAgentWithDefaultProperties",
+]
+
+[[skip]]
+reason = "The same rule as RunIAgentAsync_WithUrlFromAgentCard_SendsRequestToTheUrlAsync, which is in `new`: a run goes to the address in the card."
+tests = [
+  "Extensions/AgentCardExtensionsTests.cs::AgentCardExtensionsTests::RunIAgentAsync_SendsRequestToTheUrlSpecifiedInAgentCardAsync",
+]
+
+[[skip]]
+reason = "C# only: GetService finds an object by its runtime type, for dependency injection. Python and Rust have no such lookup."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingIA2AClient_ReturnsA2AClient",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingConcreteA2AClient_ReturnsNull",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingAIAgentMetadata_ReturnsMetadata",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingUnknownServiceType_ReturnsNull",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_WithServiceKey_ReturnsNull",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingA2AAgentType_ReturnsBaseImplementation",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingAIAgentType_ReturnsBaseImplementation",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingIA2AClientWithServiceKey_CallsBaseFirstThenDerivedLogic",
+  "A2AAgentTests.cs::A2AAgentTests::GetService_RequestingAIAgentMetadata_ReturnsConsistentMetadata",
+]
+
+[[skip]]
+reason = "C# only: each kind of agent has its own class of session. In Rust all agents share one type."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithInvalidSessionType_ThrowsInvalidOperationExceptionAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithInvalidSessionType_ThrowsInvalidOperationExceptionAsync",
+  "A2AAgentTests.cs::A2AAgentTests::SerializeSessionAsync_WithIncompatibleSession_ThrowsAsync",
+]
+
+[[skip]]
+reason = "C# only: a token is an object of a class, and the test checks the value of a constructor or that a cast gives the same object."
+tests = [
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::Constructor_WithValidTaskId_InitializesTaskIdProperty",
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::FromToken_WithA2AContinuationToken_ReturnsSameInstance",
+]
+
+[[skip]]
+reason = "The same rule as FromToken_RoundTrip_PreservesTaskId, which is in `new`."
+tests = [
+  "A2AContinuationTokenTests.cs::A2AContinuationTokenTests::FromToken_WithSerializedToken_DeserializesCorrectly",
+]
+
+[[skip]]
+reason = "Rust counts no use of features in this crate, and neither does the Python package."
+tests = [
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_ActivatesA2AAsync",
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunStreamingAsync_IsColdAndActivatesA2AAsync",
+]
+
+[[skip]]
+reason = "Python differs: a run with a token follows the task, and its new messages are not sent. Rust writes a warning. .NET fails."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithContinuationTokenAndMessages_ThrowsInvalidOperationExceptionAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithContinuationTokenAndMessages_ThrowsInvalidOperationExceptionAsync",
+]
+
+[[skip]]
+reason = "Python differs: a run in the background works without a session, because the token names the task and the conversation."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithAllowBackgroundResponsesAndNoSession_ThrowsInvalidOperationExceptionAsync",
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithAllowBackgroundResponsesAndNoSession_ThrowsInvalidOperationExceptionAsync",
+]
+
+[[skip]]
+reason = "Python differs: a content that the protocol does not have is an error, and only the last message of a run is sent. .NET leaves such a content out, and sends the contents of all messages as one."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::RunAsync_WithMixedSupportedAndUnsupportedContents_SendsSupportedPartsAsync",
+  "Extensions/A2AAIContentExtensionsTests.cs::A2AAIContentExtensionsTests::ToA2AParts_WithMixedSupportedAndUnsupportedContent_IgnoresUnsupportedContent",
+  "Extensions/ChatMessageExtensionsTests.cs::ChatMessageExtensionsTests::ToA2AMessage_WithMixedMessages_AddsAllContentsAsParts",
+]
+
+[[skip]]
+reason = "Python differs: the last text of a stream reaches the reader, also for a task that works or is completed (test_streaming_working_updates_yield_message_content, test_non_streaming_terminal_status_update_surfaces_content). .NET shows it only in the raw value."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithRoutineStatusMessage_OmitsStatusContentsAsync",
+  "Extensions/AgentTaskStatusExtensionsTests.cs::AgentTaskStatusExtensionsTests::ToChatMessage_WithOtherStates_ReturnsNull",
+]
+
+[[skip]]
+reason = "Python differs: the metadata of the message of a state goes into the properties of the update (test_task_status_update_event_metadata_merged). .NET keeps it only in the raw value."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithOnlyStatusMessageMetadata_KeepsMetadataInRawRepresentationAsync",
+]
+
+[[skip]]
+reason = "Python differs: a new state without a text gives no update (test_streaming_working_update_without_message_is_skipped)."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::RunStreamingAsync_WithTaskStatusUpdateEvent_YieldsResponseUpdateAsync",
+]
+
+[[skip]]
+reason = "Python differs: it takes each id of a conversation as it is, also one of white space. The other agent decides."
+tests = [
+  "A2AAgentTests.cs::A2AAgentTests::CreateSessionAsync_WithInvalidContextId_ThrowsArgumentExceptionAsync",
+  "A2AAgentTests.cs::A2AAgentTests::CreateSessionAsync_WithInvalidContextIdAndValidTaskId_ThrowsArgumentExceptionAsync",
+  "A2AAgentTests.cs::A2AAgentTests::CreateSessionAsync_WithValidContextIdAndInvalidTaskId_ThrowsArgumentExceptionAsync",
+]
+
+[[skip]]
+reason = "C# only: a second helper that gives the contents of a task without its messages. Rust has one way to read a task, and the tests of ToChatMessages cover it."
+tests = [
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToAIContents_WithEmptyArtifactsAndNoUserInputRequests_ReturnsNull",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToAIContents_WithNullArtifactsAndNoUserInputRequests_ReturnsNull",
+  "Extensions/A2AAgentTaskExtensionsTests.cs::A2AAgentTaskExtensionsTests::ToAIContents_WithStatusMessage_IncludesStatusContents",
+  "Extensions/A2AArtifactExtensionsTests.cs::A2AArtifactExtensionsTests::ToAIContents_WithEmptyParts_ReturnsEmptyList",
+]

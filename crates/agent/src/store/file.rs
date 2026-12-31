@@ -6,6 +6,7 @@ use std::io::{self, ErrorKind as IoKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Session};
 
@@ -102,11 +103,13 @@ fn refuse_link(path: &Path) -> Result<()> {
 
 impl SessionStore for FileSessionStore {
     fn load<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Option<Session>>> {
+        mark_feature_used(features::SESSION_STORE);
         let mover = Arc::clone(&self.mover);
         Box::pin(self.work(key, move |path| read(path, mover.as_ref())))
     }
 
     fn save<'a>(&'a self, key: &'a SessionKey, session: &'a Session) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::SESSION_STORE);
         let mover = Arc::clone(&self.mover);
         let session = session.clone();
         // The JSON is made under the lock. Else a save that waited could put an older state over a newer one.
@@ -117,6 +120,7 @@ impl SessionStore for FileSessionStore {
     }
 
     fn delete<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::SESSION_STORE);
         Box::pin(self.work(key, |path| match fs::remove_file(path) {
             Err(error) if error.kind() != IoKind::NotFound => {
                 Err(failed("remove the session", path, error))

@@ -1,4 +1,13 @@
+mod test_agent_entity_operations;
+mod test_agent_function_app_error_paths;
+mod test_agent_function_app_init;
+mod test_agent_function_app_setup;
+mod test_error_handling;
+mod test_get_agent;
+mod test_http_run_route;
 mod test_incoming_request_parsing;
+mod test_mcp_tool_endpoint;
+mod test_state_reader_integration;
 mod test_wait_for_response_and_correlation_id;
 
 use agent_framework_azurefunctions::{AgentCall, HttpRequest, Refusal, WorkflowCall};

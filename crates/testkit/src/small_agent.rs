@@ -132,6 +132,7 @@ impl TestAgent {
         let mut turn = Turn::default();
         turn.session = session.clone();
         turn.input.clone_from(&start.new);
+        turn.continues = options.conversation_id.is_some();
         for provider in &self.providers {
             match provider.as_history() {
                 None => provider.before_run(&mut turn).await?,
@@ -165,6 +166,9 @@ impl TestAgent {
         entries.extend(start.entries_left());
         let input = turn.input.iter().cloned();
         entries.extend(input.map(|message| Entry::new(message, Origin::Input)));
+        for provider in &self.providers {
+            provider.context_ready(&mut turn, &list)?;
+        }
         let mut middleware = self.middleware.clone();
         if self.saves_each_call {
             let own = SaveEachCall::new(Arc::new(histories), session.clone(), service_keeps);

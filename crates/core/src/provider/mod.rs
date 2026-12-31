@@ -3,6 +3,7 @@
 mod history;
 mod turn;
 
+use agent_framework_transcript::MessageList;
 use agent_framework_types::Result;
 
 pub use history::{Checkpoint, History, HistoryBudget, HistoryStore, LoadedHistory, SaveContext};
@@ -23,6 +24,19 @@ pub trait ContextProvider: Send + Sync {
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, Result<()>> {
         let _ = turn;
         Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// Runs when all providers added their messages, in the order of the list, and before any tool or model works.
+    ///
+    /// `messages` has everything that the first model call gets, also what a failed run left. A provider that must know all of it, for
+    /// example to decide what a tool may do, looks here: `before_run` does not see the providers behind it. An error stops the run.
+    ///
+    /// # Errors
+    ///
+    /// The run must not start with these messages.
+    fn context_ready(&self, turn: &mut Turn, messages: &MessageList) -> Result<()> {
+        let _ = (turn, messages);
+        Ok(())
     }
 
     /// Runs after a successful run, in the reverse order of the list.

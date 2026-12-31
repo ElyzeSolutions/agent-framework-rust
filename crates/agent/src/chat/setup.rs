@@ -90,17 +90,12 @@ pub(super) async fn prepare(
     let mode = history_mode(saves_each_call, conversation)?;
     let mut start = input::read(session.get(), std::mem::take(&mut request.input))?;
 
-    let mut turn = Turn::default();
-    turn.agent = agent.info().clone();
+    let mut turn = notebook(agent, &request, merged.conversation_id.as_ref());
     turn.session = session.get().cloned().unwrap_or_default();
-    turn.options.clone_from(&request.options);
-    turn.options
-        .conversation_id
-        .clone_from(&merged.conversation_id);
     turn.input.clone_from(&start.new);
-    turn.values = request.values.clone();
+    turn.continues = conversation.continues;
     providers.before_run(&mut turn, mode).await?;
-    let messages = input::conversation(&providers, &mut turn, &mut start);
+    let messages = input::conversation(&providers, &mut turn, &mut start)?;
 
     let mut options = with_providers(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
@@ -168,6 +163,16 @@ pub(super) async fn prepare(
         is_live: request.delivery == Delivery::Streamed,
     };
     Ok((loop_request, finish))
+}
+
+/// The notebook of the providers.
+fn notebook(agent: &ChatAgent, request: &RunRequest, conversation_id: Option<&String>) -> Turn {
+    let mut turn = Turn::default();
+    turn.agent = agent.info().clone();
+    turn.options.clone_from(&request.options);
+    turn.options.conversation_id = conversation_id.cloned();
+    turn.values = request.values.clone();
+    turn
 }
 
 /// A local history of each call and an older conversation of the service do not fit together.

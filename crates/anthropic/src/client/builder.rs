@@ -191,6 +191,7 @@ impl Common {
             server_address: transport.server_address().map(str::to_owned),
             stores_by_default: false,
             continuation_options: &[],
+            session_keys: &[],
         };
         let service = Service {
             provider: found.provider,

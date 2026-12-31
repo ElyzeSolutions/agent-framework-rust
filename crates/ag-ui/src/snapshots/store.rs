@@ -165,6 +165,10 @@ impl SnapshotStore for MemorySnapshots {
 
     fn clear<'a>(&'a self, scope: Option<&'a str>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
+            if scope == Some("") {
+                let text = "scope must be a non-empty string.";
+                return Err(Error::new(ErrorKind::InvalidValue, text));
+            }
             let mut kept = self.lock();
             let Some(scope) = scope else {
                 kept.snapshots.clear();

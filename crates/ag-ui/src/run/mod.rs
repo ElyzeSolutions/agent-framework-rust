@@ -24,6 +24,7 @@ mod work;
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::{Agent, ResponseStream, StopToken};
 
 use crate::approvals::ApprovalStore;
@@ -128,6 +129,7 @@ impl AgUiAgent {
         let outer = context.stop.clone();
         let inner = stop.clone();
         let mut events = ResponseStream::generate_with(stop, move |out| async move {
+            mark_feature_used(features::AG_UI);
             start::run(agent, input, context, out, inner).await
         });
         events.follow(&outer);

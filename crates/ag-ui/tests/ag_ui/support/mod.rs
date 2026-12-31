@@ -1,11 +1,13 @@
 //! What all tests use.
 
 mod approvals;
+mod client;
 mod contents;
 mod flow;
 mod messages;
 mod resume;
 mod run;
+mod site;
 mod snapshots;
 mod stream;
 mod values;
@@ -16,12 +18,14 @@ pub use agent_framework_ag_ui::{
 pub use approvals::*;
 pub use base64::Engine;
 pub use base64::prelude::BASE64_STANDARD as BASE64;
+pub use client::*;
 pub use contents::*;
 pub use flow::*;
 pub use messages::*;
 pub use resume::*;
 pub use run::*;
 pub use serde_json::{Value, json};
+pub use site::*;
 pub use snapshots::*;
 pub use stream::*;
 pub use values::*;

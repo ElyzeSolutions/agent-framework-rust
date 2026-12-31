@@ -4,7 +4,7 @@ use agent_framework_core::types::JsonMap;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use super::resume_form::read_resume;
+use super::resume_form::read_answer_list;
 use super::{Interrupt, ResumeEntry};
 
 /// The body of a request. Only `messages` is needed.
@@ -53,7 +53,7 @@ pub struct RunInput {
     /// The answers to the questions of the last run.
     #[serde(
         default,
-        deserialize_with = "read_resume",
+        deserialize_with = "read_answer_list",
         skip_serializing_if = "Option::is_none"
     )]
     #[schemars(with = "Option<Vec<ResumeEntry>>")]

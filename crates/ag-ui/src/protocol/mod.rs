@@ -8,4 +8,4 @@ mod resume_form;
 pub use event::{Event, EventKind, Outcome};
 pub use interrupt::{Interrupt, ResumeEntry, ResumeStatus};
 pub use request::RunInput;
-pub(crate) use resume_form::entry_payload;
+pub(crate) use resume_form::{entry_payload, read_answer_list};

@@ -1,6 +1,7 @@
 //! What the agent gets, and the first events of its answer.
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions};
+use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, PredictState};
+use agent_framework_testkit::FakeClient;
 
 use crate::support::*;
 
@@ -197,4 +198,27 @@ async fn test_run_agent_stream_suppresses_messages_snapshot_if_configured() {
 
     assert_eq!(of_type(&events, "MESSAGES_SNAPSHOT"), json!([]));
     assert_eq!(len(&of_type(&events, "RUN_FINISHED")), 1);
+}
+
+/// Without rules a normal message changes no state.
+#[tokio::test]
+async fn test_extract_approved_state_updates_no_handler() {
+    let client = FakeClient::new([says("Hi")]);
+    let events = play(&screen(&client, NO_TOOLS), &user("Hello")).await;
+    assert_eq!(of_type(&events, "STATE_SNAPSHOT"), json!([]));
+    assert_eq!(of_type(&events, "STATE_DELTA"), json!([]));
+}
+
+/// With rules a message without an approval changes no state too.
+#[tokio::test]
+async fn test_extract_approved_state_updates_no_approval() {
+    let client = FakeClient::new([says("Hi")]);
+    let options = AgUiOptions::new().predict(PredictState::new("doc", "write", "content"));
+    let events = play(&screen_with(&client, NO_TOOLS, options), &user("Hello")).await;
+    let states = of_type(&events, "STATE_SNAPSHOT");
+    assert!(
+        items(&states).all(|event| event["snapshot"].get("doc").is_none()),
+        "{states}"
+    );
+    assert_eq!(of_type(&events, "STATE_DELTA"), json!([]));
 }

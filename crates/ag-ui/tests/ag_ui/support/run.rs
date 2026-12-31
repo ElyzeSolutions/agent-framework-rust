@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, RunContext, RunInput};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{
-    AgentResponse, AgentResponseUpdate, ChatResponseUpdate, Error, ErrorKind, Raw, Result,
+    AgentResponse, AgentResponseUpdate, ChatResponseUpdate, Error, Raw, Result,
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentStream, BoxFuture, ChatRequest, Emitter, IntoTools, RunRequest, Tool,
@@ -28,7 +28,6 @@ struct StubParts {
     info: AgentInfo,
     updates: Vec<AgentResponseUpdate>,
     requests: Mutex<Vec<RunRequest>>,
-    error: Option<String>,
     /// Holds the updates back until it has a place.
     gate: Option<Semaphore>,
 }
@@ -36,22 +35,17 @@ struct StubParts {
 impl Stub {
     /// Without an update it says `response`.
     pub fn new(updates: &Value) -> Self {
-        Self::build(updates, None, false)
-    }
-
-    /// Fails after the updates.
-    pub fn broken(updates: &Value, error: &str) -> Self {
-        Self::build(updates, Some(error.to_owned()), false)
+        Self::build(updates, false)
     }
 
     /// Holds its updates back until [`Stub::open`].
     pub fn gated(updates: &Value) -> Self {
-        Self::build(updates, None, true)
+        Self::build(updates, true)
     }
 
-    fn build(updates: &Value, error: Option<String>, is_gated: bool) -> Self {
+    fn build(updates: &Value, is_gated: bool) -> Self {
         let mut updates: Vec<_> = items(updates).map(agent_update).collect();
-        if updates.is_empty() && error.is_none() {
+        if updates.is_empty() {
             updates.push(agent_update(
                 &json!({"contents": [{"type": "text", "text": "response"}], "role": "assistant"}),
             ));
@@ -64,7 +58,6 @@ impl Stub {
             },
             updates,
             requests: Mutex::default(),
-            error,
             gate: is_gated.then(|| Semaphore::new(0)),
         }))
     }
@@ -125,10 +118,7 @@ impl Agent for Stub {
             for update in &parts.updates {
                 out.send(update.clone()).await;
             }
-            match &parts.error {
-                Some(error) => Err(Error::new(ErrorKind::Agent, error.clone())),
-                None => AgentResponse::from_updates(parts.updates.clone()),
-            }
+            AgentResponse::from_updates(parts.updates.clone())
         })
     }
 }

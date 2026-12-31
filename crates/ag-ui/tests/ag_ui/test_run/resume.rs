@@ -1,6 +1,6 @@
 //! Answers of a person that come as a resume.
 
-use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, ApprovalStatus, NewApproval, find_resume};
+use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, ApprovalStatus, NewApproval};
 
 use crate::support::*;
 
@@ -211,20 +211,4 @@ async fn test_approval_lifecycle_scans_exact_thread_keys_with_colons() {
     assert_eq!(other["type"], "RUN_FINISHED");
     let same = last(&play(&agent, &user_in("tenant:thread", "Hi")).await);
     assert_eq!(same["code"], "APPROVAL_RESUME_REQUIRED");
-}
-
-#[test]
-fn test_extract_resume_payload_prefers_top_level_resume() {
-    let resume = json!({"interrupts": [{"id": "req_1", "value": "approved"}]});
-    let props = json!({"command": {"resume": "ignored"}});
-    assert_eq!(find_resume(Some(&resume), Some(&props)), Some(resume));
-}
-
-#[test]
-fn test_extract_resume_payload_reads_forwarded_command_resume() {
-    let answer =
-        r#"{"airline":"KLM","departure":"Amsterdam (AMS)","arrival":"San Francisco (SFO)"}"#;
-    let props = json!({"command": {"resume": answer}});
-    let found = find_resume(None, Some(&props)).unwrap();
-    assert!(found.as_str().unwrap().contains("KLM"));
 }

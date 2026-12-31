@@ -1,6 +1,7 @@
 //! The store of conversations.
 
-use agent_framework_ag_ui::{MemorySnapshots, SnapshotStore, session_id};
+use agent_framework_ag_ui::{MemorySnapshots, SnapshotStore, ThreadKey, session_id};
+use agent_framework_core::types::ErrorKind;
 
 use crate::support::*;
 
@@ -147,4 +148,18 @@ async fn test_in_memory_snapshot_store_evicts_oldest_snapshot_when_bounded() {
     assert!(kept(&store, "tenant-a", "thread-1").await.is_null());
     assert!(!kept(&store, "tenant-a", "thread-2").await.is_null());
     assert!(!kept(&store, "tenant-a", "thread-3").await.is_null());
+}
+
+/// Python checks a key in each function of the store. Here a wrong key cannot be made.
+#[tokio::test]
+async fn test_in_memory_snapshot_store_rejects_invalid_keys() {
+    for (scope, thread) in [("", "thread-1"), ("tenant-a", ""), ("", "")] {
+        let error = ThreadKey::new(scope, thread).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    }
+    let store = MemorySnapshots::new();
+    keep(&store, "tenant-a", "thread-1", &json!({"messages": []})).await;
+    let error = store.clear(Some("")).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+    assert!(!kept(&store, "tenant-a", "thread-1").await.is_null());
 }

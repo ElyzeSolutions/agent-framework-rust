@@ -7,11 +7,15 @@
 #[path = "../../../types/tests/core/logs.rs"]
 mod logs;
 mod support;
+mod test_ag_ui_client;
 mod test_agent_wrapper_comprehensive;
 mod test_approval_lifecycle;
 mod test_approval_result_event;
 mod test_approval_state;
 mod test_confirm_changes_snapshot;
+mod test_event_converters;
+mod test_forwarded_props_in_metadata;
+mod test_http_service;
 mod test_message_adapters;
 mod test_message_hygiene;
 mod test_multi_turn;

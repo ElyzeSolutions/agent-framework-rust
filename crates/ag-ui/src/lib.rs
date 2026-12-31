@@ -4,12 +4,14 @@
 //! while the agent works.
 //!
 //! - [`AgUiAgent`]: runs an agent for one request and gives the events.
+//! - [`AgUiChatClient`]: a server of AG-UI as the model of an agent.
 //! - [`Event`] and [`RunInput`]: the types of the protocol.
 //! - [`messages_from_json`] and [`messages_to_json`]: messages of the protocol and of the framework.
 //! - [`EventWriter`]: from the contents of an answer to events.
 //! - [`state_update`]: the answer of a tool that changes the state on the screen.
 
 mod approvals;
+mod client;
 mod emit;
 mod ids;
 mod json;
@@ -25,6 +27,10 @@ mod tools;
 pub use approvals::{
     Approval, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner, ApprovalStatus,
     ApprovalStore, ApprovalThread, Decided, Decision, NewApproval, Permit, QuestionState,
+};
+pub use client::{
+    AgUiChatClient, AgUiChatClientBuilder, AgUiConnection, EventConverter, RawEvents, RunCall,
+    join_updates, read_interrupts, read_resume,
 };
 pub use emit::{EventWriter, canonical_interrupt, run_finished};
 pub use json::read_object;

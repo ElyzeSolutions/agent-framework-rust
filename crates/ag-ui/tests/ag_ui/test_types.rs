@@ -1,6 +1,42 @@
-use agent_framework_ag_ui::RunInput;
+use agent_framework_ag_ui::{PredictState, RunInput};
 
 use super::support::*;
+
+/// The keys are a part of the public form: a setting of the server and the event `PredictState` have them.
+mod test_predict_state_config {
+    use super::*;
+
+    fn round_trip(config: &Value) {
+        let rule: PredictState = serde_json::from_value(config.clone()).unwrap();
+        assert_eq!(serde_json::to_value(rule).unwrap(), *config);
+    }
+
+    #[test]
+    fn test_predict_state_config_creation() {
+        let config =
+            json!({"state_key": "document", "tool": "write_document", "tool_argument": "content"});
+        round_trip(&config);
+        let rule = PredictState::new("document", "write_document", "content");
+        assert_eq!(serde_json::to_value(rule).unwrap(), config);
+    }
+
+    #[test]
+    fn test_predict_state_config_with_none_tool_argument() {
+        round_trip(&json!({"state_key": "status", "tool": "update_status", "tool_argument": null}));
+    }
+
+    #[test]
+    fn test_predict_state_config_type_validation() {
+        for wrong in [
+            json!({"state_key": 1, "tool": "test_tool", "tool_argument": "arg"}),
+            json!({"state_key": "test", "tool": null, "tool_argument": "arg"}),
+            json!({"state_key": "test", "tool": "test_tool", "tool_argument": 1}),
+        ] {
+            assert!(serde_json::from_value::<PredictState>(wrong).is_err());
+        }
+        round_trip(&json!({"state_key": "test", "tool": "test_tool", "tool_argument": "arg"}));
+    }
+}
 
 mod test_agui_request {
     use super::*;

@@ -310,4 +310,16 @@ mod test_apply_pending_updates {
         assert_eq!(pending(&mut handler), json!({"doc": "hello"}));
         assert_eq!(pending(&mut handler), json!({}));
     }
+
+    #[test]
+    fn test_overwrites_existing_keys() {
+        let rules = json!({"doc": {"tool": "write", "tool_argument": "text"}});
+        let mut writer = EventWriter::new()
+            .state_at_start(object(&json!({"doc": "old"})))
+            .predict(rules_of(&rules));
+        let call = json!({"type": "function_call", "call_id": "c", "name": "write", "arguments": {"text": "new"}});
+        writer.write(&content(&call));
+        writer.write(&content(&function_result("c", "done")));
+        assert_eq!(json!(writer.state()), json!({"doc": "new"}));
+    }
 }

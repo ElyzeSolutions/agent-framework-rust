@@ -18,7 +18,7 @@ const NOT_PAYLOAD: [&str; 6] = [
 ];
 
 /// Reads `resume`: a list of entries, an object around it, or one entry alone.
-pub(super) fn read_resume<'de, D: Deserializer<'de>>(
+pub(crate) fn read_answer_list<'de, D: Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<Vec<ResumeEntry>>, D::Error> {
     let value = match Option::<Value>::deserialize(deserializer)? {

@@ -6,7 +6,7 @@ use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Error, ErrorKind, Result};
 use agent_framework_core::{
-    Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken, StreamWatch,
+    Agent, AgentStream, BoxFuture, RunRequest, Session, StateId, StopToken, StreamWatch,
 };
 use tokio::sync::OnceCell;
 
@@ -151,15 +151,23 @@ impl AgentState {
         let agent = match &*self.0.source {
             Source::Ready(agent) => Arc::clone(agent),
             Source::Once(make, made) => Arc::clone(made.get_or_try_init(make).await?),
-            Source::EachTime(make) => return make().await,
+            Source::EachTime(make) => {
+                let agent = make().await?;
+                // A copy of a workflow, or a tool with an old agent behind it, has the memory of the request before.
+                if StateId::take_all(&agent.state_ids()) {
+                    return Ok(agent);
+                }
+                return refuse(
+                    "The function gave an agent that remembers something of an earlier request, so two people would share it. Make this \
+                     agent, and each one behind its tools, new for each request.",
+                );
+            }
         };
         if agent.keeps_state() {
-            let text = "This agent keeps the state of its conversation itself, so all requests would share it. Make a new one for each \
-                        request, or host a workflow with `WorkflowState`.";
-            // The caller learns nothing about it, so the author reads it here.
-            // Safe in a log: `text` is written above.
-            tracing::error!("{text}");
-            return Err(Error::new(ErrorKind::InvalidValue, text));
+            return refuse(
+                "This agent keeps the state of its conversation itself, or an agent behind one of its tools does it. So all requests would \
+                 share it. Make a new one for each request, or host a workflow with `WorkflowState`.",
+            );
         }
         Ok(agent)
     }
@@ -438,4 +446,11 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for ShareThread {
             Ok(update)
         })
     }
+}
+
+/// The caller learns nothing about a mistake of the program, so the author reads it in the log.
+fn refuse<T>(text: &'static str) -> Result<T> {
+    // Safe in a log: `text` is a sentence of this file.
+    tracing::error!("{text}");
+    Err(Error::new(ErrorKind::InvalidValue, text))
 }

@@ -3,7 +3,7 @@
 use agent_framework_core::types::{
     Arguments, Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Message, Result,
 };
-use agent_framework_core::{Tool, Values};
+use agent_framework_core::{Agent, StateId, Tool, Values};
 use serde_json::Value;
 use tracing::debug;
 use uuid::Uuid;
@@ -53,6 +53,14 @@ pub trait Hosted: Runs {
     /// Who remembers the conversation.
     fn conversation(&self) -> Conversation {
         Conversation::EachRun
+    }
+
+    /// The memories that a run uses. There is always one: the workflow has its state and the open requests.
+    fn state_ids(&self) -> Vec<StateId>;
+
+    /// The agents inside. Nobody can see into a function.
+    fn agents(&self) -> Vec<&Arc<dyn Agent>> {
+        Vec::new()
     }
 
     /// The state that all executors share and that a checkpoint has.
@@ -124,6 +132,14 @@ impl Hosted for Workflow {
         self.0.settings.conversation
     }
 
+    fn state_ids(&self) -> Vec<StateId> {
+        Self::state_ids(self)
+    }
+
+    fn agents(&self) -> Vec<&Arc<dyn Agent>> {
+        Self::agents(self)
+    }
+
     fn shared_state(&self) -> Option<&State> {
         Some(&self.0.board.state)
     }
@@ -158,6 +174,10 @@ impl Hosted for FunctionWorkflow {
 
     fn has_storage(&self) -> bool {
         Self::has_storage(self)
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        vec![self.state_id()]
     }
 
     /// The function starts again from the beginning when the input has no answer, also while a request is open.

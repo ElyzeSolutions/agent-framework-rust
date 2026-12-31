@@ -22,7 +22,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, StateId};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -88,9 +88,10 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         run::start(self.clone(), request)
     }
 
-    /// The workflow has the state and the open requests.
-    fn keeps_state(&self) -> bool {
-        true
+    fn state_ids(&self) -> Vec<StateId> {
+        let mut all = self.0.workflow.state_ids();
+        all.extend(self.0.providers.state_ids());
+        all
     }
 }
 

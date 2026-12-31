@@ -7,7 +7,7 @@ use agent_framework_core::{Agent, StopToken};
 use agent_framework_orchestrations::{
     GROUP_CHAT_EVENT, GroupChatEvent, MagenticBuilder, StandardMagenticManager,
 };
-use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, AgentReply, ScriptedAgent, in_time};
 use agent_framework_workflows::{CheckpointStorage as _, InMemoryCheckpointStorage, WorkflowEvent};
 
 use crate::common::{done, echo, outputs, pairs, streamed};
@@ -214,4 +214,14 @@ async fn the_text_of_a_person_is_not_a_template() {
         look.contains(task) && look.contains("{plan} {{x}}"),
         "{look}"
     );
+}
+
+/// A server asks for it, and nobody can see the manager in the graph.
+#[test]
+fn the_workflow_names_the_agent_of_the_manager() {
+    let boss = ActingAgent::saying("ok").remembering();
+    let builder = MagenticBuilder::new([&echo("writer")]);
+    let workflow = builder.manager_agent(Arc::new(boss.clone())).build();
+    let memory = &boss.state_ids()[0];
+    assert!(workflow.unwrap().state_ids().contains(memory));
 }

@@ -8,8 +8,8 @@ use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, StopToken};
 use agent_framework_workflows::{
-    CheckpointStorage, Executor, InMemoryCheckpointStorage, Workflow, WorkflowEvent,
-    WorkflowResult, WorkflowRun, latest_checkpoint,
+    CheckpointStorage, InMemoryCheckpointStorage, Workflow, WorkflowEvent, WorkflowResult,
+    WorkflowRun, latest_checkpoint,
 };
 use futures_util::{Stream, StreamExt as _};
 use tokio::sync::OnceCell;
@@ -45,7 +45,7 @@ pub struct WorkflowState(Arc<Inner>);
 struct Inner {
     name: Arc<str>,
     make: Arc<Factory>,
-    /// A workflow that never runs. It shows whether the factory gives the same executors again.
+    /// A workflow that never runs. It shows whether the factory gives the same executors or agents again.
     first: OnceCell<Workflow>,
     places: Places,
     turns: Turns<SessionKey>,
@@ -69,8 +69,9 @@ impl WorkflowState {
     /// The state of the workflow that this function builds. The name is a part of the keys of its conversations.
     ///
     /// The function runs for each turn, and one time more at the start. It must build all executors again, because an executor keeps
-    /// values between its runs. The same executor in two workflows is refused. It can use one agent for all of them: an agent keeps
-    /// nothing outside of its session. The workflow needs a name, else nobody finds its checkpoints again.
+    /// values between its runs. The same executor in two workflows is refused. It can use one agent for all of them, but not one
+    /// that remembers something itself, see [`Agent::state_ids`](agent_framework_core::Agent::state_ids): it is refused too. The
+    /// workflow needs a name, else nobody finds its checkpoints again.
     ///
     /// The checkpoints stay in memory, for the 1000 conversations that were used last. See [`checkpoints`](Self::checkpoints).
     pub fn new<F>(name: impl Into<Arc<str>>, make: impl Fn() -> F + Send + Sync + 'static) -> Self
@@ -129,7 +130,7 @@ impl WorkflowState {
     ///
     /// # Errors
     ///
-    /// The function of the program failed, it gave an executor again, or the workflow has no name.
+    /// The function of the program failed, it gave an executor or a memory again, or the workflow has no name.
     pub async fn workflow(&self) -> Result<Workflow> {
         mark_feature_used(features::HOSTING);
         let first = self.0.first.get_or_try_init(|| (self.0.make)()).await?;
@@ -137,7 +138,8 @@ impl WorkflowState {
         let problem = if new.given_name().is_none() {
             "A workflow of a server needs a name: use `WorkflowBuilder::name`."
         } else if shares(first, &new) {
-            "The workflow has an executor of an earlier one, so two people would share its state. Build all executors again."
+            "The workflow has an executor of an earlier one, or an agent that remembers something itself. So two people would share its \
+             state. Build all executors and such agents again."
         } else {
             return Ok(new);
         };
@@ -244,21 +246,13 @@ impl WorkflowState {
     }
 }
 
-/// True when both have the same executor, also in a workflow inside of them.
+/// True when both use the same memory: an executor, or an agent that remembers something itself.
 fn shares(one: &Workflow, other: &Workflow) -> bool {
-    let (all, others) = (executors(one), executors(other));
-    let is_known = |executor: &&Executor| all.iter().any(|one| one.is_same(executor));
-    others.iter().any(is_known)
-}
-
-fn executors(workflow: &Workflow) -> Vec<&Executor> {
-    let (mut all, mut open) = (Vec::new(), vec![workflow]);
-    while let Some(workflow) = open.pop() {
-        let own = workflow.graph().executors();
-        all.extend(own);
-        open.extend(own.iter().filter_map(Executor::workflow));
-    }
-    all
+    let known = one.state_ids();
+    other
+        .state_ids()
+        .iter()
+        .any(|memory| known.contains(memory))
 }
 
 /// Whether the work failed, and not the storage or somebody who stopped it.

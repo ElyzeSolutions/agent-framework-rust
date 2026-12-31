@@ -89,7 +89,7 @@ mod test_workflow_factory_message_input {
     }
 
     #[tokio::test]
-    async fn test_message_input_checkpoint_restores_state_ids() {
+    async fn test_message_input_checkpoint_restores_own_state() {
         for restore_with_responses in [false, true] {
             let flow = Flow::of(json!([
                 {"kind": "SetValue", "path": "Local.tenant_secret", "value": "=System.LastMessageText"},

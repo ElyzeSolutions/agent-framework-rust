@@ -9,8 +9,9 @@ use agent_framework_core::{
 };
 use agent_framework_testkit::{in_time, saved_history};
 use agent_framework_workflows::{
-    AgentExecutor, CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage,
-    RunCheckpoints, RunValues, ShowSteps, Workflow, WorkflowAgent, WorkflowBuilder, WorkflowEvent,
+    AgentExecutor, CheckpointStorage as _, Context, Executor, FunctionWorkflow,
+    InMemoryCheckpointStorage, RunCheckpoints, RunContext, RunValues, ShowSteps, Workflow,
+    WorkflowAgent, WorkflowBuilder, WorkflowEvent,
 };
 use futures_util::StreamExt as _;
 use serde_json::json;
@@ -340,4 +341,31 @@ async fn a_reader_can_ask_for_the_steps() {
             assert!(answer.raw.get::<WorkflowEvent>().is_none());
         }
     }
+}
+
+/// A workflow, a clone of it and each agent around it have the same memory.
+#[test]
+fn an_agent_of_a_workflow_names_all_that_it_remembers() {
+    let inner = asking();
+    let agent = Arc::new(inner.as_agent().build().unwrap());
+    assert!(agent.keeps_state());
+    assert_eq!(agent.state_ids(), inner.state_ids());
+    let again = inner.clone().as_agent().build().unwrap();
+    assert_eq!(agent.state_ids(), again.state_ids());
+    assert_ne!(agent.state_ids(), asking().state_ids());
+
+    // Two graphs that share nothing but the inner workflow.
+    let outer = [(); 2].map(|()| {
+        let inner: Arc<dyn Agent> = Arc::<WorkflowAgent>::clone(&agent);
+        WorkflowBuilder::new(&inner).build().unwrap()
+    });
+    let [one, two] = outer.map(|one| one.state_ids());
+    let shared: Vec<_> = one.iter().filter(|memory| two.contains(memory)).collect();
+    assert_eq!(shared, agent.state_ids().iter().collect::<Vec<_>>());
+
+    let function = async |text: String, _: RunContext| Ok(text);
+    let function = FunctionWorkflow::builder("echo", function).build();
+    let agents = [(); 2].map(|()| function.as_agent().build().unwrap());
+    assert!(agents[0].keeps_state());
+    assert_eq!(agents[0].state_ids(), agents[1].state_ids());
 }

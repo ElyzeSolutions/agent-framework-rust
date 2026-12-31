@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{Agent, StateId};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -225,6 +226,25 @@ impl Workflow {
     #[must_use]
     pub fn designation(&self) -> &Designation {
         &self.0.designation
+    }
+
+    /// The memories that a run of the workflow uses, see [`Executor::state_ids`]. Two workflows with the same one share what a person
+    /// wrote.
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        let all = self.0.graph.executors().iter();
+        all.flat_map(Executor::state_ids).collect()
+    }
+
+    /// The agents of all executors, also of the workflows inside of them.
+    #[must_use]
+    pub fn agents(&self) -> Vec<&Arc<dyn Agent>> {
+        let mut all = Vec::new();
+        for executor in self.0.graph.executors() {
+            all.extend(executor.agents());
+            all.extend(executor.workflow().map_or_default(Self::agents));
+        }
+        all
     }
 
     /// The executors whose outputs are outputs of the workflow.

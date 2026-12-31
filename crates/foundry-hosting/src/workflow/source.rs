@@ -12,7 +12,7 @@ type Make<R> = dyn Fn(Arc<R>) -> BoxFuture<'static, Result<Workflow>> + Send + S
 /// A function that builds a new workflow for each request `R`.
 ///
 /// An executor keeps values between its runs, so two requests never share one. The function must build all executors again. It can use
-/// one agent for all workflows: an agent keeps nothing outside of its session. The function must not start any work.
+/// one agent for all workflows, but not one that remembers something itself, for example another workflow. The function must not start any work.
 pub struct WorkflowSource<R>(Arc<Make<R>>);
 
 impl<R> Clone for WorkflowSource<R> {
@@ -42,7 +42,7 @@ impl<R: Send + Sync + 'static> WorkflowSource<R> {
     /// # Errors
     ///
     /// The function failed, or its workflow is not new: it did run, it has a storage of its own, or another request has one of its
-    /// executors.
+    /// executors, or an agent of it that remembers something itself.
     pub async fn resolve(&self, request: &Arc<R>) -> Result<Workflow> {
         let workflow = (self.0)(Arc::clone(request)).await?;
         workflow.reserve()?;

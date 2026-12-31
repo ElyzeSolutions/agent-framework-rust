@@ -6,14 +6,14 @@ mod run;
 use std::sync::Arc;
 
 use agent_framework_transcript::Tokenizer;
-use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
+use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result};
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
 
 use crate::{
-    ChatOptions, CompactionStrategy, Delivery, MessageSource, MiddlewareSet, ResponseStream,
-    RunLimits, RunObserver, Session, StopToken, Tool, Values,
+    ChatOptions, CompactionStrategy, Delivery, InnerLease, MessageSource, MiddlewareSet,
+    ResponseStream, RunLease, RunLimits, RunObserver, Session, StopToken, Tool, Values,
 };
 
 /// The answer of an agent: updates, and one final answer.
@@ -115,6 +115,23 @@ impl RunRequest {
             input: input.into_messages(),
             ..Self::default()
         }
+    }
+
+    /// Takes the session for this run, when it has one. The session is free again when the lease is dropped.
+    ///
+    /// When an agent around this one holds the session and passed its right on with [`RunLease::for_inner`], both work under it.
+    ///
+    /// # Errors
+    ///
+    /// Another run uses the session.
+    pub fn take_session(&mut self) -> Result<Option<RunLease>> {
+        // It is for this run only. A tool of the run can start other agents.
+        let outer = self.values.typed_mut().remove::<InnerLease>();
+        let Some(session) = &self.session else {
+            return Ok(None);
+        };
+        let shared = outer.and_then(|outer| outer.of(session));
+        shared.map_or_else(|| session.begin_run(), Ok).map(Some)
     }
 }
 

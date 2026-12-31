@@ -66,6 +66,7 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
         run.take_late_messages().await?;
         let purpose = run.next_purpose();
         let response = run.ask(purpose, out).await?;
+        let purpose = run.purpose_now(purpose);
         let calls = open_calls(&response.messages);
         if calls.is_empty() || run.tools.snapshot().is_empty() {
             if let Err(error) = run.announce_session().await {

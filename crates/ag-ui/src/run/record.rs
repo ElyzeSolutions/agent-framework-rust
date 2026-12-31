@@ -70,6 +70,7 @@ fn write_question(record: &mut JsonMap, verdict: &Verdict) {
     let approval = &verdict.approval;
     let id = request_id(approval);
     let mut request = Content::approval_request(id, call_of(approval, &verdict.arguments));
+    request = request.with_forced_arguments(approval.question.forced_arguments.clone());
     if is_replacement(approval) {
         request = request.with_property(REPLACEMENT, true);
     }

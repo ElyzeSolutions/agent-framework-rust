@@ -344,3 +344,14 @@ async fn a_yes_of_a_hook_of_the_sdk_is_enough() {
     assert_eq!(fake.answer("1")["textResultForLlm"], "deleted");
     assert_eq!(runs.lock().unwrap().len(), 1);
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_question_says_which_arguments_the_program_sets() {
+    let mut scene = Scene::new([wants_to_delete("a.txt")]);
+    let delete = delete(&scene.runs);
+    let delete = delete.change(|spec| spec.forced_arguments = ["file".to_owned()].into());
+    scene.agent = scene.fake.builder().tools(delete).build().unwrap();
+    let questions = questions(&scene.run("Delete a.txt").await);
+    let forced: Vec<_> = questions[0].forced_arguments().collect();
+    assert_eq!(forced, ["file"]);
+}

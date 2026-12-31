@@ -16,6 +16,9 @@ use crate::telemetry::{Amount, MetricAttributes, Origin, Telemetry, error_name, 
 const SERVER_NAME: &str = "_mcp_server_name";
 const SERVER_URL: &str = "_mcp_server_url";
 
+/// The text in the place of an error that can repeat a hidden argument.
+const HIDDEN_ERROR: &str = "The arguments are hidden, so the text of the error is not shown.";
+
 /// Tells about one run of a tool. When it is dropped, the span ends and the time is measured.
 pub(super) struct Trace {
     span: Span,
@@ -24,13 +27,16 @@ pub(super) struct Trace {
     start: Instant,
     /// The short name of the error.
     error: Option<String>,
+    /// Only the tool may read its arguments.
+    has_hidden_arguments: bool,
 }
 
 impl Trace {
-    /// Starts the span. `None` when the telemetry is off.
+    /// Starts the span. `None` when the telemetry is off. `shown` stands for arguments that nobody may read.
     pub(super) fn start(
         spec: &ToolSpec,
         arguments: &JsonMap,
+        shown: Option<&JsonMap>,
         context: &ToolContext,
     ) -> Option<Self> {
         let telemetry = Telemetry::of(&context.values);
@@ -60,9 +66,10 @@ impl Trace {
             error.type = Empty,
         );
         describe(&span, spec);
+        let has_hidden_arguments = shown.is_some();
         let shown = telemetry
             .is_sensitive()
-            .then(|| Value::Object(arguments.clone()).to_string());
+            .then(|| Value::Object(shown.unwrap_or(arguments).clone()).to_string());
         span.in_scope(|| {
             info!("Function name: {name}");
             if let Some(arguments) = &shown {
@@ -81,6 +88,7 @@ impl Trace {
             name: name.to_owned(),
             start: Instant::now(),
             error: None,
+            has_hidden_arguments,
         })
     }
 
@@ -108,9 +116,12 @@ impl Trace {
                 }
             }
             Err(end) => {
-                let Some((kind, text)) = failure(end) else {
+                let Some((kind, mut text)) = failure(end) else {
                     return;
                 };
+                if self.has_hidden_arguments {
+                    HIDDEN_ERROR.clone_into(&mut text);
+                }
                 self.telemetry.fail(&self.span, &kind, &text);
                 self.span.in_scope(|| {
                     if self.telemetry.is_sensitive() {

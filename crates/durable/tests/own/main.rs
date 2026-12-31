@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod backend;
+mod cleanup;
 mod history;
 mod journal;
 mod names;

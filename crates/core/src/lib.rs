@@ -37,9 +37,11 @@ pub use agent_framework_transcript as transcript;
 pub use agent_framework_types as types;
 
 pub use agent::{
-    Agent, AgentExt, AgentInfo, AgentStream, Compaction, IntoMessages, OwnState, Owner, Run,
-    RunRequest,
+    Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, IntoMessages,
+    OwnState, Owner, Run, RunRequest,
 };
+#[cfg(feature = "schema")]
+pub use agent::{TypedAnswer, TypedRun};
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};
 pub use compaction::{CompactionContext, CompactionStrategy, PreparedCompaction};

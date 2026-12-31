@@ -1,11 +1,11 @@
 //! A question of a workflow, for a person.
 
 use agent_framework_core::telemetry::log_text;
-use agent_framework_core::types::{Content, JsonMap};
+use agent_framework_core::types::{Content, ContentKind, JsonMap};
 use agent_framework_workflows::{DataType, DataValue, RequestInfo};
 use serde_json::{Value, json};
 
-use crate::emit::{approval_interrupt, custom, is_hosted};
+use crate::emit::{approval_interrupt, custom, is_hosted, own_arguments};
 use crate::json::{result_text, written_object};
 use crate::protocol::{Event, EventKind};
 
@@ -55,10 +55,10 @@ pub fn workflow_interrupt(request: &RequestInfo) -> Option<JsonMap> {
 /// The question whether a call may run.
 fn approval(request: &RequestInfo, facts: &JsonMap) -> Option<JsonMap> {
     let content = asked_approval(request)?;
-    let function_call = &content.as_approval_request()?.function_call;
-    let call = function_call.as_function_call()?;
+    let shown = content.shown_call()?;
+    let call = shown.as_function_call()?;
     // The service checks its own arguments, so nobody can change them here.
-    let arguments = (!is_hosted(function_call)).then(|| call.arguments_map());
+    let arguments = (!is_hosted(&shown)).then(|| own_arguments(&content, &call.arguments_map()));
     let mut interrupt = approval_interrupt(&request.request_id, call, arguments.as_ref());
     let own = interrupt
         .get_mut("metadata")
@@ -75,6 +75,19 @@ pub(super) fn asked_approval(request: &RequestInfo) -> Option<Content> {
     let is_content = matches!(request.data.data_type(), DataType::Named(name) if name == "content");
     let content = is_content.then(|| request.data.get::<Content>())??;
     content.as_approval_request().is_some().then_some(content)
+}
+
+/// What is asked, as a person must see it: without the value of the model for an argument that the program sets.
+fn shown_data(request: &RequestInfo) -> Value {
+    let shown = asked_approval(request).and_then(|mut content| {
+        content.forced_arguments().next()?;
+        let call = content.shown_call()?.into_owned();
+        if let ContentKind::ApprovalRequest(request) = &mut content.kind {
+            *request.function_call = call;
+        }
+        Some(json_of(&DataValue::new(content)))
+    });
+    shown.unwrap_or_else(|| json_of(&request.data))
 }
 
 /// The facts about a request that every screen gets.
@@ -94,7 +107,7 @@ fn payload(request: &RequestInfo) -> Option<JsonMap> {
             "response_type".to_owned(),
             request.response_type.to_string().into(),
         ),
-        ("data".to_owned(), json_of(&request.data)),
+        ("data".to_owned(), shown_data(request)),
     ]))
 }
 

@@ -10,6 +10,7 @@ mod scope;
 
 use std::fmt;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Agent, Owner};
@@ -68,11 +69,14 @@ struct Inner {
     cancel: Option<build::Cancel>,
     check: Option<build::CheckAnswer>,
     nested: Option<Workflow>,
+    forget: Vec<build::Forget>,
     agent: Option<Arc<dyn Agent>>,
     session: Option<build::FindSession>,
     /// To whom the conversation of the agent belongs.
     owner: Owner,
     lock: Mutex<()>,
+    /// A host has it for one request.
+    is_reserved: AtomicBool,
 }
 
 /// One message on its way into a handler.
@@ -190,6 +194,11 @@ impl Executor {
         let session = self.0.session.as_ref().map(|find| find().owner().clone());
         let own = self.0.agent.is_some().then(|| self.0.owner.clone());
         own.into_iter().chain(session).collect()
+    }
+
+    /// Takes the executor for one request. False when somebody has it already.
+    pub(crate) fn reserve(&self) -> bool {
+        !self.0.is_reserved.swap(true, Ordering::AcqRel)
     }
 
     /// Asks the executor about an answer to one of its requests, see [`ExecutorBuilder::check_answers`].
@@ -327,6 +336,16 @@ impl Executor {
             values.insert(name.clone(), memory.save()?);
         }
         Ok(Some(values))
+    }
+
+    /// The executor forgets the conversation. So do the ones of a workflow inside of it.
+    pub(crate) fn forget(&self) {
+        for forget in &self.0.forget {
+            forget();
+        }
+        if let Some(nested) = &self.0.nested {
+            nested.graph().executors().iter().for_each(Self::forget);
+        }
     }
 
     /// Takes the own state of a checkpoint. A value that is not in it stays as it is.

@@ -69,6 +69,10 @@ impl<S: SkillsSource> SkillsSource for DeduplicatingSkillsSource<S> {
             Ok(skills)
         })
     }
+
+    fn is_personal(&self) -> bool {
+        self.inner.is_personal()
+    }
 }
 
 /// Keeps the skills that a rule of the program allows.
@@ -103,6 +107,10 @@ where
             skills.retain(|skill| (self.keep)(&**skill, context));
             Ok(skills)
         })
+    }
+
+    fn is_personal(&self) -> bool {
+        self.inner.is_personal()
     }
 }
 
@@ -140,5 +148,9 @@ impl SkillsSource for AggregatingSkillsSource {
             }
             Ok(skills)
         })
+    }
+
+    fn is_personal(&self) -> bool {
+        self.sources.iter().any(SkillsSource::is_personal)
     }
 }

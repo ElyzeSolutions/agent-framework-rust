@@ -159,6 +159,7 @@ impl AgentExecutor {
                 "Agent must have a non-empty name or id or an explicit id must be provided.",
             ));
         }
+        let has_own_session = self.session.is_some();
         let shared = Arc::new(Shared {
             id: Arc::clone(&id),
             agent: Arc::clone(&self.agent),
@@ -174,6 +175,13 @@ impl AgentExecutor {
             .kind("AgentExecutor")
             .agent(self.agent)
             .session(move || held.memory().session.clone());
+        let forgetful = host.clone();
+        let build = build.on_forget(move || {
+            // The program keeps a session of its own, and knows what it does with it.
+            if !has_own_session {
+                forgetful.reset();
+            }
+        });
         let build = on::<AgentExecutorRequest>(build, &shared, |_, input, _| input);
         let build = on::<AgentExecutorResponse>(build, &shared, |shared, input, _| {
             AgentExecutorRequest::new(shared.see(input))

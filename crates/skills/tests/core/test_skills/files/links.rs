@@ -1,16 +1,15 @@
-//! Nothing below a root leads out of it. All rights and links here are the ones of Unix.
-#![cfg(unix)]
+//! Nothing below a root leads out of it.
 
-use std::fs::{self, Permissions};
-use std::os::unix::fs::{PermissionsExt, symlink};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use agent_framework_core::ToolContext;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_skills::{FileSkill, FileSkillScript, SkillResource};
+use agent_framework_testkit::symlink;
 
 use super::super::support::{Output, failed, said};
-use super::{Disk, documents, load, one, scripts, skill_names};
+use super::{Disk, absolute, documents, load, one, scripts, skill_names};
 
 const LINK: &str = "has a symbolic link or reparse point in its path";
 const OUTSIDE: &str = "references a path outside the skill directory";
@@ -252,25 +251,34 @@ mod test_junction_detection {
     }
 }
 
-/// Changes the rights of a folder, and gives them back at the end of the test.
+/// Changes the rights of a folder, which only Unix has in this form, and gives them back at the end of the test.
+#[cfg(unix)]
 struct Closed(PathBuf);
 
+#[cfg(unix)]
 impl Closed {
     fn new(folder: PathBuf, rights: u32) -> Self {
-        fs::set_permissions(&folder, Permissions::from_mode(rights)).unwrap();
+        use std::os::unix::fs::PermissionsExt;
+
+        fs::set_permissions(&folder, fs::Permissions::from_mode(rights)).unwrap();
         Self(folder)
     }
 }
 
+#[cfg(unix)]
 impl Drop for Closed {
     fn drop(&mut self) {
-        let _ = fs::set_permissions(&self.0, Permissions::from_mode(0o700));
+        use std::os::unix::fs::PermissionsExt;
+
+        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
     }
 }
 
 /// The names of a folder with these rights can be read, but nothing about them.
+#[cfg(unix)]
 const ONLY_NAMES: u32 = 0o400;
 
+#[cfg(unix)]
 mod test_skill_discovery_fails_closed {
     use super::*;
 
@@ -290,6 +298,7 @@ mod test_skill_discovery_fails_closed {
     }
 }
 
+#[cfg(unix)]
 mod test_discover_files_os_error_warning {
     use agent_framework_skills::FileSkillsSource;
 
@@ -382,6 +391,7 @@ mod test_has_link_or_reparse_point_in_path_edge_cases {
             .unwrap();
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn test_fails_closed_when_path_cannot_be_inspected() {
         let disk = with(&["sub/run.py"]);
@@ -411,7 +421,7 @@ mod test_get_validated_resource_path {
     #[test]
     fn test_rejects_relative_skill_dir() {
         let relative = Path::new("relative/path");
-        let script = FileSkillScript::new("file", "/skills/doc.md").unwrap();
+        let script = FileSkillScript::new("file", absolute("/skills/doc.md")).unwrap();
         let error = script.within(relative, relative).unwrap_err();
         assert_eq!(
             error.message(),

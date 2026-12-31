@@ -5,6 +5,7 @@ mod a2ui;
 mod client;
 mod client_runs;
 mod endpoint;
+mod forced_arguments;
 mod ids;
 mod owner;
 mod runs;

@@ -4,7 +4,7 @@ use agent_framework_core::types::{ErrorKind, Message};
 use agent_framework_core::{ChatOptions, ChatRequest, Instructions};
 use serde_json::{Value, json};
 
-use crate::completions::{body, body_of, builder, client};
+use crate::completions::{body, body_of, builder, client, completion, read};
 use crate::requests::hello;
 
 /// Python takes the model away from a ready client. Here a client of another service can be without a model.
@@ -132,4 +132,12 @@ fn test_prepare_options_prompt_cache_options_passthrough() {
     let cache = json!({"mode": "explicit", "ttl": "30m"});
     let body = body(json!({"model": "test-model", "prompt_cache_options": cache}));
     assert_eq!(body["prompt_cache_options"], cache);
+}
+
+/// Python puts the value into the answer. Here the program says which type it wants to read.
+#[test]
+fn test_parse_response_with_dict_response_format() {
+    let body = completion(json!({"role": "assistant", "content": r#"{"answer": "Hello"}"#}));
+    let value: Value = read(&body).unwrap().parse().unwrap().unwrap();
+    assert_eq!(value["answer"], "Hello");
 }

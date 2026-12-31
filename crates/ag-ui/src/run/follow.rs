@@ -352,6 +352,8 @@ impl Live {
             &call.name,
             &arguments,
         );
+        let forced = content.forced_arguments().map(str::to_owned);
+        question.forced_arguments = forced.collect();
         question.threads.extend(self.service_thread());
         question.occurrence_id.clone_from(&call.id);
         question.request_id = Some(request.id.clone());

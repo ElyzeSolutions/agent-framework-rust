@@ -17,7 +17,8 @@ use crate::{HistoryMode, Providers, RunEnd};
 /// Gives context providers to an agent that takes none itself, for example a workflow.
 ///
 /// The messages of the providers go to the agent as a part of its input, before the messages of the caller. The instructions, the tools and
-/// the middleware of the providers go with the request, and the agent decides what it does with them.
+/// the middleware of the providers go with the request, and the agent decides what it does with them. Middleware for an agent that cannot
+/// run it is an error, see [`runs_middleware`](Agent::runs_middleware).
 ///
 /// Such an agent cannot see where a message comes from. So calls and results of tools, and questions and decisions about approvals, are left
 /// out of the messages of a provider: only the caller can answer a question.
@@ -93,6 +94,10 @@ impl Agent for ProvidedAgent {
         self.next.own_state()
     }
 
+    fn runs_middleware(&self) -> bool {
+        self.next.runs_middleware()
+    }
+
     fn keeps_state(&self) -> bool {
         self.next.keeps_state()
     }
@@ -128,7 +133,13 @@ impl ProvidedAgent {
         input.extend(turn.input.iter().cloned());
         request.input = input;
         request.options = with_additions(&request.options, &mut turn);
-        request.middleware.extend(turn.take_middleware());
+        let middleware = turn.take_middleware();
+        // It can protect something, so a run without it must not start.
+        if !(middleware.is_empty() || self.next.runs_middleware()) {
+            let text = "The agent has no place for the middleware of a context provider. Its model and its tools run in another place.";
+            return Err(Error::new(ErrorKind::Middleware, text));
+        }
+        request.middleware.extend(middleware);
         let watch = AfterRun {
             providers: self.providers,
             turn: Some(turn),

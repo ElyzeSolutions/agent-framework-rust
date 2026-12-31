@@ -21,6 +21,7 @@ mod source;
 mod spec;
 mod trace;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -124,6 +125,10 @@ pub struct ToolSpec {
     pub effect: ToolEffect,
     /// The most tokens of one result for the model. `None` is no limit.
     pub result_limit: Option<NonZeroU32>,
+    /// The arguments that the program sets in each call, whatever the model or a person writes. The loop does not set them, the code of the
+    /// tool does. A person who must say yes sees that the program sets them, see
+    /// [`Content::shown_call`](agent_framework_types::Content::shown_call).
+    pub forced_arguments: BTreeSet<String>,
     /// JSON of the program. The model never sees it.
     pub additional_properties: JsonMap,
 }
@@ -248,6 +253,7 @@ impl Tool {
         let arguments = self.check_arguments(arguments)?;
         self.observe(
             arguments,
+            None,
             context,
             |body, arguments, context| body.call_raw(arguments, context),
             trace::value_text,
@@ -281,8 +287,20 @@ impl Tool {
         arguments: JsonMap,
         context: ToolContext,
     ) -> Result<Vec<Content>, ToolError> {
+        self.run_for(arguments, None, context).await
+    }
+
+    /// The same for arguments that nobody else may read. The telemetry gets `shown` in their place, and no text of an error: it can
+    /// repeat an argument.
+    pub(crate) async fn run_for(
+        &self,
+        arguments: JsonMap,
+        shown: Option<&JsonMap>,
+        context: ToolContext,
+    ) -> Result<Vec<Content>, ToolError> {
         self.observe(
             arguments,
+            shown,
             context,
             |body, arguments, context| body.call(arguments, context),
             |contents| trace::contents_text(contents),
@@ -294,12 +312,13 @@ impl Tool {
     async fn observe<'a, T>(
         &'a self,
         arguments: JsonMap,
+        shown: Option<&JsonMap>,
         context: ToolContext,
         call: impl FnOnce(&'a dyn ToolBody, JsonMap, ToolContext) -> BoxFuture<'a, Result<T, ToolError>>,
         show: fn(&T) -> String,
     ) -> Result<T, ToolError> {
         let body = self.body()?;
-        let trace = Trace::start(self.spec(), &arguments, &context);
+        let trace = Trace::start(self.spec(), &arguments, shown, &context);
         let work = async {
             self.reserve()?;
             self.count_failure(call(body, arguments, context).await)

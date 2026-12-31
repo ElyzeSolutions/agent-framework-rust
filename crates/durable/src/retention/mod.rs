@@ -14,15 +14,19 @@ mod plan;
 mod prune;
 mod record;
 mod remove;
+mod watch;
 
 use std::error::Error as StdError;
 use std::fmt;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
 pub(crate) use groups::calls;
+pub(crate) use watch::{End, Watch};
+use watch::{Finding, Mechanism};
 
 use crate::invalid;
 use crate::state::SessionState;
@@ -162,14 +166,59 @@ impl Retention {
         turn: Option<&str>,
         now: DateTime<Utc>,
     ) -> Result<Removed> {
+        self.enforce_in(Telemetry::process(), state, backend_limit, turn, now)
+    }
+
+    /// The same, and the numbers go to the sink of this telemetry. Their names are in
+    /// [`metrics::retention`](agent_framework_core::telemetry::metrics::retention).
+    ///
+    /// # Errors
+    ///
+    /// As for [`enforce`](Self::enforce).
+    pub fn enforce_in(
+        &self,
+        telemetry: &Telemetry,
+        state: &mut SessionState,
+        backend_limit: u64,
+        turn: Option<&str>,
+        now: DateTime<Utc>,
+    ) -> Result<Removed> {
+        let mut watch = Watch::new(telemetry);
+        self.enforce_watched(&mut watch, state, backend_limit, turn, now)
+    }
+
+    pub(crate) fn enforce_watched(
+        &self,
+        watch: &mut Watch,
+        state: &mut SessionState,
+        backend_limit: u64,
+        turn: Option<&str>,
+        now: DateTime<Utc>,
+    ) -> Result<Removed> {
         self.check()?;
         let mut new = state.clone();
         let mut removed = Removed::default();
         if self.mode == RetentionMode::FollowCompaction {
-            removed.hidden = prune::prune(&mut new, turn, now)?;
+            let pruned = prune::prune(&mut new, turn, now)?;
+            if let Some(gone) = pruned {
+                removed.hidden = gone.messages;
+                let is_staged = gone.messages > 0;
+                let sizes = (is_staged && watch.is_on())
+                    .then(|| {
+                        Ok::<_, Error>((remove::size(state.json())?, remove::size(new.json())?))
+                    })
+                    .transpose()?;
+                let finding = if is_staged {
+                    Finding::Staged
+                } else {
+                    Finding::Protected
+                };
+                watch.record(Mechanism::Eager, finding, sizes, None, gone);
+            }
         }
         if let Some(bytes) = self.max_bytes(backend_limit) {
-            removed.oldest = plan::enforce(&mut new, bytes, self.high, self.low, now)?;
+            let marks = (self.high, self.low);
+            removed.oldest = plan::enforce(&mut new, bytes, marks, now, watch)?;
         }
         if removed != Removed::default() {
             *state = new;

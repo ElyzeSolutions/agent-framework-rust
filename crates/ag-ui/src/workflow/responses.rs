@@ -250,6 +250,9 @@ fn read_content(value: &Value) -> Option<Content> {
     Content::from_json(fields).ok()
 }
 
+/// The property of a decision that is valid for later calls too. An agent that takes such decisions has the middleware for it.
+const STANDING: &str = "tool_approval";
+
 /// Why a decision is refused.
 enum Wrong {
     /// It is no decision at all.
@@ -272,16 +275,16 @@ fn read_decision(request: &RequestInfo, answer: &Value) -> Result<Content, Wrong
     let decision = match &candidate {
         Value::Object(fields) if is_short(fields) => {
             let original = call.map_or_default(FunctionCall::arguments_map);
-            let said = payload::read(
-                &candidate,
-                &request.request_id,
-                &payload::canonical(&original),
-                call.is_none() || is_hosted(&asked.function_call),
-            );
+            let forced: Vec<_> = question.forced_arguments().map(str::to_owned).collect();
+            let about = payload::Asked {
+                id: &request.request_id,
+                arguments: &payload::canonical(&original),
+                forced: &forced,
+                is_hosted: call.is_none() || is_hosted(&asked.function_call),
+            };
+            let said = payload::read(&candidate, &about);
             let said = said.map_err(|_| Wrong::Form)?;
-            let mut decision = question
-                .to_approval_response(said.is_yes)
-                .map_err(|_| Wrong::Form)?;
+            let mut decision = answer_to(&question, said.is_yes, None)?;
             if said.arguments != original {
                 change_arguments(&mut decision, said.arguments);
             }
@@ -295,7 +298,10 @@ fn read_decision(request: &RequestInfo, answer: &Value) -> Result<Content, Wrong
     let said = decision.as_approval_response().ok_or(Wrong::Question)?;
     let said_call = said.function_call.as_deref();
     let said_call = said_call.and_then(Content::as_function_call);
-    let is_same_call = match (call, said_call) {
+    // The person sends the call back as they saw it.
+    let shown = question.shown_call();
+    let shown = shown.as_deref().and_then(Content::as_function_call);
+    let is_same_call = match (shown, said_call) {
         (Some(asked), Some(said)) => {
             let text = |arguments: JsonMap| payload::canonical(&arguments);
             asked.name == said.name && text(asked.arguments_map()) == text(said.arguments_map())
@@ -309,9 +315,20 @@ fn read_decision(request: &RequestInfo, answer: &Value) -> Result<Content, Wrong
         return Err(Wrong::Question);
     }
     // The question has more facts than the answer, and nobody can have changed them.
-    question
-        .to_approval_response(said.approved)
-        .map_err(|_| Wrong::Form)
+    let standing = decision.additional_properties.get(STANDING);
+    answer_to(&question, said.approved, standing)
+}
+
+/// The answer to a question of the server. `standing` says that a yes counts for later calls too. Only a person can say it, so one in the
+/// question does not count.
+fn answer_to(question: &Content, is_yes: bool, standing: Option<&Value>) -> Result<Content, Wrong> {
+    let answer = question.to_approval_response(is_yes);
+    let mut answer = answer.map_err(|_| Wrong::Form)?;
+    answer.additional_properties.remove(STANDING);
+    if let (true, Some(standing)) = (is_yes, standing) {
+        answer = answer.with_property(STANDING, standing.clone());
+    }
+    Ok(answer)
 }
 
 fn change_arguments(decision: &mut Content, arguments: JsonMap) {

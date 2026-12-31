@@ -8,7 +8,7 @@ use agent_framework_core::{Emitter, ResponseStream};
 use serde_json::Value;
 use tracing::warn;
 
-use super::{Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
+use super::{Caller, Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error, show_while};
@@ -27,7 +27,7 @@ impl Runs for Workflow {
         let stop = run.stop.clone();
         let mut stream = ResponseStream::generate(move |out| async move {
             run.check()?;
-            let turn = Turn::take(&run.workflow)?;
+            let turn = Turn::take(&run.workflow, &run.caller)?;
             let mut result = WorkflowResult::default();
             let mut asked = false;
             // The inner stream shows all events of the workflow. This part copies them for the result.
@@ -61,17 +61,40 @@ impl Runs for Workflow {
     }
 }
 
+const BUSY: &str =
+    "Workflow is already running; concurrent runs are not allowed on the same instance.";
+
+/// One agent works with the workflow. It looks at the state before its run and after it, so nobody else can run in between.
+pub struct Hold(Workflow);
+
+impl Hold {
+    pub(crate) fn take(workflow: &Workflow) -> Result<Self> {
+        let mut progress = workflow.0.engine.progress();
+        if progress.running || progress.held {
+            return Err(Error::new(ErrorKind::Workflow, BUSY));
+        }
+        progress.held = true;
+        drop(progress);
+        Ok(Self(workflow.clone()))
+    }
+}
+
+impl Drop for Hold {
+    fn drop(&mut self) {
+        self.0.0.engine.progress().held = false;
+    }
+}
+
 /// A workflow has one run at a time. The turn ends also when the run is dropped.
-struct Turn(Workflow);
+pub(crate) struct Turn(Workflow);
 
 impl Turn {
-    fn take(workflow: &Workflow) -> Result<Self> {
+    pub(crate) fn take(workflow: &Workflow, caller: &Caller) -> Result<Self> {
         let mut progress = workflow.0.engine.progress();
-        if progress.running {
-            return Err(Error::new(
-                ErrorKind::Workflow,
-                "Workflow is already running; concurrent runs are not allowed on the same instance.",
-            ));
+        // Only an agent runs for a session, and it holds the workflow.
+        let is_holder = matches!(caller, Caller::Session(_));
+        if progress.running || (progress.held && !is_holder) {
+            return Err(Error::new(ErrorKind::Workflow, BUSY));
         }
         progress.running = true;
         let Progress {
@@ -112,6 +135,7 @@ impl Drive {
             streaming,
             tools: run.tools.clone(),
             values: run.take_run_values(inner.settings.telemetry.as_ref()),
+            options: run.options.clone(),
             designation: Arc::clone(&inner.designation),
             sensitive: inner.settings.sensitive,
             hidden: inner.settings.hidden,
@@ -347,7 +371,9 @@ impl Drive {
                 let text = format!("Response provided for unknown request ID: {id}");
                 Error::new(ErrorKind::InvalidValue, text)
             })?;
-            messages.push(self.workflow().read_answer(request, answer)?);
+            let answer = fit_answer(answer, &request.response_type);
+            self.workflow().check_reply(request, &answer)?;
+            messages.push(WorkflowMessage::answer(request.clone(), answer));
         }
         Ok(messages)
     }
@@ -385,42 +411,6 @@ impl Drive {
         self.context.state().commit();
         self.save().await;
         Ok(())
-    }
-}
-
-impl Workflow {
-    /// Checks an answer to a request in the same way as a run does. Nothing changes.
-    ///
-    /// The request can be an open one of this workflow, or one of a checkpoint that no run restored yet. A host can so refuse a wrong answer
-    /// before it starts a run.
-    ///
-    /// # Errors
-    ///
-    /// The executor that asked cannot read the answer, or it refuses it.
-    pub fn try_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
-        self.read_answer(request, answer).map(drop)
-    }
-
-    fn read_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<WorkflowMessage> {
-        let answer = fit_answer(answer, &request.response_type);
-        let message = WorkflowMessage::answer(request.clone(), answer);
-        let (found, wanted) = (message.data.data_type(), &request.response_type);
-        let readable = match self.graph().executor(&request.source_executor_id) {
-            Some(executor) if executor.can_answer(request.data.data_type(), wanted) => {
-                executor.can_handle(&message)
-            }
-            // Nobody reads the answer, so only its type counts.
-            _ => true,
-        };
-        if !(found.can_fit(wanted) && readable) {
-            let id = &request.request_id;
-            let text = format!(
-                "Response type mismatch for request ID {id}: expected {wanted}, got {found}"
-            );
-            return Err(Error::new(ErrorKind::InvalidValue, text));
-        }
-        self.check_answer(request, &message.data)?;
-        Ok(message)
     }
 }
 

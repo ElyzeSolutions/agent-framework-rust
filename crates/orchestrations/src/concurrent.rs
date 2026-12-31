@@ -5,8 +5,8 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result, Role};
 use agent_framework_workflows::{
-    AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, BoxError, Context, Executor,
-    Workflow, WorkflowBuilder, WorkflowData,
+    AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, BoxError, Context, Conversation,
+    Executor, Workflow, WorkflowBuilder, WorkflowData,
 };
 use tracing::warn;
 
@@ -131,7 +131,11 @@ impl ConcurrentBuilder {
         };
         let extra = std::slice::from_ref(&aggregator);
         let builder = self.settings.start(
-            (features::ORCHESTRATION_CONCURRENT, "Concurrent"),
+            (
+                features::ORCHESTRATION_CONCURRENT,
+                "Concurrent",
+                Conversation::Anew,
+            ),
             &dispatcher,
             &executors,
             Usual::None,
@@ -192,9 +196,9 @@ fn last_messages(answers: Vec<AgentExecutorResponse>) -> Result<AgentResponse> {
     let is_answer = |message: &Message| message.role == Role::ASSISTANT;
     let mut messages = Vec::with_capacity(answers.len());
     for answer in answers {
-        let own = answer.agent_response.messages.into_iter().rev();
-        let all = answer.full_conversation.into_iter().rev();
-        if let Some(mut message) = own.chain(all).find(is_answer) {
+        // The conversation can have old answers from before this run, so only the answer itself counts.
+        let mut own = answer.agent_response.messages.into_iter().rev();
+        if let Some(mut message) = own.find(is_answer) {
             // The reader of the joined answer must know who says what.
             message.author_name.get_or_insert(answer.executor_id);
             messages.push(message);

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use agent_framework_core::types::Result;
 use agent_framework_core::{AgentInfo, BoxFuture, Session, Values};
 
-pub use cache::CachingSkillsSource;
+pub use cache::{CachingSkillsSource, SkillsCacheLimits};
 pub use list::{
     AggregatingSkillsSource, DeduplicatingSkillsSource, FilteringSkillsSource, InMemorySkillsSource,
 };
@@ -33,6 +33,14 @@ pub trait SkillsSource: Send + Sync {
         &'a self,
         context: &'a SkillsSourceContext,
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>>;
+
+    /// True when the skills belong to the person who asks, for example because they keep the sign-in of the run. Then a
+    /// [`CachingSkillsSource`] without a key does not keep them.
+    ///
+    /// A source around another one must pass the call on. The default is no.
+    fn is_personal(&self) -> bool {
+        false
+    }
 }
 
 impl<T: SkillsSource + ?Sized> SkillsSource for Arc<T> {
@@ -41,5 +49,9 @@ impl<T: SkillsSource + ?Sized> SkillsSource for Arc<T> {
         context: &'a SkillsSourceContext,
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>> {
         (**self).skills(context)
+    }
+
+    fn is_personal(&self) -> bool {
+        (**self).is_personal()
     }
 }

@@ -2,6 +2,7 @@
 
 mod claims;
 mod isolation;
+mod standing;
 
 use std::sync::Arc;
 

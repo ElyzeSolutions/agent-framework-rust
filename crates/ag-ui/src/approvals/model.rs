@@ -141,6 +141,9 @@ pub struct NewApproval {
     pub name: String,
     /// The arguments as sorted JSON without spaces.
     pub arguments: String,
+    /// The names of the arguments that the program sets when the call runs. A person cannot change them, and does not see the values of
+    /// the model for them.
+    pub forced_arguments: Vec<String>,
     /// The id of this one call. Without it, it is `interrupt_id`.
     pub occurrence_id: Option<String>,
     /// Other ids of the question.
@@ -175,6 +178,7 @@ impl NewApproval {
             call_id: call_id.to_owned(),
             name: name.to_owned(),
             arguments: arguments.to_owned(),
+            forced_arguments: Vec::new(),
             occurrence_id: None,
             aliases: Vec::new(),
             request_id: None,

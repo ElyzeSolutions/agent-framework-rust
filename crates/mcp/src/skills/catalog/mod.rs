@@ -301,6 +301,10 @@ impl SkillsSource for McpSkillCatalog {
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>> {
         Box::pin(self.find(context))
     }
+
+    fn is_personal(&self) -> bool {
+        self.key.is_some() || self.setup.server.core().settings.credentials.is_some()
+    }
 }
 
 /// The server sent something that breaks the rules, or more than the limits allow.

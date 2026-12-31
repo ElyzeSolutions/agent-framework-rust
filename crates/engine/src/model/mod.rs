@@ -178,7 +178,8 @@ impl Run {
             conversation_id.clone_from(&response.conversation_id);
             finish_reason.clone_from(&response.finish_reason);
             usage.clone_from(&response.usage_details);
-            let is_run = self.setup.config.is_enabled && purpose == CallPurpose::Turn;
+            let is_turn = self.purpose_now(purpose) == CallPurpose::Turn;
+            let is_run = self.setup.config.is_enabled && is_turn;
             if is_run {
                 let open = open_calls(&response.messages);
                 calls.extend(open.iter().filter_map(id_of).map(str::to_owned));
@@ -227,7 +228,8 @@ impl Run {
         // Also after an error: a settlement can come next.
         let now = std::mem::take(&mut context.request.options);
         let changes = options::keep_changes(&mut self.options, &self.tools, given, now);
-        let read = self.read(reply?, ask.purpose, ask.out, progress);
+        let purpose = self.purpose_now(ask.purpose);
+        let read = self.read(reply?, purpose, ask.out, progress);
         Ok((read.await?, changes))
     }
 
@@ -246,6 +248,7 @@ impl Run {
             decisions: decisions.clone(),
             was_called: false.into(),
             is_waiting: false.into(),
+            is_late: false.into(),
             answered,
         };
         let reply = {
@@ -272,6 +275,9 @@ impl Run {
             .await
         };
         let was_called = end.was_called.into_inner();
+        if end.is_late.into_inner() {
+            self.end_time();
+        }
         // The decisions of compaction hold also when the request failed.
         self.conversation.apply(decisions.take());
         let reply = reply?.unwrap_or_else(|| {

@@ -1,0 +1,25 @@
+[[exclude]]
+reason = "The compiler checks the types of a function that makes an agent or a workflow, and of each setting."
+tests = [
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_every_host_rejects_a_factory_that_cannot_receive_the_request",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_invalid_explicit_heartbeats_fail_before_sdk_construction",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_invalid_invocations_shutdown_settings_fail_before_sdk_construction",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_workflow_hosts_reject_a_reclaim_setting_that_is_not_a_boolean",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_every_host_reports_a_parser_result_of_the_wrong_type_as_a_host_error",
+]
+
+[[exclude]]
+reason = "There is no other server below the hosts that has settings of its own. The level of the log belongs to the program."
+tests = [
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_agent_server_kwargs_are_forwarded_without_validation_or_mutation",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_log_level_is_forwarded_unchanged_to_agent_server",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_invocations_shutdown_wait_collides_with_the_same_sdk_keyword",
+]
+
+[[exclude]]
+reason = "The host has no setting with an old name, and the compiler refuses an unknown one. The compiler checks the types of the settings of the Responses hosts, and `test_agent_setting_applicability_fails_before_sdk_construction` has the wrong values."
+tests = [
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_removed_approval_store_keyword_fails_before_sdk_construction",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_invalid_responses_settings_fail_before_sdk_construction",
+  "foundry_hosting/tests/foundry_hosting/test_host_options.py::test_removed_resilient_background_host_setting_is_rejected",
+]

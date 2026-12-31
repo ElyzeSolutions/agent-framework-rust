@@ -30,6 +30,8 @@ pub(crate) struct Engine {
 #[derive(Debug, Clone)]
 pub(crate) struct Progress {
     pub(crate) running: bool,
+    /// An agent works with the workflow, also between its runs.
+    pub(crate) held: bool,
     pub(crate) status: RunState,
     pub(crate) iteration: usize,
     /// The checkpoint that the next one follows.
@@ -61,6 +63,7 @@ impl Engine {
             max_iterations,
             progress: Mutex::new(Progress {
                 running: false,
+                held: false,
                 status: RunState::Idle,
                 iteration: 0,
                 last_checkpoint: None,

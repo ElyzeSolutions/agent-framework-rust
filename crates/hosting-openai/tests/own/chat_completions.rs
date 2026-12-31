@@ -1,7 +1,10 @@
 //! Runs behind Chat Completions.
 
+use std::sync::Arc;
+
 use agent_framework_core::types::{
-    AgentResponse, Annotation, Content, Error, ErrorKind, FinishReason, FunctionCall, Message, Role,
+    AgentResponse, Annotation, Content, Error, ErrorKind, FinishReason, FunctionCall, Message,
+    Result, Role,
 };
 use agent_framework_hosting::{AgentState, Owner};
 use agent_framework_hosting_openai::chat_completions::{
@@ -269,4 +272,32 @@ async fn a_panic_is_an_error_for_the_caller() {
         .error(500);
     let events = in_time(read(&server).await.collect::<Vec<_>>()).await;
     assert!(matches!(events.last(), Some(CompletionEvent::Failed(_))));
+}
+
+#[tokio::test]
+async fn a_caller_who_leaves_does_not_wait_for_the_agent() {
+    let made = Arc::new(());
+    let waiting = Arc::downgrade(&made);
+    let state = AgentState::from_factory_each_time("agent", move || {
+        let waiting = waiting.upgrade();
+        async move {
+            let agent = std::future::pending::<Result<ActingAgent>>().await;
+            drop(waiting);
+            agent
+        }
+    });
+    let until = async |count: usize| {
+        in_time(async {
+            while Arc::strong_count(&made) != count {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+    };
+
+    let mut events = read(&ChatCompletionsServer::new(state)).await;
+    in_time(events.next()).await.unwrap();
+    until(2).await;
+    drop(events);
+    until(1).await;
 }

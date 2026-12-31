@@ -1,0 +1,17 @@
+[[exclude]]
+reason = "An operation here holds its own measurements, so there is no context that a nested or a later task could take over."
+tests = [
+  "durabletask/tests/test_retention_telemetry.py::test_nested_scope_state_identity_and_closed_inherited_context",
+]
+
+[[exclude]]
+reason = "A state here is always valid JSON, and no input of a program breaks the last check of the new state, so this step cannot be made to fail."
+tests = [
+  "durabletask/tests/test_retention_telemetry.py::test_commit_serialization_or_validation_failure_keeps_not_attempted_status",
+]
+
+[[exclude]]
+reason = "A sink gives no error, and its interface says that it must not panic."
+tests = [
+  "durabletask/tests/test_retention_telemetry.py::test_recording_failure_does_not_replace_capacity_error",
+]

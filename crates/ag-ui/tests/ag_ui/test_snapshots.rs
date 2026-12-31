@@ -1,9 +1,12 @@
 //! The store of conversations.
 
+mod builder;
+
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, MemorySnapshots, RunContext, SnapshotStore, ThreadKey, session_id,
+    AgUiAgent, AgUiOptions, MemorySnapshots, RunContext, SnapshotStore, ThreadKey,
+    messages_from_json, session_id,
 };
-use agent_framework_core::types::ErrorKind;
+use agent_framework_core::types::{ErrorKind, Message};
 
 use crate::support::*;
 

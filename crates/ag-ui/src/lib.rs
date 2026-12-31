@@ -48,8 +48,8 @@ pub use protocol::{Event, EventKind, Interrupt, Outcome, ResumeEntry, ResumeStat
 pub use resume::{ResumeAnswer, StrictAnswer, find_resume, read_answers, read_answers_strictly};
 pub use run::{AgUiAgent, AgUiOptions, Conversation, EventStream, RunContext, RunFacts};
 pub use snapshots::{
-    MemorySnapshots, SnapshotStore, ThreadKey, ThreadSession, ThreadSnapshot, extend_history,
-    place_results, session_id,
+    MemorySnapshots, SnapshotBuilder, SnapshotStore, ThreadKey, ThreadSession, ThreadSnapshot,
+    extend_history, place_results, session_id,
 };
 pub use state::{
     STATE_CARRIER, StateUpdate, TOOL_RESULT_DISPLAY, TOOL_RESULT_STATE, merge_state, state_carrier,

@@ -11,7 +11,7 @@ pub use metadata::A2A_METADATA;
 pub(crate) use metadata::joined;
 #[cfg(feature = "client")]
 pub(crate) use metadata::properties;
-#[cfg(feature = "server")]
+#[cfg(any(feature = "hosting", feature = "server"))]
 pub(crate) use metadata::{message_properties, to_wire};
 pub use outgoing::message_to_a2a;
 pub use parts::{contents_from_parts, parts_from_contents, role_of};

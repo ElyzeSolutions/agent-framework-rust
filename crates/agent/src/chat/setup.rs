@@ -105,8 +105,7 @@ pub(super) async fn prepare(
     last: &LastTry,
 ) -> Result<(LoopRequest, Finish)> {
     let settings = &agent.0.settings;
-    let lease = request.session.as_ref().map(Session::begin_run);
-    let mut lease = Lease::new(lease.transpose()?);
+    let mut lease = Lease::new(request.take_session()?);
     // The end of the run says it to this run only. A tool of the run can start other agents.
     let end = request.values.typed_mut().remove::<RunEnd>();
     let gate = request.values.typed_mut().remove::<SaveGate>();

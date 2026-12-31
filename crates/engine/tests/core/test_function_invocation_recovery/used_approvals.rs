@@ -166,9 +166,9 @@ async fn test_approval_response_with_another_occurrence_identity_keeps_the_pendi
         let agent = TestAgent::new(&client, std::slice::from_ref(&guarded));
         let session = Session::new();
         let paused = agent.run(&session, ["go"], is_streamed).await;
-        let requests = contents(&paused.response().messages).into_iter();
-        let request = requests.filter(|content| content.as_approval_request().is_some());
-        let request = request.last().unwrap();
+        let mut parts = contents(&paused.response().messages).into_iter();
+        let request = parts.find(|content| content.as_approval_request().is_some());
+        let request = request.unwrap();
         let id = &request.as_approval_request().unwrap().id;
         let other = call_with_id("c1", "guarded", "another-occurrence");
         let other = Content::approval_request(id.clone(), other);
@@ -212,8 +212,8 @@ async fn test_approved_resume_without_tools_answers_the_call_with_an_error_resul
         ];
         assert!(history.ends_with(&end), "{history:?}");
         // The kind of the error is for the program. It is not in the JSON of a history.
-        let parts = contents(&played.response().messages).into_iter();
-        let result = parts.filter_map(Content::as_function_result).next();
+        let mut parts = contents(&played.response().messages).into_iter();
+        let result = parts.find_map(Content::as_function_result);
         let exception = result.unwrap().exception.as_deref();
         assert_eq!(exception, Some("FunctionInvocationLimit"));
 

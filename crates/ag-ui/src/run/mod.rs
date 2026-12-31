@@ -136,6 +136,11 @@ impl AgUiAgent {
         events
     }
 
+    /// The server keeps the id of the conversation at the service, and the client has only an id of the server.
+    fn hides_service_id(&self) -> bool {
+        self.0.options.conversation == Conversation::Service
+    }
+
     fn has_service(&self) -> bool {
         self.0.options.conversation != Conversation::Client
     }

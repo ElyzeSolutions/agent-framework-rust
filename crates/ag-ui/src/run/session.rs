@@ -15,7 +15,7 @@ use crate::snapshots::ThreadSnapshot;
 /// The key of the snapshot with the id of the conversation at the model service.
 const SERVICE_ID: &str = "__ag_ui_provider_service_session_id";
 /// Handles of a model service that nobody may write, also when a wrapper hides the agent that knows them.
-const SERVICE_HANDLES: &[&str] = &["foundry_hosted_agent_session_id"];
+const SERVICE_HANDLES: &[&str] = &[keys::HOSTED_SESSION, keys::HOSTED_USER];
 /// The fields of a record of approvals. The program chooses the key of the record, so it is known by its form too.
 const AUTHORITY: &[&str] = &[
     "rules",

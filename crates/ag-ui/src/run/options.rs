@@ -15,7 +15,8 @@ type StartConversation = Arc<dyn Fn(Session) -> BoxFuture<'static, Result<()>> +
 /// Who keeps the conversation that the model reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Conversation {
-    /// The client sends it, or the snapshot store has it. The model service keeps nothing.
+    /// The client sends it, or the snapshot store has it. The server uses nothing that the model service keeps. When the client names
+    /// no thread and the service gives an id for the conversation, this id is the id of the thread.
     #[default]
     Client,
     /// The model service. The server keeps the id of the service in the snapshot, and the client never sees it.
@@ -48,6 +49,7 @@ pub struct AgUiOptions {
     pub(crate) snapshots: Option<Arc<dyn SnapshotStore>>,
     pub(crate) uses_thread_id: bool,
     pub(crate) has_structured_answer: bool,
+    pub(crate) trusts_instructions: bool,
     pub(crate) protected_keys: Vec<String>,
     pub(crate) start_conversation: Option<StartConversation>,
 }
@@ -84,6 +86,7 @@ impl AgUiOptions {
             snapshots: None,
             uses_thread_id: false,
             has_structured_answer: false,
+            trusts_instructions: false,
             protected_keys: Vec::new(),
             start_conversation: None,
         }
@@ -180,6 +183,13 @@ impl AgUiOptions {
     /// model does not go to the screen.
     pub const fn structured_answer(mut self, is_on: bool) -> Self {
         self.has_structured_answer = is_on;
+        self
+    }
+
+    /// Keeps the messages of a client with the role `system` or `developer`. The default is no: a person who writes to your agent
+    /// must not give it instructions, so these messages are left out. Say yes only when your own program makes the requests.
+    pub const fn trust_client_instructions(mut self, is_on: bool) -> Self {
+        self.trusts_instructions = is_on;
         self
     }
 

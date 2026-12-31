@@ -13,10 +13,13 @@ use super::input::{other_answers, read_turn};
 use super::permits::Permits;
 use super::session::RunSession;
 use super::work::{Work, join_questions, open_thread, result_event, result_message};
-use super::{AgUiAgent, RunContext, cleaning, confirm, follow, legacy, record, shared_state};
+use super::{
+    AgUiAgent, AgUiOptions, RunContext, cleaning, confirm, follow, legacy, record, shared_state,
+};
 use crate::approvals::ApprovalThread;
 use crate::ids::new_id;
 use crate::json::{is_filled, result_text};
+use crate::messages::leave_out_instructions;
 use crate::protocol::{Event, EventKind, RunInput};
 use crate::resume::{ResumeProblem, read_answers};
 use crate::snapshots::{ThreadSession, place_results, question_id, session_id};
@@ -54,7 +57,8 @@ pub(super) async fn run(
         has_approvals: !expected.is_empty(),
         has_service: agent.has_service(),
     };
-    let mut turn = Turn::of(input.messages.clone(), work.snapshots.stored(), kind)?;
+    let sent = sent_messages(&input, options);
+    let mut turn = Turn::of(sent, work.snapshots.stored(), kind)?;
     let answered = match take_answers(&work, &mut turn, &mut answers, &expected) {
         Ok(answered) => answered,
         Err(problem) => {
@@ -67,10 +71,7 @@ pub(super) async fn run(
     let others = other_answers(answers.as_ref(), &answered.handled);
     if !answered.results.is_empty() && responses.is_empty() && others.is_empty() {
         // The same answer came a second time. The call has run, so only its result goes out again.
-        work.start().await;
-        let results = answered.results.iter().filter_map(result_event);
-        work.send_all(results).await;
-        work.finish(&[]).await;
+        send_results(&mut work, &answered).await;
         return Ok(());
     }
     for message in others {
@@ -91,11 +92,8 @@ pub(super) async fn run(
         close_questions(&mut work, &session, &answered).await;
         return Ok(());
     }
-    if let Some(names) = missing_tools(&permits, &server_tools, &tools) {
+    if let Some(text) = missing_tools(&permits, &server_tools, &tools) {
         permits.release(true);
-        let text = format!(
-            "Approved tool(s) {names} are temporarily unavailable; retry the approval later."
-        );
         work.refuse(text, "APPROVAL_TOOL_UNAVAILABLE").await;
         return Ok(());
     }
@@ -135,6 +133,22 @@ pub(super) async fn run(
         stop,
     };
     follow::run(work, task).await
+}
+
+/// The messages of the client. Only a program that trusts it takes instructions from it.
+fn sent_messages(input: &RunInput, options: &AgUiOptions) -> Vec<JsonMap> {
+    let mut sent = input.messages.clone();
+    if !options.trusts_instructions {
+        leave_out_instructions(&mut sent);
+    }
+    sent
+}
+
+async fn send_results(work: &mut Work, answered: &Answered) {
+    work.start().await;
+    let results = answered.results.iter().filter_map(result_event);
+    work.send_all(results).await;
+    work.finish(&[]).await;
 }
 
 /// Loads the stored conversation and its open questions.
@@ -305,7 +319,7 @@ pub(super) fn runs_here(tool: &Tool) -> bool {
     matches!(tool.runner(), ToolRunner::Local(_))
 }
 
-/// The names of approved tools that are not here now.
+/// Tells which approved tools are not here now.
 fn missing_tools(permits: &Permits, server: &[Tool], client: &[Tool]) -> Option<String> {
     let known: HashMap<&str, &Tool> = server
         .iter()
@@ -321,8 +335,13 @@ fn missing_tools(permits: &Permits, server: &[Tool], client: &[Tool]) -> Option<
         .into_iter()
         .filter(is_missing)
         .collect();
-    let missing: Vec<String> = missing.into_iter().collect();
-    (!missing.is_empty()).then(|| missing.join(", "))
+    if missing.is_empty() {
+        return None;
+    }
+    let names = missing.into_iter().collect::<Vec<_>>().join(", ");
+    Some(format!(
+        "Approved tool(s) {names} are temporarily unavailable; retry the approval later."
+    ))
 }
 
 /// Puts results of approved calls into the conversation.

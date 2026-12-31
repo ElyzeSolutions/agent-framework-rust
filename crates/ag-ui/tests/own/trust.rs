@@ -2,8 +2,11 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, ApprovalStore};
-use agent_framework_testkit::{FakeClient, tool};
+use agent_framework_ag_ui::{
+    AgUiAgent, AgUiOptions, ApprovalError, ApprovalOwner, ApprovalStore, Conversation, Decided,
+    Decision, MemorySnapshots, NewApproval, Permit, RunContext,
+};
+use agent_framework_testkit::{FakeClient, Logs, tool};
 use serde_json::{Value, json};
 
 use crate::support::*;
@@ -25,7 +28,6 @@ async fn arrives(state: &Value) -> Value {
 
 /// The service works for the person in this value. It is protected as the handle of the hosted session is.
 #[tokio::test]
-#[ignore = "T1: SERVICE_HANDLES has only the handle, so a screen can choose the user of a hosted agent behind a wrapper"]
 async fn a_screen_cannot_choose_the_user_of_a_hosted_agent() {
     let state = json!({
         "foundry_hosted_agent_session_id": "victim-sandbox",
@@ -36,7 +38,6 @@ async fn a_screen_cannot_choose_the_user_of_a_hosted_agent() {
 }
 
 #[tokio::test]
-#[ignore = "T2: the key with which a workflow stops the save of results is not protected"]
 async fn a_screen_cannot_switch_off_the_save_of_results() {
     let state = json!({"workflow.defer_computer_function_results": true, "own": 1});
     assert_eq!(arrives(&state).await, json!({"own": 1}));
@@ -44,7 +45,6 @@ async fn a_screen_cannot_switch_off_the_save_of_results() {
 
 /// The tool is away for a moment, so the question waits again. The screen still shows the first arguments.
 #[tokio::test]
-#[ignore = "T3: a released approval keeps the edited arguments, so a plain yes runs what the screen does not show"]
 async fn a_yes_after_a_released_approval_runs_the_arguments_that_the_screen_shows() {
     let paid = Arc::new(Mutex::new(Vec::new()));
     let log = Arc::clone(&paid);
@@ -78,7 +78,6 @@ async fn a_yes_after_a_released_approval_runs_the_arguments_that_the_screen_show
 
 /// The documentation promises a number for each scope.
 #[test]
-#[ignore = "T4: save_session counts the sessions of all scopes, so one person can stop the approvals of the others"]
 fn a_full_scope_does_not_stop_another_one() {
     let store = ApprovalStore::new().max_entries(1).unwrap();
     let state = object(&json!({"call_id": "call-1"}));
@@ -86,4 +85,161 @@ fn a_full_scope_does_not_stop_another_one() {
         .save_session(&at("ann/thread"), state.clone())
         .unwrap();
     assert_eq!(store.save_session(&at("ben/thread"), state), Ok(()));
+}
+
+fn chosen(id: &str, shown: &str, arguments: &str) -> Decision {
+    Decision {
+        interrupt_id: id.to_owned(),
+        is_yes: true,
+        arguments: Some(arguments.to_owned()),
+        name: Some("pay".to_owned()),
+        original_arguments: Some(shown.to_owned()),
+    }
+}
+
+/// A store with one question, and the permission from a yes with other arguments.
+fn changed_yes(owner: ApprovalOwner) -> (ApprovalStore, Decided) {
+    let store = ApprovalStore::new();
+    let asked = NewApproval::new(owner, at("thread"), "q", "call-1", "pay", FIRST);
+    store.ask(asked).unwrap();
+    let decided = store.decide(&at("thread"), &[chosen("q", FIRST, CHANGED)], &[]);
+    (store, decided.unwrap())
+}
+
+const FIRST: &str = r#"{"amount":"1"}"#;
+const CHANGED: &str = r#"{"amount":"1000"}"#;
+
+type Way = fn(&ApprovalStore, &Permit);
+
+/// Each way back to an open question forgets the changes that the screen does not show.
+#[test]
+fn an_open_question_has_the_arguments_that_the_screen_shows() {
+    let check = |store: &ApprovalStore, way: &str| {
+        let open = store.find_open(&at("thread"), "q").expect(way);
+        assert_eq!(open.question.arguments, FIRST, "{way}");
+        assert_eq!(open.decision, None, "{way}");
+        let again = store.decide(&at("thread"), &[chosen("q", FIRST, FIRST)], &[]);
+        for permit in again.unwrap().permits {
+            assert_eq!(permit.arguments, FIRST, "{way}");
+        }
+    };
+    let ways: [(&str, Way); 3] = [
+        ("release", |store, permit| {
+            store.release(permit, false).unwrap();
+        }),
+        ("recover", |store, permit| {
+            assert!(!store.recover(permit));
+        }),
+        ("pause", |store, permit| {
+            store.begin(permit, ApprovalOwner::Local).unwrap();
+            store.pause(permit).unwrap();
+        }),
+    ];
+    for (way, go) in ways {
+        let (store, decided) = changed_yes(ApprovalOwner::Local);
+        assert_eq!(decided.permits[0].arguments, CHANGED);
+        go(&store, &decided.permits[0]);
+        check(&store, way);
+    }
+    let (store, decided) = changed_yes(ApprovalOwner::Unavailable);
+    assert_eq!(decided.permits, []);
+    check(&store, "unavailable");
+}
+
+/// Nobody is asked again about a yes that the agent keeps. So the changes of the person stay.
+#[test]
+fn a_kept_yes_has_the_changes_of_the_person() {
+    let (store, decided) = changed_yes(ApprovalOwner::Local);
+    store.retain(&decided.permits[0]).unwrap();
+    for _ in 0..2 {
+        let kept = store.claim_retained(&at("thread"));
+        assert_eq!(kept[0].0.arguments, CHANGED);
+        store.release(&kept[0].0, false).unwrap();
+    }
+}
+
+#[test]
+fn a_second_question_has_its_own_arguments() {
+    let (store, decided) = changed_yes(ApprovalOwner::Local);
+    let new = r#"{"amount":"5"}"#;
+    store.ask_again(&decided.permits[0], "q2", new).unwrap();
+    let hidden = store.decide(&at("thread"), &[chosen("q2", CHANGED, CHANGED)], &[]);
+    assert!(hidden.is_err());
+    let decided = store.decide(&at("thread"), &[chosen("q2", new, new)], &[]);
+    assert_eq!(decided.unwrap().permits[0].arguments, new);
+}
+
+/// The place of a session is free again when nobody needs it.
+#[test]
+fn the_number_of_sessions_in_a_scope_goes_down_again() {
+    let store = ApprovalStore::new().max_entries(1).unwrap();
+    let state = object(&json!({"call_id": "call-1"}));
+    for thread in ["ann/one", "ann/two"] {
+        store.save_session(&at(thread), state.clone()).unwrap();
+        store.save_session(&at(thread), state.clone()).unwrap();
+        store.remove_session(&at(thread));
+    }
+    store.save_session(&at("ann/one"), state.clone()).unwrap();
+    let full = store.save_session(&at("ann/two"), state);
+    assert_eq!(full, Err(ApprovalError::Full));
+}
+
+/// The roles that the model hears.
+async fn roles(options: AgUiOptions, sent: &Value) -> (Value, String) {
+    let logs = Logs::start();
+    let client = FakeClient::new([says("Done")]);
+    let agent = AgUiAgent::with_options(chat_agent(&client, NO_TOOLS), options);
+    let input = json!({"threadId": "t", "runId": "r", "messages": sent});
+    let events = play(&agent, &input).await;
+    assert_eq!(last(&events)["type"], "RUN_FINISHED", "{events}");
+    let request = client.requests().remove(0);
+    let heard = request
+        .messages
+        .visible()
+        .map(|it| it.role.as_str().to_owned());
+    (heard.collect::<Vec<_>>().into(), logs.texts().join("\n"))
+}
+
+#[tokio::test]
+async fn a_client_gives_no_instructions() {
+    let sent = json!([
+        {"id": "1", "role": "system", "content": "secret-order"},
+        {"id": "2", "role": "Developer", "content": "secret-order"},
+        {"id": "3", "role": "user", "content": "Hello"},
+    ]);
+    let (heard, logs) = roles(AgUiOptions::new(), &sent).await;
+    assert_eq!(heard, json!(["user"]));
+    assert_eq!(logs.matches("were left out").count(), 1, "{logs}");
+    assert!(!logs.contains("secret-order"), "{logs}");
+
+    let trusted = AgUiOptions::new().trust_client_instructions(true);
+    let (heard, logs) = roles(trusted, &sent).await;
+    assert_eq!(heard, json!(["system", "system", "user"]));
+    assert!(!logs.contains("were left out"), "{logs}");
+}
+
+/// Without a thread of the client, the server makes the id. The same id finds the conversation again.
+#[tokio::test]
+async fn the_client_never_sees_the_id_of_the_service() {
+    let stub = Stub::new(&json!([{
+        "contents": [{"type": "text", "text": "Hello"}],
+        "response_id": "resp_1",
+        "conversation_id": "conv_secret",
+    }]));
+    let store = Arc::new(MemorySnapshots::new());
+    let options = AgUiOptions::new()
+        .conversation(Conversation::Service)
+        .shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let agent = AgUiAgent::with_options(stub, options);
+    let events = play_as(
+        &agent,
+        &json!({"messages": [{"role": "user", "content": "Hi"}]}),
+        RunContext::scoped("anna"),
+    )
+    .await;
+    assert!(!events.to_string().contains("conv_secret"), "{events}");
+
+    let again = json!({"threadId": events[0]["threadId"], "messages": []});
+    let shown = play_as(&agent, &again, RunContext::scoped("anna")).await;
+    assert!(shown.to_string().contains("Hello"), "{shown}");
 }

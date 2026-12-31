@@ -200,7 +200,12 @@ impl Permits {
     }
 
     /// The agent asks again about a call that a person approved. The answer is no when it is a new question.
-    pub(super) fn ask_again(&self, occurrence: Option<&str>, request_id: &str) -> bool {
+    pub(super) fn ask_again(
+        &self,
+        occurrence: Option<&str>,
+        request_id: &str,
+        arguments: &str,
+    ) -> bool {
         let held = {
             let mut open = lock(&self.0.open);
             let place = open
@@ -211,7 +216,8 @@ impl Permits {
         let Some(held) = held else {
             return false;
         };
-        if let Err(error) = self.0.store.ask_again(&held.permit, request_id) {
+        let asked = self.0.store.ask_again(&held.permit, request_id, arguments);
+        if let Err(error) = asked {
             tracing::warn!(%error, "a second question about a call has no place in the store");
             self.0.store.recover(&held.permit);
         }

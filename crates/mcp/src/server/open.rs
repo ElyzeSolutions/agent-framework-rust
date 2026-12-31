@@ -9,11 +9,11 @@ use tokio::task::JoinSet;
 use tracing::instrument::WithSubscriber as _;
 
 use super::Core;
-use super::connection::{Connection, Host, LineLimit, Open};
+use super::connection::{Connection, Open};
+use super::host::{Host, Opening};
 use crate::McpError;
-use crate::elicitation::{Elicitation, Elicitor};
+use crate::elicitation::Elicitation;
 use crate::link::{LinkSetup, McpHost, McpLink, McpRequest, Target};
-use crate::sampling::Sampler;
 use crate::trace::Subject;
 
 impl Core {
@@ -29,16 +29,21 @@ impl Core {
                 "the MCP connection ended, opening a new one"
             );
         }
-        *place = None;
-        let open = self.establish(connection).await.map_err(|cause| {
-            let text = match self.connector.target() {
-                Target::Process { command } => {
-                    format!("Failed to create MCP session for server '{command}': {cause}")
-                }
-                _ => format!("Failed to create MCP session: {cause}"),
-            };
-            self.explained(cause, ErrorKind::Tool, text)
-        })?;
+        if let Some(old) = place.take() {
+            old.host.end();
+        }
+        // In a box: it is rare and large, and each call of a tool would carry its room.
+        let open = Box::pin(self.establish(connection))
+            .await
+            .map_err(|cause| {
+                let text = match self.connector.target() {
+                    Target::Process { command } => {
+                        format!("Failed to create MCP session for server '{command}': {cause}")
+                    }
+                    _ => format!("Failed to create MCP session: {cause}"),
+                };
+                self.explained(cause, ErrorKind::Tool, text)
+            })?;
         *place = Some(Arc::clone(&open));
         Ok(open)
     }
@@ -84,19 +89,24 @@ impl Core {
             "the MCP connection was lost, opening a new one"
         );
         if let Some(old) = place.take() {
+            old.host.end();
             // It frees what the old link still holds, for example its process. Nobody waits for that.
             tokio::spawn(async move { old.link.close().await });
         }
-        let open = self.establish(connection).await.map_err(|cause| {
-            let text = if matches!(cause, McpError::TimedOut(_)) {
-                format!("Timed out recovering the MCP connection after {operation}.")
-            } else {
-                format!("Failed to reconnect to MCP server after {operation}: {cause}")
-            };
-            self.explained(cause, ErrorKind::ToolExecution, text)
-        })?;
+        // In a box: it is rare and large, and each call of a tool would carry its room.
+        let open = Box::pin(self.establish(connection))
+            .await
+            .map_err(|cause| {
+                let text = if matches!(cause, McpError::TimedOut(_)) {
+                    format!("Timed out recovering the MCP connection after {operation}.")
+                } else {
+                    format!("Failed to reconnect to MCP server after {operation}: {cause}")
+                };
+                self.explained(cause, ErrorKind::ToolExecution, text)
+            })?;
         if connection.closes() != closes {
             // The program closed the connection while the new link opened. It must not find an open link after that.
+            open.host.end();
             // A task of its own does it, so it also closes when the caller goes away.
             let _ = tokio::spawn(async move { open.link.close().await }).await;
             return Err(interrupted(McpError::Closed));
@@ -109,16 +119,8 @@ impl Core {
         self: &Arc<Self>,
         connection: &Arc<Connection>,
     ) -> Result<Arc<Open>, McpError> {
-        let host = Arc::new(Host {
-            core: Arc::downgrade(self),
-            connection: Arc::downgrade(connection),
-            sampler: Sampler::new(&self.settings.name, self.settings.sampling.clone()),
-            elicitor: Elicitor::new(&self.settings.name, self.settings.elicitation.clone()),
-            pauses: Arc::clone(&connection.pauses),
-            server: self.settings.name.clone(),
-            is_over: AtomicBool::new(false),
-            lines: LineLimit::default(),
-        });
+        let host = Arc::new(Host::new(self, connection));
+        let opening = Opening::new(Arc::clone(&host));
         let shared: Arc<dyn McpHost> = Arc::<Host>::clone(&host);
         let setup = LinkSetup {
             host: shared,
@@ -159,6 +161,7 @@ impl Core {
         });
         self.set_log_level(&open).await;
         self.start_watch(connection, &open).await;
+        opening.done();
         Ok(open)
     }
 

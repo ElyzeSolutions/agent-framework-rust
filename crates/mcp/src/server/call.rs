@@ -16,8 +16,8 @@ use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::questions::{Asker, Run};
 use crate::result::{
-    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of, limit_text,
-    prompt_text, take_host_properties, tool_contents,
+    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of,
+    limit_text, prompt_text, take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
 use crate::{
@@ -122,7 +122,8 @@ impl Core {
             ));
         }
         let span = self.trace.span("tools/call", Subject::Tool(name));
-        let call = async {
+        // In a box, so that the future of the program stays small.
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             let mut known = None;
             if let Some(listed) = listed {
@@ -153,7 +154,7 @@ impl Core {
                     .map_err(|cause| self.failed("tool", name, cause))?;
             }
             Ok(result)
-        };
+        });
         let result = self.traced(values, &span, call).await?;
         if is_failure(&result) {
             let text = joined_text(&tool_contents(&result, self.settings.result_content));
@@ -214,7 +215,7 @@ impl Core {
             ));
         }
         let span = self.trace.span("prompts/get", Subject::Prompt(name));
-        let call = async {
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             let rules = &self.settings.arguments;
             let mut known = None;
@@ -233,7 +234,7 @@ impl Core {
             });
             self.send_twice(&connection, &request, "prompt", name, Run::new(values))
                 .await
-        };
+        });
         let result = self.traced(values, &span, call).await?;
         let text = match &self.settings.parse_prompt {
             Some(parse) => parse(&result),
@@ -290,11 +291,11 @@ impl Core {
     ) -> Result<JsonMap> {
         // The name is not in the span: an address can have an id of a customer.
         let span = self.trace.span(request.method(), Subject::Nothing);
-        let call = async {
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             self.send_twice(&connection, request, noun, name, Run::new(values))
                 .await
-        };
+        });
         self.traced(values, &span, call).await
     }
 

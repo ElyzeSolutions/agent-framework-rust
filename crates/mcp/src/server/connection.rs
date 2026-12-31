@@ -1,24 +1,20 @@
 //! The connection of one person to one server.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use agent_framework_core::types::{Error, JsonMap};
-use agent_framework_core::{BoxFuture, Values};
+use agent_framework_core::types::Error;
 use futures_util::future::join_all;
 use tokio::task::JoinHandle;
 use tokio::time::{Duration, Instant};
 
-use super::Core;
 use super::catalog::Catalog;
+use super::host::Host;
 use super::pauses::Pauses;
 use super::sign_in::Visits;
+use crate::RemoteKind;
 use crate::credentials::Identity;
-use crate::elicitation::Elicitor;
-use crate::link::{McpHost, McpLink, Notice, SharedHeaders};
-use crate::sampling::Sampler;
-use crate::secrets::without_values;
-use crate::{McpError, Refusal, RemoteKind};
+use crate::link::{McpLink, SharedHeaders};
 
 /// One open link with its number. A new link has a larger number.
 pub(crate) struct Open {
@@ -198,7 +194,8 @@ impl Connection {
             let mut place = self.open.lock().await;
             let mut closing = self.closing();
             if let Some(open) = place.take() {
-                open.host.is_over.store(true, Ordering::Release);
+                // The calls that are open can still have questions.
+                open.host.stop_notices();
                 closing.push(open);
             }
             // The server can have told something since the first stop. From now on nobody listens to this link, and the work of a link
@@ -216,6 +213,7 @@ impl Connection {
         let is_waiting = self.closing().iter().any(is_same);
         if is_waiting {
             open.link.close().await;
+            open.host.end();
             self.closing().retain(|other| !is_same(other));
         }
     }
@@ -224,143 +222,5 @@ impl Connection {
 impl Drop for Connection {
     fn drop(&mut self) {
         self.stop_work();
-    }
-}
-
-/// This program, for one link.
-pub(crate) struct Host {
-    pub(crate) core: Weak<Core>,
-    pub(crate) connection: Weak<Connection>,
-    pub(crate) sampler: Sampler,
-    pub(crate) elicitor: Elicitor,
-    /// The ones of the connection.
-    pub(crate) pauses: Arc<Pauses>,
-    pub(crate) server: String,
-    /// The program closed the link. What the server says about its lists does not count any more.
-    pub(crate) is_over: AtomicBool,
-    pub(crate) lines: LineLimit,
-}
-
-/// The most lines of a server in the log of this program in one minute.
-const MAX_LINES: u32 = 600;
-
-/// Counts the lines of a server. A server can write without being asked, and it must not fill the log.
-#[derive(Default)]
-pub(crate) struct LineLimit(Mutex<Option<(Instant, u32)>>);
-
-impl LineLimit {
-    /// The number of this line in its minute, from 1.
-    fn next(&self) -> u32 {
-        let now = Instant::now();
-        let mut minute = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let (start, count) = minute
-            .filter(|(start, _)| now.duration_since(*start) < Duration::from_mins(1))
-            .unwrap_or((now, 0));
-        let count = count.saturating_add(1);
-        *minute = Some((start, count));
-        count
-    }
-}
-
-impl McpHost for Host {
-    fn sample(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        Box::pin(async {
-            let _pause = self.pauses.start();
-            let answer = self.sampler.answer(request).await;
-            answer.map_err(|failure| failure.for_server())
-        })
-    }
-
-    fn sample_for_call(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        let answer = self.sampler.answer(request);
-        Box::pin(async { answer.await.map_err(|failure| failure.for_program()) })
-    }
-
-    fn elicit(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        Box::pin(async {
-            let _pause = self.pauses.start();
-            // The older protocol does not say which call the question is for. A guess could show it to the wrong person.
-            let answer = self.elicitor.answer(request, self.person(), None).await;
-            answer.map_err(|failure| failure.for_server())
-        })
-    }
-
-    fn renew_headers<'a>(&'a self, refusal: &'a Refusal) -> BoxFuture<'a, bool> {
-        Box::pin(async move {
-            let (Some(core), Some(connection)) = (self.core.upgrade(), self.connection.upgrade())
-            else {
-                return false;
-            };
-            core.renew_headers(&connection, refusal).await
-        })
-    }
-
-    fn notice(&self, notice: Notice) {
-        let kind = match notice {
-            Notice::ToolsChanged => RemoteKind::Tool,
-            Notice::PromptsChanged => RemoteKind::Prompt,
-            Notice::Log { level, data } => return self.log(&level, &data),
-        };
-        if self.is_over.load(Ordering::Acquire) {
-            return;
-        }
-        if let (Some(core), Some(connection)) = (self.core.upgrade(), self.connection.upgrade()) {
-            core.reload_later(&connection, kind);
-        }
-    }
-}
-
-/// The most characters of one line of a server in the log of this program.
-const MAX_LINE: usize = 2000;
-
-impl Host {
-    /// Brings a question to the person that the server asks in place of the result of a call. The error is for the program.
-    pub(crate) async fn elicit_for_call(
-        &self,
-        request: JsonMap,
-        values: &Values,
-    ) -> Result<JsonMap, McpError> {
-        let values = Some(values.clone());
-        let answer = self.elicitor.answer(request, self.person(), values).await;
-        answer.map_err(|failure| failure.for_program())
-    }
-
-    /// The person of the connection, when the credentials name one.
-    fn person(&self) -> Option<String> {
-        self.connection.upgrade()?.principal.clone()
-    }
-
-    /// Writes a line of the server into the log of this program. The server can repeat what it got, so the values of the headers are
-    /// taken out.
-    fn log(&self, level: &str, data: &serde_json::Value) {
-        let count = self.lines.next();
-        if count > MAX_LINES {
-            if count == MAX_LINES + 1 {
-                let server = self.server.as_str();
-                tracing::warn!(
-                    server,
-                    "an MCP server writes too many lines, the next ones of this minute are left out"
-                );
-            }
-            return;
-        }
-        let text = data
-            .as_str()
-            .map_or_else(|| data.to_string(), str::to_owned);
-        let Some(core) = self.core.upgrade() else {
-            return;
-        };
-        let trace = &core.trace;
-        let headers = self.connection.upgrade();
-        let headers = headers.map(|connection| connection.headers.get());
-        let text = headers.map_or_else(|| text.clone(), |headers| without_values(&text, &headers));
-        let text: String = text.chars().take(MAX_LINE).collect();
-        let server = self.server.as_str();
-        match level {
-            "debug" => tracing::debug!(server, "{}", trace.log_private(&text)),
-            "info" | "notice" => tracing::info!(server, "{}", trace.log_private(&text)),
-            "warning" => tracing::warn!(server, "{}", trace.log_private(&text)),
-            _ => tracing::error!(server, "{}", trace.log_private(&text)),
-        }
     }
 }

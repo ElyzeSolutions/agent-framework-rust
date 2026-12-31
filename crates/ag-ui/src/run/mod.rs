@@ -95,6 +95,9 @@ impl AgUiAgent {
 
     /// An agent that others use too, and a store for its approvals. Two agents of one program can use the same store only when
     /// their threads never have the same id.
+    ///
+    /// Do not put one agent that keeps a state of its own ([`Agent::keeps_state`]) behind two of these. Each one remembers by itself who
+    /// uses the agent, so two people could see one state.
     #[must_use]
     pub fn shared(
         agent: Arc<dyn Agent>,

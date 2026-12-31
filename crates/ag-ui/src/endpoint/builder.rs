@@ -95,7 +95,8 @@ impl EndpointBuilder {
     /// the other scopes keep their places.
     ///
     /// The default is a quarter of [`max_detached`](Self::max_detached), and at least one. With
-    /// [`single_user`](Self::single_user) one person can use all places.
+    /// [`single_user`](Self::single_user) one person can use all places. A program that gives one scope to many people, for example to
+    /// a whole company, must set the number: by default they have 8 places together.
     pub fn max_detached_per_scope(mut self, max: usize) -> Self {
         self.max_detached_per_scope = Some(max);
         self

@@ -57,7 +57,10 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   `TOOL_CALL_ARGS` go out before the question, and they have the value that the model wrote. The server never uses this value.
 - When an agent inside a workflow asks about a call, the person can say yes or no, and cannot change the arguments: the agent runs only the
   call in its record. Python offers the change, takes it, and runs the first arguments. An executor of the program can ask with arguments
-  that the person can change.
+  that the person can change, but not about a call that it got from an agent: such a call has an id of the framework.
+- Known limit: a change inside a workflow is not possible yet. The plan: `OwnState` gets a function that changes the arguments of an open
+  question. The workflow writes them into the record of the agent inside, also in a nested workflow and after a checkpoint. AG-UI calls it
+  after its check, for a workflow and for a workflow as an agent.
 - A decision with `tool_approval` (yes to later calls too) counts in a workflow only when a person sends it. One in the question itself does
   not count.
 - AG-UI runs no tools itself. An approved call goes back into the run of the agent, with its middleware. A call beside it that needed no

@@ -18,7 +18,7 @@ use super::session::Sessions;
 use super::{Host, decisions, keys_of_history};
 use crate::answer::End;
 use crate::failure::{Failure, Result};
-use crate::output::{Meaning, Output, usage};
+use crate::output::{Meaning, Output, updates_of, usage};
 use crate::server::{Exchange, Sink};
 
 const NEEDS_PARSER: &str = "The agent asked the caller to run a tool, but this host accepts a tool result from the caller only with \
@@ -294,10 +294,11 @@ impl Turn<'_> {
         let mut stream = agent.respond(self.request(&ready.session, ready.messages.clone()));
         stream.follow(&self.exchange.closing);
         let mut waiting = Waiting::default();
-        let mut has_usage = false;
+        let (mut has_usage, mut is_silent) = (false, true);
         while let Some(update) = stream.next().await {
             let update = update?;
             for content in &update.contents {
+                is_silent &= content.as_usage().is_some();
                 if let Some(counts) = content.as_usage()
                     && usage::has_counts(counts)
                 {
@@ -327,12 +328,21 @@ impl Turn<'_> {
         if !has_usage && let Some(counts) = &answer.usage_details {
             let content = Content::usage(counts.clone());
             publisher.output.add(&content, None, Meaning::default())?;
+            has_usage = true;
         }
         if answer.continuation_token.is_some() && answer.finish_reason.is_none() {
             return Err(Failure::broken(
                 "The inner agent returned an unfinished provider response; configure background_source='inference_service' with \
                  history_source='inference_service' to resume it.",
             ));
+        }
+        if is_silent {
+            // An agent can also say everything only at its end.
+            let whole = updates_of(answer);
+            whole
+                .iter()
+                .try_for_each(|update| publisher.check(update))?;
+            return publisher.publish(whole, true, has_usage).await;
         }
         publisher.publish(waiting.into_updates(), false, true).await
     }

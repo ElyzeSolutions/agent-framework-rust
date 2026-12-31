@@ -114,6 +114,18 @@ reason = "The session has no count of the bytes of MCP results. The limit starts
 
 [[scenario]]
 names = [
+  "approvals/approve_after_the_time_limit",
+  "approvals/standing_for_a_tool",
+  "approvals/standing_for_arguments",
+  "approvals/standing_questions_one_by_one",
+  "approvals/standing_rule",
+  "stop/live_through_standing_approvals",
+]
+group = "wanted"
+reason = "The tokens are the ones of all automatic rounds, and the saved budget works in another process too. The history has each request in both modes. Python leaves out the ones that a rule approved when the run is not streamed."
+
+[[scenario]]
+names = [
   "basics/hosted_tools",
 ]
 group = "wanted"
@@ -140,6 +152,20 @@ names = [
 ]
 group = "wanted"
 reason = "The check of the arguments follows the schema of the program. In Python an earlier request makes it strict."
+
+[[scenario]]
+names = [
+  "basics/unknown_tool",
+]
+group = "wanted"
+reason = "The result about an unknown tool has the framework id of its call. Without it, the result can close another call."
+
+[[scenario]]
+names = [
+  "call_ids/same_in_one_batch",
+]
+group = "wanted"
+reason = "Two streamed calls under one `call_id` both run, as without a stream. In a stream Python loses the first one."
 
 [[scenario]]
 names = [
@@ -174,10 +200,17 @@ reason = "A summary replaces its messages for good. In Python they come back and
 
 [[scenario]]
 names = [
+  "basics/incomplete_answer_with_a_call",
+]
+group = "wanted"
+reason = "A call in an answer that ended at a limit does not run, because nobody knows whether the model wanted to say more. The run ends with an error."
+
+[[scenario]]
+names = [
   "errors/failed_answer",
 ]
 group = "wanted"
-reason = "An answer without token counts has no empty object for them."
+reason = "A call in a failed answer does not run, and the run ends with an error. An answer without token counts has no empty object for them."
 
 [[scenario]]
 names = [
@@ -255,16 +288,3 @@ names = [
 ]
 group = "wanted"
 reason = "A run that its caller left saves no history. The session keeps the finished and the stopped tools, and the next run goes on with them."
-
-[[scenario]]
-names = [
-  "approvals/approve_after_the_time_limit",
-  "approvals/standing_for_a_tool",
-  "approvals/standing_for_arguments",
-  "approvals/standing_questions_one_by_one",
-  "approvals/standing_rule",
-  "stop/live_through_standing_approvals",
-]
-group = "missing"
-fails_with = "missing: standing approvals"
-reason = "The middleware for standing approvals is a part of the crate `harness`, which is in work."

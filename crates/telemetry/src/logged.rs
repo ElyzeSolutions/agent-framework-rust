@@ -9,7 +9,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentStream, BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo,
-    ResponseStream, RunRequest, StreamWatch, Tool, Values,
+    ResponseStream, RunRequest, StreamWatch, Tool,
 };
 use serde_json::Value;
 use tracing::{Level, debug, error, trace};
@@ -44,7 +44,8 @@ impl ChatClient for LoggedClient {
     }
 
     fn respond(&self, request: ChatRequest) -> ChatStream {
-        let watch = Watch::start("Request to the model", &request.call.values, || {
+        let telemetry = Telemetry::of(&request.call.values);
+        let watch = Watch::start("Request to the model", telemetry, || {
             content::messages(request.messages.visible(), None)
         });
         watch.around(|| self.0.respond(request))
@@ -52,6 +53,14 @@ impl ChatClient for LoggedClient {
 
     fn close(&self) -> BoxFuture<'_, Result<()>> {
         self.0.close()
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        self.0.web_search_tool()
+    }
+
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        self.0.shell_tool(tool)
     }
 }
 
@@ -82,7 +91,8 @@ impl Agent for LoggedAgent {
     }
 
     fn respond(&self, request: RunRequest) -> AgentStream {
-        let watch = Watch::start("Run of the agent", &request.values, || {
+        let telemetry = Telemetry::of(&request.values);
+        let watch = Watch::start("Run of the agent", telemetry, || {
             content::messages(&request.input, None)
         });
         watch.around(|| self.0.respond(request))
@@ -105,8 +115,8 @@ impl Agent for LoggedAgent {
     }
 }
 
-/// Writes about one request or one run.
-struct Watch {
+/// Writes about one request or one run. When it is dropped before the end, somebody stopped the work.
+pub(crate) struct Watch {
     work: &'static str,
     has_content: bool,
     is_over: bool,
@@ -117,7 +127,7 @@ trait Told {
     fn told(&self) -> String;
 }
 
-fn parts(contents: &[Content]) -> String {
+pub(crate) fn parts(contents: &[Content]) -> String {
     Value::from_iter(contents.iter().map(content::part)).to_string()
 }
 
@@ -150,8 +160,12 @@ impl Told for AgentResponse {
 }
 
 impl Watch {
-    fn start(work: &'static str, values: &Values, input: impl FnOnce() -> String) -> Self {
-        let has_content = Telemetry::of(values).is_sensitive() && tracing::enabled!(Level::TRACE);
+    pub(crate) fn start(
+        work: &'static str,
+        telemetry: &Telemetry,
+        input: impl FnOnce() -> String,
+    ) -> Self {
+        let has_content = telemetry.is_sensitive() && tracing::enabled!(Level::TRACE);
         if has_content {
             trace!(messages = input(), "{work}: started.");
         } else {
@@ -172,7 +186,14 @@ impl Watch {
         open().watch(self)
     }
 
-    fn failed(&self, error: &Error) {
+    /// The work is done, and this many things came out.
+    pub(crate) fn counted(&mut self, count: usize) {
+        self.is_over = true;
+        debug!(count, "{}: completed.", self.work);
+    }
+
+    pub(crate) fn failed(&mut self, error: &Error) {
+        self.is_over = true;
         let work = self.work;
         if error.kind() == ErrorKind::Cancelled {
             debug!("{work}: canceled.");

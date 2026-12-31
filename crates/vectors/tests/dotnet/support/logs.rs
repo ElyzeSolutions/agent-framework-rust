@@ -1,4 +1,4 @@
-//! Keeps the logs and the spans of one thread.
+//! Keeps the logs of one thread.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -70,11 +70,6 @@ impl Logs {
     pub fn events(&self) -> Vec<Entry> {
         let entries = self.entries();
         entries.iter().filter(|one| !one.is_span).cloned().collect()
-    }
-
-    pub fn spans(&self) -> Vec<Entry> {
-        let entries = self.entries();
-        entries.iter().filter(|one| one.is_span).cloned().collect()
     }
 
     fn add(&self, metadata: &Metadata<'_>, record: impl FnOnce(&mut Entry)) -> usize {

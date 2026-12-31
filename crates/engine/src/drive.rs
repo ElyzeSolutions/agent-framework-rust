@@ -42,7 +42,6 @@ pub(crate) async fn drive(mut run: Run, out: Out) -> Result<LoopAnswer> {
 /// Without the loop, the caller gets the answer of the model as it is.
 async fn one_call(run: &mut Run, out: &Out) -> Result<RunEnd> {
     let response = run.ask_once(out).await?;
-    run.follow_service(&response);
     run.accept_last(response);
     Ok(RunEnd::Answered)
 }
@@ -50,6 +49,8 @@ async fn one_call(run: &mut Run, out: &Out) -> Result<RunEnd> {
 /// One round is: ask the model, run its calls, give the results back.
 async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
     run.setup.check_stop()?;
+    // Before the tools that a person approved: the model could not answer after them.
+    run.setup.check_delivery()?;
     // A limit that is reached already must also stop a call that a person approved.
     run.check_limits();
     // On the heap: the state of approvals is large, and most runs have none.
@@ -67,7 +68,11 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
         let response = run.ask(purpose, out).await?;
         let calls = open_calls(&response.messages);
         if calls.is_empty() || run.tools.snapshot().is_empty() {
-            run.announce_session().await?;
+            if let Err(error) = run.announce_session().await {
+                run.end_unstarted(response);
+                return Err(error);
+            }
+            run.forget_unstarted();
             match last_answer(run, purpose, response, !calls.is_empty()).await? {
                 Some(end) => return Ok(end),
                 None => continue,
@@ -131,11 +136,14 @@ async fn run_calls(
     run.budget.tool_calls = run.budget.tool_calls.saturating_add(done.count_ran());
     let has_error = done.has_error();
     let is_ended = done.is_ended();
+    let given = response.messages.len();
     let folded = crate::fold::fold(&mut response, done.into_groups());
     run.record_batch(&response)?;
     if folded.is_pause || is_ended || crate::fold::has_waiting_computer_call(&response) {
         run.store_requests(&response, &held)?;
-        let settled = run.settle_end(&mut response, &held, None, is_ended).await?;
+        let settled = run
+            .settle_end(&mut response, given, &held, None, is_ended)
+            .await?;
         run.kept.watch(|run| run.see_waiting(&response));
         run.accept_last(response);
         run.announce_session().await?;

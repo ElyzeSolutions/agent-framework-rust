@@ -1,5 +1,7 @@
 //! Edges, and groups of edges that work together.
 
+use std::collections::HashSet;
+
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use serde_json::{Value, json};
 use tracing::warn;
@@ -240,12 +242,10 @@ impl EdgeGroup {
                 "Default case in the switch-case edge group is not the last case. The cases after it are never asked."
             );
         }
-        let mut edges: Vec<Edge> = Vec::with_capacity(cases.len());
-        for case in &cases {
-            if !edges.iter().any(|edge| edge.target_id == case.target_id()) {
-                edges.push(Edge::new(source_id, case.target_id(), None)?);
-            }
-        }
+        let edges = unique(cases.iter().map(SwitchCase::target_id))
+            .into_iter()
+            .map(|target| Edge::new(source_id, target, None))
+            .collect::<Result<Vec<_>>>()?;
         Ok(Self::new(EdgeGroupKind::Switch(cases), edges))
     }
 
@@ -338,13 +338,8 @@ impl EdgeGroup {
 }
 
 fn unique<'a>(ids: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
-    let mut found = Vec::new();
-    for id in ids {
-        if !found.contains(&id) {
-            found.push(id);
-        }
-    }
-    found
+    let mut seen = HashSet::new();
+    ids.filter(|id| seen.insert(*id)).collect()
 }
 
 fn invalid(message: &str) -> Error {

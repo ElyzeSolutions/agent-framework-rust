@@ -3,7 +3,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rustix::process::Pid;
-use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
 
 /// A process. The system gives an id again after some time, so the start time belongs to it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -23,25 +22,7 @@ pub(super) struct Table(BTreeMap<u32, Row>);
 
 impl Table {
     pub(super) fn read() -> Self {
-        let mut system = System::new();
-        let what = ProcessRefreshKind::nothing().without_tasks();
-        system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
-        let living = system.processes().iter().filter(|(_, process)| {
-            !matches!(
-                process.status(),
-                ProcessStatus::Zombie | ProcessStatus::Dead
-            )
-        });
-        let rows = living.map(|(id, process)| {
-            let id = id.as_u32();
-            let row = Row {
-                started: process.start_time(),
-                parent: process.parent().map(sysinfo::Pid::as_u32),
-                group: group_of(id),
-            };
-            (id, row)
-        });
-        Self(rows.collect())
+        Self(rows())
     }
 
     /// The process with this id.
@@ -91,21 +72,65 @@ impl Table {
     }
 }
 
-/// The group of a process. The file is read directly, because a process from outside of a container has the group 0 in it, and `rustix`
-/// does not expect that.
+/// The files of the system are read directly, one after the other. `sysinfo` keeps a file open for each process of the computer until the
+/// whole table goes away, and it raises the limit for open files of the program that uses this crate. Then a new program can fail to start
+/// with "Too many open files", when a few trees end at the same time.
 #[cfg(any(target_os = "linux", target_os = "android"))]
-fn group_of(id: u32) -> Option<u32> {
-    let text = std::fs::read(format!("/proc/{id}/stat")).ok()?;
-    // The name of the program is in parentheses and can have every letter in it. Then come the state, the parent and the group.
-    let name_end = text.iter().rposition(|byte| *byte == b')')?;
-    let rest = std::str::from_utf8(text.get(name_end + 1..)?).ok()?;
-    rest.split_ascii_whitespace().nth(2)?.parse().ok()
+fn rows() -> BTreeMap<u32, Row> {
+    let entries = std::fs::read_dir("/proc").into_iter().flatten().flatten();
+    let ids = entries.filter_map(|entry| entry.file_name().to_str()?.parse().ok());
+    // A process that ended since then has no file any more.
+    ids.filter_map(|id| Some((id, row(&std::fs::read(format!("/proc/{id}/stat")).ok()?)?)))
+        .collect()
+}
+
+/// The row of a process that lives, from its file `stat`.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn row(stat: &[u8]) -> Option<Row> {
+    // The name of the program is in parentheses and can have every letter in it.
+    let name_end = stat.iter().rposition(|byte| *byte == b')')?;
+    let rest = std::str::from_utf8(stat.get(name_end + 1..)?).ok()?;
+    let mut fields = rest.split_ascii_whitespace();
+    let state = fields.next()?;
+    if matches!(state, "Z" | "X" | "x") {
+        return None;
+    }
+    // A process from outside of a container has the parent 0 and the group 0.
+    let mut id = || Some(fields.next()?.parse().ok().filter(|id| *id != 0));
+    let (parent, group) = (id()?, id()?);
+    // It is the field 22 of the file, and the group is the field 5.
+    let started = fields.nth(16)?.parse().ok()?;
+    Some(Row {
+        started,
+        parent,
+        group,
+    })
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "android")))]
-fn group_of(id: u32) -> Option<u32> {
-    let group = rustix::process::getpgid(Some(pid(id)?)).ok()?;
-    u32::try_from(group.as_raw_nonzero().get()).ok()
+fn rows() -> BTreeMap<u32, Row> {
+    use sysinfo::{ProcessRefreshKind, ProcessStatus, ProcessesToUpdate, System};
+
+    let mut system = System::new();
+    let what = ProcessRefreshKind::nothing().without_tasks();
+    system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
+    let living = system.processes().iter().filter(|(_, process)| {
+        !matches!(
+            process.status(),
+            ProcessStatus::Zombie | ProcessStatus::Dead
+        )
+    });
+    let rows = living.map(|(id, process)| {
+        let id = id.as_u32();
+        let group = pid(id).and_then(|id| rustix::process::getpgid(Some(id)).ok());
+        let row = Row {
+            started: process.start_time(),
+            parent: process.parent().map(sysinfo::Pid::as_u32),
+            group: group.and_then(|group| u32::try_from(group.as_raw_nonzero().get()).ok()),
+        };
+        (id, row)
+    });
+    rows.collect()
 }
 
 /// The id for a call of the system. The ids 0 and 1 are not ours, and as a group they mean something else.

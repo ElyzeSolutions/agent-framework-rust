@@ -1,0 +1,32 @@
+[package]
+name = "agent-framework-rust-qdrant"
+description = "Qdrant as a vector store for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_qdrant"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport.workspace = true
+agent-framework-rust-types.workspace = true
+agent-framework-rust-vectors = { workspace = true, features = ["http"] }
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# A new collection is not ready at once.
+tokio = { workspace = true, features = ["time"] }
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-vectors = { workspace = true, features = ["conformance", "testing"] }
+futures-util.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
+
+[lints]
+workspace = true

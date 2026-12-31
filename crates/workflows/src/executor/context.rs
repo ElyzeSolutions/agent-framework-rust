@@ -121,15 +121,20 @@ impl<S, Y> Context<S, Y> {
         id
     }
 
-    /// Asks the outside with an id of your own. The id must be new.
+    /// Asks the outside with an id of your own. The id must be new: when a request with this id is open, the handler fails at its end,
+    /// and the open request stays as it is.
     pub fn ask_with_id<Q: WorkflowData, A: WorkflowData>(&self, id: &str, question: Q) {
-        self.scope
-            .ask(id.to_owned(), question.into_value(), A::data_type());
+        self.scope.ask(id, question.into_value(), A::data_type());
     }
 
     /// Like [`Context::ask_with_id`], for types that are known only at run time.
     pub fn ask_value(&self, id: &str, question: DataValue, answer: DataType) {
-        self.scope.ask(id.to_owned(), question, answer);
+        self.scope.ask(id, question, answer);
+    }
+
+    /// True when a request with this id waits for its answer.
+    pub(crate) fn is_open_request(&self, id: &str) -> bool {
+        self.scope.is_open(id)
     }
 
     /// The request that this handler answers.

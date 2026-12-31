@@ -3,10 +3,10 @@
 
 use std::collections::HashSet;
 
-use agent_framework_core::types::{Content, Message, Role};
-use agent_framework_core::{ChatRequest, Session, Tool};
+use agent_framework_core::types::{Content, ErrorKind, Message, Role};
+use agent_framework_core::{ChatRequest, ClientInfo, Session, Tool};
 use agent_framework_engine::answer_to;
-use agent_framework_testkit::{FakeAgent, FakeClient, answer, restored, say};
+use agent_framework_testkit::{FakeAgent, FakeClient, TestAgent, answer, contents, restored, say};
 use serde_json::json;
 
 use super::{call, gives};
@@ -88,4 +88,32 @@ async fn a_text_beside_a_result_of_the_host_leaves_a_valid_conversation() {
     let reply = |request: &Content| answer_to(request, "host result").unwrap();
     goes_on(&[local.clone(), host], calls, reply).await;
     assert_eq!(local.call_count(), 8);
+}
+
+/// The service has no streams, so the model could not answer after the tool. The person can still go on with a whole answer.
+#[tokio::test]
+async fn a_service_without_streams_refuses_a_stream_before_the_approved_tool() {
+    let guarded = gives("guarded", "ok").needs_approval();
+    let info = ClientInfo {
+        has_no_streams: true,
+        ..ClientInfo::default()
+    };
+    let ask = answer(vec![call("c1", "guarded")]);
+    let client = FakeClient::new([ask, say("done")]).with_info(info);
+    let agent = TestAgent::with_history(&client, std::slice::from_ref(&guarded));
+    let session = Session::new();
+    let asked = agent.run(&session, ["go"], false).await;
+    let asked = contents(&asked.response().messages).into_iter();
+    let asked = asked.filter(|content| content.user_input_request);
+    let yes: Vec<_> = asked
+        .map(|request| request.to_approval_response(true).unwrap())
+        .collect();
+    let yes = vec![Message::new(Role::USER, yes)];
+    let refused = agent.run(&session, yes.clone(), true).await;
+    let error = refused.end.err().unwrap();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
+    assert_eq!((guarded.call_count(), client.calls()), (0, 1));
+    let played = agent.run(&session, yes, false).await;
+    assert_eq!(played.response().text(), "done");
+    assert_eq!(guarded.call_count(), 1);
 }

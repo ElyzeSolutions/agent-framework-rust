@@ -1,0 +1,38 @@
+[package]
+name = "agent-framework-rust-foundry-local"
+description = "The client of Foundry Local for Agent Framework for Rust: models that run on this computer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_foundry_local"
+
+[features]
+default = ["reqwest"]
+# Open the connection to the service with the ready transport.
+reqwest = ["agent-framework-rust-openai/reqwest"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
+agent-framework-rust-engine.workspace = true
+agent-framework-rust-testkit.workspace = true
+http.workspace = true
+schemars.workspace = true
+serde.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::Result;
-use agent_framework_core::{BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, StopToken};
+use agent_framework_core::{
+    BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, StopToken, Tool,
+};
 use futures_util::StreamExt as _;
 
 use call::ChatCall;
@@ -76,5 +78,13 @@ impl ChatClient for ObservedClient {
 
     fn close(&self) -> BoxFuture<'_, Result<()>> {
         self.next.close()
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        self.next.web_search_tool()
+    }
+
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        self.next.shell_tool(tool)
     }
 }

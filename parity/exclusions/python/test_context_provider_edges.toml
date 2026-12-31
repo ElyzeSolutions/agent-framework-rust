@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "The names of the scope are fixed in the code, so an unknown one is not possible."
+tests = ["redis/tests/test_context_provider_edges.py::test_scope_token_field_rejects_unknown_names"]
+
+[[exclude]]
+reason = "Only the provider writes memories, and each one has the text of a message. There is no function that takes a memory without a text."
+tests = ["redis/tests/test_context_provider_edges.py::test_add_requires_content_field"]
+
+[[exclude]]
+reason = "The search is not public. A run without a text sends no search, and `test_empty_input_no_search` shows it."
+tests = ["redis/tests/test_context_provider_edges.py::test_redis_search_requires_non_empty_text"]
+
+[[exclude]]
+reason = "The provider takes no own filter in the language of the server, because its text would go into the query as it is."
+tests = ["redis/tests/test_context_provider_edges.py::test_redis_search_combines_explicit_filter_expression"]

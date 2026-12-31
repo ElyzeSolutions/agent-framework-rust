@@ -3,10 +3,9 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use futures_util::future::try_join_all;
 use serde_json::{Value, json};
 
-use super::RunnerContext;
+use super::{RunnerContext, all};
 use crate::executor::Delivery;
 use crate::graph::list;
 use crate::{
@@ -26,6 +25,8 @@ pub enum DeliveryStatus {
     TypeMismatch,
     /// It is for an executor that is not a target here.
     TargetMismatch,
+    /// A condition or a selection failed. Only the trace has this status: the caller gets the error.
+    Exception,
 }
 
 impl DeliveryStatus {
@@ -38,7 +39,14 @@ impl DeliveryStatus {
             Self::ConditionFalse => "dropped condition evaluated to false",
             Self::TypeMismatch => "dropped type mismatch",
             Self::TargetMismatch => "dropped target mismatch",
+            Self::Exception => "exception",
         }
+    }
+
+    /// True when an executor got the message, or will get it.
+    #[must_use]
+    pub const fn is_delivered(self) -> bool {
+        matches!(self, Self::Delivered | Self::Buffered)
     }
 
     /// True when the group took the message, even if a condition then stopped it.
@@ -48,6 +56,12 @@ impl DeliveryStatus {
             self,
             Self::Delivered | Self::Buffered | Self::ConditionFalse
         )
+    }
+}
+
+impl std::fmt::Display for DeliveryStatus {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 
@@ -120,14 +134,20 @@ impl EdgeRunner {
         message: WorkflowMessage,
         context: &RunnerContext,
     ) -> Result<DeliveryStatus> {
-        let Plan { status, runs } = self.plan(message).await?;
+        let Plan { status, runs } = {
+            let work = context.facts.spans().edge_group(&self.group, &message);
+            let plan = work.around(self.plan(message)).await;
+            let status = plan.as_ref().map(|plan| plan.status);
+            work.delivered(status.unwrap_or(DeliveryStatus::Exception));
+            plan?
+        };
         // All targets work at the same time. The first error drops the rest where it waits.
         let work = runs.into_iter().map(|(executor, delivery)| async move {
             executor
                 .execute(delivery, &context.board, &context.facts)
                 .await
         });
-        try_join_all(work).await?;
+        all(work).await?;
         Ok(status)
     }
 
@@ -242,7 +262,10 @@ impl EdgeRunner {
         parts.sort_by_key(|(id, _)| sources.iter().position(|source| source == id));
         let messages: Vec<WorkflowMessage> = parts.into_iter().flat_map(|(_, all)| all).collect();
         let items = messages.iter().map(|one| one.data.clone()).collect();
-        let message = WorkflowMessage::new(DataValue::list(items), self.group.kind_name());
+        let mut message = WorkflowMessage::new(DataValue::list(items), self.group.kind_name());
+        // Each message can be a list of an earlier fan-in, so it can have several.
+        let places = messages.into_iter().flat_map(|one| one.trace_contexts);
+        message.trace_contexts = places.collect();
         let sources = sources.into_iter().map(str::to_owned).collect();
         Plan {
             status: DeliveryStatus::Delivered,

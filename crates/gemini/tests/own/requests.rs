@@ -1,7 +1,7 @@
 //! What the client sends, and what it does not say.
 
 use agent_framework_core::types::{Content, ErrorKind, Message};
-use agent_framework_core::{ChatOptions, ChatRequest, Environment};
+use agent_framework_core::{ChatClient as _, ChatOptions, ChatRequest, Environment, ToolRunner};
 use agent_framework_gemini::GeminiChatClientBuilder;
 use serde_json::{Value, json};
 
@@ -323,4 +323,13 @@ fn the_name_of_the_product_goes_out_when_nobody_forbids_it() {
             "{switch}"
         );
     }
+}
+
+/// The service has a search on the web, but no shell that runs in this program.
+#[test]
+fn the_client_offers_the_search_of_the_service() {
+    let client = client();
+    let search = client.web_search_tool().unwrap();
+    assert!(matches!(search.runner(), ToolRunner::Service(_)));
+    assert!(client.shell_tool(search).unwrap().is_none());
 }

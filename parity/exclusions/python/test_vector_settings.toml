@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "The address is a text, so the compiler refuses another type."
+tests = ["redis/tests/test_vector_settings.py::test_invalid_url_override_type"]
+
+[[exclude]]
+reason = "A connection over a client of the program is made by its own function, which takes no settings. So there is nothing to pass over."
+tests = ["redis/tests/test_vector_settings.py::test_borrowed_client_bypasses_settings_and_is_not_closed"]

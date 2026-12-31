@@ -52,6 +52,7 @@ impl Run {
             saved_input,
             ..
         } = decision;
+        self.tell_rejected(session, &units);
         self.keep_waited(saved_input, known_results(&units));
         let places: Vec<usize> = units.iter().map(|unit| unit.place.0).collect();
         let plan = match self.sort_deferred(&units) {
@@ -91,6 +92,21 @@ impl Run {
         Ok(Start::Go)
     }
 
+    fn tell_rejected(&self, session: &Session, units: &[Unit]) {
+        let parts = units.iter().flat_map(|unit| &unit.parts);
+        let rejected = parts.filter_map(|part| match part {
+            Part::Rejected(_, request_id) => Some(request_id.as_str()),
+            _ => None,
+        });
+        let rejected: Vec<&str> = rejected.collect();
+        if rejected.is_empty() {
+            return;
+        }
+        for middleware in &self.setup.tool_middleware {
+            middleware.on_rejected(session, &rejected);
+        }
+    }
+
     /// Something waits, or a tool ended the run. Then the model gets no request.
     async fn end_here(
         &mut self,
@@ -125,7 +141,7 @@ impl Run {
             self.store_finished(&all, &held, Some(&input))?;
             None
         } else {
-            self.settle_end(&mut response, &held, Some(input), outcome.is_ended)
+            self.settle_end(&mut response, 0, &held, Some(input), outcome.is_ended)
                 .await?
         };
         self.accept_last(response);
@@ -215,11 +231,11 @@ impl Run {
 
     /// Looks for the tool with the name in the record, among the tools of today.
     fn step_of(&self, part: Part) -> Step {
-        let (call, is_approved) = match part {
+        let (call, approval) = match part {
             Part::Known { result, .. } => return Step::Known(result),
-            Part::Rejected(call) => return Step::Show(result::rejected(&call)),
-            Part::Approved(call) => (call, true),
-            Part::Hidden(call) | Part::Deferred(call) => (call, false),
+            Part::Rejected(call, _) => return Step::Show(result::rejected(&call)),
+            Part::Approved(call, request_id) => (call, Some(request_id)),
+            Part::Hidden(call) | Part::Deferred(call) => (call, None),
         };
         if self.has_no_tool_choice() {
             return Step::Show(result::limited(&call, "approved"));
@@ -229,7 +245,7 @@ impl Run {
         let host_tool = find(name, &self.setup.config.host_tools);
         let mut known = tool.iter().chain(&host_tool);
         // Nobody approved this call. It ran beside others, and its tool got a new rule since then.
-        if !is_approved && known.any(|tool| tool.spec().needs_approval) {
+        if approval.is_none() && known.any(|tool| tool.spec().needs_approval) {
             return Step::Show(approval_request(call));
         }
         let is_for_host = tool
@@ -241,7 +257,7 @@ impl Run {
         Step::Run(Executable {
             call,
             tool,
-            is_approved,
+            approval,
         })
     }
 }
@@ -249,11 +265,11 @@ impl Run {
 /// The calls of a batch that stopped before its start.
 fn stopped(units: Vec<Unit>, error: &Error) -> Vec<Slot> {
     let slot = |part| match part {
-        Part::Approved(call) | Part::Hidden(call) | Part::Deferred(call) => {
+        Part::Approved(call, _) | Part::Hidden(call) | Part::Deferred(call) => {
             let contents = vec![result::none(&call, NoResult::Unknown(error.message()))];
             Slot::finished(call, contents)
         }
-        Part::Rejected(call) => {
+        Part::Rejected(call, _) => {
             let contents = vec![result::rejected(&call)];
             Slot::finished(call, contents)
         }

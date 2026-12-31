@@ -9,6 +9,7 @@ mod record;
 mod run;
 mod setup;
 mod source;
+mod stopped;
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -24,6 +25,7 @@ use agent_framework_engine::ToolLoop;
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
+pub use stopped::SaveStoppedRuns;
 
 use crate::{AgentTool, Providers};
 use builder::Settings;
@@ -177,6 +179,18 @@ impl Agent for ChatAgent {
 
     fn approval_keys(&self) -> Vec<String> {
         setup::approval_keys(&self.0.settings.middleware)
+    }
+
+    fn provider_keys(&self) -> Vec<String> {
+        let providers = self.0.providers.iter();
+        providers.map(|provider| provider.id().to_owned()).collect()
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        let histories = self.0.providers.histories();
+        histories
+            .map(|history| history.store.id().to_owned())
+            .collect()
     }
 }
 

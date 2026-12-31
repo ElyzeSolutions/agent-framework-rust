@@ -1,0 +1,113 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_WhenCancelled_ActivatesMicrosoftCopilotAsync",
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunStreamingAsync_IsColdAndActivatesMicrosoftCopilotAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CopySessionOptions_CopiesAllProperties",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_CopiesAllProperties",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_PreservesEverySharedProperty",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_WithRepositoryHooksUnset_DefaultsToDisabled",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_WithRepositoryHooksConfigured_PreservesValue",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_WithGitHubToken_PreservesToken",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_PreservesDefaultProviderExplicitNullAndOmission",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_WithNullSource_ReturnsDefaults",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_RoundTripsReasoningSummary",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::SerializeAndDeserializeSessionAsync_RestoresSessionIdAndStateAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::DeserializeSessionAsync_WithOnlySessionId_CreatesUsableStateBagAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ConvertToAgentResponseUpdate_SparseAssistantDeltaKeepsAvailableMetadataAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::StreamedAssistantEvents_AggregateTextAndUsageWithoutDuplicatingFinalMessageAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ConvertToAgentResponseUpdate_AssistantMessageEventWhenNotStreaming_HandlesNullData",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ConvertToAgentResponseUpdate_AssistantUsageEvent_PreservesReasoningTokens",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ConvertToAgentResponseUpdate_AssistantUsageEvent_PreservesAdditionalUsageCounts",
+  "ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_MissingJsonArgumentsRemainAbsent",
+  "ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ScalarArgumentRetainsDisplayValue",
+  "ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionCompleteEvent_WithFailureNoError_ProducesDefaultErrorMessage",
+  "ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionStartEvent_WithMultipleArguments_ParsesAll",
+  "ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionStartEvent_WithEmptyObjectArguments_ProducesEmptyDictionary",
+  "ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_NonObjectJsonArguments_PreservesValueWhenPresent",
+  "ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionStartEvent_WithNestedJsonArguments_ParsesTopLevel",
+]
+
+# Python has the same test already. Where the two differ, for example in the names of the agent, Python wins.
+[same]
+"CopilotCliVersionGuardTests.cs::CopilotCliVersionGuardTests::EnsureSupported_WithSupportedVersion_DoesNotThrow" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentLifecycle::test_start_accepts_supported_cli_version"
+"CopilotCliVersionGuardTests.cs::CopilotCliVersionGuardTests::EnsureSupported_WithUnsupportedOrUnreadableVersion_Throws" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentLifecycle::test_start_rejects_old_or_unreadable_cli_version"
+"CopilotCliVersionGuardTests.cs::CopilotCliVersionGuardTests::CreateUndeterminedVersionException_KeepsInnerException" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentLifecycle::test_start_rejects_when_cli_status_fails"
+"CopilotClientExtensionsTests.cs::CopilotClientExtensionsTests::AsAIAgent_WithAllParameters_ReturnsMicrosoftCopilotAgentWithSpecifiedProperties" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentInit::test_init_with_client"
+"CopilotClientExtensionsTests.cs::CopilotClientExtensionsTests::AsAIAgent_WithMinimalParameters_ReturnsMicrosoftCopilotAgent" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentInit::test_init_with_client"
+"CopilotClientExtensionsTests.cs::CopilotClientExtensionsTests::AsAIAgent_WithTools_ReturnsAgentWithTools" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentInit::test_init_with_tools"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithCopilotClient_InitializesPropertiesCorrectly" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentInit::test_init_with_client"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithDefaultParameters_UsesBaseProperties" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentInit::test_init_with_client"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithTools_InitializesCorrectly" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentInit::test_init_with_tools"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CreateSessionAsync_ReturnsMicrosoftCopilotAgentSessionAsync" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRun::test_run_with_session"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CreateSessionAsync_WithSessionId_ReturnsSessionWithSessionIdAsync" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentSessionManagement::test_resume_session_with_existing_service_session_id"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CopySessionOptions_WithNullSource_DefaultsRepositoryHooksToDisabled" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentOptionsPassthrough::test_workspace_config_options_default_to_off"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CopySessionOptions_WithRepositoryHooksUnset_DefaultsToDisabled" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentOptionsPassthrough::test_workspace_config_options_default_to_off"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CopySessionOptions_WithRepositoryHooksConfigured_PreservesValue" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentOptionsPassthrough::test_workspace_config_options_honor_default_options"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ConvertToAgentResponseUpdate_AssistantMessageEventWhenNotStreaming_EmitsTextContent" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRun::test_run_string_message"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithApprovalRequiredTool_InstallsAskPreToolUseHookAsync" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentFunctionApproval::test_default_hook_asks_for_approval_required_tool"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithNoApprovalRequiredTools_DoesNotInstallPreToolUseHook" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentFunctionApproval::test_no_hook_when_no_approval_required_tools"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithUserPreToolUseHook_PreservesItAndWarnsAsync" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentFunctionApproval::test_user_hook_takes_precedence_and_warns"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithUserPreToolUseHookButNoApprovalRequiredTools_DoesNotWarn" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentFunctionApproval::test_user_hook_no_warning_without_approval_tools"
+"MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithApprovalRequiredTool_DoesNotMutateCallerHooksAndPreservesOtherHandlers" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentFunctionApproval::test_default_hook_forwarded_with_unrelated_hooks"
+"ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionStartEvent_ProducesFunctionCallContent" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRunStreaming::test_run_streaming_tool_execution_start"
+"ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionStartEvent_WithNullArguments_ProducesNullArguments" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRunStreaming::test_run_streaming_tool_execution_missing_fields"
+"ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionStartEvent_WithNullData_ProducesEmptyFunctionCall" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRunStreaming::test_run_streaming_tool_execution_missing_fields"
+"ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionCompleteEvent_WithSuccess_ProducesFunctionResultContent" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRunStreaming::test_run_streaming_tool_execution_complete"
+"ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionCompleteEvent_WithError_ProducesErrorResult" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRunStreaming::test_run_streaming_tool_execution_failure"
+"ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionCompleteEvent_WithNullData_ProducesEmptyResult" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRunStreaming::test_run_streaming_tool_complete_missing_fields"
+"ToolExecutionEventProjectionTests.cs::ToolExecutionEventProjectionTests::ConvertToAgentResponseUpdate_ToolExecutionCompleteEvent_WithSuccessButNullResult_ProducesNullResult" = "github_copilot/tests/test_github_copilot_agent.py::TestGitHubCopilotAgentRunStreaming::test_run_streaming_tool_result_none"
+
+[[skip]]
+reason = "C# only: a check for null arguments. In Rust an argument cannot be null."
+tests = [
+  "CopilotClientExtensionsTests.cs::CopilotClientExtensionsTests::AsAIAgent_WithNullClient_ThrowsArgumentNullException",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithNullCopilotClient_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "C# only: the agent can own a client that the caller made, and then disposes it. In Rust the value itself has one owner."
+tests = [
+  "CopilotClientExtensionsTests.cs::CopilotClientExtensionsTests::AsAIAgent_WithOwnsClient_ReturnsAgentThatOwnsClient",
+]
+
+[[skip]]
+reason = "C# only: the caller changes the names and the rules of the JSON library. In Rust a session has one form."
+tests = [
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::SerializeAndDeserializeSessionAsync_RespectsCustomJsonOptionsAsync",
+]
+
+[[skip]]
+reason = "Python has another rule, and it wins: the conversation streams when the caller reads a stream. Rust has test_session_config_includes_streaming_flag for it."
+tests = [
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CopySessionOptions_WithStreamingDisabled_PreservesStreamingValue",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::CopySessionOptions_WithStreamingNull_DefaultsToTrue",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_WithStreamingDisabled_PreservesStreamingValue",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ToResumeSessionOptions_WithStreamingNull_DefaultsToTrue",
+]
+
+[[skip]]
+reason = "The test StreamedAssistantEvents_AggregateTextAndUsageWithoutDuplicatingFinalMessageAsync, which is in `new`, checks the same with a whole run."
+tests = [
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ConvertToAgentResponseUpdate_AssistantMessageEventWhenStreaming_DoesNotEmitTextContent",
+]
+
+[[skip]]
+reason = "The Rust test for HandlesNullData, which is in `new`, checks the empty message too."
+tests = [
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ConvertToAgentResponseUpdate_AssistantMessageEventWhenNotStreaming_HandlesEmptyContent",
+]
+
+[[skip]]
+reason = "C# only: tools of the framework inside of the options of the SDK. In Rust these options have only tools of the SDK, which have no mark for an approval."
+tests = [
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::Constructor_WithApprovalRequiredToolInSessionOptions_InstallsAskPreToolUseHookAsync",
+]
+
+[[skip]]
+reason = "Files go to GitHub Copilot inside of the message, as in Python. The agent writes no file that needs protection."
+tests = [
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ProcessDataContentAttachmentsAsync_OnUnix_UsesOwnerOnlyPermissionsAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ProcessDataContentAttachmentsAsync_OnWindows_UsesProtectedOwnerOnlyAclAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ProcessDataContentAttachmentsAsync_WhenSavingFails_RemovesTempDirectoryAsync",
+  "MicrosoftCopilotAgentTests.cs::MicrosoftCopilotAgentTests::ProcessDataContentAttachmentsAsync_OnUnix_DeniesDirectoryAccessToUnprivilegedUserAsync",
+]

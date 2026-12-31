@@ -75,6 +75,7 @@ impl Delegate {
         private.extend(self.agent.session_keys());
         private.extend(outer_keys.session);
         private.extend(outer_keys.approvals);
+        private.extend(outer_keys.histories);
         Ok(SharedState::new(outer, private)?)
     }
 

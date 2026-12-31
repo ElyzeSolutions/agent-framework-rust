@@ -68,7 +68,8 @@ impl Run {
             ids.push(id);
             is_recorded &= self.record_late(&message)?;
             let message = Arc::new(message);
-            self.conversation.push(Arc::clone(&message), Origin::Run);
+            let key = self.conversation.push(Arc::clone(&message), Origin::Run);
+            self.made_places.insert(key, self.made.len());
             self.made.push(message);
         }
         if is_recorded {
@@ -127,6 +128,8 @@ impl Run {
         self.go_back(detour.service);
         detour.conversation.extend(self.conversation.for_call());
         self.conversation = detour.conversation;
+        // The messages have other keys now.
+        self.made_places.clear();
     }
 
     /// Which conversation the service continues now.

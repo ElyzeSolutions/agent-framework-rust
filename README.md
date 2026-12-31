@@ -5,6 +5,7 @@ Build AI agents in Rust with the behavior of
 
 > [!WARNING]
 > This is work in progress. There is no release yet, and the interface still changes.
+> The code compiles for Windows, but the tests have not run there yet.
 
 This is an independent project. Microsoft did not make, review or endorse it.
 

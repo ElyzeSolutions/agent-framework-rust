@@ -129,8 +129,7 @@ async fn a_broken_answer_does_not_move_the_conversation() {
 }
 
 #[tokio::test]
-#[ignore = "finding 4"]
-async fn review_settlement_omits_provider_results() {
+async fn a_settlement_has_no_result_that_came_from_the_service() {
     use agent_framework_core::{MiddlewareSet, ToolCall, ToolError, from_fn};
     use agent_framework_testkit::{Play, options};
 

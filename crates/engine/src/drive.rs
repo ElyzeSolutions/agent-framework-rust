@@ -60,9 +60,13 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
         run.take_late_messages().await?;
         let purpose = run.next_purpose();
         let response = run.ask(purpose, out).await?;
-        run.announce_session().await?;
+        if let Err(error) = run.announce_session().await {
+            run.end_unstarted(response);
+            return Err(error);
+        }
         let calls = open_calls(&response.messages);
         if calls.is_empty() || run.tools.snapshot().is_empty() {
+            run.forget_unstarted();
             match last_answer(run, purpose, response, !calls.is_empty()).await? {
                 Some(end) => return Ok(end),
                 None => continue,
@@ -123,11 +127,14 @@ async fn run_calls(
     run.budget.tool_calls = run.budget.tool_calls.saturating_add(done.count_ran());
     let has_error = done.has_error();
     let is_ended = done.is_ended();
+    let given = response.messages.len();
     let folded = crate::fold::fold(&mut response, done.into_groups());
     run.record_batch(&response)?;
     if folded.is_pause || is_ended || crate::fold::has_waiting_computer_call(&response) {
         run.store_requests(&response, &held)?;
-        let settled = run.settle_end(&mut response, &held, None, is_ended).await?;
+        let settled = run
+            .settle_end(&mut response, given, &held, None, is_ended)
+            .await?;
         run.accept_last(response);
         run.announce_session().await?;
         for update in settled.into_iter().chain(folded.updates) {

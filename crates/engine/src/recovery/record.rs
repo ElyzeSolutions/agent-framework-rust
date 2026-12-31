@@ -10,6 +10,7 @@ use agent_framework_core::Session;
 use agent_framework_core::transcript::{Origin, Transcript};
 use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result};
 
+use super::LOCAL_HISTORY_CONVERSATION;
 use super::digest::RequestKeys;
 use super::each_call::AcceptedAnswer;
 use super::open_batch::{self, OpenBatch, OpenCall};
@@ -37,6 +38,8 @@ pub(crate) struct Kept {
     /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
     /// until a request that has them is accepted.
     late: Vec<Message>,
+    /// The session has the calls of the last answer, and none of them has started.
+    has_unstarted: bool,
     /// The input has results of the caller that no accepted request has carried. The caller can send them again, so a request without
     /// them would leave their calls open.
     pub(crate) has_caller_results: bool,
@@ -137,9 +140,48 @@ impl Run {
         }
     }
 
+    /// Directly after an answer, and before the first `await` behind it. The service or a history has the calls of this answer now, and
+    /// it refuses each later request until they have results. So an error, a drop or a crash before the batch must not lose them.
+    pub(crate) fn keep_unstarted(&mut self, response: &ChatResponse) -> Result<()> {
+        let is_local = response.conversation_id.as_deref() == Some(LOCAL_HISTORY_CONVERSATION);
+        if self.setup.caller_session().is_none()
+            || !(is_local || self.service_conversation().is_some())
+        {
+            return Ok(());
+        }
+        let calls = open_calls(&response.messages);
+        let calls: Vec<OpenCall> = calls.iter().map(|call| OpenCall::new(call, [])).collect();
+        if calls.is_empty() {
+            return Ok(());
+        }
+        self.write_batch(calls, Some(response.messages.clone()))?;
+        self.kept.has_unstarted = true;
+        Ok(())
+    }
+
+    /// The caller must answer the calls, or the batch has its own entry now.
+    pub(crate) fn forget_unstarted(&mut self) {
+        if std::mem::take(&mut self.kept.has_unstarted) {
+            self.forget_open_batch();
+        }
+    }
+
+    /// The run ends between an answer and its batch. What the run made has a result for each call, so a program can save it.
+    pub(crate) fn end_unstarted(&mut self, response: ChatResponse) {
+        let calls = open_calls(&response.messages);
+        let results = calls
+            .iter()
+            .map(|call| result::none(call, NoResult::NotStarted));
+        let results: Vec<Content> = results.collect();
+        let results = (!results.is_empty()).then(|| Message::tool(results));
+        let messages = response.messages.into_iter().chain(results);
+        self.made.extend(messages.map(Arc::new));
+    }
+
     /// Before the first call of a batch starts. After a crash or a drop, the session says which calls had started.
     pub(crate) fn open_batch(&mut self, calls: &[Slot]) -> Result<()> {
         let answer = self.kept.answer.take();
+        self.forget_unstarted();
         let Some(session) = self.setup.caller_session() else {
             return Ok(());
         };
@@ -154,6 +196,14 @@ impl Run {
         if calls.is_empty() {
             return Ok(());
         }
+        self.write_batch(calls, answer)
+    }
+
+    fn write_batch(&self, calls: Vec<OpenCall>, answer: Option<Vec<Message>>) -> Result<()> {
+        let Some(session) = self.setup.caller_session() else {
+            return Ok(());
+        };
+        let is_recorded = self.setup.record_session().is_some();
         let mut batch = OpenBatch {
             calls,
             ..OpenBatch::default()
@@ -293,6 +343,9 @@ impl Run {
             return Ok(());
         }
         self.kept.late.clear();
+        // The request carried what had waited in the session too.
+        self.kept.waited.clear();
+        self.kept.waited_results = None;
         self.forget_taken()?;
         open_batch::remove(session);
         let entries = self.conversation.entries().iter();

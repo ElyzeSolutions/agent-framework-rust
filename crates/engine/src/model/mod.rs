@@ -28,6 +28,14 @@ use end::ModelEnd;
 use identity::with_identity;
 use progress::{Progress, Tries};
 
+/// A complete answer of the service.
+pub(crate) struct Answer {
+    pub(crate) response: ChatResponse,
+    /// The observer gets it after the run took the answer over. When the observer stops the run then, nothing goes to the service a
+    /// second time.
+    pub(crate) ended: RunEvent,
+}
+
 /// One request of the run.
 pub(crate) struct Ask<'a> {
     pub(crate) purpose: CallPurpose,
@@ -56,12 +64,20 @@ impl Run {
         };
         let before = self.service_state();
         match self.call_model(ask).await {
-            Ok(response) => {
+            Ok(Answer { response, ended }) => {
                 self.fresh_results.clear();
-                self.clear_record()?;
+                let cleared = self.clear_record();
                 self.follow_service(&response);
                 self.follow_late(before, &response);
-                Ok(response)
+                let kept = cleared.and_then(|()| self.keep_unstarted(&response));
+                let verdict = self.setup.observe(ended).await;
+                match kept.and(verdict) {
+                    Ok(()) => Ok(response),
+                    Err(error) => {
+                        self.end_unstarted(response);
+                        Err(error)
+                    }
+                }
             }
             Err(error) if error.kind() == ErrorKind::ResponseInvalidated => {
                 // The answer never happened. So the session goes back to the state before this request.
@@ -90,32 +106,45 @@ impl Run {
             delivery: self.setup.delivery,
             out: self.setup.has_updates().then_some(out),
         };
-        self.call_model(ask).await
+        let answer = self.call_model(ask).await?;
+        let verdict = self.setup.observe(answer.ended).await;
+        verdict.map(|()| answer.response)
     }
 
     /// Sends one request through the complete chain and reads its answer. The observer gets one start and one end, for each way it
-    /// can end.
-    pub(crate) async fn call_model(&mut self, ask: Ask<'_>) -> Result<ChatResponse> {
+    /// can end. The caller must give it the end that comes with an answer.
+    pub(crate) async fn call_model(&mut self, ask: Ask<'_>) -> Result<Answer> {
         self.setup.check_stop()?;
         self.calls += 1;
         let (index, purpose) = (self.calls, ask.purpose);
         let event = RunEvent::model_call_started(index, purpose);
-        self.setup.observe(event).await?;
+        let verdict = self.setup.observe(event).await;
         let mut progress = Progress::start(Arc::clone(&self.setup.config.clock));
+        if let Err(error) = verdict {
+            // The first error wins.
+            let _ = self.setup.observe(progress.end(index, 0)).await;
+            return Err(error);
+        }
         let tries = self.setup.observer.clone().map(Tries::new);
         // On the heap, so the state of a run that waits for a tool stays small.
         let result = Box::pin(self.send_and_read(ask, tries.clone(), &mut progress)).await;
         let tries = tries.map_or(1, |tries| tries.count());
-        let mut end = progress.end(index, tries);
-        if let (
-            Ok(response),
-            RunEvent::ModelCallEnded {
-                finish_reason,
-                usage,
-                calls,
-                ..
-            },
-        ) = (&result, &mut end)
+        let mut ended = progress.end(index, tries);
+        let response = match result {
+            Ok(response) => response,
+            Err(error) => {
+                // The first error wins.
+                let _ = self.setup.observe(ended).await;
+                self.open_text = progress.into_text();
+                return Err(error);
+            }
+        };
+        if let RunEvent::ModelCallEnded {
+            finish_reason,
+            usage,
+            calls,
+            ..
+        } = &mut ended
         {
             finish_reason.clone_from(&response.finish_reason);
             usage.clone_from(&response.usage_details);
@@ -125,19 +154,10 @@ impl Run {
                 calls.extend(open.iter().filter_map(id_of).map(str::to_owned));
             }
         }
-        let verdict = self.setup.observe(end).await;
-        // The first error wins.
-        let response = match result {
-            Ok(response) => response,
-            Err(error) => {
-                self.open_text = progress.into_text();
-                return Err(error);
-            }
-        };
         if response.usage_details.is_some() {
             self.last_usage.clone_from(&response.usage_details);
         }
-        verdict.map(|()| response)
+        Ok(Answer { response, ended })
     }
 
     async fn send_and_read(

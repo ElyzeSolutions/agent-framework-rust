@@ -79,8 +79,15 @@ impl ModelEnd<'_> {
             has_observer.then(|| tokens(messages, tokenizer))
         };
         let started = RunEvent::compaction_started(strategy.name());
-        self.setup.observe(started).await?;
+        let verdict = self.setup.observe(started).await;
         let before = count(messages);
+        if let Err(error) = verdict {
+            let tokens = before.unwrap_or_default();
+            let ended = RunEvent::compaction_ended(tokens, tokens);
+            // The first error wins.
+            let _ = self.setup.observe(ended).await;
+            return Err(error.into());
+        }
         let result = strategy.compact_with(messages, &about).await;
         self.decisions.take_from(messages);
         let verdict = match (before, count(messages)) {

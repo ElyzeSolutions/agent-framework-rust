@@ -1,8 +1,10 @@
 //! The functions of the language. A name that is not in these lists does not exist.
 
 mod call;
+mod dates;
 mod logic;
 mod messages;
+mod moments;
 mod numbers;
 mod tables;
 mod text;
@@ -19,8 +21,6 @@ pub(super) struct Function {
     pub name: &'static str,
     least: usize,
     most: usize,
-    /// What a caller often wants and does not get.
-    hint: &'static str,
     pub run: for<'v> fn(Call<'v>) -> Evaluated<'v>,
 }
 
@@ -37,14 +37,8 @@ impl Function {
             name,
             least,
             most,
-            hint: "",
             run,
         }
-    }
-
-    const fn hint(mut self, hint: &'static str) -> Self {
-        self.hint = hint;
-        self
     }
 
     pub(super) fn check_count(&self, count: usize) -> Result<(), String> {
@@ -52,11 +46,7 @@ impl Function {
             return Ok(());
         }
         let Self {
-            name,
-            least,
-            most,
-            hint,
-            ..
+            name, least, most, ..
         } = self;
         let wanted = if least == most {
             format!("{least}")
@@ -66,7 +56,7 @@ impl Function {
             format!("{least} to {most}")
         };
         Err(format!(
-            "The function '{name}' takes {wanted} arguments, but there are {count}.{hint}"
+            "The function '{name}' takes {wanted} arguments, but there are {count}."
         ))
     }
 }
@@ -74,8 +64,10 @@ impl Function {
 /// Finds a function. Capital letters count, as in `PowerFx`.
 pub(super) fn find(name: &str) -> Option<&'static Function> {
     let lists = [
+        dates::FUNCTIONS,
         logic::FUNCTIONS,
         messages::FUNCTIONS,
+        moments::FUNCTIONS,
         numbers::FUNCTIONS,
         tables::FUNCTIONS,
         text::FUNCTIONS,

@@ -4,6 +4,7 @@
 mod formula;
 mod hostile;
 mod http;
+mod powerfx;
 mod restarts;
 mod samples;
 #[expect(

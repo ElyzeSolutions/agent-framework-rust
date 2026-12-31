@@ -17,7 +17,7 @@ use super::plan::plan;
 use super::services::Services;
 use crate::definition::AllowedValues;
 use crate::factory::{AgentFactory, read_yaml};
-use crate::formula::FormulaLimits;
+use crate::formula::{FormulaClock, FormulaLimits};
 use crate::http::HttpRequestHandler;
 use crate::mcp::McpToolHandler;
 use crate::state::StateLimits;
@@ -61,6 +61,7 @@ pub struct WorkflowFactory {
     allowed: AllowedValues,
     limits: StateLimits,
     formulas: FormulaLimits,
+    clock: Option<FormulaClock>,
 }
 
 impl WorkflowFactory {
@@ -183,6 +184,14 @@ impl WorkflowFactory {
         self
     }
 
+    /// Sets the clock and the time zone of the formulas: `Now()`, `Today()` and each text with a zone. The default is the machine, and a
+    /// server often has the zone UTC.
+    #[must_use]
+    pub fn formula_clock(mut self, clock: FormulaClock) -> Self {
+        self.clock = Some(clock);
+        self
+    }
+
     /// The names of the agents that the program gave.
     pub fn agent_names(&self) -> impl Iterator<Item = &str> {
         self.agents.keys().map(String::as_str)
@@ -278,6 +287,10 @@ impl WorkflowFactory {
         let shared = Shared {
             limits: self.limits,
             values: self.allowed.clone(),
+            clock: self
+                .clock
+                .clone()
+                .unwrap_or_else(|| FormulaClock::system().clone()),
         };
         plan(definition.actions(), &shared, services, |mut builder| {
             builder = builder
@@ -367,6 +380,7 @@ impl fmt::Debug for WorkflowFactory {
             .field("allowed_values", &self.allowed)
             .field("limits", &self.limits)
             .field("formula_limits", &self.formulas)
+            .field("formula_clock", &self.clock)
             .finish_non_exhaustive()
     }
 }

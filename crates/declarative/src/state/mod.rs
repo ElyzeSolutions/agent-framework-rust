@@ -13,7 +13,7 @@ use std::fmt;
 use agent_framework_core::types::Result;
 
 use crate::definition::AllowedValues;
-use crate::formula::{Formula, Names};
+use crate::formula::{Formula, FormulaClock, Names};
 use crate::value::{Record, Value};
 use size::Size;
 use template::Slot;
@@ -47,6 +47,7 @@ pub struct WorkflowState {
     size: Size,
     limits: StateLimits,
     values: AllowedValues,
+    clock: FormulaClock,
 }
 
 impl WorkflowState {
@@ -75,6 +76,7 @@ impl WorkflowState {
             size,
             limits,
             values: AllowedValues::none(),
+            clock: FormulaClock::system().clone(),
         })
     }
 
@@ -82,6 +84,13 @@ impl WorkflowState {
     #[must_use]
     pub fn allowed_values(mut self, values: AllowedValues) -> Self {
         self.values = values;
+        self
+    }
+
+    /// The clock and the time zone of the formulas. They are no part of the state.
+    #[must_use]
+    pub fn formula_clock(mut self, clock: FormulaClock) -> Self {
+        self.clock = clock;
         self
     }
 
@@ -260,7 +269,7 @@ impl WorkflowState {
             state: self,
             env: env.map(Value::Record),
         };
-        Ok(formula.evaluate_in(&names)?)
+        Ok(formula.evaluate_in(&names, &self.clock)?)
     }
 
     /// The same for each text in a value of a definition.

@@ -4,12 +4,15 @@
 //! never call it. A formula only reads the names that the program gives. It cannot change them, read a file or call a service, and its
 //! work has a limit.
 
+mod clock;
 mod convert;
 mod error;
 mod eval;
+mod format;
 mod functions;
 mod lexer;
 mod limits;
+mod options;
 mod parser;
 mod syntax;
 
@@ -17,6 +20,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
+pub use clock::FormulaClock;
 pub use error::{FormulaError, FormulaErrorKind};
 pub(crate) use functions::text_of_message;
 pub use limits::FormulaLimits;
@@ -74,7 +78,20 @@ impl Formula {
     ///
     /// A name is not there, a value has a wrong kind, or the formula needs too much work.
     pub fn evaluate(&self, names: &Record) -> Result<Value, FormulaError> {
-        self.run(names, false)
+        self.run(names, false, FormulaClock::system())
+    }
+
+    /// As [`Self::evaluate`], with another clock or time zone.
+    ///
+    /// # Errors
+    ///
+    /// As for [`Self::evaluate`].
+    pub fn evaluate_with(
+        &self,
+        names: &Record,
+        clock: &FormulaClock,
+    ) -> Result<Value, FormulaError> {
+        self.run(names, false, clock)
     }
 
     /// The value of the formula. A name or a field that is not there is blank.
@@ -83,16 +100,26 @@ impl Formula {
     ///
     /// A value has a wrong kind, or the formula needs too much work.
     pub fn evaluate_or_blank(&self, names: &Record) -> Result<Value, FormulaError> {
-        self.run(names, true)
+        self.run(names, true, FormulaClock::system())
     }
 
     /// The same for names that are not in one record.
-    pub(crate) fn evaluate_in(&self, names: &dyn Names) -> Result<Value, FormulaError> {
-        self.run(names, true)
+    pub(crate) fn evaluate_in(
+        &self,
+        names: &dyn Names,
+        clock: &FormulaClock,
+    ) -> Result<Value, FormulaError> {
+        self.run(names, true, clock)
     }
 
-    fn run(&self, names: &dyn Names, is_lenient: bool) -> Result<Value, FormulaError> {
-        eval::evaluate(&self.root, names, is_lenient).map_err(|error| error.placed(&self.text))
+    fn run(
+        &self,
+        names: &dyn Names,
+        is_lenient: bool,
+        clock: &FormulaClock,
+    ) -> Result<Value, FormulaError> {
+        eval::evaluate(&self.root, names, is_lenient, clock)
+            .map_err(|error| error.placed(&self.text))
     }
 
     /// True when the formula has this name.

@@ -61,3 +61,5 @@
 - Agents as a bot of Telegram: functions for the JSON of the Bot API, a bot client that shows its token nowhere, and a server for the webhook with a secret, a rule for the chats, sessions for each person, limits, and answers that grow in the chat.
 - Agents behind the chat window of OpenAI ChatKit: the JSON of threads, items and events, a converter from the items of a thread to messages, and events for the browser from the answer of an agent.
 - Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
+- Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
+  and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.

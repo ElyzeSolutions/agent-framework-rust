@@ -165,7 +165,8 @@ impl SystemOneResponse {
                         return Err(wrong(&format!("answers.{name}.type")));
                     };
                     if !matches!(kind, "noul" | "choice" | "score" | "box") {
-                        tracing::warn!(name, kind, "Ignoring an answer of an unknown type");
+                        // The type is a text of the service, so the log does not have it.
+                        tracing::warn!("Ignoring an answer of an unknown type");
                         continue;
                     }
                     let answer = serde_json::from_value(answer);

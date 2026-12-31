@@ -71,7 +71,7 @@ pub(crate) async fn set_up<T>(
         && has_started
         && let Err(error) = service.stop().await
     {
-        tracing::warn!(%error, "cannot stop the web service of Foundry Local after a failed start");
+        tracing::warn!(kind = ?error.kind(), "cannot stop the web service of Foundry Local after a failed start");
     }
     result
 }

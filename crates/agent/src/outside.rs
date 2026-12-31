@@ -6,9 +6,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use agent_framework_core::types::{AgentResponse, Result};
 use agent_framework_core::{
     Agent, AgentContext, AgentInfo, AgentStream, Endpoint, Halt, Middleware, MiddlewareFuture,
-    MiddlewareSet, Next, RunRequest, Stage, Turn,
+    MiddlewareSet, Next, RunRequest, Stage, Turn, Values,
 };
-use agent_framework_engine::SaveGate;
+use agent_framework_engine::{HeldTurn, SaveGate};
 
 use crate::{OwnKeys, Providers, RunEnd};
 
@@ -101,6 +101,18 @@ pub async fn finish_run(
 /// of a tool never waits for the gate of the outer run.
 #[derive(Clone)]
 struct RunSaves(Option<SaveGate>);
+
+/// The turns that wait at the gate of a run that [`with_middleware`] started.
+pub(crate) fn waiting_of(turn: &Turn) -> Vec<HeldTurn> {
+    let gate = turn.values.get::<RunSaves>();
+    let gate = gate.and_then(|saves| saves.0.as_ref());
+    gate.map_or_default(|gate| gate.waiting(&turn.session))
+}
+
+/// The gate belongs to the agent that has this run as its tool, not to the run.
+pub(crate) fn forget_outer_gate(values: &mut Values) {
+    values.typed_mut().remove::<RunSaves>();
+}
 
 /// The kinds of middleware that somebody misses when they do not run.
 fn left_out(middleware: &MiddlewareSet) -> Vec<&'static str> {

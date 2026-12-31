@@ -1053,6 +1053,10 @@ is not finished, and a new version can change it.
   form. Python saves it after `post_model_call`. An answer with calls for tools does not wait, because the tools start after its save.
   A text after which the run goes on does not wait either, because the next model call needs it: before a message that arrives late,
   and between the rounds of a loop. `post_model_call` is the hook for these.
+- With a history that is saved at the end of a run, the rounds of a loop wait for `output`, and the next round still reads them: a run
+  behind the same check gets the stored history and then the rounds that wait. A run outside of the check does not see them. After a no
+  nobody finds their texts, also not in the notes that a loop wrote about them; only what the tools did stays for the next try. In
+  Python the rounds wait too, but the next round does not read them.
 - An agent whose work happens in another program or on another machine has only the events of the run, as in Python. Here its run writes
   a warning, because the hooks for models and tools never see its calls.
 - What the hooks refused is in no history and in no context provider of the framework, also for these agents. A conversation that a

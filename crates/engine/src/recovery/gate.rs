@@ -4,10 +4,12 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_core::{BoxFuture, Session};
 
 use super::answer::{HeldAnswer, change_all};
+use super::held_turn::HeldTurn;
+use super::settlement;
 
 /// Holds the saves of a run back until a check allowed its output. All copies are the same gate.
 ///
@@ -60,6 +62,10 @@ struct Save {
     end: Option<SaveGate>,
     /// It waits at the gate of its run, because the run ends with it.
     is_end: bool,
+    /// What it gives to the histories.
+    turn: Option<HeldTurn>,
+    /// It is the last save of a run of this session, and the run saved each of its calls. The next run takes the mark away.
+    ended: Option<Session>,
     work: BoxFuture<'static, Result<()>>,
 }
 
@@ -72,6 +78,8 @@ impl Save {
             answer,
             end: None,
             is_end: false,
+            turn: None,
+            ended: None,
             work: Box::pin(work),
         }
     }
@@ -163,6 +171,95 @@ impl SaveGate {
         save: impl Future<Output = Result<()>> + Send + 'static,
     ) -> Result<()> {
         Save::new(Some(answer), save).go(Some(self.clone())).await
+    }
+
+    /// The same as [`save_answer`](Self::save_answer), for a save that gives this turn to the histories. While it waits, the next run
+    /// of the session behind this gate finds it in [`waiting`](Self::waiting).
+    ///
+    /// # Errors
+    ///
+    /// The save failed. A save that waits gives its error to [`HeldSaves::release`].
+    pub async fn save_turn(
+        &self,
+        turn: HeldTurn,
+        save: impl Future<Output = Result<()>> + Send + 'static,
+    ) -> Result<()> {
+        let mut save = Save::new(turn.held().cloned(), save);
+        save.turn = Some(turn);
+        save.go(Some(self.clone())).await
+    }
+
+    /// The same as [`save_answer`](Self::save_answer), for the last save of a run that saved each of its calls.
+    ///
+    /// # Errors
+    ///
+    /// The save failed. A save that waits gives its error to [`HeldSaves::release`].
+    pub async fn save_end(
+        &self,
+        session: Session,
+        answer: HeldAnswer,
+        save: impl Future<Output = Result<()>> + Send + 'static,
+    ) -> Result<()> {
+        let mut save = Save::new(Some(answer), save);
+        save.ended = Some(session);
+        save.go(Some(self.clone())).await
+    }
+
+    /// Tells the gate that another run of this session starts behind it, for example the next round of a loop.
+    ///
+    /// The run before it ended well, and only its last save waits. So the session need not know its input for a next try: the same text
+    /// is a new one now.
+    ///
+    /// # Errors
+    ///
+    /// A save failed, or the record in the session is damaged.
+    pub async fn start_run(&self, session: Option<&Session>) -> Result<()> {
+        self.release_ends().await?;
+        let Some(session) = session else {
+            return Ok(());
+        };
+        let mut has_ended = false;
+        let mut next = Some(self.clone());
+        while let Some(gate) = next {
+            let mut state = gate.lock();
+            for save in &mut state.waiting {
+                has_ended |= save.ended.take_if(|of| of == session).is_some();
+            }
+            let outer = state.outer.clone();
+            drop(state);
+            next = outer;
+        }
+        if has_ended {
+            settlement::drop_committed(session)?;
+        }
+        Ok(())
+    }
+
+    /// The turns of this session that wait here and at the gates around this one, in their order. For a run that starts behind this gate
+    /// they come after the stored history. Nobody else may read them: no check allowed them yet.
+    #[must_use]
+    pub fn waiting(&self, session: &Session) -> Vec<HeldTurn> {
+        let mut gates = Vec::new();
+        let mut next = Some(self.clone());
+        while let Some(gate) = next {
+            let state = gate.lock();
+            let turns = state.waiting.iter().filter_map(|save| save.turn.as_ref());
+            let turns = turns.filter(|turn| turn.is_of(session)).cloned();
+            gates.push(turns.collect::<Vec<_>>());
+            let outer = state.outer.clone();
+            drop(state);
+            next = outer;
+        }
+        // A gate outside got its saves before the ones that still wait inside.
+        gates.into_iter().rev().flatten().collect()
+    }
+
+    /// Leaves the turns of this session that wait now out of each history in the session. For a middleware that takes the session back to
+    /// an older state and starts the agent again. A history at another place still gets them.
+    pub fn leave_out(&self, session: &Session) {
+        for turn in self.waiting(session) {
+            turn.leave_out();
+        }
     }
 
     /// Tells the gate that the run goes on, or that another run with this gate starts. The answer that waited as the end of the run

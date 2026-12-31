@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Emitter, ResponseStream};
+use serde_json::Value;
 use tracing::warn;
 
-use super::{Runs, WorkflowResult, WorkflowRun, WorkflowStream};
+use super::{Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error};
@@ -169,6 +170,10 @@ impl Drive {
             ));
         }
         let open = board.requests().len();
+        if open > 0 && self.run.checkpoint_id.is_none() {
+            let owner = self.workflow().0.engine.progress().owner.clone();
+            self.run.caller.check(owner.as_deref())?;
+        }
         if open > 0 && (has_message || self.run.checkpoint_id.is_some()) {
             let what = if has_message {
                 "a fresh message"
@@ -194,6 +199,12 @@ impl Drive {
             .progress()
             .restored
             .clone_from(&self.run.checkpoint_id);
+        if self.run.checkpoint_id.is_none() {
+            let mut progress = engine.progress();
+            let before = progress.owner.take();
+            let before = before.filter(|_| !self.context.requests().is_empty());
+            progress.owner = self.run.caller.owner(before);
+        }
         if let Some(message) = &self.run.message {
             self.take_values()?;
             engine.progress().iteration = 0;
@@ -206,11 +217,17 @@ impl Drive {
         if self.run.message.is_none() && self.run.run_values.is_some() {
             self.take_values()?;
         }
+        // A wrong answer must not leave half of the work, so all answers are read before a request goes.
+        let answers = if self.run.answers.is_empty() {
+            Vec::new()
+        } else {
+            self.read_answers()?
+        };
         if !self.run.cancelled.is_empty() {
             self.cancel().await?;
         }
-        if !self.run.answers.is_empty() {
-            for message in self.read_answers()? {
+        if !answers.is_empty() {
+            for message in answers {
                 if let Some(request) = &message.request {
                     self.context.board.close_request(&request.request_id);
                 }
@@ -280,12 +297,14 @@ impl Drive {
         };
         let loaded = storage.load(id).await;
         let checkpoint = loaded.map_err(|error| restore_error(id, error))?;
-        let inner = &self.workflow().0;
-        let (graph, signature) = (&inner.graph, &inner.signature_hash);
-        inner
-            .engine
-            .restore(checkpoint, graph, signature, &self.context)
-            .await
+        let owner = checkpoint.metadata.get(SESSION);
+        let owner = owner.and_then(Value::as_str).map(str::to_owned);
+        if !checkpoint.pending_request_info_events.is_empty() {
+            self.run.caller.check(owner.as_deref())?;
+        }
+        self.workflow().apply(checkpoint, &self.context).await?;
+        self.workflow().0.engine.progress().owner = self.run.caller.owner(owner);
+        Ok(())
     }
 
     /// Checks all answers. One wrong answer refuses all of them, so nothing is lost.
@@ -296,7 +315,12 @@ impl Drive {
             return Err(Error::new(ErrorKind::Workflow, text));
         }
         let mut messages = Vec::with_capacity(self.run.answers.len());
+        let cancelled = self.cancelled();
         for (id, answer) in &self.run.answers {
+            if cancelled.iter().any(|gone| gone.request_id == *id) {
+                let text = format!("The run answers the request {id} and also takes it back.");
+                return Err(Error::new(ErrorKind::InvalidValue, text));
+            }
             let request = requests.iter().find(|open| open.request_id == *id);
             let request = request.ok_or_else(|| {
                 let text = format!("Response provided for unknown request ID: {id}");

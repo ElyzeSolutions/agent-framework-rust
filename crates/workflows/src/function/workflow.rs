@@ -374,17 +374,14 @@ async fn begin(
     } else if let Some(message) = &run.message {
         Replay::new(message.clone())
     } else {
-        paused_for(run, paused)?
+        // Without a pause nothing is open, and the check of the answers says it.
+        paused.unwrap_or_else(|| Replay::new(DataValue::json(Value::Null)))
     };
-    for (id, answer) in &run.answers {
-        if let Some(request) = replay.requests.get(id) {
-            let wanted = &request.response_type;
-            if !fit_answer(answer, wanted).data_type().can_fit(wanted) {
-                return Err(mismatch(id, wanted, answer));
-            }
-        }
-        replay.answers.insert(id.clone(), answer.clone());
+    if !replay.requests.is_empty() {
+        run.caller.check(replay.owner.as_deref())?;
     }
+    take_answers(run, &mut replay)?;
+    replay.owner = run.caller.owner(replay.owner.take());
     // The function asks again for each answer that is still missing.
     replay.requests.clear();
     Ok(replay)
@@ -405,34 +402,49 @@ async fn load(
     Replay::restore(checkpoint).map_err(|error| crate::runner::restore_error(id, error))
 }
 
-/// The last pause, when the answers belong to it.
-fn paused_for(run: &WorkflowRun<FunctionWorkflow>, paused: Option<Replay>) -> Result<Replay> {
+/// An answer counts only for a question that somebody saw, and only one time. So nobody can agree to something in advance. The same
+/// answer can come again: a caller can send all answers of a conversation each time.
+fn take_answers(run: &WorkflowRun<FunctionWorkflow>, replay: &mut Replay) -> Result<()> {
+    let is_open = |(id, _): &(String, DataValue)| replay.requests.contains_key(id);
+    if !run.answers.is_empty() && !run.answers.iter().any(is_open) {
+        return Err(not_asked(run, replay));
+    }
+    for (id, answer) in &run.answers {
+        let Some(request) = replay.requests.get(id) else {
+            match replay.answers.get(id) {
+                Some(earlier) if earlier == answer => continue,
+                Some(_) => {
+                    let text = format!("The request '{id}' already has another answer.");
+                    return Err(invalid(text));
+                }
+                None => return Err(not_asked(run, replay)),
+            }
+        };
+        let wanted = &request.response_type;
+        if !fit_answer(answer, wanted).data_type().can_fit(wanted) {
+            return Err(mismatch(id, wanted, answer));
+        }
+        replay.answers.insert(id.clone(), answer.clone());
+    }
+    Ok(())
+}
+
+/// The error for answers to questions that are not open.
+fn not_asked(run: &WorkflowRun<FunctionWorkflow>, replay: &Replay) -> Error {
     let name = run.workflow.name();
-    let ids: Vec<&str> = run.answers.iter().map(|(id, _)| id.as_str()).collect();
-    let ids = Value::from(ids);
-    let Some(paused) = paused else {
-        return Err(invalid(format!(
+    let open: Vec<&str> = replay.requests.keys().map(String::as_str).collect();
+    let ids = run.answers.iter().map(|(id, _)| id.as_str());
+    let ids = Value::from(ids.filter(|id| !open.contains(id)).collect::<Vec<_>>());
+    if open.is_empty() {
+        return invalid(format!(
             "The responses {ids} do not correspond to any pending request of workflow '{name}'. The workflow has no pending \
              request_info events."
-        )));
-    };
-    if !run
-        .answers
-        .iter()
-        .any(|(id, _)| paused.requests.contains_key(id))
-    {
-        let open = Value::from(
-            paused
-                .requests
-                .keys()
-                .map(String::as_str)
-                .collect::<Vec<_>>(),
-        );
-        return Err(invalid(format!(
-            "The responses {ids} do not answer any of the pending requests {open} of workflow '{name}'."
-        )));
+        ));
     }
-    Ok(paused)
+    let open = Value::from(open);
+    invalid(format!(
+        "The responses {ids} do not answer any of the pending requests {open} of workflow '{name}'."
+    ))
 }
 
 fn invalid(message: String) -> Error {

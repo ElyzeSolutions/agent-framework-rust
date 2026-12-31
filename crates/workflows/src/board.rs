@@ -39,6 +39,12 @@ pub(crate) struct RunFacts {
     pub(crate) live: bool,
 }
 
+impl Place {
+    fn is_open(&self, id: &str) -> bool {
+        self.requests.iter().any(|open| open.request_id == id)
+    }
+}
+
 impl Board {
     fn lock(&self) -> MutexGuard<'_, Place> {
         self.place.lock().unwrap_or_else(PoisonError::into_inner)
@@ -107,16 +113,24 @@ impl Board {
         Poll::Pending
     }
 
-    /// Remembers the request until its answer comes, and shows it to the reader.
-    pub(crate) fn ask(&self, request: RequestInfo) {
+    /// Remembers the request until its answer comes, and shows it to the reader. False when a request with this id is open: an answer
+    /// to the first question must never reach the second one.
+    #[must_use]
+    pub(crate) fn ask(&self, request: RequestInfo) -> bool {
         {
             let mut place = self.lock();
-            place
-                .requests
-                .retain(|open| open.request_id != request.request_id);
+            if place.is_open(&request.request_id) {
+                return false;
+            }
             place.requests.push(request.clone());
         }
         self.emit(WorkflowEvent::Request(request));
+        true
+    }
+
+    /// True when a request with this id waits for its answer.
+    pub(crate) fn is_open(&self, id: &str) -> bool {
+        self.lock().is_open(id)
     }
 
     pub(crate) fn requests(&self) -> Vec<RequestInfo> {

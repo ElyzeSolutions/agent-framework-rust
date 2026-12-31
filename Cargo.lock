@@ -2788,6 +2788,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "examples"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-anthropic",
+ "agent-framework-rust-core",
+ "agent-framework-rust-declarative",
+ "agent-framework-rust-harness",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-ollama",
+ "agent-framework-rust-openai",
+ "agent-framework-rust-orchestrations",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "axum",
+ "futures-util",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "fallible-iterator"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

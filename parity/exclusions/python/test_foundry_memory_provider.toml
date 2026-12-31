@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "A Python program opens and closes its connection with a block of code. In Rust the last owner of a connection closes it by itself."
+tests = [
+    "foundry/tests/foundry/test_foundry_memory_provider.py::test_aenter_delegates_to_client",
+    "foundry/tests/foundry/test_foundry_memory_provider.py::test_aexit_delegates_to_client",
+    "foundry/tests/foundry/test_foundry_memory_provider.py::test_async_with_syntax",
+]

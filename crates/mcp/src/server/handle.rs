@@ -5,6 +5,7 @@ use std::sync::{Arc, OnceLock};
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Session, Tool, Values};
+use futures_util::future::join_all;
 
 use super::catalog::{Catalog, Entry};
 use super::connection::Connection;
@@ -136,11 +137,13 @@ impl McpServer {
 
     /// Ends all connections, each after its open calls. The next use opens a new one.
     ///
+    /// The connections also close when nobody waits for this any more.
+    ///
     /// Do not wait for it inside of a call of this server, for example in the approval of a sampling request.
     pub async fn close(&self) {
-        for connection in self.core().pool.all() {
-            connection.close().await;
-        }
+        let connections = self.core().pool.all();
+        // All start at once. So a slow one does not keep the others open, also when the caller goes away.
+        join_all(connections.iter().map(Connection::close)).await;
     }
 
     /// The tools and prompts for a run of this person. It connects when it must.

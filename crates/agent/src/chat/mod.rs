@@ -17,7 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool,
+    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool, ToolSource,
 };
 use agent_framework_engine::ToolLoop;
 
@@ -103,6 +103,12 @@ impl ChatAgent {
     #[must_use]
     pub fn providers(&self) -> &Providers {
         &self.0.providers
+    }
+
+    /// The tool sources, for example servers with tools.
+    #[must_use]
+    pub fn tool_sources(&self) -> &[Arc<dyn ToolSource>] {
+        &self.0.settings.sources
     }
 
     /// Opens all tool sources in their order, so that a program sees a failure at its start. Without it each source opens itself in

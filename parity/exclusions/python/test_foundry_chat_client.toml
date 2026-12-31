@@ -1,0 +1,50 @@
+[[exclude]]
+reason = "The tests read the numbers in a table of the Python program. In Rust other tests check the same numbers in the header that a service gets."
+tests = [
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_foundry_feature_index_owns_toolbox_bit",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_raw_foundry_chat_client_owns_foundry_feature_bit",
+]
+
+[[exclude]]
+reason = "Python has two client classes and compares their parameters. In Rust there is one client and one builder."
+tests = [
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_raw_foundry_chat_client_init_uses_explicit_parameters",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_foundry_chat_client_init_uses_explicit_parameters",
+]
+
+[[exclude]]
+reason = "The tests replace a Python package of Azure that exports traces, and look at the arguments that it gets. The Rust client only finds the connection string, and the program gives it to the exporter that it uses."
+tests = [
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_configure_azure_monitor",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_configure_azure_monitor_import_error",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_configure_azure_monitor_with_custom_resource",
+]
+
+[[exclude]]
+reason = "The tests are about Python objects that look like a dictionary and have a wrong method. In Rust the settings of a tool are JSON from the start."
+tests = [
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_to_plain_dict_prefers_mapping_over_incompatible_as_dict",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_prepare_tools_for_openai_handles_mapping_with_incompatible_as_dict",
+]
+
+[[exclude]]
+reason = "The test is about an old version of a Python package without this tool. Rust writes the tool itself, so it is always there."
+tests = [
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_get_computer_tool_fails_only_when_invoked_with_older_sdk",
+]
+
+[[exclude]]
+reason = "The tests read marks that a Python decorator puts on a function. In Rust the documentation says which tools are a preview, and there is nothing to read while the program runs."
+tests = [
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_foundry_tools_factories_are_marked",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_foundry_preview_tools_factories_are_marked",
+]
+
+[[exclude]]
+reason = "The test calls the real service and needs a login. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_integration_options",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_integration_background_local_tool_loop",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_integration_web_search",
+    "foundry/tests/foundry/test_foundry_chat_client.py::test_integration_tool_rich_content_image",
+]

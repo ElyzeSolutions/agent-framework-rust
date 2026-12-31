@@ -72,7 +72,7 @@ impl Settings {
         }
         let now = self.now();
         if now >= end {
-            return Ok(self.gone(call));
+            return self.gone(call, &state);
         }
         let expected = call.input.as_ref().and_then(|input| input.get(EXPECTED));
         let expected = expected.and_then(Value::as_str).and_then(time::read);

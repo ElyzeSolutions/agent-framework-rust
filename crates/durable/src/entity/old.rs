@@ -81,10 +81,15 @@ impl Settings {
             }
             (saved, _) => saved.writable()?,
         };
+        self.stamp(&mut state);
+        Ok(Opened { state, is_upgraded })
+    }
+
+    /// Notes the version of the rules. The first generation of addresses has no place for it.
+    pub(super) fn stamp(&self, state: &mut SessionState) {
         if self.version != AddressVersion::V1 {
             state.stamp();
         }
-        Ok(Opened { state, is_upgraded })
     }
 
     /// The conversation stays at its address and keeps its session. The next write saves the new version.
@@ -127,7 +132,7 @@ impl Settings {
                 ..EntityReply::default()
             });
         }
-        if !is_empty(&old) {
+        if !old.is_unused() {
             return Err(invalid(
                 "Migration destination must be empty; an existing or different migration cannot be replaced.",
             ));
@@ -149,19 +154,12 @@ impl Settings {
             }
             Ok(())
         })?;
-        if self.version != AddressVersion::V1 {
-            state.stamp();
-        }
+        // The source can have the number of its own address.
+        state.set_generation(old.generation()?)?;
+        self.stamp(&mut state);
         self.check_size(&state)?;
         Ok(replace(state, Some(result)))
     }
-}
-
-/// Only the mark of the version may be there.
-fn is_empty(state: &SessionState) -> bool {
-    let mut json = state.json().clone();
-    json.remove("dafxSchema");
-    json == *SessionState::new().json()
 }
 
 /// The order to take a state.

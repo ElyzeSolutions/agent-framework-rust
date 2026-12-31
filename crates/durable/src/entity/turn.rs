@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 use super::commit::{Arrived, Finished, Turn};
 use super::failure::{WRONG_FORM, code, failed};
 use super::guard::Progress;
+use super::notes::scope;
 use super::old::Opened;
 use super::run::{Work, heard};
 use super::{HistoryMode, PAUSE, Settings, cleanup, replace, session};
@@ -41,13 +42,20 @@ struct Open<'a> {
     state: &'a SessionState,
     input: Vec<Message>,
     session_id: String,
+    /// Where the notes are.
+    scope: String,
 }
 
 impl Open<'_> {
-    /// The address of the turn, for the notes and for the readers.
+    /// The address of the turn, for the readers. They do not know how many conversations the entity had.
     fn key(&self) -> TurnKey {
         let entity = self.call.entity.to_string();
         TurnKey::new(entity, self.request.correlation_id.as_str())
+    }
+
+    /// The address of the notes about the turn.
+    fn notes(&self) -> TurnKey {
+        TurnKey::new(self.scope.as_str(), self.request.correlation_id.as_str())
     }
 }
 
@@ -61,8 +69,9 @@ impl Settings {
         let session_id = session::source_id(&old, &own)?;
         let request = read(call.input.clone().unwrap_or_default())?;
         let id = request.correlation_id.as_str();
+        let scope = scope(&own, old.generation()?);
         if call.is_saved {
-            self.forget_saved(&own, &old).await;
+            self.forget_saved(&scope, &old).await;
         }
         self.tidy_notes();
         if let Some(answer) = old.response(id, self.now())? {
@@ -86,6 +95,7 @@ impl Settings {
             request: &request,
             state: &state,
             session_id,
+            scope,
         };
         let end = if state.is_before_proofs(request.created_at)? {
             self.ended_without_answer(id, "RequestTooOld", TOO_OLD)?
@@ -152,7 +162,7 @@ impl Settings {
                 _ = ending.stopped() => Err(Fault::Redeliver),
             };
         };
-        let key = open.key();
+        let key = open.notes();
         self.has_notes(&key);
         loop {
             let until = match journal.claim(&key).await {

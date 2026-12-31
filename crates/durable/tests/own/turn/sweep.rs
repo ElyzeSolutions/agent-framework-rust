@@ -68,12 +68,8 @@ impl JournalStore for Troubled {
         Box::pin(self.around(self.store.remove(key)))
     }
 
-    fn remove_session<'a>(
-        &'a self,
-        session: &'a str,
-        expires: SystemTime,
-    ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.around(self.store.remove_session(session, expires)))
+    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.around(self.store.remove_session(session)))
     }
 
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {

@@ -143,12 +143,8 @@ impl JournalStore for Small {
         self.0.remove(key)
     }
 
-    fn remove_session<'a>(
-        &'a self,
-        session: &'a str,
-        expires: SystemTime,
-    ) -> BoxFuture<'a, Result<()>> {
-        self.0.remove_session(session, expires)
+    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
+        self.0.remove_session(session)
     }
 
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {

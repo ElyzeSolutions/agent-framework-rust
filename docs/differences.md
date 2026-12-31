@@ -2204,9 +2204,12 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
-- The notes about a turn go away when the scheduler gives out the state that has the turn. A `delete` with a journal ends the
-  conversation first, and the entity then sends itself the signal `forget_notes`, which removes the notes from before the delete. It comes
-  again until the store has done it. Without a journal there is no signal.
+- The notes about a turn go away when the scheduler gives out the state that has the turn.
+- With a journal, a `delete` and the end of the time to live leave a small state: the number of the conversation, and nothing of its
+  content. This number is a part of the address of the notes, so a request that comes again after the delete runs as a new one and never
+  finds an old answer. No clock decides it. The entity sends itself two signals. `forget_notes` removes the notes of the old conversation,
+  and it comes again until the store has done it. `forget_deletion` removes the small state after two times the time of the notes, when no
+  new conversation started. Without a journal the state goes at once, as in Python.
 - Two workers can come to the end of one turn when a delivery gets lost, and only one answer is saved. The end of a live stream has the
   digest of its answer, and a reader gets only the end of the saved one. A stream can also stop without an end, so a program reads the
   answer after it.

@@ -163,18 +163,13 @@ impl Journal {
         self.store.remove(key).await
     }
 
-    /// Removes the notes of a session that ended at this time. What was written later belongs to a new conversation with the same name.
+    /// Removes all notes of a session. A later session with the same name needs a name of its own here, because a removal can come
+    /// late. A durable agent puts the number of the conversation into the name.
     ///
     /// # Errors
     /// The store does not answer.
-    pub async fn forget_session(&self, session: &str, end: SystemTime) -> Result<()> {
-        self.store
-            .remove_session(session, after(end, self.keep))
-            .await
-    }
-
-    pub(crate) fn now(&self) -> SystemTime {
-        self.clock.wall()
+    pub async fn forget_session(&self, session: &str) -> Result<()> {
+        self.store.remove_session(session).await
     }
 
     /// True once in an hour, for all clones together, and the first time.

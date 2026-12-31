@@ -164,3 +164,20 @@ fn no_value_of_the_framework_is_one_of_the_program() {
     assert!(keys::is_of_program("customer"));
     assert!(!keys::is_of_program("_of_a_later_version"));
 }
+
+#[test]
+fn a_value_goes_away_only_when_it_is_the_wanted_one() {
+    let session = Session::new();
+    session.set("owner", "ben".to_owned());
+    let is_anna = |owner: &String| owner == "anna";
+    assert!(!session.remove_if("owner", is_anna).unwrap());
+    assert!(!session.remove_if("nothing", is_anna).unwrap());
+    // A value with another form stays.
+    session.remove_if("owner", |_: &u64| true).unwrap_err();
+    assert!(session.contains("owner"));
+    let revision = session.revision();
+    let is_ben = |owner: &String| owner == "ben";
+    assert!(session.remove_if("owner", is_ben).unwrap());
+    assert!(!session.contains("owner"));
+    assert!(session.revision() > revision);
+}

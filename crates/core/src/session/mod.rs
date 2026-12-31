@@ -147,6 +147,20 @@ impl Session {
         self.lock().state.remove(key)
     }
 
+    /// Looks at a value and removes it in one step when the function says so. The answer says whether it was removed. The function must not
+    /// use the session.
+    ///
+    /// # Errors
+    ///
+    /// The value does not have the form of `T`. Then it stays as it is.
+    pub fn remove_if<T: StateValue>(
+        &self,
+        key: &str,
+        is_wanted: impl FnOnce(&T) -> bool,
+    ) -> Result<bool> {
+        self.lock().state.remove_if(key, is_wanted)
+    }
+
     /// True when the state has this key.
     #[must_use]
     pub fn contains(&self, key: &str) -> bool {

@@ -1141,6 +1141,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The general memories stay in the prompt when the search with the input fails.
 - A memory without a text adds no message.
 - The state in the session starts again when the scope changes, so memories of one person never reach another one.
+- Work of a run that ends after a deletion, or after a change of the scope, writes nothing into the session. A deletion that ends late does
+  not touch the state of the next scope.
 - The text of an error of the service is not in the log, because it can repeat what a person wrote.
 
 **Definition of an agent (`to_prompt_agent`)**

@@ -263,8 +263,6 @@ openai-realtime = ["openai", "agent-framework-rust-openai/realtime"]
 
 # The driver of DuckDB. It compiles DuckDB itself, so the first build takes long.
 duckdb-driver = ["duckdb", "agent-framework-rust-duckdb/driver"]
-# Real virtual machines for `hyperlight`. The build needs more than usual: docs/hyperlight.md of the repository explains it.
-hyperlight-wasm = ["hyperlight", "agent-framework-rust-hyperlight/wasm"]
 # The SDK of Microsoft that starts the service of Foundry Local.
 foundry-local-sdk = ["foundry-local", "agent-framework-rust-foundry-local/sdk"]
 # The interpreter Monty itself, in processes of its own.
@@ -349,7 +347,7 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 workspace = true
 
 [package.metadata.docs.rs]
-# All parts, without the four features that compile or load a large library.
+# All parts, without the three features that compile or load a large library.
 features = [
   "a2a",
   "ag-ui",

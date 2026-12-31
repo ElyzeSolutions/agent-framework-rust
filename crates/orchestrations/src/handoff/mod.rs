@@ -141,6 +141,7 @@ impl HandoffBuilder {
     ) {
         let targets = self.handoffs.entry(source.clone()).or_default();
         if targets.contains_key(&target) {
+            // Safe in a log: `source` and `target` are names that the program gave.
             warn!(%source, %target, "this handoff is already there; the new one replaces it");
         }
         targets.insert(target, description);

@@ -64,6 +64,8 @@ pub use sampling::{Sampling, SamplingApproval, message_blocks};
 pub use sdk::ServerCommand;
 pub use server::{McpServer, McpServerBuilder, OnDemand};
 #[cfg(feature = "skills")]
-pub use skills::{CatalogLimits, CatalogParts, McpSkill, McpSkillCatalog, McpSkillsSource};
+pub use skills::{
+    CatalogCache, CatalogLimits, CatalogParts, McpSkill, McpSkillCatalog, McpSkillsSource,
+};
 pub use tasks::TaskOptions;
 pub use toolset::{McpReport, McpToolset};

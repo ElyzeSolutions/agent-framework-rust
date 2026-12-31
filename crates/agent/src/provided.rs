@@ -7,7 +7,8 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ContextProvider, RunRequest, StreamWatch, Tool, Turn,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, RunRequest,
+    StreamWatch, Tool, Turn,
 };
 
 use crate::providers::with_additions;
@@ -95,6 +96,10 @@ impl Agent for ProvidedAgent {
 
     fn keeps_state(&self) -> bool {
         self.next.keeps_state()
+    }
+
+    fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
+        self.next.service_keeps(options)
     }
 
     fn history_keys(&self) -> Vec<String> {

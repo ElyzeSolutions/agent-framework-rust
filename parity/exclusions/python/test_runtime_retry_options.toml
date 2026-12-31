@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "Python compares the prepared request of a new try with the refused one and stops when they differ. Here the options are a copy that nobody else can change. A middleware of the agent may give another request in a new try: the service refused the first one, so nothing happened that a second one could repeat."
+tests = [
+  "durabletask/tests/test_runtime_retry_options.py::test_real_sdk_retry_does_not_dispatch_different_effective_options",
+  "durabletask/tests/test_runtime_retry_options.py::test_prepared_retry_boundary_with_real_sdk_and_independent_wire_control",
+  "durabletask/tests/test_runtime_retry_options.py::test_retry_expectation_reset_preserves_only_comparable_evidence",
+  "durabletask/tests/test_runtime_retry_options.py::test_retry_snapshot_captures_nested_defaults_and_default_schema_identity",
+]

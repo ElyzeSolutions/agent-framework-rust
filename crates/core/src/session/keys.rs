@@ -20,18 +20,22 @@ pub const TAKEN_MESSAGES: &str = "_taken_late_messages";
 
 /// The user for whom a hosted agent of a Foundry project works. The service trusts it, so only a program may set it, and never a request of
 /// a user. An agent below another one that works with the same session gets it to read: it works for the same person.
-pub const USER_IDENTITY: &str = "foundry_hosted_agent_user_identity";
+pub const HOSTED_USER: &str = "foundry_hosted_agent_user_identity";
+/// The handle of a hosted agent of a Foundry project: a machine of the service with files on it.
+pub const HOSTED_SESSION: &str = "foundry_hosted_agent_session_id";
 
 /// Names of the framework that do not start with `_`.
-const WITHOUT_MARK: [&str; 5] = [
+const WITHOUT_MARK: [&str; 6] = [
     APPROVALS,
     LATE_MESSAGES,
     HISTORY,
     DEFERRED_RESULTS,
-    USER_IDENTITY,
+    HOSTED_SESSION,
+    HOSTED_USER,
 ];
 
-/// True for a value of the program. Only such values go to an agent below another one that works with the same session, and back.
+/// True for a value of the program. Only such values go to an agent below another one that works with the same session, and back. And
+/// only such values can come from a screen.
 ///
 /// A name that starts with `_` belongs to the framework. So a new value of the framework, or of another version, stays with its agent
 /// without any change here. An agent names more keys that belong to it, for example handles of a service, see

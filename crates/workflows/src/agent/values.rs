@@ -114,6 +114,7 @@ impl RunValues {
         if executors.is_empty() && elsewhere.is_empty() {
             info!("The values of the run are global kwargs for all executors.");
         } else {
+            // Safe in a log: `list` gives the names of executors.
             info!(
                 "The values of the run have per-executor kwargs for: {}",
                 crate::graph::list(executors.keys().chain(elsewhere.keys()))

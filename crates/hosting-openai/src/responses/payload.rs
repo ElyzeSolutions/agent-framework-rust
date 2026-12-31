@@ -27,15 +27,19 @@ pub struct ResponseHead {
     pub echo: JsonMap,
 }
 
+/// The seconds since 1970.
+pub(super) fn now() -> i64 {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(0, |now| i64::try_from(now.as_secs()).unwrap_or(i64::MAX))
+}
+
 impl ResponseHead {
     /// An answer that begins now.
     pub fn new(id: impl Into<String>, conversation: Option<&str>) -> Self {
-        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
-        let seconds = now.map_or(0, |now| i64::try_from(now.as_secs()).unwrap_or(i64::MAX));
         Self {
             id: id.into(),
             conversation: conversation.map(str::to_owned),
-            created_at: seconds,
+            created_at: now(),
             echo: JsonMap::new(),
         }
     }

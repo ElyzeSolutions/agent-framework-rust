@@ -1,127 +1,115 @@
-//! `test_a2a_group_chat.py`
+//! `packages/a2a/tests/test_a2a_group_chat.py`: agents on other machines in a team, and what happens when they ask something.
 
-mod asks;
-mod turns;
+mod empty_turns;
+mod questions;
+mod storage;
 
 use std::sync::Arc;
 
 use agent_framework_a2a::A2AAgent;
-use agent_framework_a2a::protocol::{Message as RemoteMessage, PartContent, TaskState};
-use agent_framework_core::Agent;
-use agent_framework_core::types::Content;
-use agent_framework_orchestrations::GroupChatBuilder;
+use agent_framework_a2a::protocol::*;
+use agent_framework_core::types::{Content, Result};
+use agent_framework_orchestrations::{GroupChatBuilder, GroupChatState, Participant};
 use agent_framework_testkit::ScriptedAgent;
-use agent_framework_workflows::{BoxError, RequestInfo, Workflow, WorkflowEvent, WorkflowRun};
+use agent_framework_workflows::{RequestInfo, WorkflowResult, WorkflowRun};
 use futures_util::StreamExt as _;
 
-use crate::remote::{Item, Remote, doing, done, in_time, task};
+use crate::remote::*;
 
-const ASKS: TaskState = TaskState::InputRequired;
-/// The context of all tasks of the other agent.
-const CONTEXT: &str = "test-context";
+const TASK: &str = "task-input";
+const CONTEXT: &str = "group-chat-context";
+const PEER: &str = "session-backed";
 
-/// The agent asks these questions, one in each turn, and then its task is done.
-fn asking(task_id: &str, questions: &[&str]) -> Remote {
-    let remote = Remote::default();
-    for question in questions {
-        let task = if question.is_empty() {
-            task(task_id, CONTEXT, ASKS)
-        } else {
-            doing(task_id, CONTEXT, ASKS, question)
-        };
-        remote.answer(vec![task.into()]);
-    }
-    remote.answer(vec![finished(task_id)]);
-    remote
+/// The remote agent and then the peer, one time each.
+const BOTH: &[&str] = &["remote", PEER];
+
+async fn named(remote: &Remote, name: &str) -> Arc<A2AAgent> {
+    Arc::new(remote.builder().name(name).build().await.unwrap())
 }
 
-fn finished(task_id: &str) -> Item {
-    done(task_id, &[("answer", "Remote answer")]).into()
-}
-
-async fn agent(remote: &Remote, name: &str) -> A2AAgent {
-    let agent = remote.builder().name(name).id(name);
-    agent.build().await.unwrap()
-}
-
-/// An agent on this machine that can go on without a new message.
+/// An agent that counts its turns in its session, so it can also work without a new message.
 fn session_backed() -> Arc<ScriptedAgent> {
-    ScriptedAgent::new("session-backed", |run, _| format!("Session turn {run}"))
-}
-
-/// The remote agent and these peers. The speakers come in this order.
-async fn chat(
-    remote: &Remote,
-    peers: &[&Arc<ScriptedAgent>],
-    speakers: &'static [&'static str],
-) -> GroupChatBuilder {
-    let mut all: Vec<Arc<dyn Agent>> = vec![Arc::new(agent(remote, "remote").await)];
-    for peer in peers {
-        all.push(Arc::<ScriptedAgent>::clone(peer));
-    }
-    let builder = GroupChatBuilder::new(all).max_rounds(speakers.len());
-    builder.select(move |state| {
-        let next = speakers[state.current_round].to_owned();
-        std::future::ready(Ok::<_, BoxError>(next))
+    ScriptedAgent::new(PEER, |_, request| {
+        let session = request.session.as_ref().unwrap();
+        let turn = session.get::<u32>("turn").unwrap().unwrap_or(0) + 1;
+        session.set("turn", turn);
+        format!("Session turn {turn}")
     })
 }
 
-/// The remote agent, and then the peer.
-async fn pair(remote: &Remote, peer: &Arc<ScriptedAgent>) -> Workflow {
-    let builder = chat(remote, &[peer], &["remote", "session-backed"]).await;
-    builder.build().unwrap()
+/// A chat in which the speakers have this order.
+fn chat<P: Into<Participant>>(
+    participants: impl IntoIterator<Item = P>,
+    speakers: &'static [&'static str],
+) -> GroupChatBuilder {
+    GroupChatBuilder::new(participants)
+        .select(
+            move |chat: GroupChatState| async move { Ok(speakers[chat.current_round].to_owned()) },
+        )
+        .max_rounds(speakers.len())
 }
 
-/// Runs to the end, and gives the open questions.
-async fn questions(
-    run: WorkflowRun,
-    is_streamed: bool,
-) -> agent_framework_core::types::Result<Vec<RequestInfo>> {
-    if !is_streamed {
-        return Ok(in_time(run)
-            .await?
-            .requests()
-            .into_iter()
-            .cloned()
-            .collect());
-    }
-    let mut stream = run.stream();
+/// The remote agent and its peer in one chat.
+async fn with_peer(remote: &Remote, peer: &Arc<ScriptedAgent>) -> GroupChatBuilder {
+    let remote = Participant::from(named(remote, "remote").await);
+    chat([remote, peer.into()], BOTH)
+}
+
+/// Runs to the end. The reader takes the events of a stream, or only the result.
+async fn try_run(run: WorkflowRun, stream: bool) -> Result<WorkflowResult> {
     in_time(async {
-        let mut requests = Vec::new();
-        while let Some(event) = stream.next().await {
-            if let WorkflowEvent::Request(request) = event? {
-                requests.push(request);
-            }
+        if !stream {
+            return run.await;
         }
-        Ok(requests)
+        let mut events = run.stream();
+        while let Some(event) = events.next().await {
+            event?;
+        }
+        events.finish().await
     })
     .await
 }
 
-/// The one open question of a run.
-async fn question(run: WorkflowRun, is_streamed: bool) -> RequestInfo {
-    let mut requests = questions(run, is_streamed).await.unwrap();
-    assert_eq!(requests.len(), 1);
-    requests.remove(0)
+async fn run(run: WorkflowRun, stream: bool) -> WorkflowResult {
+    try_run(run, stream).await.unwrap()
 }
 
-fn start(workflow: &Workflow) -> WorkflowRun {
-    workflow.run("Start".to_owned())
+/// The only question of a run.
+fn asked(result: &WorkflowResult) -> RequestInfo {
+    let [request] = result.requests()[..] else {
+        panic!("not one question: {:?}", result.requests());
+    };
+    request.clone()
 }
 
-fn reply(workflow: &Workflow, request: &RequestInfo, text: &str) -> WorkflowRun {
-    let id = request.request_id.clone();
-    workflow.resume().answer(id, Content::text(text))
+/// The text of a question.
+fn shown(request: &RequestInfo) -> String {
+    let content = request.data.get::<Content>().unwrap();
+    content.as_text().unwrap().to_owned()
 }
 
-fn asked(request: &RequestInfo) -> Content {
-    request.data.get().unwrap()
+/// The other agent asks with a text.
+fn asks(text: &str) -> Task {
+    doing(TASK, CONTEXT, TaskState::InputRequired, text)
 }
 
-/// The text of the first part of a message to the other agent.
-fn text(message: &RemoteMessage) -> &str {
-    match &message.parts[0].content {
-        PartContent::Text(text) => text,
-        other => panic!("not a text: {other:?}"),
+/// The other agent asks without a text.
+fn only_asks() -> Task {
+    task(TASK, CONTEXT, TaskState::InputRequired)
+}
+
+/// The other agent ends its task.
+fn ends(text: &str) -> Task {
+    Task {
+        context_id: CONTEXT.to_owned(),
+        ..done(TASK, &[("answer", text)])
     }
+}
+
+/// The other agent got this answer for the task that asked.
+fn check_answer(remote: &Remote, calls: usize, text: &str) {
+    assert_eq!(remote.calls().len(), calls);
+    let message = remote.message();
+    assert_eq!(message.task_id.as_deref(), Some(TASK));
+    assert_eq!(message.parts[0], Part::text(text));
 }

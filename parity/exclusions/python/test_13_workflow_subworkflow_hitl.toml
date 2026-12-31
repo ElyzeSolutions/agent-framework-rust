@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test starts a Python sample in a Functions host with a key for a real model."
+tests = [
+  "azurefunctions/tests/integration_tests/test_13_workflow_subworkflow_hitl.py::TestSubworkflowHITL::test_nested_request_surfaces_with_qualified_id",
+  "azurefunctions/tests/integration_tests/test_13_workflow_subworkflow_hitl.py::TestSubworkflowHITL::test_nested_hitl_approval",
+  "azurefunctions/tests/integration_tests/test_13_workflow_subworkflow_hitl.py::TestSubworkflowHITL::test_nested_hitl_rejection",
+  "azurefunctions/tests/integration_tests/test_13_workflow_subworkflow_hitl.py::TestSubworkflowHITL::test_nested_notify_respond_url_matches_helper",
+]

@@ -1,0 +1,152 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # agent-hooks: the last answer of an agent without a named history is not saved after a no, and the next request does not have it. After a yes it is saved one time.
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::DefaultProviderDeniedOutputNeverBecomesDurableAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::DefaultProviderPermittedOutputStillPersistsAsync",
+  "AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::PermittedRunPersistsExactlyOnceAsync",
+  # agent-hooks: other tool middleware of the program and tools of a context provider work together with the hooks, and a no counts for these tools too.
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::OuterFunctionMiddlewareCompositionIsSupportedAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::ContextProviderAddedToolsAreBracketedByTheToolSeamAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::ContextProviderAddedToolDenyBlocksInvocationAsync",
+  # agent-hooks: the updates that are made from the allowed answer still have the token to go on with work at the service.
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::RederivedUpdatesPreserveTheContinuationToken",
+  # agent-hooks: a context provider learns nothing from a run that the hooks stopped, and else the answer as the hooks changed it.
+  "AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::DeniedOutputNeverReachesContextProvidersAsync",
+  "AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::PermittedRunReachesContextProvidersPostVerdictAsync",
+  # agent-hooks: a history that is saved after each model call keeps what `post_model_call` allowed, also when `output` says no later.
+  "AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::PerServiceCallPersistenceIsCoveredByItsOwnVerdictAsync",
+  # agent-hooks: the calls of the model are in `tool_calls`, a change of the model answer counts, and a run that was stopped ends with the reason `error`.
+  "AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::ToolCallsRideToolCallsProjectionAsync",
+  "AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PostModelCallTransformWritesBackIntoResponseAsync",
+  "AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::DeniedRunStillClosesSessionTrailAsync",
+  # agent-hooks: a change of the input: roles, new and removed messages, rich contents, and changes that have no meaning.
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecReplacesRoleChangedMessageAndPreservesUnchangedMessage",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecRebuildsMessageListsWithoutShiftingOriginals",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecWritesBackRoleOnlyWithoutReplacingRichContent",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecDecodesRichContentWithoutTreatingItAsMessages",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecRejectsInvalidRoleWithoutChangingMessages",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecExpandsSingleInputAndDefaultsAppendedRole",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecRejectsIncompletePatchWithoutChangingMessage",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::MessageListWriteBackDefaultsMissingRoleToUserMatchingPython",
+  # agent-hooks: a change of the model answer: calls, contents, the finish reason, and changes that have no meaning.
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecReconcilesToolCallsAndFinishReason",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecUnchangedTransformPreservesResponse",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecRenamesToolCallWithoutReplacingOtherMessages",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecCreatesAssistantMessageForToolOnlyResponse",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecRetainsToolCallsWhenVisibleContentChanges",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecWritesBackStructuredContent",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecRejectsMalformedResponseUpdates",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolCallTransformValidationFailsClosedOnMalformedShapes",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ResponseContentWriteBackDefaultsMissingRoleToAssistantMatchingPython",
+  # agent-hooks: the hooks see only the token counts that the service measured. A count of 0 is a count.
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::WireUsageIncludesReportedCountsOnly",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::WireUsageDistinguishesUnreportedFromZeroCounts",
+  # agent-hooks: the arguments and the result of a tool: a null, a value inside of an object, and several contents.
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolArgumentsCodecIsolatesChangesToStructuredArguments",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolResultCodecAcceptsExplicitNullReplacement",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolResultCodecProjectsMultipleContentsInOrder",
+  # agent-hooks: a change of the last answer: texts, lists of messages, rich contents, and changes that have no meaning.
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::OutputCodecReplacesSingleMessageTextInPlace",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::OutputCodecReplacesMultipleMessagesWithAssistantText",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::OutputCodecDistinguishesMissingOutputFromNullContent",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::OutputCodecReconcilesStructuredMessagesWithoutLosingTheirIdentity",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::OutputCodecUnsupportedTransformFailsClosed",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::WireToContents_PreservesAttachmentInSingleAndMixedContent",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::WireToContentsDecodesRichContentAndFailsClosedOnGarbage",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::WireToContentsReportsUnknownRichContentType",
+]
+
+# The Python test has the same behavior.
+[same]
+"AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::DeniedOutputNeverBecomesDurableHistoryAsync" = "core/tests/core/test_agent_hooks.py::test_denied_output_never_becomes_durable_history"
+"AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::TransformedOutputIsPersistedPostTransformAsync" = "core/tests/core/test_agent_hooks.py::test_transformed_output_is_persisted_post_transform"
+"AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::DeniedModelResponseNeverPersistsPerServiceCallAsync" = "core/tests/core/test_agent_hooks.py::test_denied_response_never_persists_per_service_call"
+"AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::PerServiceCallPersistenceStillPersistsOnAllowAsync" = "core/tests/core/test_agent_hooks.py::test_per_service_call_persistence_still_persists_on_allow"
+"AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::OuterDenyNeverDropsPermittedNestedRunHistoryAsync" = "core/tests/core/test_agent_hooks.py::test_outer_deny_never_drops_permitted_nested_run_history"
+"AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::StartupRecordsToolsDeclaredOnAgentAndRunAsync" = "core/tests/core/test_agent_hooks.py::test_options_route_run_tools_appear_on_both_projections"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::WireEqualityDistinguishesBoolFromNumber" = "core/tests/core/test_agent_hooks.py::test_wire_equality_distinguishes_bool_from_number"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::InputCodecMapsRolesOntoTheSpecEnum" = "core/tests/core/test_agent_hooks.py::test_input_codec_maps_roles_onto_the_spec_enum"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolArgumentsCodecMergesOnlyChangedKeys" = "core/tests/core/test_agent_hooks.py::test_tool_arguments_codec_merges_only_changed_keys"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolArgumentsCodecUntouchedTargetIsANoOp" = "core/tests/core/test_agent_hooks.py::test_tool_arguments_codec_merges_only_changed_keys"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolArgumentsCodecNonObjectTransformFailsClosed" = "core/tests/core/test_agent_hooks.py::test_tool_arguments_codec_merges_only_changed_keys"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::MessageListWriteBackMatchesByIdentityNotPosition" = "core/tests/core/test_agent_hooks.py::test_message_list_write_back_matches_by_identity_not_position"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::ModelResponseCodecSurfacesHostedToolCallsInContent" = "core/tests/core/test_agent_hooks.py::test_model_response_codec_surfaces_hosted_tool_calls_in_content"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolResultCodecUntouchedTargetKeepsOriginalIdentity" = "core/tests/core/test_agent_hooks.py::test_tool_result_codec_round_trip"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolResultCodecPreservesTextContentWrappers" = "core/tests/core/test_agent_hooks.py::test_tool_result_codec_round_trip"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::ToolResultCodecWritesBackTextWithoutChangingTheNativeShape" = "core/tests/core/test_agent_hooks.py::test_tool_result_codec_round_trip"
+"AgentHooksCodecTests.cs::AgentHooksCodecTests::OutputCodecUntouchedTargetIsANoOp" = "core/tests/core/test_agent_hooks.py::test_output_codec_untouched_target_is_a_no_op"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::FullToolRunEmitsCompleteOrderedSessionAsync" = "core/tests/core/test_agent_hooks.py::test_full_tool_run_emits_complete_ordered_session"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::InputProjectionIsFaithfulAsync" = "core/tests/core/test_agent_hooks.py::test_input_projection_is_faithful"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::RichContentIsPreservedInProjectionsAsync" = "core/tests/core/test_agent_hooks.py::test_rich_content_is_preserved_in_projections"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::InputDenyBlocksRunBeforeModelCallAsync" = "core/tests/core/test_agent_hooks.py::test_input_deny_blocks_run_before_model_call"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PreModelCallDenyBlocksModelDispatchAsync" = "core/tests/core/test_agent_hooks.py::test_pre_model_call_deny_blocks_model_dispatch"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PostModelCallDenyDiscardsResponseAsync" = "core/tests/core/test_agent_hooks.py::test_post_model_call_deny_discards_response"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PreToolCallDenyBlocksToolAndContinuesLoopAsync" = "core/tests/core/test_agent_hooks.py::test_pre_tool_call_deny_blocks_tool_and_continues_loop"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PostToolCallDenyDiscardsResultAsync" = "core/tests/core/test_agent_hooks.py::test_post_tool_call_deny_discards_result"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::OutputDenyBlocksResponseAsync" = "core/tests/core/test_agent_hooks.py::test_output_deny_blocks_response"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::InputTransformWritesBackIntoRunMessagesAsync" = "core/tests/core/test_agent_hooks.py::test_input_transform_writes_back_into_run_messages"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PreModelCallTransformWritesBackIntoRequestAsync" = "core/tests/core/test_agent_hooks.py::test_pre_model_call_transform_writes_back_into_request"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PreToolCallTransformWritesBackIntoArgumentsAsync" = "core/tests/core/test_agent_hooks.py::test_pre_tool_call_transform_writes_back_into_arguments"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::PostToolCallTransformWritesBackIntoResultAsync" = "core/tests/core/test_agent_hooks.py::test_post_tool_call_transform_writes_back_into_result"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::OutputTransformWritesBackIntoResponseAsync" = "core/tests/core/test_agent_hooks.py::test_output_transform_writes_back_into_response"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::StreamingBuffersUntilAllVerdictsPermitAsync" = "core/tests/core/test_agent_hooks.py::test_streaming_buffers_until_all_verdicts_permit"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::StreamingOutputDenyReleasesNothingAsync" = "core/tests/core/test_agent_hooks.py::test_streaming_output_deny_releases_nothing"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::StreamingPostModelCallDenyReleasesNothingAsync" = "core/tests/core/test_agent_hooks.py::test_streaming_post_model_call_deny_releases_nothing"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::StreamingOutputTransformRewritesUpdatesAsync" = "core/tests/core/test_agent_hooks.py::test_streaming_output_transform_rewrites_updates"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::ToolExceptionIsBracketedWithErrorPostToolCallAsync" = "core/tests/core/test_agent_hooks.py::test_tool_exception_is_bracketed_with_error_post_tool_call"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::InterceptorCrashAtToolSeamFailsClosedAndHaltsRunAsync" = "core/tests/core/test_agent_hooks.py::test_interceptor_crash_fails_closed_and_halts_run"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::InterceptorCrashAtInputFailsClosedAsync" = "core/tests/core/test_agent_hooks.py::test_interceptor_crash_at_input_fails_closed"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::ConcurrentRunsAreIsolatedAsync" = "core/tests/core/test_agent_hooks.py::test_concurrent_runs_are_isolated"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::SequentialRunsGetFreshSessionsAsync" = "core/tests/core/test_agent_hooks.py::test_declaration_runs_are_separate_sessions"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::HostOwnedSessionSpansRunsAsync" = "core/tests/core/test_agent_hooks.py::test_host_owned_session_spans_runs"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::EvaluateOnlyRecordsButNeverBlocksAsync" = "core/tests/core/test_agent_hooks.py::test_evaluate_only_records_but_never_blocks"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::LiftableDenyIsResolvedThroughTheApprovalSeamAsync" = "core/tests/core/test_agent_hooks.py::test_liftable_deny_is_resolved_through_the_approval_seam"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::ExtractedChatClientFailsClosedOutsideItsRunAsync" = "core/tests/core/test_agent_hooks.py::test_chat_seam_without_run_state_fails_closed"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::ForeignSeamNestingFailsLoudlyAsync" = "core/tests/core/test_agent_hooks.py::test_stacked_trios_fail_loudly"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::FactoryRequiresInterceptors" = "core/tests/core/test_agent_hooks.py::test_factory_requires_interceptors"
+"AgentHooksEnforcementTests.cs::AgentHooksEnforcementTests::NestedGuardedAgentsStayIsolatedAsync" = "core/tests/core/test_agent_hooks.py::test_nested_agents_with_their_own_trios_stay_isolated"
+
+[[skip]]
+reason = "C# only: a run can bring another history provider in its open properties. Here, as in Python, the providers belong to the agent."
+tests = [
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::BaseAdditionalPropertiesProviderOverrideIsGatedAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::BaseOverrideDisplacingWrappedChatOptionsOverrideIsGatedAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::PlainAgentRunOptionsProviderOverrideIsGatedAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::ForeignGatingWrapperOverrideIsRewrappedAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::CallerRunOptionsAreNeverMutatedAsync",
+  "AgentHooksPersistenceTests.cs::AgentHooksPersistenceTests::PerRunHistoryProviderOverrideIsGatedTooAsync",
+]
+
+[[skip]]
+reason = "C# only: the options of a run are an object that several runs can share and change. In Rust each run gets its own value."
+tests = [
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::ReusedRunOptionsAcrossSequentialRunsWorkAsync",
+]
+
+[[skip]]
+reason = "C# only: a run can bring a function that puts another client under the agent. Here the client belongs to the agent."
+tests = [
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::CallerFactorySmuggledThroughOuterFunctionMiddlewareIsRejectedAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::PerRunChatClientFactoryIsRejectedAsync",
+]
+
+[[skip]]
+reason = "C# only: the loop that runs the tools can be a part of the client. Here it is a part of the agent, and it always goes through the hooks."
+tests = [
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::UseProvidedChatClientAsIsIsRejected",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::SuppliedClientContainingFunctionInvocationIsRejected",
+]
+
+[[skip]]
+reason = "C# only: a provider hears of a run that failed. Python and Rust call it only after a run that ended well."
+tests = [
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::DeniedRunFailureNotificationsAreRedactedForBothProviderKindsAsync",
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::OrdinaryFailureNotificationsPassThroughUnredactedAsync",
+]
+
+[[skip]]
+reason = "C# only: arguments that are objects of the program and have no JSON form. In Rust arguments are always JSON."
+tests = [
+  "AgentHooksBoundaryRegressionTests.cs::AgentHooksBoundaryRegressionTests::PoisonedToolArgumentProjectionFailsClosedAsync",
+  "AgentHooksCodecTests.cs::AgentHooksCodecTests::ArgumentsToWire_DetachesJsonAndRepresentsCircularMetadata",
+]

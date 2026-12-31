@@ -27,7 +27,8 @@ impl RemoteBody {
         let values = &context.values;
         let answer: Result<_, Error> = match remote.kind() {
             RemoteKind::Prompt => {
-                let (text, label) = self.core.get_prompt(name, arguments, values).await?;
+                let prompt = self.core.get_prompt(name, Some(&remote), arguments, values);
+                let (text, label) = prompt.await?;
                 let contents = text.map(|text| vec![Content::text(text)]);
                 Ok((contents, label))
             }

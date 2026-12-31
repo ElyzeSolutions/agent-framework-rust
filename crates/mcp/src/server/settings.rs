@@ -8,13 +8,10 @@ use std::time::Duration;
 use agent_framework_core::Tool;
 use agent_framework_core::types::{Content, Error, JsonMap, Result};
 
-use crate::arguments::TraceContext;
+use crate::arguments::{ArgumentRules, TraceContext};
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
-use crate::{
-    Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerGuard,
-    TaskOptions,
-};
+use crate::{Approval, McpError, RemoteTool, ResultContent, Sampling, ServerGuard, TaskOptions};
 
 /// Makes the contents for the model from a result, as JSON of the protocol.
 pub(crate) type ParseResult = Arc<dyn Fn(&JsonMap) -> Result<Vec<Content>> + Send + Sync>;
@@ -65,6 +62,7 @@ pub(crate) struct Settings {
     pub(crate) allowed: Option<BTreeSet<String>>,
     pub(crate) approval: Approval,
     pub(crate) request_timeout: Option<Duration>,
+    pub(crate) discovery_timeout: Option<Duration>,
     pub(crate) max_pages: Option<usize>,
     pub(crate) max_items: Option<usize>,
     pub(crate) result_content: ResultContent,
@@ -73,8 +71,7 @@ pub(crate) struct Settings {
     pub(crate) max_host_payload_bytes: Option<usize>,
     pub(crate) max_response_bytes: NonZeroUsize,
     pub(crate) max_result_chars: Option<NonZeroUsize>,
-    pub(crate) extra_arguments: ExtraArguments,
-    pub(crate) forwarded_values: BTreeSet<String>,
+    pub(crate) arguments: ArgumentRules,
     pub(crate) sampling: Option<Sampling>,
     pub(crate) on_demand: Option<OnDemand>,
     pub(crate) credentials: Option<Arc<dyn Credentials>>,
@@ -101,6 +98,7 @@ impl Settings {
             allowed: None,
             approval: Approval::default(),
             request_timeout: Some(Duration::from_secs(30)),
+            discovery_timeout: Some(Duration::from_secs(120)),
             max_pages: Some(100),
             max_items: Some(1000),
             result_content: ResultContent::default(),
@@ -109,8 +107,7 @@ impl Settings {
             max_host_payload_bytes: Some(1024 * 1024),
             max_response_bytes: NonZeroUsize::MIN.saturating_add(16 * 1024 * 1024 - 1),
             max_result_chars: None,
-            extra_arguments: ExtraArguments::default(),
-            forwarded_values: BTreeSet::new(),
+            arguments: ArgumentRules::default(),
             sampling: None,
             on_demand: None,
             credentials: None,
@@ -131,6 +128,9 @@ impl Settings {
         let is_zero = |limit: Option<usize>| limit == Some(0);
         if self.request_timeout == Some(Duration::ZERO) {
             return Err(wrong_setting("request_timeout must be positive or None."));
+        }
+        if self.discovery_timeout == Some(Duration::ZERO) {
+            return Err(wrong_setting("discovery_timeout must be positive or None."));
         }
         if is_zero(self.max_pages) {
             return Err(wrong_setting(

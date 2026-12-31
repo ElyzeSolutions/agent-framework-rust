@@ -21,6 +21,8 @@ mod web;
 pub use event::ResponseEvent;
 pub use input::messages_from_responses_input;
 pub use output::MediaRule;
+#[cfg(feature = "workflows")]
+pub use output::StepRule;
 pub use payload::ResponseHead;
 pub use request::{ResponsesRun, create_conversation_id, create_response_id, responses_to_run};
 pub use server::{ResponseReader, ResponsesReply, ResponsesServer, ResponsesSettings};

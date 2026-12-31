@@ -1,0 +1,26 @@
+[[exclude]]
+reason = "The test is about the Python object that turns JSON into Python classes. The framework in Rust gives and takes JSON values, and no name in them has a meaning."
+tests = [
+  "durabletask/tests/test_native_json_payload_dt.py::test_framework_event_preserves_json_for_waiting_and_buffered_delivery",
+  "durabletask/tests/test_native_json_payload_dt.py::test_native_cohost_keeps_default_marker_semantics",
+  "durabletask/tests/test_native_json_payload_dt.py::test_generated_annotations_reach_native_type_discovery",
+  "durabletask/tests/test_native_json_payload_dt.py::test_native_annotated_input_still_uses_custom_converter",
+  "durabletask/tests/test_native_json_payload_dt.py::test_converter_delegation_and_worker_local_idempotence",
+  "durabletask/tests/test_native_json_payload_dt.py::test_tag_only_decodes_one_json_layer",
+  "durabletask/tests/test_native_json_payload_dt.py::test_invalid_framework_json_does_not_fall_back_to_custom_decoder",
+  "durabletask/tests/test_native_json_payload_dt.py::test_installation_rejects_running_worker_without_replacing_converter",
+  "durabletask/tests/test_native_json_payload_dt.py::test_installation_checks_private_converter_interface",
+  "durabletask/tests/test_native_json_payload_dt.py::test_registration_double_does_not_treat_mock_running_flag_as_true",
+]
+
+[[exclude]]
+reason = "The test checks a helper function of the Python tests."
+tests = [
+  "durabletask/tests/test_native_json_payload_dt.py::test_json_oracle_detects_numeric_type_changes",
+]
+
+[[exclude]]
+reason = "The test has counters with a decimal point and more digits than a 64-bit float has. JSON numbers are read as integers or floats here, and `docs/differences.md` says so."
+tests = [
+  "durabletask/tests/test_native_json_payload_dt.py::test_state_shim_checks_exact_counter_tokens_without_changing_payloads",
+]

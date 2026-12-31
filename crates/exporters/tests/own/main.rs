@@ -3,6 +3,8 @@
 
 mod grpc;
 mod http;
+mod service;
+mod tls;
 mod values;
 
 use agent_framework_core::telemetry::Telemetry;
@@ -22,6 +24,16 @@ fn start(setup: Setup) -> Exporters {
     let telemetry = Telemetry::new(&settings(&[])).unwrap();
     setup.start(&telemetry).unwrap()
 }
+
+/// The libraries take the headers and the compression of the process. So a test about them runs in a process that has some for another
+/// service.
+const OTHER_SERVICE: [(&str, &str); 2] = [
+    ("OTEL_EXPORTER_OTLP_COMPRESSION", "gzip"),
+    (
+        "OTEL_EXPORTER_OTLP_HEADERS",
+        "authorization=env-secret,x-env=1",
+    ),
+];
 
 /// Makes one span.
 fn work(exporters: &Exporters) {

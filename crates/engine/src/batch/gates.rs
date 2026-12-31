@@ -70,12 +70,11 @@ fn one(call: &Content, run: &Run, look: Look, approval: Option<String>) -> Optio
     } else {
         prepared
     };
-    let is_broken = |gate: &str| {
-        tracing::error!("A gate of tool calls {gate}. The call is refused.");
-        GateAnswer::Refuse(BROKEN.to_owned())
-    };
     let answer = catch_unwind(AssertUnwindSafe(|| first_answer(gates, &prepared, look)));
-    let answer = answer.unwrap_or_else(|_| is_broken("panicked"));
+    let answer = answer.unwrap_or_else(|_| {
+        tracing::error!("A gate of tool calls panicked. The call is refused.");
+        GateAnswer::Refuse(BROKEN.to_owned())
+    });
     let answered = |result, is_refused, ends| {
         let call = call.clone();
         Gated::Answered(Box::new(Answered {

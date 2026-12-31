@@ -2,6 +2,8 @@
 #![cfg(test)]
 
 mod server;
+mod store;
+mod test_agents;
 mod test_function_invocation_recovery;
 mod test_harness_tool_approval;
 mod test_mcp;

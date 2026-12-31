@@ -7,9 +7,9 @@ mod test_secure_agent_session_isolation {
         CompactionProvider, SummarizationStrategy, ToolResultCompactionStrategy,
     };
     use agent_framework_core::transcript::MessageList;
-    use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result, Role};
+    use agent_framework_core::types::{Content, Message, Result, Role};
     use agent_framework_core::{
-        BoxFuture, CompactionStrategy, ContextProvider, History, HistoryStore, Session, Turn,
+        BoxFuture, CompactionStrategy, ContextProvider, History, Session, Turn,
     };
     use agent_framework_security::{
         Confidentiality, Integrity, Label, LabelTracker, PolicyEnforcer, SecureAgent,
@@ -19,65 +19,12 @@ mod test_secure_agent_session_isolation {
 
     use super::super::secured::{Talk, calls, protected};
     use super::super::untrusted;
+    use crate::store::Store;
 
     const PRIVATE: &str = "private";
 
     fn strict() -> Label {
         untrusted(Confidentiality::Private)
-    }
-
-    /// A store of somebody else. It can fail one time, and another writer can add messages.
-    #[derive(Clone, Default)]
-    struct Store {
-        id: &'static str,
-        messages: Arc<Mutex<Vec<Message>>>,
-        fails: Arc<Mutex<bool>>,
-        /// It keeps nothing of the runs.
-        is_fixed: bool,
-    }
-
-    impl Store {
-        fn new(id: &'static str, messages: Vec<Message>) -> Self {
-            Self {
-                id,
-                messages: Arc::new(Mutex::new(messages)),
-                ..Self::default()
-            }
-        }
-
-        fn fixed(id: &'static str, text: &str) -> Self {
-            Self {
-                is_fixed: true,
-                ..Self::new(id, vec![Message::assistant(text)])
-            }
-        }
-
-        fn change(&self, change: impl FnOnce(&mut Vec<Message>)) {
-            change(&mut self.messages.lock().unwrap());
-        }
-    }
-
-    impl HistoryStore for Store {
-        fn id(&self) -> &str {
-            self.id
-        }
-
-        fn load<'a>(&'a self, _: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
-            let fails = std::mem::take(&mut *self.fails.lock().unwrap());
-            let loaded = if fails {
-                Err(Error::new(ErrorKind::Storage, "history load failed"))
-            } else {
-                Ok(self.messages.lock().unwrap().clone())
-            };
-            Box::pin(std::future::ready(loaded))
-        }
-
-        fn save<'a>(&'a self, _: &'a Session, new: &'a [Message]) -> BoxFuture<'a, Result<()>> {
-            if !self.is_fixed {
-                self.change(|messages| messages.extend_from_slice(new));
-            }
-            Box::pin(std::future::ready(Ok(())))
-        }
     }
 
     /// A provider that adds messages.

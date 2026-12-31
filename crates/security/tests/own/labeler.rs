@@ -1,9 +1,9 @@
 //! The program says the labels of the providers.
 
 use agent_framework_core::types::{Message, Result};
-use agent_framework_core::{BoxFuture, ContextProvider, Turn};
+use agent_framework_core::{BoxFuture, ChatContext, ContextProvider, MiddlewareSet, Turn, from_fn};
 use agent_framework_security::{Label, SecureAgent};
-use agent_framework_testkit::FakeClient;
+use agent_framework_testkit::{FakeClient, say};
 
 use super::{Talk, strict};
 
@@ -51,4 +51,38 @@ async fn without_a_labeler_a_provider_of_the_program_is_trusted() {
     let talk = Talk::new(FakeClient::default()).build(|agent| agent.provider(Notes));
     talk.say("Hi").await;
     assert_eq!(talk.label(), Label::default());
+}
+
+/// The history of the framework is there too, also when the program names only the labels.
+#[tokio::test]
+async fn the_history_of_the_framework_needs_no_answer_of_the_program() {
+    let secure = SecureAgent::default().message_labeler(|_, _| Label::default());
+    let talk = Talk::with(FakeClient::new([say("one"), say("two")]), secure);
+    talk.say("Hello").await;
+    talk.say("Again").await;
+    let request = &talk.client.requests()[1];
+    let texts: Vec<String> = request.messages.visible().map(Message::text).collect();
+    assert_eq!(texts, ["Hello", "one", "Again"]);
+    assert_eq!(talk.label(), Label::default());
+}
+
+/// The provider looks at the messages, and never puts one back that the program took out.
+#[tokio::test]
+async fn a_message_that_a_middleware_removed_stays_away() {
+    let redacts = from_fn(|call: &mut ChatContext, next| {
+        Box::pin(async move {
+            call.request.messages = vec![Message::user("redacted")].into();
+            next.run(call).await
+        })
+    });
+    let set = MiddlewareSet::default().with_chat(redacts);
+    let talk = Talk::new(FakeClient::new([say("one"), say("two")]));
+    let talk = talk.build(|agent| agent.save_each_call(true).middleware(set));
+    for input in ["secret one", "secret two"] {
+        talk.say(input).await;
+    }
+    for request in talk.client.requests() {
+        let texts: Vec<String> = request.messages.visible().map(Message::text).collect();
+        assert_eq!(texts, ["redacted"]);
+    }
 }

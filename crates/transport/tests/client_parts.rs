@@ -188,3 +188,19 @@ fn an_error_of_a_service_says_what_to_do_and_hides_headers_and_body() {
     let text = error.with_message(None).to_string();
     assert!(text.starts_with("HTTP 502: é") && text.chars().count() < 600);
 }
+
+#[test]
+fn a_reader_and_an_event_show_no_text() {
+    let (mut reader, mut events) = (EventReader::default(), Vec::new());
+    reader.read(
+        b"data: private one\n\ndata: private two\ndata: private",
+        &mut events,
+    );
+    let mut lines = LineReader::default();
+    lines.read(b"private", |_| {});
+    let shown = format!("{reader:?} {events:?} {lines:?}");
+    assert_eq!(events.len(), 1);
+    assert!(!shown.contains("private"), "{shown}");
+    // Also not as a list of bytes.
+    assert!(!shown.contains("112, 114"), "{shown}");
+}

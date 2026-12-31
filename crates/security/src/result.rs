@@ -99,6 +99,8 @@ impl Labeler<'_> {
             return (content, label, known.origin == Origin::Shown);
         }
         let label = claim.map_or_else(|| self.usual.clone(), |claim| restrict(self.usual, &claim));
+        #[cfg(feature = "mcp")]
+        let label = crate::mcp::with_persons(label, &content);
         (content, label, false)
     }
 

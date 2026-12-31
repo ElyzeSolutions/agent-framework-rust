@@ -5,6 +5,10 @@ mod continues;
 mod labeler;
 mod persons;
 mod replayed;
+#[path = "../core/server.rs"]
+#[expect(dead_code, reason = "the tests of the other folder use the rest of it")]
+mod server;
+mod server_labels;
 mod turns;
 
 use std::sync::{Arc, Mutex};

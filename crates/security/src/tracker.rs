@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, ContentKind, Error};
 use agent_framework_core::{
-    ChatClient, Middleware, MiddlewareFuture, Next, Session, Tool, ToolCall, ToolError,
+    ArgumentError, ChatClient, Middleware, MiddlewareFuture, Next, Session, Tool, ToolCall,
+    ToolError,
 };
 
 use crate::facts::{end_of, unsafe_run};
@@ -17,6 +18,8 @@ use crate::{
     CallLabels, Confidentiality, Integrity, Label, ResultLabels, Scope, Security, claim, combine,
     tools,
 };
+
+const NO_TEXT: &str = "The tool failed. Its error text is untrusted, so it is not shown.";
 
 /// Follows labels through the tool calls of a conversation.
 ///
@@ -174,6 +177,7 @@ impl LabelTracker {
             scope,
             labels: ResultLabels::default(),
             quarantine: self.quarantine.clone(),
+            tool: tool.clone(),
         };
         let preflight = Preflight::new(call, security, policy, resolved, labels, is_security_tool);
         let metadata = call.metadata.typed_mut();
@@ -201,22 +205,33 @@ impl LabelTracker {
             preflight.check(call).inspect_err(|_| call.output = None)?;
         }
         let tool = call.tool().clone();
+        let known = &preflight.security.labels;
+        let failure = known.of_failure(&usual, &preflight.labels.arguments);
+        let usual = known.of_other(&usual);
         let labeler = Labeler {
             scope: &preflight.security.scope,
             tool: tool.name(),
             usual: &usual,
             arguments: &preflight.labels.arguments,
-            known: &preflight.security.labels,
+            known,
             guidance: &preflight.policy.guidance,
             hides: self.hides,
             before: &preflight.labels.context,
         };
         // Nobody may see a result without a label, also when the state cannot be read now.
         let output = call.output.take();
-        let end = end.map_err(|error| {
-            let error = preflight.without_values(error, &tool);
-            without_foreign_text(error, &preflight, &usual)
-        });
+        let end = match end.map_err(|error| preflight.without_values(error, &tool)) {
+            // The text of a failed tool can be one of a stranger, or it can show a hidden content.
+            Err(error) if preflight.is_open() && has_text(&error) => {
+                if failure.is_trusted() && preflight.resolved.labels.is_empty() {
+                    labeler.restrict(&failure).map_err(end_of)?;
+                    Err(error)
+                } else {
+                    Err(without_text(error))
+                }
+            }
+            other => other,
+        };
         let (output, end) = settle(&labeler, output, end)?;
         let result = output.as_ref().map(|(_, label)| label.clone());
         call.output = output.map(|(contents, _)| contents);
@@ -266,17 +281,23 @@ fn settle(
     Ok((labeled, end))
 }
 
-/// The text of a failed tool can be one of a stranger, or it can show a hidden content. A program can give error texts to the model,
-/// so the error gets a fixed text. The program finds the first one as the source.
-fn without_foreign_text(error: ToolError, preflight: &Preflight, usual: &Label) -> ToolError {
-    let is_foreign = !usual.is_trusted() || !preflight.resolved.labels.is_empty();
+/// The error with a fixed text. The program finds the first one as the source.
+fn without_text(error: ToolError) -> ToolError {
     match error {
-        ToolError::Failed(error) if preflight.is_open() && is_foreign => {
-            let text = "The tool failed. Its error text is untrusted, so it is not shown.";
-            ToolError::Failed(Error::new(error.kind(), text).with_source(error))
+        ToolError::Failed(error) => {
+            ToolError::Failed(Error::new(error.kind(), NO_TEXT).with_source(error))
         }
-        other => other,
+        ToolError::InvalidArguments(_) => ArgumentError::new("*", "does not fit", NO_TEXT).into(),
+        _ => ToolError::Refused(NO_TEXT.to_owned()),
     }
+}
+
+/// True when a program can give the text of the error to the model.
+const fn has_text(error: &ToolError) -> bool {
+    matches!(
+        error,
+        ToolError::Failed(_) | ToolError::Refused(_) | ToolError::InvalidArguments(_)
+    )
 }
 
 impl Middleware<ToolCall> for LabelTracker {

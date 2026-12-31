@@ -14,26 +14,26 @@ use serde_json::{Value, json};
 use super::{Seen, map, source};
 
 /// An agent, its security and one session.
-pub(super) struct Talk {
-    pub(super) client: FakeClient,
-    pub(super) secure: Arc<SecureAgent>,
-    pub(super) session: Session,
-    pub(super) builder: ChatAgentBuilder,
-    pub(super) is_streamed: bool,
+pub struct Talk {
+    pub client: FakeClient,
+    pub secure: Arc<SecureAgent>,
+    pub session: Session,
+    pub builder: ChatAgentBuilder,
+    pub is_streamed: bool,
 }
 
 impl Talk {
-    pub(super) fn new(client: FakeClient) -> Self {
+    pub fn new(client: FakeClient) -> Self {
         Self::with(client, SecureAgent::default())
     }
 
     /// Asks a person in the place of a block.
-    pub(super) fn asking(client: FakeClient) -> Self {
+    pub fn asking(client: FakeClient) -> Self {
         let policy = PolicyEnforcer::new().ask_person();
         Self::with(client, SecureAgent::new(LabelTracker::new(), policy))
     }
 
-    pub(super) fn with(client: FakeClient, secure: SecureAgent) -> Self {
+    pub fn with(client: FakeClient, secure: SecureAgent) -> Self {
         let secure = Arc::new(secure);
         let builder = ChatAgent::builder(client.clone());
         Self {
@@ -45,35 +45,32 @@ impl Talk {
         }
     }
 
-    pub(super) fn build(
-        mut self,
-        change: impl FnOnce(ChatAgentBuilder) -> ChatAgentBuilder,
-    ) -> Self {
+    pub fn build(mut self, change: impl FnOnce(ChatAgentBuilder) -> ChatAgentBuilder) -> Self {
         self.builder = change(self.builder);
         self
     }
 
-    pub(super) fn tool(self, tool: &Tool) -> Self {
+    pub fn tool(self, tool: &Tool) -> Self {
         let tool = tool.clone();
         self.build(|agent| agent.tools(tool))
     }
 
     /// The provider stands in front of this one.
-    pub(super) fn then(self, provider: impl ContextProvider + 'static) -> Self {
+    pub fn then(self, provider: impl ContextProvider + 'static) -> Self {
         self.build(|agent| agent.provider(provider))
     }
 
-    pub(super) fn session(mut self, session: &Session) -> Self {
+    pub fn session(mut self, session: &Session) -> Self {
         self.session = session.clone();
         self
     }
 
-    pub(super) fn streamed(mut self, is_streamed: bool) -> Self {
+    pub fn streamed(mut self, is_streamed: bool) -> Self {
         self.is_streamed = is_streamed;
         self
     }
 
-    pub(super) async fn try_say(&self, input: impl IntoMessages) -> Result<AgentResponse> {
+    pub async fn try_say(&self, input: impl IntoMessages) -> Result<AgentResponse> {
         let agent = self.builder.clone().build().unwrap();
         let mut request = agent_framework_core::RunRequest::new(input);
         request.session = Some(self.session.clone());
@@ -83,17 +80,17 @@ impl Talk {
         in_time(agent_framework_core::Agent::respond(&agent, request).finish()).await
     }
 
-    pub(super) async fn say(&self, input: impl IntoMessages) -> AgentResponse {
+    pub async fn say(&self, input: impl IntoMessages) -> AgentResponse {
         self.try_say(input).await.unwrap()
     }
 
     /// The label of the conversation.
-    pub(super) fn label(&self) -> Label {
+    pub fn label(&self) -> Label {
         label_in(&self.secure, &self.session)
     }
 
     /// The names of all rules that a call broke, in order.
-    pub(super) fn audit(&self) -> Vec<String> {
+    pub fn audit(&self) -> Vec<String> {
         let log = self.secure.scope(&self.session).audit_log().unwrap();
         let kind = |entry: &JsonMap| {
             let kind = entry.get("subtype").or_else(|| entry.get("type"));
@@ -103,16 +100,12 @@ impl Talk {
     }
 }
 
-pub(super) fn label_in(secure: &SecureAgent, session: &Session) -> Label {
+pub fn label_in(secure: &SecureAgent, session: &Session) -> Label {
     secure.scope(session).context_label().unwrap()
 }
 
 /// Gives messages to a run that calls no tool. The answer is the label of the conversation.
-pub(super) async fn replay(
-    secure: &Arc<SecureAgent>,
-    session: &Session,
-    input: Vec<Message>,
-) -> Label {
+pub async fn replay(secure: &Arc<SecureAgent>, session: &Session, input: Vec<Message>) -> Label {
     let agent = ChatAgent::builder(FakeClient::new([say("ok")]));
     let agent = agent.shared_provider(Arc::clone(secure) as _);
     let agent = agent.build().unwrap();
@@ -121,37 +114,35 @@ pub(super) async fn replay(
 }
 
 /// The same with a new session and the usual settings.
-pub(super) async fn first_replay(input: Vec<Message>) -> Label {
+pub async fn first_replay(input: Vec<Message>) -> Label {
     let secure = Arc::new(SecureAgent::default());
     replay(&secure, &Session::new(), input).await
 }
 
 /// A model that calls a tool without arguments and says `done` then.
-pub(super) fn calls(name: &str) -> FakeClient {
+pub fn calls(name: &str) -> FakeClient {
     calls_with(name, json!({}))
 }
 
-pub(super) fn calls_with(name: &str, arguments: Value) -> FakeClient {
+pub fn calls_with(name: &str, arguments: Value) -> FakeClient {
     let call = Content::function_call("call-1", name, map(arguments));
     FakeClient::new([answer(vec![call]), say("done")])
 }
 
 /// A tool of the program that takes only trusted calls. It counts its calls.
-pub(super) fn protected(limit: &str) -> (Tool, Seen) {
+pub fn protected(limit: &str) -> (Tool, Seen) {
     let policy = json!({"source_integrity": "trusted", "max_allowed_confidentiality": limit});
     source("protected_action", policy, vec![Content::text("done")])
 }
 
 /// The middleware of a provider for a direct call.
-pub(super) fn chain(
-    secure: &SecureAgent,
-) -> Vec<Arc<dyn agent_framework_core::Middleware<ToolCall>>> {
+pub fn chain(secure: &SecureAgent) -> Vec<Arc<dyn agent_framework_core::Middleware<ToolCall>>> {
     let MiddlewareSet { tool, .. } = secure.middleware();
     tool
 }
 
 /// Hides a content as the tracker does it. The answer is what the model sees.
-pub(super) async fn hide(secure: &SecureAgent, session: &Session, policy: Value) -> Content {
+pub async fn hide(secure: &SecureAgent, session: &Session, policy: Value) -> Content {
     let (tool, _) = source(
         "fetch_external",
         policy,
@@ -165,6 +156,6 @@ pub(super) async fn hide(secure: &SecureAgent, session: &Session, policy: Value)
 }
 
 /// A result of a tool as the message of a history.
-pub(super) fn result(items: Vec<Content>) -> Message {
+pub fn result(items: Vec<Content>) -> Message {
     Message::tool(vec![Content::function_result("external-call", items)])
 }

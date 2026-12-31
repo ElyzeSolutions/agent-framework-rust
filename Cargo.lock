@@ -435,6 +435,8 @@ dependencies = [
  "agent-framework-rust-compaction",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-skills",
  "agent-framework-rust-testkit",
  "serde",
  "serde_json",

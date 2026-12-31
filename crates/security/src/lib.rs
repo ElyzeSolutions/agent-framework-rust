@@ -16,6 +16,8 @@ mod enforcer;
 mod facts;
 mod instructions;
 mod label;
+#[cfg(feature = "mcp")]
+mod mcp;
 mod memory;
 mod message;
 mod policy;
@@ -38,6 +40,8 @@ pub use enforcer::PolicyEnforcer;
 pub use facts::{CallLabels, ResultLabels, Security};
 pub use instructions::SECURITY_INSTRUCTIONS;
 pub use label::{Confidentiality, Integrity, Label, combine};
+#[cfg(feature = "mcp")]
+pub use mcp::{McpLabels, ServerLabels};
 pub use message::LabeledMessage;
 pub use principals::{PRINCIPALS, Principals};
 pub use provider::SecureAgent;

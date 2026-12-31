@@ -1,10 +1,10 @@
 //! What the parts of this crate tell each other about one call. Each value is a Rust value, so no JSON can make one.
 
 use std::fmt;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::{Content, Error, ErrorKind};
-use agent_framework_core::{ChatClient, ToolContext, ToolError};
+use agent_framework_core::{ChatClient, Tool, ToolContext, ToolError};
 
 use crate::{Label, Scope, combine};
 
@@ -34,7 +34,18 @@ impl CallLabels {
 /// A tracker takes such a label as it is, but never looser than the arguments of the call. It is found by the content: when a
 /// middleware changes the content, the label is gone, and the content counts as one of a stranger.
 #[derive(Clone, Default)]
-pub struct ResultLabels(Arc<Mutex<Vec<(Content, Known)>>>);
+pub struct ResultLabels(Arc<Mutex<Notes>>);
+
+#[derive(Default)]
+struct Notes {
+    contents: Vec<(Content, Known)>,
+    /// Labels that count for all that the call gives.
+    joined: Vec<Label>,
+    /// Labels that count for a content that is not known, because a middleware made it from a known one.
+    changed: Vec<Label>,
+    /// The label of the error of the tool, in the place of the usual one.
+    failure: Option<Label>,
+}
 
 /// What the framework knows about a content.
 #[derive(Clone)]
@@ -77,20 +88,73 @@ impl ResultLabels {
     }
 
     fn put(&self, content: &Content, label: Label, origin: Origin) {
-        let mut labels = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        labels.push((content.clone(), Known { label, origin }));
+        let known = (content.clone(), Known { label, origin });
+        self.notes().contents.push(known);
+    }
+
+    fn notes(&self) -> MutexGuard<'_, Notes> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// The label of a content. Two equal contents with two labels have both.
     pub(crate) fn of(&self, content: &Content) -> Option<Known> {
-        let labels = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let own = labels.iter().filter(|(known, _)| known == content);
+        let notes = self.notes();
+        let own = notes.contents.iter().filter(|(known, _)| known == content);
         let own: Vec<&Known> = own.map(|(_, known)| known).collect();
         let origin = own.iter().map(|known| known.origin).max()?;
-        Some(Known {
-            label: combine(own.iter().map(|known| &known.label)),
-            origin,
-        })
+        let labels = own.iter().map(|known| &known.label);
+        let label = if origin == Origin::Framework {
+            combine(labels)
+        } else {
+            combine(labels.chain(&notes.joined))
+        };
+        Some(Known { label, origin })
+    }
+
+    /// The label of a content that is not known. `usual` is the one of a result without a claim.
+    pub(crate) fn of_other(&self, usual: &Label) -> Label {
+        let notes = self.notes();
+        combine(
+            [usual]
+                .into_iter()
+                .chain(&notes.joined)
+                .chain(&notes.changed),
+        )
+    }
+
+    /// The label of the text of an error.
+    pub(crate) fn of_failure(&self, usual: &Label, arguments: &Label) -> Label {
+        let notes = self.notes();
+        if let Some(known) = &notes.failure {
+            return combine([known, arguments].into_iter().chain(&notes.joined));
+        }
+        drop(notes);
+        self.of_other(usual)
+    }
+}
+
+/// What only a server of the program can say.
+#[cfg(feature = "mcp")]
+impl ResultLabels {
+    /// Makes everything stricter that the call gives, also an error, and a text that the program made from the contents.
+    pub(crate) fn restrict(&self, label: Label) {
+        self.notes().joined.push(label);
+    }
+
+    /// Gives a content of a server its label, in the place of the one of the program.
+    pub(crate) fn set_foreign(&self, content: &Content, label: Label) {
+        self.notes().changed.push(label.clone());
+        self.set(content, label);
+    }
+
+    /// Gives the error of the tool its label.
+    pub(crate) fn fail(&self, label: Label) {
+        let mut notes = self.notes();
+        let label = match &notes.failure {
+            Some(known) => combine([known, &label]),
+            None => label,
+        };
+        notes.failure = Some(label);
     }
 }
 
@@ -102,12 +166,15 @@ pub struct Security {
     /// Labels for the contents of the tool.
     pub labels: ResultLabels,
     pub(crate) quarantine: Option<Arc<dyn ChatClient>>,
+    /// The tool of the call. A tool can run another one with its own context.
+    pub(crate) tool: Tool,
 }
 
 impl fmt::Debug for Security {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Security")
             .field("scope", &self.scope)
+            .field("tool", &self.tool.name())
             .field("has_quarantine", &self.quarantine.is_some())
             .finish_non_exhaustive()
     }

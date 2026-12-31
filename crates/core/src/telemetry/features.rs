@@ -84,6 +84,10 @@ features! {
     PURVIEW = 70, "purview";
     /// An agent answered a screen through AG-UI.
     AG_UI = 72, "ag_ui";
+    /// An agent was made from a definition.
+    DECLARATIVE_AGENT = 75, "declarative.agent";
+    /// A workflow was made from a definition.
+    DECLARATIVE_WORKFLOW = 76, "declarative.workflow";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
     /// The memory in Azure Cosmos DB took part in a run.

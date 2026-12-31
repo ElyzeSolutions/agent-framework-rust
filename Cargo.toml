@@ -33,6 +33,7 @@ agent-framework-rust-ollama = { path = "crates/ollama", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-opentelemetry = { path = "crates/opentelemetry", version = "0.1.0" }
+agent-framework-rust-program = { path = "crates/program", version = "0.1.0" }
 agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0" }
 agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }

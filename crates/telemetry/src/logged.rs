@@ -97,6 +97,14 @@ impl Agent for LoggedAgent {
     fn approval_keys(&self) -> Vec<String> {
         self.0.approval_keys()
     }
+
+    fn provider_keys(&self) -> Vec<String> {
+        self.0.provider_keys()
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        self.0.history_keys()
+    }
 }
 
 /// Writes about one request or one run. When it is dropped before the end, somebody stopped the work.

@@ -1,8 +1,9 @@
 //! Chat history and memory in Azure Cosmos DB for Agent Framework for Rust.
 //!
 //! - [`CosmosHistory`] keeps the messages of conversations. The Python version reads and writes the same documents.
+//! - [`CosmosMemory`] gives an agent what it learned about a person in other conversations.
 //!
-//! It uses the traits [`CosmosClient`] and [`Container`]. [`RestClient`] is the ready implementation.
+//! Both use the traits [`CosmosClient`] and [`Container`]. [`RestClient`] is the ready implementation.
 //!
 //! The id of a session and the id of a user choose a partition. They are not a proof of a right: the program checks who asks before
 //! it opens a session.
@@ -11,6 +12,7 @@ mod client;
 mod environment;
 mod error;
 mod history;
+mod memory;
 mod overlap;
 mod rest;
 mod time;
@@ -21,6 +23,11 @@ pub use client::{
 pub use environment::Environment;
 pub use error::{CosmosError, CosmosErrorKind};
 pub use history::{CosmosHistory, CosmosHistoryBuilder, Owner};
+pub use memory::{
+    Cadence, ClientFactory, CosmosMemory, CosmosMemoryBuilder, DEFAULT_CONTEXT_PROMPT, Embedder,
+    FoundryEmbedder, Memory, MemoryClient, MemoryConnection, MemoryJob, MemoryKind,
+    MemoryProcessor, MemorySearch, MemoryStep, MemoryStore, MemoryTurn, format_memories,
+};
 pub use rest::{
     AccountKey, COSMOS_SCOPE, Credential, RestClient, SignedTransport, TokenCredential,
 };

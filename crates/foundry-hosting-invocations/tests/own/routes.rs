@@ -7,14 +7,14 @@ use agent_framework_foundry_hosting::{
     AgentSource, ExtraFields, FoundryServer, MemoryStateStores, ParsedAgentRequest,
 };
 use agent_framework_foundry_hosting_invocations::InvocationsHost;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::json;
 
 use super::container;
 use crate::support::{Caller, hosted, read};
 
-fn agent() -> ScriptedAgent {
-    ScriptedAgent::saying("ok")
+fn agent() -> ActingAgent {
+    ActingAgent::saying("ok")
 }
 
 #[tokio::test]

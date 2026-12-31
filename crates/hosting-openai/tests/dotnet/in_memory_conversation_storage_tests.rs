@@ -18,12 +18,19 @@ const ID: &str = "conv_test123";
 fn conversation(id: &str, agent: &str) -> Conversation {
     let mut metadata = JsonMap::new();
     metadata.insert("agent_id".to_owned(), json!(agent));
-    Conversation { id: id.to_owned(), created_at: 1_700_000_000, metadata }
+    Conversation {
+        id: id.to_owned(),
+        created_at: 1_700_000_000,
+        metadata,
+    }
 }
 
 impl Storage {
     fn empty() -> Self {
-        Self { store: MemoryConversations::default(), owner: Owner::new("ana").unwrap() }
+        Self {
+            store: MemoryConversations::default(),
+            owner: Owner::new("ana").unwrap(),
+        }
     }
 
     /// With one conversation and this many items: `msg_001`, `msg_002`, …
@@ -37,7 +44,10 @@ impl Storage {
     }
 
     async fn create(&self, id: &str) -> bool {
-        self.store.create(&self.owner, &conversation(id, "one")).await.unwrap()
+        self.store
+            .create(&self.owner, &conversation(id, "one"))
+            .await
+            .unwrap()
     }
 
     async fn get(&self, id: &str) -> Option<Conversation> {
@@ -55,8 +65,16 @@ impl Storage {
 
     /// The ids of a page, and whether there are more.
     async fn page(&self, page: &Page) -> (Vec<String>, bool) {
-        let part = self.store.items(&self.owner, ID, page).await.unwrap().unwrap();
-        let ids = part.items.iter().map(|item| item["id"].as_str().unwrap().to_owned());
+        let part = self
+            .store
+            .items(&self.owner, ID, page)
+            .await
+            .unwrap()
+            .unwrap();
+        let ids = part
+            .items
+            .iter()
+            .map(|item| item["id"].as_str().unwrap().to_owned());
         (ids.collect(), part.has_more)
     }
 }
@@ -80,7 +98,10 @@ async fn create_conversation_async_duplicate_id_throws_invalid_operation_excepti
 
 #[tokio::test]
 async fn get_conversation_async_existing_conversation_returns_conversation_async() {
-    assert_eq!(Storage::with(0).await.get(ID).await, Some(conversation(ID, "one")));
+    assert_eq!(
+        Storage::with(0).await.get(ID).await,
+        Some(conversation(ID, "one"))
+    );
 }
 
 #[tokio::test]
@@ -92,14 +113,26 @@ async fn get_conversation_async_non_existent_conversation_returns_null_async() {
 async fn update_conversation_async_existing_conversation_updates_successfully_async() {
     let storage = Storage::with(0).await;
     let changed = conversation(ID, "two");
-    assert!(storage.store.update(&storage.owner, &changed).await.unwrap());
+    assert!(
+        storage
+            .store
+            .update(&storage.owner, &changed)
+            .await
+            .unwrap()
+    );
     assert_eq!(storage.get(ID).await, Some(changed));
 }
 
 #[tokio::test]
 async fn update_conversation_async_non_existent_conversation_returns_null_async() {
     let storage = Storage::empty();
-    assert!(!storage.store.update(&storage.owner, &conversation(ID, "one")).await.unwrap());
+    assert!(
+        !storage
+            .store
+            .update(&storage.owner, &conversation(ID, "one"))
+            .await
+            .unwrap()
+    );
     assert_eq!(storage.get(ID).await, None);
 }
 
@@ -154,19 +187,31 @@ async fn get_item_async_non_existent_conversation_returns_null_async() {
 #[tokio::test]
 async fn list_items_async_default_parameters_returns_descending_order_async() {
     let page = Storage::with(3).await.page(&Page::default()).await;
-    assert_eq!(page, (vec!["msg_003".into(), "msg_002".into(), "msg_001".into()], false));
+    assert_eq!(
+        page,
+        (
+            vec!["msg_003".into(), "msg_002".into(), "msg_001".into()],
+            false
+        )
+    );
 }
 
 #[tokio::test]
 async fn list_items_async_ascending_order_returns_correct_order_async() {
-    let page = Page { newest_first: false, ..Page::default() };
+    let page = Page {
+        newest_first: false,
+        ..Page::default()
+    };
     let page = Storage::with(2).await.page(&page).await;
     assert_eq!(page.0, ["msg_001", "msg_002"]);
 }
 
 #[tokio::test]
 async fn list_items_async_with_limit_returns_correct_page_size_async() {
-    let page = Page { limit: 5, ..Page::default() };
+    let page = Page {
+        limit: 5,
+        ..Page::default()
+    };
     let (ids, has_more) = Storage::with(10).await.page(&page).await;
     assert_eq!((ids.len(), has_more), (5, true));
     assert_eq!((ids[0].as_str(), ids[4].as_str()), ("msg_010", "msg_006"));
@@ -174,7 +219,11 @@ async fn list_items_async_with_limit_returns_correct_page_size_async() {
 
 #[tokio::test]
 async fn list_items_async_with_after_returns_next_page_async() {
-    let page = Page { limit: 5, after: Some("msg_006".into()), ..Page::default() };
+    let page = Page {
+        limit: 5,
+        after: Some("msg_006".into()),
+        ..Page::default()
+    };
     let (ids, has_more) = Storage::with(10).await.page(&page).await;
     assert_eq!((ids.len(), has_more), (5, false));
     assert_eq!((ids[0].as_str(), ids[4].as_str()), ("msg_005", "msg_001"));
@@ -184,7 +233,10 @@ async fn list_items_async_with_after_returns_next_page_async() {
 async fn list_items_async_limit_clamping_clamps_to_valid_range_async() {
     let storage = Storage::with(5).await;
     for (limit, expected) in [(200, 5), (0, 1)] {
-        let page = Page { limit, ..Page::default() };
+        let page = Page {
+            limit,
+            ..Page::default()
+        };
         assert_eq!(storage.page(&page).await.0.len(), expected);
     }
 }
@@ -198,14 +250,23 @@ async fn list_items_async_empty_conversation_returns_empty_list_async() {
 #[tokio::test]
 async fn list_items_async_non_existent_conversation_throws_invalid_operation_exception_async() {
     let storage = Storage::empty();
-    let part = storage.store.items(&storage.owner, ID, &Page::default()).await;
+    let part = storage
+        .store
+        .items(&storage.owner, ID, &Page::default())
+        .await;
     assert_eq!(part.unwrap(), None);
 }
 
 #[tokio::test]
 async fn delete_item_async_existing_item_returns_true_async() {
     let storage = Storage::with(2).await;
-    assert!(storage.store.delete_item(&storage.owner, ID, "msg_001").await.unwrap());
+    assert!(
+        storage
+            .store
+            .delete_item(&storage.owner, ID, "msg_001")
+            .await
+            .unwrap()
+    );
     assert_eq!(storage.item(ID, "msg_001").await, None);
     assert_eq!(storage.page(&Page::default()).await.0, ["msg_002"]);
 }
@@ -213,13 +274,25 @@ async fn delete_item_async_existing_item_returns_true_async() {
 #[tokio::test]
 async fn delete_item_async_non_existent_item_returns_false_async() {
     let storage = Storage::with(1).await;
-    assert!(!storage.store.delete_item(&storage.owner, ID, "msg_none").await.unwrap());
+    assert!(
+        !storage
+            .store
+            .delete_item(&storage.owner, ID, "msg_none")
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
 async fn delete_item_async_non_existent_conversation_returns_false_async() {
     let storage = Storage::empty();
-    assert!(!storage.store.delete_item(&storage.owner, ID, "msg_001").await.unwrap());
+    assert!(
+        !storage
+            .store
+            .delete_item(&storage.owner, ID, "msg_001")
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -232,6 +305,9 @@ async fn concurrent_operations_thread_safe_async() {
     for task in tasks.collect::<Vec<_>>() {
         assert!(task.await.unwrap().unwrap());
     }
-    let page = Page { limit: 100, ..Page::default() };
+    let page = Page {
+        limit: 100,
+        ..Page::default()
+    };
     assert_eq!(storage.page(&page).await.0.len(), 100);
 }

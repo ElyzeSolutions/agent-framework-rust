@@ -6,9 +6,9 @@ mod snapshots;
 mod state;
 
 use agent_framework_core::Session;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 
 /// The session that this run got.
-fn session(agent: &ScriptedAgent, run: usize) -> Session {
+fn session(agent: &ActingAgent, run: usize) -> Session {
     agent.requests()[run].session.clone().unwrap()
 }

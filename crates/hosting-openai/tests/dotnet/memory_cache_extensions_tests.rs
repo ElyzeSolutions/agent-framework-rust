@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_hosting::AgentState;
-use agent_framework_testkit::{ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, in_time};
 use tokio::sync::Semaphore;
 
 /// Counts its calls. The first ones fail. Each call waits for the gate.
@@ -19,19 +19,23 @@ struct Factory {
 
 impl Factory {
     fn new(fails: usize) -> (Arc<Self>, AgentState) {
-        let factory = Arc::new(Self { calls: AtomicUsize::new(0), fails, gate: Semaphore::new(0) });
+        let factory = Arc::new(Self {
+            calls: AtomicUsize::new(0),
+            fails,
+            gate: Semaphore::new(0),
+        });
         let inner = Arc::clone(&factory);
         let state = AgentState::from_factory("agent", move || Arc::clone(&inner).make());
         (factory, state)
     }
 
-    async fn make(self: Arc<Self>) -> Result<ScriptedAgent> {
+    async fn make(self: Arc<Self>) -> Result<ActingAgent> {
         let call = self.calls.fetch_add(1, Ordering::SeqCst);
         self.gate.acquire().await.unwrap().forget();
         if call < self.fails {
             return Err(Error::new(ErrorKind::Agent, "The first attempt failed."));
         }
-        Ok(ScriptedAgent::saying("Ok"))
+        Ok(ActingAgent::saying("Ok"))
     }
 
     async fn until_calls(&self, count: usize) {
@@ -90,7 +94,8 @@ async fn get_or_create_atomic_async_canceled_waiter_does_not_release_active_fact
 }
 
 #[tokio::test]
-async fn get_or_create_atomic_async_factory_sets_value_then_throws_does_not_cache_partial_value_async() {
+async fn get_or_create_atomic_async_factory_sets_value_then_throws_does_not_cache_partial_value_async()
+ {
     let (factory, state) = Factory::new(1);
     factory.gate.add_permits(2);
     assert!(state.agent().await.is_err());

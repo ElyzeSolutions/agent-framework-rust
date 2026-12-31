@@ -2,15 +2,15 @@
 
 use agent_framework_core::Delivery;
 use agent_framework_foundry_hosting::CallId;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::json;
 
 use super::super::host;
 use super::session;
 use crate::support::{Caller, Sessions, delta, done, hosted, read};
 
-fn agent() -> ScriptedAgent {
-    ScriptedAgent::streaming(&["ok"])
+fn agent() -> ActingAgent {
+    ActingAgent::streaming(&["ok"])
 }
 
 #[tokio::test]
@@ -180,7 +180,7 @@ async fn test_hosted_different_caller_session_rejects_before_running_agent() {
 
 #[tokio::test]
 async fn test_non_streaming_returns_agent_text() {
-    let agent = ScriptedAgent::saying("Hello!");
+    let agent = ActingAgent::saying("Hello!");
     let caller = Caller::local(host(&agent, &Sessions::default())).with_session("sess-1");
     assert_eq!(caller.say("Hi", false).await.text(), "Hello!");
     assert_eq!(agent.inputs(), [["Hi"]]);
@@ -190,7 +190,7 @@ async fn test_non_streaming_returns_agent_text() {
 
 #[tokio::test]
 async fn test_streaming_yields_update_text() {
-    let agent = ScriptedAgent::streaming(&["Hel", "lo", "!"]);
+    let agent = ActingAgent::streaming(&["Hel", "lo", "!"]);
     let caller = Caller::local(host(&agent, &Sessions::default())).with_session("sess-1");
     let reply = caller.say("Hi", true).await;
     let events = [delta("Hel"), delta("lo"), delta("!"), done("sess-1")];

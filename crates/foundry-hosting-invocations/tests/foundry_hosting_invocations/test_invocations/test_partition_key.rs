@@ -2,21 +2,21 @@
 
 use std::collections::BTreeSet;
 
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::json;
 
 use super::host;
 use crate::support::{Caller, Sessions, hosted};
 
 struct Service {
-    agent: ScriptedAgent,
+    agent: ActingAgent,
     sessions: Sessions,
     caller: Caller,
 }
 
 /// A host in the service whose settings have this session.
 fn service(session: &str) -> Service {
-    let (agent, sessions) = (ScriptedAgent::saying("hi"), Sessions::default());
+    let (agent, sessions) = (ActingAgent::saying("hi"), Sessions::default());
     let caller = Caller::new(host(&agent, &sessions), hosted(session));
     Service {
         caller: caller.as_user("user-1", "call-1"),
@@ -44,7 +44,7 @@ impl Service {
 #[tokio::test]
 async fn test_local_returns_session_id() {
     let sessions = Sessions::default();
-    let caller = Caller::local(host(&ScriptedAgent::saying("hi"), &sessions));
+    let caller = Caller::local(host(&ActingAgent::saying("hi"), &sessions));
     caller.with_session("sess-1").say("Hi", false).await.text();
     assert_eq!(sessions.loads(), ["sess-1"]);
 }
@@ -52,7 +52,7 @@ async fn test_local_returns_session_id() {
 #[tokio::test]
 async fn test_local_ignores_user_id() {
     let sessions = Sessions::default();
-    let caller = Caller::local(host(&ScriptedAgent::saying("hi"), &sessions));
+    let caller = Caller::local(host(&ActingAgent::saying("hi"), &sessions));
     let caller = caller.with_session("sess-1").as_user("user-1", "call-1");
     caller.say("Hi", false).await.text();
     assert_eq!(sessions.loads(), ["sess-1"]);

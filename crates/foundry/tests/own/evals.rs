@@ -7,14 +7,13 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::StopToken;
 use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Content, ErrorKind, Message, Role};
-use agent_framework_evaluation::{
-    EvalContext, EvalItem, Evaluator as _, Gate, RunStatus, WorkflowEvaluation,
-};
+use agent_framework_evaluation::{EvalContext, EvalItem, Evaluator as _, Gate, RunStatus};
 use agent_framework_foundry::{FoundryEvals, FoundryProject};
 use agent_framework_testkit::{FakeClient, Logs, say};
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
 };
+use agent_framework_workflows::evaluation::WorkflowEvaluation;
 use agent_framework_workflows::{AgentExecutor, WorkflowBuilder};
 use http::StatusCode;
 use serde_json::{Value, json};

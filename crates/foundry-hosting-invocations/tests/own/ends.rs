@@ -6,7 +6,7 @@ use std::time::Duration;
 use agent_framework_core::StopToken;
 use agent_framework_core::types::{Content, MergeMode};
 use agent_framework_foundry_hosting::{FoundryServer, HostConfig, MemoryStateStores};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update, in_time, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time, text_updates};
 use serde_json::json;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
@@ -14,7 +14,7 @@ use tokio::net::{TcpListener, TcpStream};
 use super::container;
 use crate::support::{Caller, Reader, Sessions, local, until};
 
-fn with_sessions(agent: &ScriptedAgent, sessions: &Sessions) -> Caller {
+fn with_sessions(agent: &ActingAgent, sessions: &Sessions) -> Caller {
     let host = container(agent.clone(), &MemoryStateStores::new());
     Caller::local(host.sessions(Arc::new(sessions.clone())))
 }
@@ -23,7 +23,7 @@ fn with_sessions(agent: &ScriptedAgent, sessions: &Sessions) -> Caller {
 async fn an_agent_that_panics_is_a_failure_and_frees_its_session() {
     for is_stream in [false, true] {
         let sessions = Sessions::default();
-        let agent = ScriptedAgent::new(Act::Panic).then(Act::say("ok"));
+        let agent = ActingAgent::new(Act::Panic).then(Act::say("ok"));
         let caller = with_sessions(&agent, &sessions);
         caller.say("hello", is_stream).await.assert_broken();
         assert_eq!(sessions.state("session", "runs"), Some(json!(1)));
@@ -36,7 +36,7 @@ async fn an_agent_that_panics_is_a_failure_and_frees_its_session() {
 #[tokio::test]
 async fn a_slow_reader_stops_the_agent() {
     let update = text_updates("msg-1", &["word "]).remove(0);
-    let agent = ScriptedAgent::new(Act::Endless(Box::new(update)));
+    let agent = ActingAgent::new(Act::Endless(Box::new(update)));
     let sessions = Sessions::default();
     let caller = with_sessions(&agent, &sessions);
     let body = json!({"messages": "hello", "stream": true});
@@ -56,7 +56,7 @@ async fn a_slow_reader_stops_the_agent() {
 /// The service stops the container in the middle of a stream.
 #[tokio::test]
 async fn the_end_of_the_server_saves_the_open_turns() {
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("msg-1", &["partial"])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("msg-1", &["partial"])));
     let sessions = Sessions::default();
     let host = container(agent.clone(), &MemoryStateStores::new());
     let host = host.sessions(Arc::new(sessions.clone()));
@@ -104,7 +104,7 @@ async fn a_whole_text_compares_only_with_its_own_run() {
         Content::text("Two. End"),
     ]);
     all.merge_mode = Some(MergeMode::Replace);
-    let agent = ScriptedAgent::new(Act::Stream(vec![
+    let agent = ActingAgent::new(Act::Stream(vec![
         update(vec![Content::text("One.")]),
         update(vec![look()]),
         update(vec![Content::text("Tw")]),

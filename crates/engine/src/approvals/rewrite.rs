@@ -52,8 +52,8 @@ impl Rewrite {
                 Part::Known { call, result, .. } => {
                     rewrite.drops.extend(replay(call, result, entries, found));
                 }
-                Part::Approved(call)
-                | Part::Rejected(call)
+                Part::Approved(call, _)
+                | Part::Rejected(call, _)
                 | Part::Hidden(call)
                 | Part::Deferred(call) => {
                     let call = CallRef::of(call);
@@ -212,8 +212,8 @@ fn missing_calls(units: &[Unit], entries: &[Entry], found: &Correlation<'_>) -> 
     let shown: HashSet<(Option<&str>, &str)> = shown.map(|call| (call.id, call.call_id)).collect();
     let missing = |part: &Part| {
         let call = match part {
-            Part::Approved(call)
-            | Part::Rejected(call)
+            Part::Approved(call, _)
+            | Part::Rejected(call, _)
             | Part::Hidden(call)
             | Part::Deferred(call) => call,
             Part::Known { request, .. } => request.as_deref()?,

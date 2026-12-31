@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_foundry_hosting::{AgentSource, MemoryStateStores};
 use agent_framework_foundry_hosting_invocations::InvocationsHost;
-use agent_framework_testkit::{ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, in_time};
 use serde_json::json;
 
 use super::super::host;
@@ -50,7 +50,7 @@ async fn test_overlapping_hosted_invocations_do_not_overwrite_state() {
 /// No session stays in the memory of the host. A turn gets it from the store.
 #[tokio::test]
 async fn test_completed_sessions_are_released_and_state_is_restored() {
-    let (agent, sessions) = (ScriptedAgent::saying("ok"), Sessions::default());
+    let (agent, sessions) = (ActingAgent::saying("ok"), Sessions::default());
     let caller = Caller::local(host(&agent, &sessions));
     let ids = ["first", "second", "third", "first"];
     for id in ids {
@@ -63,7 +63,7 @@ async fn test_completed_sessions_are_released_and_state_is_restored() {
 
 #[tokio::test]
 async fn test_session_state_is_restored_across_requests_and_hosts() {
-    let (agent, sessions) = (ScriptedAgent::saying("ok"), Sessions::default());
+    let (agent, sessions) = (ActingAgent::saying("ok"), Sessions::default());
     for text in ["one", "two"] {
         Caller::local(host(&agent, &sessions))
             .say(text, false)
@@ -84,7 +84,7 @@ async fn test_hosted_sessions_preserve_identifier_boundaries() {
     ];
     for is_stream in [false, true] {
         for people in cases {
-            let (agent, sessions) = (ScriptedAgent::streaming(&["ok"]), Sessions::default());
+            let (agent, sessions) = (ActingAgent::streaming(&["ok"]), Sessions::default());
             for run in 1..=2 {
                 for (session, user) in people {
                     let caller = Caller::new(host(&agent, &sessions), hosted(session));

@@ -19,19 +19,19 @@ use std::sync::Arc;
 use agent_framework_core::types::{AgentResponseUpdate, Result};
 use agent_framework_foundry_hosting::{AgentSource, InvalidHostedRequest, ParsedAgentRequest};
 use agent_framework_foundry_hosting_invocations::{InvocationRequest, InvocationsHost};
-use agent_framework_testkit::{Act, ScriptedAgent};
+use agent_framework_testkit::{Act, ActingAgent};
 use serde_json::Value;
 
 use crate::support::Sessions;
 
 /// A host for one agent, with its sessions in the memory.
-fn host(agent: &ScriptedAgent, sessions: &Sessions) -> InvocationsHost {
+fn host(agent: &ActingAgent, sessions: &Sessions) -> InvocationsHost {
     InvocationsHost::new(AgentSource::new(agent.clone()).unwrap())
         .sessions(Arc::new(sessions.clone()))
 }
 
 /// An agent that makes a new agent for each request.
-fn factory(agent: &ScriptedAgent, sessions: &Sessions) -> InvocationsHost {
+fn factory(agent: &ActingAgent, sessions: &Sessions) -> InvocationsHost {
     let agent = agent.clone();
     let source = AgentSource::from_factory(move |_: Arc<InvocationRequest>| {
         let agent = agent.clone();
@@ -40,8 +40,8 @@ fn factory(agent: &ScriptedAgent, sessions: &Sessions) -> InvocationsHost {
     InvocationsHost::new(source).sessions(Arc::new(sessions.clone()))
 }
 
-fn streaming(updates: Vec<AgentResponseUpdate>) -> ScriptedAgent {
-    ScriptedAgent::new(Act::Stream(updates))
+fn streaming(updates: Vec<AgentResponseUpdate>) -> ActingAgent {
+    ActingAgent::new(Act::Stream(updates))
 }
 
 /// Reads a body in the form of a test.

@@ -135,8 +135,16 @@ async fn stream(
 ) -> Result<AgentResponse> {
     let mut joiner = AgentResponseJoiner::new();
     let mut held: Option<AgentResponseUpdate> = None;
+    let mut has_text = false;
     loop {
         let next = next_text(&mut activities, "typing").await;
+        if let Ok(Some(activity)) = &next {
+            // Spaces can stand between two words. Before the first word they say nothing.
+            has_text |= !activity.text().trim().is_empty();
+            if !has_text {
+                continue;
+            }
+        }
         if let Some(mut update) = held.take() {
             if matches!(next, Ok(None)) {
                 update.finish_reason = Some(FinishReason::STOP);
@@ -154,7 +162,10 @@ async fn stream(
 /// The next activity of this kind that has a text.
 async fn next_text(activities: &mut Activities, kind: &str) -> Result<Option<Activity>> {
     while let Some(activity) = activities.next().await? {
-        if activity.text().trim().is_empty() {
+        // A whole message of spaces says nothing. A part can be the space between two words.
+        let is_part = activity.kind() == "typing";
+        let text = activity.text();
+        if text.is_empty() || (!is_part && text.trim().is_empty()) {
             continue;
         }
         if activity.kind() == kind {

@@ -45,7 +45,10 @@ fn response_attachments_round_trip_hosted_image_and_inline_file() {
     let image = read(json!({"type": "input_image", "file_id": "file_example", "detail": "high"}));
     assert_eq!(image.to_json()["file_id"], "file_example");
     let file = read(json!({"type": "input_file", "file_data": "AQI=", "filename": "report.bin"}));
-    assert_eq!(file.to_json()["uri"], "data:application/octet-stream;base64,AQI=");
+    assert_eq!(
+        file.to_json()["uri"],
+        "data:application/octet-stream;base64,AQI="
+    );
 }
 
 #[test]
@@ -57,10 +60,17 @@ fn response_reasoning_text_exports_only_display_text() {
 
 #[test]
 fn response_input_preserves_wire_shape_and_message_order() {
-    let input = json!([{"role": "user", "content": "Start"}, {"role": "assistant", "content": "Done"}]);
+    let input =
+        json!([{"role": "user", "content": "Start"}, {"role": "assistant", "content": "Done"}]);
     let read = messages_from_responses_input(&input).unwrap();
-    let shown: Vec<_> = read.iter().map(|message| (message.role.as_str(), message.contents[0].as_text())).collect();
-    assert_eq!(shown, [("user", Some("Start")), ("assistant", Some("Done"))]);
+    let shown: Vec<_> = read
+        .iter()
+        .map(|message| (message.role.as_str(), message.contents[0].as_text()))
+        .collect();
+    assert_eq!(
+        shown,
+        [("user", Some("Start")), ("assistant", Some("Done"))]
+    );
 }
 
 #[test]
@@ -86,22 +96,34 @@ fn input_message_content_round_trips_ordered_text_and_image_parts() {
 
 #[test]
 fn response_content_maps_inline_data_without_losing_wire_metadata() {
-    check_round_trip(json!({"type": "input_image", "image_url": "data:image/png;base64,AQI=", "detail": "low"}));
-    check_round_trip(json!({"type": "input_file", "file_data": "data:application/pdf;base64,AQI=", "filename": "menu.pdf"}));
+    check_round_trip(
+        json!({"type": "input_image", "image_url": "data:image/png;base64,AQI=", "detail": "low"}),
+    );
+    check_round_trip(
+        json!({"type": "input_file", "file_data": "data:application/pdf;base64,AQI=", "filename": "menu.pdf"}),
+    );
 }
 
 #[test]
 fn response_content_preserves_hosted_image_identity_and_detail() {
-    let hosted = read(json!({"type": "input_image", "file_id": "file_menu", "detail": "high"})).to_json();
+    let hosted =
+        read(json!({"type": "input_image", "file_id": "file_menu", "detail": "high"})).to_json();
     assert_eq!(hosted["file_id"], "file_menu");
     assert_eq!(hosted["additional_properties"]["detail"], "high");
 }
 
 #[test]
 fn response_content_round_trips_hosted_document() {
-    let content = read(json!({"type": "input_file", "file_id": "file_menu", "filename": "menu.pdf"}));
+    let content =
+        read(json!({"type": "input_file", "file_id": "file_menu", "filename": "menu.pdf"}));
     let again = write(content);
-    assert_eq!((&again["content"][0]["type"], &again["content"][0]["file_id"]), (&json!("input_file"), &json!("file_menu")));
+    assert_eq!(
+        (
+            &again["content"][0]["type"],
+            &again["content"][0]["file_id"]
+        ),
+        (&json!("input_file"), &json!("file_menu"))
+    );
 }
 
 #[test]

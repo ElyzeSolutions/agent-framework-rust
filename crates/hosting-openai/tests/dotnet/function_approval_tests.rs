@@ -3,7 +3,7 @@ use agent_framework_core::Tool;
 use agent_framework_core::types::Content;
 use agent_framework_hosting::{AgentState, Agents};
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::{Act, FakeClient, ScriptedAgent, agent_update, answer, say, tool};
+use agent_framework_testkit::{Act, ActingAgent, FakeClient, agent_update, answer, say, tool};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, kinds, of, site_of, text, with_conversations};
@@ -17,7 +17,7 @@ fn question(id: &str, call: &str, name: &str, arguments: &Value) -> Content {
 }
 
 async fn events_of(contents: Vec<Content>) -> Vec<Value> {
-    let agent = ScriptedAgent::new(Act::Stream(vec![agent_update(Some("m"), contents)]));
+    let agent = ActingAgent::new(Act::Stream(vec![agent_update(Some("m"), contents)]));
     hosting(agent).stream(json!({"input": "test"})).await
 }
 

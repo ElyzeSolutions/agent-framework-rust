@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "The prompts and the facts are settings of the standard manager itself, so no setting can be lost with another manager. The limits of the builder count for each manager."
+tests = [
+  "orchestrations/tests/test_magentic.py::test_magentic_with_custom_manager_does_not_warn_without_standard_manager_options",
+  "orchestrations/tests/test_magentic.py::test_magentic_with_custom_manager_factory_does_not_warn_without_standard_manager_options",
+  "orchestrations/tests/test_magentic.py::test_magentic_with_custom_manager_warns_when_standard_manager_option_is_provided",
+]
+
+[[exclude]]
+reason = "A builder never keeps a manager with a state: it calls a function that makes a new one for each workflow."
+tests = [
+  "orchestrations/tests/test_magentic.py::test_magentic_supplied_manager_reusable_builder_preserves_identity",
+]

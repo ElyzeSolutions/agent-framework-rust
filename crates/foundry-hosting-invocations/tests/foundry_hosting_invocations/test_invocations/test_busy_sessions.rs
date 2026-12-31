@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_foundry_hosting::AgentSource;
 use agent_framework_foundry_hosting_invocations::InvocationsHost;
-use agent_framework_testkit::{Act, ScriptedAgent, in_time, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, in_time, text_updates};
 use serde_json::json;
 
 use super::slow::Slow;
@@ -64,7 +64,7 @@ async fn test_sessions_do_not_block_each_other() {
 
 #[tokio::test]
 async fn test_session_stays_busy_until_a_disconnected_stream_saved_its_partial_state() {
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("msg-1", &["partial"])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("msg-1", &["partial"])));
     let (agent, sessions) = (agent.then(Act::say("ok")), Sessions::default());
     let caller = Caller::local(host(&agent, &sessions));
     sessions.hold(true);
@@ -85,7 +85,7 @@ async fn test_session_stays_busy_until_a_disconnected_stream_saved_its_partial_s
 
 #[tokio::test]
 async fn test_stream_that_is_never_sent_frees_its_session() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let caller = Caller::local(host(&agent, &Sessions::default()));
     let body = json!({"messages": "hello", "stream": true});
     let abandoned = caller.open(&body).await;
@@ -97,7 +97,7 @@ async fn test_stream_that_is_never_sent_frees_its_session() {
 
 #[tokio::test]
 async fn test_http_route_restores_session_across_hosts_and_factory_agents() {
-    let (agent, sessions) = (ScriptedAgent::streaming(&["ok"]), Sessions::default());
+    let (agent, sessions) = (ActingAgent::streaming(&["ok"]), Sessions::default());
     let hosts = [(); 2].map(|()| Caller::local(factory(&agent, &sessions)).with_session("asgi-1"));
     for (turn, caller) in (1..).zip(&hosts) {
         let reply = caller.say("hello", false).await;

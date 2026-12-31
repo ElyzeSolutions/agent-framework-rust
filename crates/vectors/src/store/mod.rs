@@ -30,26 +30,34 @@
 //!    null, and the record would be lost.
 //! 6. Give the keys of an upsert in the order of the records, and the records of a get in the order of the keys.
 //! 7. Give every key and data field of the definition back, with null when it has no value.
-//! 8. Cut a big batch into the parts that the service takes. When a later part fails, say in the error how many records are written.
+//! 8. Cut a big batch into the parts that the service takes. When a later part fails, say in the error how many records are written:
+//!    [`partly_written`] does it.
 //! 9. Read the provider options with [`read_options`](crate::read_options), so that a wrong name is an error.
 //! 10. Run the [conformance tests](crate::conformance) (feature `conformance`).
 
+mod batch;
 mod capabilities;
+#[cfg(feature = "http")]
+pub mod http;
 mod record;
 mod request;
 mod results;
 pub mod time;
+mod values;
 
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_types::{JsonMap, Result};
+use serde_json::Value;
 
 pub use crate::filter::{Condition, FieldCondition, ProviderValue, Test};
+pub use batch::partly_written;
 pub use capabilities::Capabilities;
 pub use record::StoredRecord;
 pub use request::{ListRequest, Order, RawSearch, SearchMode};
 pub use results::{SearchResult, SearchResults};
+pub use values::{NumberRange, has_type, json_length};
 
 use crate::definition::Definition;
 use crate::key::Key;
@@ -106,6 +114,15 @@ pub trait RawCollection: Send + Sync {
 
     /// What the store can do.
     fn capabilities(&self) -> &Capabilities;
+
+    /// The JSON schema of a key, for a model that names a record. A store with a type of its own for keys has its own version.
+    ///
+    /// # Errors
+    ///
+    /// The type of the key has no JSON schema.
+    fn key_json_schema(&self) -> Result<Value> {
+        Key::json_schema(self.definition().key_type())
+    }
 
     /// True when the collection is there.
     fn exists<'a>(&'a self, provider_options: &'a JsonMap) -> BoxFuture<'a, Result<bool>>;

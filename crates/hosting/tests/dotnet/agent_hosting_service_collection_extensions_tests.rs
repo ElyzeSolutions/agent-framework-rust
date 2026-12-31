@@ -3,10 +3,10 @@
 use std::sync::Arc;
 
 use agent_framework_hosting::{AgentState, Agents};
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 
 fn named(name: &str) -> AgentState {
-    AgentState::from_factory(name, || std::future::ready(Ok(ScriptedAgent::saying("ok"))))
+    AgentState::from_factory(name, || std::future::ready(Ok(ActingAgent::saying("ok"))))
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn add_chat_client_agent_empty_name_throws_argument_exception() {
 
 #[test]
 fn add_ai_agent_empty_name_throws_argument_exception() {
-    let agent = ScriptedAgent::saying("ok").with_info(|info| info.name = Some(" ".into()));
+    let agent = ActingAgent::saying("ok").with_info(|info| info.name = Some(" ".into()));
     assert!(Agents::new().with(AgentState::new(agent)).is_err());
 }
 
@@ -55,7 +55,7 @@ fn add_chat_client_agent_valid_special_characters_in_name_succeeds() {
 #[tokio::test]
 async fn add_ai_agent_on_host_builder_resolves_within_each_scope() {
     let state = AgentState::from_factory_each_time("scoped-agent", || {
-        std::future::ready(Ok(ScriptedAgent::saying("ok")))
+        std::future::ready(Ok(ActingAgent::saying("ok")))
     });
 
     // A run takes its agent once and uses it until its end.

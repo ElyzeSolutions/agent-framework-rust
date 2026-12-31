@@ -5,14 +5,14 @@ use std::sync::{Arc, Mutex};
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_foundry_hosting::AgentSource;
 use agent_framework_foundry_hosting_invocations::{InvocationRequest, InvocationsHost};
-use agent_framework_testkit::{Act, ScriptedAgent, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, text_updates};
 use serde_json::{Value, json};
 
 use super::super::factory;
 use super::session;
 use crate::support::{Caller, Reader, Sessions, delta, events, until};
 
-type Made = Arc<Mutex<Vec<ScriptedAgent>>>;
+type Made = Arc<Mutex<Vec<ActingAgent>>>;
 
 /// Each agent says which one it is.
 fn numbered(made: &Made, seen: &Arc<Mutex<Vec<Value>>>) -> InvocationsHost {
@@ -24,7 +24,7 @@ fn numbered(made: &Made, seen: &Arc<Mutex<Vec<Value>>>) -> InvocationsHost {
             assert_eq!(request.headers["x-application-context"], "current-request");
             let mut made = made.lock().unwrap();
             let name = format!("agent-{}", made.len() + 1);
-            made.push(ScriptedAgent::streaming(&[&name]));
+            made.push(ActingAgent::streaming(&[&name]));
             Ok(made.last().unwrap().clone())
         }
     });
@@ -71,7 +71,7 @@ async fn test_factory_type_error_is_not_retried_without_request() {
         let source = AgentSource::from_factory(move |_: Arc<InvocationRequest>| {
             *count.lock().unwrap() += 1;
             let error = Error::new(ErrorKind::Agent, "factory construction failed");
-            async { Err::<ScriptedAgent, _>(error) }
+            async { Err::<ActingAgent, _>(error) }
         });
         let host = InvocationsHost::new(source).sessions(Arc::new(Sessions::default()));
         let reply = Caller::local(host).say("test", is_stream).await;
@@ -86,7 +86,7 @@ async fn test_factory_type_error_is_not_retried_without_request() {
 async fn test_factory_agent_context_lifetime_non_streaming() {
     let agent = Arc::new(());
     let seen = Arc::clone(&agent);
-    let host = holding(ScriptedAgent::saying("ok"), &seen);
+    let host = holding(ActingAgent::saying("ok"), &seen);
     let caller = Caller::local(host);
     let before = Arc::strong_count(&agent);
     assert_eq!(caller.say("one", false).await.text(), "ok");
@@ -96,7 +96,7 @@ async fn test_factory_agent_context_lifetime_non_streaming() {
 #[tokio::test]
 async fn test_factory_agent_context_lifetime_until_stream_closes() {
     let agent = Arc::new(());
-    let scripted = ScriptedAgent::new(Act::Wait(text_updates("msg-1", &["one"])));
+    let scripted = ActingAgent::new(Act::Wait(text_updates("msg-1", &["one"])));
     let caller = Caller::local(holding(scripted.clone(), &agent));
     let before = Arc::strong_count(&agent);
     let body = json!({"messages": "one", "stream": true});
@@ -109,7 +109,7 @@ async fn test_factory_agent_context_lifetime_until_stream_closes() {
 }
 
 /// A host whose agents hold this value.
-fn holding(agent: ScriptedAgent, value: &Arc<()>) -> InvocationsHost {
+fn holding(agent: ActingAgent, value: &Arc<()>) -> InvocationsHost {
     let value = Arc::clone(value);
     let source = AgentSource::from_factory(move |_: Arc<InvocationRequest>| {
         let agent = Holding(agent.clone(), Arc::clone(&value));
@@ -119,7 +119,7 @@ fn holding(agent: ScriptedAgent, value: &Arc<()>) -> InvocationsHost {
 }
 
 struct Holding(
-    ScriptedAgent,
+    ActingAgent,
     #[expect(dead_code, reason = "the test counts it")] Arc<()>,
 );
 
@@ -139,7 +139,7 @@ impl agent_framework_core::Agent for Holding {
 /// The host uses one agent again and again. It never ends it.
 #[tokio::test]
 async fn test_instance_context_lifetime_remains_caller_owned() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let caller = Caller::local(factory(&agent, &Sessions::default()));
     caller.say("one", false).await.text();
     drop(caller);

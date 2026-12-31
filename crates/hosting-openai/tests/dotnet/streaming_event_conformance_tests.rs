@@ -41,7 +41,10 @@ async fn parse_streaming_events_has_correct_event_types_async() {
         "response.output_item.done",
         "response.completed",
     ];
-    assert!(order.map(|kind| place(&kinds, kind)).is_sorted(), "{kinds:?}");
+    assert!(
+        order.map(|kind| place(&kinds, kind)).is_sorted(),
+        "{kinds:?}"
+    );
 }
 
 #[tokio::test]
@@ -70,7 +73,10 @@ async fn parse_streaming_events_deserialize_output_item_added_success_async() {
 async fn parse_streaming_events_deserialize_content_part_added_success_async() {
     let events = events().await;
     let event = of(&events, "response.content_part.added")[0];
-    assert_eq!((&event["output_index"], &event["content_index"]), (&json!(0), &json!(0)));
+    assert_eq!(
+        (&event["output_index"], &event["content_index"]),
+        (&json!(0), &json!(0))
+    );
     assert!(event["item_id"].is_string() && event["part"].is_object());
 }
 
@@ -78,7 +84,10 @@ async fn parse_streaming_events_deserialize_content_part_added_success_async() {
 async fn parse_streaming_events_deserialize_text_delta_success_async() {
     let events = events().await;
     for event in of(&events, "response.output_text.delta") {
-        assert_eq!((&event["output_index"], &event["content_index"]), (&json!(0), &json!(0)));
+        assert_eq!(
+            (&event["output_index"], &event["content_index"]),
+            (&json!(0), &json!(0))
+        );
         assert!(event["item_id"].is_string() && event["delta"].is_string());
     }
 }
@@ -86,7 +95,10 @@ async fn parse_streaming_events_deserialize_text_delta_success_async() {
 #[tokio::test]
 async fn parse_streaming_events_accumulate_text_deltas_matches_final_text_async() {
     let events = events().await;
-    assert_eq!(streamed(&events), of(&events, "response.output_text.done")[0]["text"]);
+    assert_eq!(
+        streamed(&events),
+        of(&events, "response.output_text.done")[0]["text"]
+    );
 }
 
 #[tokio::test]
@@ -100,7 +112,14 @@ async fn parse_streaming_events_sequence_numbers_are_sequential_async() {
 async fn parse_streaming_events_final_event_is_terminal_state_async() {
     let events = events().await;
     let kinds = kinds(&events);
-    let is_last = |kind: &&&str| ["response.completed", "response.incomplete", "response.failed"].contains(*kind);
+    let is_last = |kind: &&&str| {
+        [
+            "response.completed",
+            "response.incomplete",
+            "response.failed",
+        ]
+        .contains(*kind)
+    };
     assert_eq!(kinds.iter().filter(is_last).count(), 1);
     assert!(kinds.last().iter().any(is_last));
 }
@@ -112,9 +131,23 @@ async fn parse_streaming_events_all_events_can_be_deserialized_async() {
         let fields: &[&str] = match event["type"].as_str().unwrap() {
             "response.created" | "response.in_progress" | "response.completed" => &["response"],
             "response.output_item.added" | "response.output_item.done" => &["item", "output_index"],
-            "response.content_part.added" | "response.content_part.done" => &["item_id", "part", "output_index", "content_index"],
-            "response.output_text.delta" => &["item_id", "delta", "logprobs", "output_index", "content_index"],
-            "response.output_text.done" => &["item_id", "text", "logprobs", "output_index", "content_index"],
+            "response.content_part.added" | "response.content_part.done" => {
+                &["item_id", "part", "output_index", "content_index"]
+            }
+            "response.output_text.delta" => &[
+                "item_id",
+                "delta",
+                "logprobs",
+                "output_index",
+                "content_index",
+            ],
+            "response.output_text.done" => &[
+                "item_id",
+                "text",
+                "logprobs",
+                "output_index",
+                "content_index",
+            ],
             other => panic!("{other}"),
         };
         let missing = fields.iter().find(|field| event.get(**field).is_none());
@@ -149,10 +182,16 @@ async fn parse_streaming_events_index_consistency_valid_async() {
 async fn parse_streaming_events_response_object_evolution_valid_async() {
     let events = events().await;
     let created = &events[0]["response"];
-    assert_eq!((&created["status"], &created["output"]), (&json!("in_progress"), &json!([])));
+    assert_eq!(
+        (&created["status"], &created["output"]),
+        (&json!("in_progress"), &json!([]))
+    );
     assert_eq!(events[1]["response"]["status"], "in_progress");
     let last = &events.last().unwrap()["response"];
-    assert_eq!((&last["status"], text(last).as_str()), (&json!("completed"), STORY));
+    assert_eq!(
+        (&last["status"], text(last).as_str()),
+        (&json!("completed"), STORY)
+    );
     assert_eq!(last["usage"]["total_tokens"], 43);
 }
 
@@ -184,6 +223,9 @@ async fn parse_streaming_events_event_pairing_valid_async() {
 #[tokio::test]
 async fn parse_streaming_events_no_duplicate_sequence_numbers_valid_async() {
     let events = events().await;
-    let numbers: BTreeSet<_> = events.iter().map(|event| event["sequence_number"].as_u64()).collect();
+    let numbers: BTreeSet<_> = events
+        .iter()
+        .map(|event| event["sequence_number"].as_u64())
+        .collect();
     assert_eq!(numbers.len(), events.len());
 }

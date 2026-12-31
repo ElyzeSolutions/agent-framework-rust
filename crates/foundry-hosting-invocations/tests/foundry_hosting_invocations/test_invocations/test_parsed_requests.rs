@@ -5,14 +5,14 @@ use std::sync::Arc;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Role};
 use agent_framework_core::{ChatOptions, Delivery};
 use agent_framework_foundry_hosting::{ExtraFields, InvalidHostedRequest, ParsedAgentRequest};
-use agent_framework_testkit::{Logs, ScriptedAgent, tool};
+use agent_framework_testkit::{ActingAgent, Logs, tool};
 use serde_json::{Value, json};
 
 use super::{host, parse};
 use crate::support::{Caller, Sessions};
 
-fn agent() -> ScriptedAgent {
-    ScriptedAgent::streaming(&["ok"])
+fn agent() -> ActingAgent {
+    ActingAgent::streaming(&["ok"])
 }
 
 #[tokio::test]

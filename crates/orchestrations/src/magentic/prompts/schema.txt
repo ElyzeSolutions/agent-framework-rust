@@ -1,0 +1,23 @@
+{
+    "is_request_satisfied": {
+
+        "reason": string,
+        "answer": boolean
+    },
+    "is_in_loop": {
+        "reason": string,
+        "answer": boolean
+    },
+    "is_progress_being_made": {
+        "reason": string,
+        "answer": boolean
+    },
+    "next_speaker": {
+        "reason": string,
+        "answer": string (select from: {names})
+    },
+    "instruction_or_question": {
+        "reason": string,
+        "answer": string
+    }
+}

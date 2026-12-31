@@ -13,7 +13,7 @@ use agent_framework_foundry_hosting::{
 };
 use agent_framework_foundry_hosting_invocations::InvocationsHost;
 use agent_framework_testkit::{
-    Act, FakeClient, Logs, Reply, ScriptedAgent, answer, say, text_updates, tool,
+    Act, ActingAgent, FakeClient, Logs, Reply, answer, say, text_updates, tool,
 };
 use serde_json::json;
 
@@ -54,14 +54,14 @@ fn runs(session: &Session) -> u64 {
 }
 
 /// The runs of the session that the last run got.
-fn last_runs(agent: &ScriptedAgent) -> u64 {
+fn last_runs(agent: &ActingAgent) -> u64 {
     let requests = agent.requests();
     runs(requests.last().unwrap().session.as_ref().unwrap())
 }
 
 #[tokio::test]
 async fn test_default_invocations_keys_do_not_collide_with_responses_keys_in_the_shared_store() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let state = Names::default();
     let host = InvocationsHost::new(AgentSource::new(agent.clone()).unwrap());
     let caller = Caller::local(host.state(Arc::new(state.clone())));
@@ -93,7 +93,7 @@ async fn test_supplied_provider_keeps_unprefixed_keys_and_its_store_name() {
     let earlier = Session::with_id("session");
     earlier.set("runs", 4_u64);
     write(&sessions, "session", &earlier).await;
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let host = InvocationsHost::new(AgentSource::new(agent.clone()).unwrap());
     let caller = Caller::local(host.sessions(Arc::new(sessions.clone())));
     caller.say("next", false).await.text();
@@ -106,7 +106,7 @@ async fn test_supplied_provider_keeps_unprefixed_keys_and_its_store_name() {
 #[tokio::test]
 async fn test_default_hosted_invocations_isolate_sandboxes_and_users() {
     for (is_stream, is_supplied) in [(false, false), (false, true), (true, false), (true, true)] {
-        let agent = ScriptedAgent::streaming(&["ok"]);
+        let agent = ActingAgent::streaming(&["ok"]);
         let state = Names::default();
         let people = [
             ("sandbox-a", "user-1"),
@@ -158,7 +158,7 @@ async fn test_disconnect_closes_stream_before_session_save() {
         } else {
             text_updates("msg-1", &["first"])
         };
-        let agent = ScriptedAgent::new(Act::Wait(first));
+        let agent = ActingAgent::new(Act::Wait(first));
         let sessions = Sessions::default();
         let config = HostConfig {
             silence: keep_alive.then_some(Duration::from_millis(20)),
@@ -223,7 +223,7 @@ async fn test_function_history_is_restored_without_reexecuting_completed_tool() 
 async fn test_custom_store_can_restore_a_different_session_id() {
     let sessions = Sessions::default();
     sessions.put("session", &Session::with_id("different"));
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let caller = Caller::local(host(&agent, &sessions));
     caller.say("hello", false).await.text();
     let requests = agent.requests();
@@ -236,7 +236,7 @@ async fn test_custom_store_can_restore_a_different_session_id() {
 
 #[tokio::test]
 async fn test_unconsumed_stream_and_invalid_input_do_not_access_storage() {
-    let (agent, sessions) = (ScriptedAgent::streaming(&["hello"]), Sessions::default());
+    let (agent, sessions) = (ActingAgent::streaming(&["hello"]), Sessions::default());
     let caller = Caller::local(host(&agent, &sessions));
     let response = caller
         .open(&json!({"messages": "hello", "stream": true}))
@@ -263,9 +263,9 @@ async fn test_storage_and_agent_errors_are_not_successful_responses() {
                 sessions.fail_save(Some(error("save failed")));
             }
             let agent = if failure.contains("run") {
-                ScriptedAgent::new(Act::Break(Vec::new(), error("run failed")))
+                ActingAgent::new(Act::Break(Vec::new(), error("run failed")))
             } else {
-                ScriptedAgent::streaming(&["ok"])
+                ActingAgent::streaming(&["ok"])
             };
             let caller = Caller::local(host(&agent, &sessions));
             let reply = caller.say("hello", is_stream).await;
@@ -302,7 +302,7 @@ async fn test_cancellation_preserves_state_and_cancellation_signal() {
         if fail_save {
             sessions.fail_save(Some(Error::new(ErrorKind::Storage, "save failed")));
         }
-        let agent = ScriptedAgent::new(Act::Wait(Vec::new()));
+        let agent = ActingAgent::new(Act::Wait(Vec::new()));
         let caller = Caller::local(host(&agent, &sessions));
         let request = tokio::spawn(async move { caller.say("hello", false).await });
         agent.until_open(1).await;

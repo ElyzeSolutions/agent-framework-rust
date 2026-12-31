@@ -4,7 +4,7 @@ use agent_framework_core::types::{AgentResponse, Error, ErrorKind, JsonMap, Mess
 use agent_framework_hosting::{AgentState, Owner};
 use agent_framework_hosting_openai::conversations::{Conversation, ConversationStore as _};
 use agent_framework_hosting_openai::responses::{ResponseReader, ResponsesReply, ResponsesServer};
-use agent_framework_testkit::{Act, ScriptedAgent, in_time, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, in_time, text_updates};
 use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
@@ -63,7 +63,7 @@ fn gated(outcome: &str) -> (ResponsesServer, Arc<Semaphore>) {
         )]))),
     };
     let begin = text_updates("msg-1", &["Hello"]);
-    let agent = ScriptedAgent::new(Act::Gate(begin, Arc::clone(&gate), Box::new(end)));
+    let agent = ActingAgent::new(Act::Gate(begin, Arc::clone(&gate), Box::new(end)));
     (ResponsesServer::new(AgentState::new(agent)), gate)
 }
 
@@ -172,7 +172,7 @@ async fn executor_terminal_event_is_preserved_without_synthesized_completion_asy
     ] {
         let mut answer = AgentResponse::new(vec![Message::assistant("Hello")]);
         answer.finish_reason = Some(reason.into());
-        let agent = ScriptedAgent::new(Act::Say(Box::new(answer)));
+        let agent = ActingAgent::new(Act::Say(Box::new(answer)));
         let server = ResponsesServer::new(AgentState::new(agent));
         let mut reader = open(
             &server,
@@ -202,7 +202,7 @@ async fn create_response_streaming_async_waits_for_conversation_write_before_pub
             metadata: JsonMap::new(),
         };
         store.create(&ana(), &talk).await.unwrap();
-        let server = ResponsesServer::new(AgentState::new(ScriptedAgent::streaming(&["Hello"])))
+        let server = ResponsesServer::new(AgentState::new(ActingAgent::streaming(&["Hello"])))
             .conversations(Arc::clone(&store) as _);
         let request =
             json!({"input": "Hi", "conversation": "conv_test", "background": true, "stream": true});

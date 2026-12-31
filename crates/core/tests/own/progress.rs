@@ -64,3 +64,15 @@ fn the_reader_of_a_run_gets_the_id_of_the_call_and_the_answer_keeps_nothing() {
     let answer = ChatResponse::from_updates([update.clone(), text.clone(), update]).unwrap();
     assert_eq!(answer, ChatResponse::from_updates([text]).unwrap());
 }
+
+#[tokio::test]
+async fn a_closed_progress_gives_its_last_value_and_then_nothing() {
+    let progress = Progress::default();
+    progress.report("before the reader");
+    let mut reader = progress.reader();
+    progress.report("last");
+    progress.close();
+    progress.report("too late");
+    assert_eq!(reader.next().await, Some(json!("last")));
+    assert_eq!(reader.next().await, None);
+}

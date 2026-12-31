@@ -1107,6 +1107,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - In a group chat, a Magentic team and a team with handoffs, an agent gets the answers of the others as texts, with the name of who said
   it. Calls of tools, their results and thoughts stay with the agent that made them. In Python, a Magentic team sends them to everybody.
   A sequential team passes the whole conversation on, as in Python.
+- What a person answers counts as messages of a user. In Python the answer can come with the role of the system or of an agent, also from
+  another machine.
 - A builder makes each manager with a function, so two workflows of one builder never share its state. In Python they can.
 - The builder refuses a wrong setting when it builds, and not in each setter.
 - .NET turns the answers of other agents into messages of a user, and shows the answers of all participants as progress. Python does

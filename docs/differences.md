@@ -539,7 +539,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 ## Foundry Local client
 
 - `build` finds the service and the model and is async. In Python the constructor blocks its thread for the time of a download.
-- The client talks to a `LocalService`, which the program gives. Python always uses the SDK of Microsoft.
+- The client talks to a `LocalService`. The feature `sdk` brings the one that uses the SDK of Microsoft for Rust. It is off by default,
+  because the SDK needs a native library at run time. Without it and without a service of the program, the client is not made.
 - The settings of the manager belong to the program: `open_service` makes the manager. The parameters of Python for it do not exist here.
 - Only one client of a process prepares a model at a time. Dropping the future does not stop native work: it comes to its end, and only
   then the next client starts.
@@ -552,6 +553,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 - The interpreter is behind the trait `MontyRuntime`, and the program gives it. Python always starts its own library. Without an interpreter
   the answer is an error, and the code does not run.
+- The feature `pool` brings the interpreter in processes of the program `monty` 1.7. It is off by default, because the program must be
+  installed. The path is given, and nothing is searched for. Each run has a new process. A module that Monty does not have cannot be
+  imported there.
 - The usual limits also have 256 MiB of memory, 30 seconds of sleep, 1000 calls of tools and 65536 letters of the last value. Python limits
   only the time and the number of questions. The state of a run shows the limits that really hold.
 - When the interpreter does not keep its time, the run ends from this side 10 seconds later.

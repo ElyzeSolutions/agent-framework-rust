@@ -1,5 +1,8 @@
 //! Runs with an interpreter that really waits. Its programs are Rust functions.
 
+#[cfg(feature = "pool")]
+mod real;
+
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};

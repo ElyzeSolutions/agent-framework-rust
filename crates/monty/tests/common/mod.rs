@@ -73,3 +73,11 @@ pub fn files(contents: &[Content]) -> Vec<(&str, Vec<u8>)> {
 pub fn no_arguments() -> Value {
     json!({"type": "object", "properties": {}})
 }
+
+/// The real interpreter. The feature `pool` needs it for its tests, and nothing else takes its place.
+#[cfg(feature = "pool")]
+pub fn real() -> Arc<dyn MontyRuntime> {
+    let program = std::env::var_os("MONTY_PROGRAM");
+    let program = program.expect("MONTY_PROGRAM is the path of the program `monty`");
+    Arc::new(agent_framework_monty::PoolRuntime::new(program))
+}

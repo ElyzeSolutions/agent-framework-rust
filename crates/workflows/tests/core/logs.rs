@@ -1,14 +1,19 @@
 //! Catches the log lines of a block, or of a future.
 
 use std::fmt::{Debug, Write};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
-use tracing::{Event, Metadata, Subscriber};
+use tracing::{Dispatch, Event, Metadata, Subscriber};
+
+/// Lives until the end of all tests. Without it, a place that logs first in a test without a reader can stay silent for all tests
+/// that run at the same time.
+static KEEP: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(Catch(Arc::default())));
 
 /// Runs `work` and returns its value with one text for each log line: the level, then the message and its fields.
 pub fn logs_of<T>(work: impl FnOnce() -> T) -> (T, Vec<String>) {
+    LazyLock::force(&KEEP);
     let lines = Arc::new(Mutex::new(Vec::new()));
     let value = tracing::subscriber::with_default(Catch(Arc::clone(&lines)), work);
     let lines = lines.lock().unwrap().clone();
@@ -51,6 +56,7 @@ impl Visit for Line {
 
 /// Like [`logs_of`], for a future.
 pub async fn logs_during<T>(work: impl Future<Output = T>) -> (T, Vec<String>) {
+    LazyLock::force(&KEEP);
     let lines = Arc::new(Mutex::new(Vec::new()));
     let catch = Catch(Arc::clone(&lines));
     let value = tracing::instrument::WithSubscriber::with_subscriber(work, catch).await;

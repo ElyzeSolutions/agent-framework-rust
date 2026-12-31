@@ -297,6 +297,129 @@ fn unknown_items_parts_and_events_never_fail_an_answer() {
     assert_eq!(read.answer().text(), "Hello");
 }
 
+/// Its fields can have any name, so they are not fields of the content. The next request sends the item back as it came.
+#[test]
+fn an_unknown_item_keeps_its_place() {
+    let message = |id: &str, text: &str| {
+        let part = json!({"type": "output_text", "text": text});
+        json!({"type": "message", "id": id, "role": "assistant", "content": [part]})
+    };
+    // The second name is one of a content.
+    for (kind, name) in [("future_action", "future_action"), ("text", "openai_text")] {
+        let item = json!({"type": kind, "id": "a", "value": 17, "exception": "e", "text": null});
+        let whole = contents(json!([message("", "before"), item, message("", "after")]));
+        let streamed = stream(&[
+            delta("output_text", "m", "before"),
+            added(&item),
+            done(&item),
+            delta("output_text", "m", "after"),
+        ]);
+        for contents in [whole, streamed.contents()] {
+            assert_eq!(types(&contents), ["text", name, "text"]);
+            assert_eq!(contents[0].as_text(), Some("before"));
+            assert_eq!(contents[1].additional_properties["openai"]["item"], item);
+            assert_eq!(contents[1].raw.get::<Value>(), Some(&item));
+            // A store keeps it too, and the service gets it again.
+            let saved = serde_json::to_string(&contents[1]).unwrap();
+            let restored: Content = serde_json::from_str(&saved).unwrap();
+            assert_eq!(restored, contents[1]);
+            for content in [&contents[1], &restored] {
+                let messages = [crate::requests::assistant(vec![content.clone()])];
+                assert_eq!(json!(crate::requests::stateless(&messages)), json!([item]));
+            }
+        }
+    }
+}
+
+#[test]
+fn an_unknown_part_of_a_message_keeps_its_place() {
+    let part = json!({"type": "output_sound", "data": "AAAA"});
+    let text = |text: &str| json!({"type": "output_text", "text": text});
+    let item = json!({
+        "type": "message",
+        "id": "m",
+        "content": [text("before"), part, text("after")],
+    });
+    let event = |step: &str| {
+        let kind = format!("response.content_part.{step}");
+        json!({"type": kind, "item_id": "m", "output_index": 0, "content_index": 1, "part": part})
+    };
+    let streamed = stream(&[
+        added(&item),
+        delta("output_text", "m", "before"),
+        event("added"),
+        event("done"),
+        delta("output_text", "m", "after"),
+        done(&item),
+    ]);
+    for contents in [contents(json!([item])), streamed.contents()] {
+        assert_eq!(types(&contents), ["text", "output_sound", "text"]);
+        assert_eq!(contents[1].additional_properties["openai"]["part"], part);
+        // It is no item, so a request leaves it out.
+        let messages = [crate::requests::assistant(vec![contents[1].clone()])];
+        assert_eq!(
+            crate::requests::stateless(&messages),
+            crate::requests::NOTHING
+        );
+    }
+}
+
+/// The service can show an item two times and leave its id out.
+#[test]
+fn a_result_without_an_item_id_appears_once() {
+    let result = |id: Option<&str>, call_id: &str| {
+        let mut item =
+            json!({"type": "function_call_output", "call_id": call_id, "output": "paid"});
+        if let Some(id) = id {
+            item["id"] = json!(id);
+        }
+        item
+    };
+    let at = |place: Option<i64>, mut event: Value| {
+        event["output_index"] = json!(place);
+        event
+    };
+    let count = |events: &[Value]| stream(events).contents().len();
+    let pair =
+        |place, first: &Value, second: &Value| [at(place, added(first)), at(place, done(second))];
+    let (none, named) = (result(None, "c"), result(Some("x"), "c"));
+    for place in [None, Some(3)] {
+        for (first, second) in [(&none, &none), (&named, &none), (&none, &named)] {
+            assert_eq!(count(&pair(place, first, second)), 1, "{first} {second}");
+        }
+    }
+    // Two results stay two: another place, another call or another id.
+    let twice = |first: [Value; 2], second: [Value; 2]| count(&[first, second].concat());
+    let one = || pair(Some(0), &none, &none);
+    assert_eq!(twice(one(), pair(Some(1), &none, &none)), 2);
+    let other = result(None, "d");
+    assert_eq!(twice(one(), pair(Some(0), &other, &other)), 2);
+    let other = result(Some("y"), "c");
+    let first = pair(Some(0), &named, &named);
+    assert_eq!(twice(first, pair(Some(0), &other, &other)), 2);
+}
+
+#[test]
+fn a_citation_without_a_message_id_appears_once() {
+    let note = |url: &str| json!({"type": "url_citation", "url": url, "title": "a"});
+    let item = json!({
+        "type": "message",
+        "content": [{"type": "output_text", "text": "Hi", "annotations": [note("a"), note("b")]}],
+    });
+    let part = json!({
+        "type": "response.content_part.done",
+        "output_index": 0,
+        "content_index": 0,
+        "part": item["content"][0],
+    });
+    let text = json!({
+        "type": "response.output_text.delta", "output_index": 0, "content_index": 0, "delta": "Hi",
+    });
+    let read = stream(&[text, part, done(&item)]);
+    let notes = read.contents().into_iter().filter_map(|it| it.annotations);
+    assert_eq!(notes.flatten().count(), 2);
+}
+
 /// The client of another service.
 #[derive(Debug)]
 struct Other;

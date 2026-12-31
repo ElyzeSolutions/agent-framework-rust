@@ -3,10 +3,12 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{
-    Annotation, Content, JsonMap, MergeMode, ReasoningContent, get_property, with_property,
+    Annotation, Content, JsonMap, MergeMode, OtherContent, ReasoningContent, get_property,
+    with_property,
 };
 use serde_json::{Value, json};
 
+use super::items::unknown_name;
 use super::json::{Fields, Props, part_id, raw};
 
 /// The place of a text in the answer: the message and the number of the part.
@@ -14,6 +16,8 @@ use super::json::{Fields, Props, part_id, raw};
 pub(super) struct Place<'a> {
     pub(super) item_id: Option<&'a str>,
     pub(super) index: Option<i64>,
+    /// The number of the item in the output.
+    pub(super) output: Option<i64>,
 }
 
 impl<'a> Place<'a> {
@@ -22,6 +26,7 @@ impl<'a> Place<'a> {
         Self {
             item_id: event.text("item_id"),
             index: event.number("content_index"),
+            output: event.number("output_index"),
         }
     }
 
@@ -308,9 +313,18 @@ pub(super) fn whole_message(item: &Arc<Value>) -> impl Iterator<Item = Content> 
             let text = part.text("refusal").unwrap_or_default();
             Some(refusal(Content::text(text)))
         }
-        kind => {
-            tracing::debug!(kind, "a part of a message of an unknown type is left out");
-            None
-        }
+        "" => None,
+        _ => Some(unknown_part(part)),
     })
+}
+
+/// A part of a message that nobody knows keeps its place. It is in the property `openai.part`: a request cannot have it as an item.
+pub(super) fn unknown_part(part: &Value) -> Content {
+    let kind = part.kind();
+    tracing::debug!(kind, "a part of a message of an unknown type");
+    Content::from(OtherContent {
+        type_name: unknown_name(kind),
+        ..OtherContent::default()
+    })
+    .with_property("openai", json!({"part": part}))
 }

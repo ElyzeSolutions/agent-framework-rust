@@ -18,7 +18,9 @@ use super::errors::{Interrupted, ServiceError, body_value, failed, unreadable};
 use super::items::Items;
 use super::json::{Fields, Props, RawJson, is_said, take_text};
 use super::lifecycle::{ItemType, Reply, Stage};
-use super::text::{Place, Thought, annotation, citations, reasoning_part, refusal, text_part};
+use super::text::{
+    Place, Thought, annotation, citations, reasoning_part, refusal, text_part, unknown_part,
+};
 
 /// Reads the events of one answer in their order. It keeps nothing for another answer.
 pub(super) struct Parser {
@@ -190,16 +192,16 @@ impl Parser {
             "response.output_item.added" => {
                 let item = take_item(event);
                 self.note(event, &item);
-                self.items.started(&item)
+                self.items.started(&item, event.number("output_index"))
             }
             "response.output_item.done" => {
                 let item = take_item(event);
                 item_id = item.name("id");
                 self.note(event, &item);
                 if item.kind() == "message" {
-                    self.message_citations(&item)
+                    self.message_citations(&item, event.number("output_index"))
                 } else {
-                    self.items.ended(&item)?
+                    self.items.ended(&item, event.number("output_index"))?
                 }
             }
             "response.content_part.added" | "response.content_part.done" => {
@@ -217,7 +219,7 @@ impl Parser {
             }
             "response.image_generation_call.partial_image" => partial_image(event).into(),
             _ if kind.starts_with(SEARCH_OUTPUT) => {
-                self.search(event.text("item_id"), event);
+                self.search(event.text("item_id"), event.number("output_index"), event);
                 Vec::new()
             }
             _ => self.piece(kind, event).into_iter().collect(),
@@ -301,17 +303,26 @@ impl Parser {
                     self.calls.insert(place, call);
                 }
             }
-            "azure_ai_search_call_output" => self.search(item.text("id"), item),
+            "azure_ai_search_call_output" => {
+                self.search(item.text("id"), event.number("output_index"), item);
+            }
             _ => {}
         }
     }
 
     /// Keeps the addresses of a search one time. Their number is their place in the list of all searches.
-    fn search(&mut self, id: Option<&str>, source: &Value) {
+    fn search(&mut self, id: Option<&str>, output: Option<i64>, source: &Value) {
         let addresses = source.field("output").map(search_addresses);
         let addresses = addresses.unwrap_or_default();
-        let id = id.filter(|id| !id.is_empty() && !addresses.is_empty());
-        if id.is_none_or(|id| self.searches.insert(id.to_owned())) {
+        if addresses.is_empty() {
+            return;
+        }
+        // Without an id, the same list at the same place is the same search.
+        let id = id.filter(|id| !id.is_empty()).map(str::to_owned);
+        if self
+            .searches
+            .insert(id.unwrap_or_else(|| format!("{output:?} {addresses:?}")))
+        {
             self.addresses.extend(addresses);
         }
     }
@@ -339,17 +350,21 @@ impl Parser {
                 let text = part.text("refusal").unwrap_or_default().to_owned();
                 vec![refusal(text_part(text, MergeMode::Append, place, None))]
             }
-            _ => Vec::new(),
+            // The text of a reasoning comes in events of its own.
+            "" | "refusal" | "reasoning_text" | "summary_text" => Vec::new(),
+            _ if starts => Vec::new(),
+            _ => vec![unknown_part(part)],
         }
     }
 
-    fn message_citations(&mut self, item: &Value) -> Vec<Content> {
+    fn message_citations(&mut self, item: &Value, output: Option<i64>) -> Vec<Content> {
         let parts = (0..).zip(item.list("content"));
         let parts = parts.filter(|(_, part)| part.kind() == "output_text");
         let contents = parts.filter_map(|(index, part)| {
             let place = Place {
                 item_id: item.text("id"),
                 index: Some(index),
+                output,
             };
             let notes = self.new_citations(part.list("annotations"), place, 0)?;
             Some(citations(notes, place))
@@ -366,10 +381,13 @@ impl Parser {
         place: Place<'_>,
         first: i64,
     ) -> Option<Vec<Annotation>> {
-        let part = place.item_id.filter(|id| !id.is_empty()).zip(place.index);
+        let id = place.item_id.filter(|id| !id.is_empty());
         let mut found = Vec::new();
         for (number, note) in (first..).zip(notes) {
-            let key = part.map(|(item_id, index)| (item_id.to_owned(), index, number));
+            // A service can leave the id of the message out. Then the source must be the same too, so that no citation is lost.
+            let id = id.map(str::to_owned);
+            let id = id.or_else(|| Some(format!("{} {note}", place.output?)));
+            let key = id.zip(place.index).map(|(id, index)| (id, index, number));
             if key.as_ref().is_some_and(|key| self.cited.contains(key)) {
                 continue;
             }

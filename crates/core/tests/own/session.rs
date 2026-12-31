@@ -55,6 +55,48 @@ fn a_long_history_is_read_one_time() {
     assert_eq!(session.read("messages", pointer).unwrap(), first);
 }
 
+/// A type can lose something when it reads a value: the last digits of a long number, or a field that it does not know.
+#[test]
+fn a_read_never_changes_the_value() {
+    #[derive(Clone, Deserialize, Serialize)]
+    struct OnlyName {
+        name: String,
+    }
+    let session = Session::new();
+    session.set("sequence", 9_007_199_254_740_993_u64);
+    session.set("person", json!({"name": "Ada", "role": "admin"}));
+    let restored = serde_json::to_value(&session).unwrap();
+    let restored: Session = serde_json::from_value(restored).unwrap();
+    for session in [session, restored] {
+        let (before, revision) = (session.state().unwrap(), session.revision());
+        session.get::<f64>("sequence").unwrap().unwrap();
+        let person: OnlyName = session.get("person").unwrap().unwrap();
+        assert_eq!(person.name, "Ada");
+        session.read("person", |_: Option<&OnlyName>| ()).unwrap();
+        assert_eq!(session.revision(), revision);
+        assert_eq!(session.state().unwrap(), before);
+        let sequence: Option<u64> = session.get("sequence").unwrap();
+        assert_eq!(sequence, Some(9_007_199_254_740_993));
+    }
+}
+
+#[test]
+fn a_read_after_a_change_sees_the_change() {
+    let session = Session::new();
+    session.set("count", 1_u64);
+    assert_eq!(session.get::<f64>("count").unwrap(), Some(1.0));
+    session
+        .update("count", |count: &mut u64| *count = 2)
+        .unwrap();
+    assert_eq!(session.get::<f64>("count").unwrap(), Some(2.0));
+    session
+        .update("count", |count: &mut f64| *count += 0.5)
+        .unwrap();
+    assert_eq!(session.get::<f64>("count").unwrap(), Some(2.5));
+    session.set("count", 3_u64);
+    assert_eq!(session.get::<f64>("count").unwrap(), Some(3.0));
+}
+
 #[test]
 fn a_store_can_see_that_nothing_changed() {
     let session = Session::new();
@@ -102,16 +144,4 @@ fn a_number_that_json_cannot_hold_is_an_error_with_its_place() {
     assert!(serde_json::to_string(&session).is_err());
     session.set("deep", Some(f64::MAX));
     assert_eq!(session.state().unwrap()["deep"], json!(f64::MAX));
-}
-
-#[test]
-#[ignore = "finding 1"]
-fn review_numeric_read_preserves_stored_integer() {
-    let session = Session::new();
-    session.set("sequence", 9_007_199_254_740_993_u64);
-    let before = session.state().unwrap();
-    let revision = session.revision();
-    let _approximation = session.get::<f64>("sequence").unwrap();
-    assert_eq!(session.revision(), revision);
-    assert_eq!(session.state().unwrap(), before);
 }

@@ -15,6 +15,7 @@ agent-framework-rust-a2a = { path = "crates/a2a", version = "0.1.0" }
 agent-framework-rust-agent = { path = "crates/agent", version = "0.1.0" }
 agent-framework-rust-anthropic = { path = "crates/anthropic", version = "0.1.0" }
 agent-framework-rust-aws = { path = "crates/aws", version = "0.1.0" }
+agent-framework-rust-azurefunctions = { path = "crates/azurefunctions", version = "0.1.0" }
 agent-framework-rust-bedrock = { path = "crates/bedrock", version = "0.1.0" }
 agent-framework-rust-cohere = { path = "crates/cohere", version = "0.1.0" }
 agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0" }

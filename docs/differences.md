@@ -1454,6 +1454,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When the first executor does not take text, a text that is JSON is read as its type.
 - An output `null` gives no message.
 - Middleware for one run is refused, because no single agent gets it.
+- The agent names the session keys of all agents inside: their providers, histories, approvals and the handles of their service. So a screen
+  cannot write them.
 - A workflow can say who remembers the conversation of a session (`WorkflowBuilder::conversation`). In Python each run gets the whole
   history, and the agents also remember it themselves, so from the second question on they see a message several times and the input
   grows twice. A workflow of the program does the same here, until it says something else. The ready teams never do it, see

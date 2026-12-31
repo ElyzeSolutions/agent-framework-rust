@@ -75,15 +75,12 @@ pub(crate) fn not_found(name: &str) -> String {
     format!("Error: Requested function \"{name}\" not found.")
 }
 
-/// The result of a call with an unknown name. It has no framework id, as in the Python version.
+/// The result of a call with an unknown name. In Python it has no framework id, and then it can close another call with the same
+/// `call_id`.
 pub(crate) fn unknown(call: &Content) -> Content {
     let name = name_of(call);
     let exception = format!("'Function \"{name}\" not found.'");
-    let mut content = error(call, not_found(name), exception);
-    if let Some(result) = content.as_function_result_mut() {
-        result.id = None;
-    }
-    content
+    error(call, not_found(name), exception)
 }
 
 /// The result of a call that a person refused. No tool failed.

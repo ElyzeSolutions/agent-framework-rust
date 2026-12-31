@@ -7,7 +7,10 @@ use crate::{ChatRequest, ChatStream, Compaction, RunControl, Session, Values};
 
 /// One model call, as chat middleware sees it.
 ///
-/// A change of the request counts for this call only. The run keeps its own list of messages, and the next call starts from it.
+/// A change of the messages counts for this call only. The run keeps its own list, and the next call starts from it.
+///
+/// A change of the options and of their tools stays for the later calls of the run. So set a value, and do not add to it in each call:
+/// a text that middleware adds to the instructions each time is there two times in the second call.
 pub struct ChatContext {
     /// The messages, the options, and the place of the call in the run.
     pub request: ChatRequest,

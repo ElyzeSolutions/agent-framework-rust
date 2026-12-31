@@ -1,6 +1,6 @@
 //! The start of a run: what failed runs left comes back, and an input that is there already does not come a second time.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::transcript::{Entry, Origin};
@@ -75,18 +75,14 @@ impl RunInput {
 
 /// The parts of the input that the record does not have.
 fn without_known(messages: &[Message], record: &Settlement) -> Vec<Message> {
-    let results = || record.results().filter_map(Content::as_function_result);
-    let ids: HashSet<&str> = results().filter_map(|one| one.id.as_deref()).collect();
-    let call_ids: HashSet<&str> = results().map(|one| one.call_id.as_str()).collect();
+    let mut answered = Answered::of(record.results());
     let mut request = record.last_request();
     let mut new = Vec::with_capacity(messages.len());
     let mut is_changed = false;
     for message in messages {
         let is_new = |content: &&Content| {
-            let is_answered = answered_call(content).is_some_and(|(id, call_id)| {
-                id.is_some_and(|id| ids.contains(id)) || call_ids.contains(call_id)
-            });
-            !is_answered && !key_of(message, content).is_some_and(|key| request.take(&key))
+            !answered.has(content)
+                && !key_of(message, content).is_some_and(|key| request.take(&key))
         };
         let contents: Vec<Content> = message.contents.iter().filter(is_new).cloned().collect();
         is_changed |= contents.len() < message.contents.len();
@@ -105,14 +101,67 @@ fn without_known(messages: &[Message], record: &Settlement) -> Vec<Message> {
     new
 }
 
-/// The ids of the call that a part is about.
-fn answered_call(content: &Content) -> Option<(Option<&str>, &str)> {
+/// The calls that have a result in the record.
+struct Answered {
+    ids: HashSet<String>,
+    /// For each `call_id`: how many calls have a framework id, and how many have none.
+    call_ids: HashMap<String, (usize, usize)>,
+    /// The parts without a framework id that were found, for each type and `call_id`.
+    found: HashMap<(&'static str, String), usize>,
+}
+
+impl Answered {
+    fn of<'a>(results: impl Iterator<Item = &'a Content>) -> Self {
+        let (mut ids, mut call_ids) = (HashSet::new(), HashMap::new());
+        for result in results.filter_map(Content::as_function_result) {
+            let count: &mut (usize, usize) = call_ids.entry(result.call_id.clone()).or_default();
+            match &result.id {
+                Some(id) if ids.insert(id.clone()) => count.0 += 1,
+                Some(_) => {}
+                None => count.1 += 1,
+            }
+        }
+        Self {
+            ids,
+            call_ids,
+            found: HashMap::new(),
+        }
+    }
+
+    /// True for a part about one of these calls. A provider can use a `call_id` again, so the framework id decides when both sides have
+    /// one. Without it, each call of the record stands for one part of each type.
+    fn has(&mut self, content: &Content) -> bool {
+        let Some((type_name, id, call_id)) = answered_call(content) else {
+            return false;
+        };
+        if id.is_some_and(|id| self.ids.contains(id)) {
+            return true;
+        }
+        let Some((with_id, without_id)) = self.call_ids.get(call_id) else {
+            return false;
+        };
+        let most = if id.is_some() {
+            *without_id
+        } else {
+            with_id + without_id
+        };
+        let key = (type_name, call_id.to_owned());
+        let found = self.found.entry(key).or_default();
+        *found += 1;
+        *found <= most
+    }
+}
+
+/// The type of a part, and the ids of the call that it is about.
+fn answered_call(content: &Content) -> Option<(&'static str, Option<&str>, &str)> {
     match &content.kind {
-        ContentKind::FunctionResult(result) => Some((result.id.as_deref(), &result.call_id)),
-        ContentKind::FunctionCall(call) => Some((call.id.as_deref(), &call.call_id)),
+        ContentKind::FunctionResult(result) => {
+            Some(("result", result.id.as_deref(), &result.call_id))
+        }
+        ContentKind::FunctionCall(call) => Some(("call", call.id.as_deref(), &call.call_id)),
         ContentKind::ApprovalResponse(response) => {
             let call = response.function_call.as_ref()?.as_function_call()?;
-            Some((call.id.as_deref(), &call.call_id))
+            Some(("decision", call.id.as_deref(), &call.call_id))
         }
         _ => None,
     }

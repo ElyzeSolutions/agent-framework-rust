@@ -1,5 +1,6 @@
 //! Middleware around a tool sees the arguments first and can repair them, answer itself or fail.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use agent_framework_core::types::{Content, JsonMap};
@@ -99,4 +100,39 @@ async fn test_middleware_type_error_remains_function_error() {
         Some("middleware failed".to_owned()),
     );
     assert_eq!((tool.call_count(), end), (0, expected));
+}
+
+/// A number that remembers how often somebody read it from arguments.
+#[derive(schemars::JsonSchema)]
+#[schemars(transparent)]
+struct Tracked(i64);
+
+static READS: AtomicUsize = AtomicUsize::new(0);
+
+impl<'de> serde::Deserialize<'de> for Tracked {
+    fn deserialize<D: serde::Deserializer<'de>>(source: D) -> Result<Self, D::Error> {
+        READS.fetch_add(1, Ordering::Relaxed);
+        i64::deserialize(source).map(Self)
+    }
+}
+
+#[tokio::test]
+async fn test_function_middleware_keeps_normalized_arguments_for_valid_calls() {
+    #[derive(serde::Deserialize, schemars::JsonSchema)]
+    struct Arguments {
+        count: Tracked,
+    }
+    let run = async |arguments: Arguments| arguments.count.0.to_string();
+    let tool = Tool::new("count_items", "", run);
+    let seen: Arc<Mutex<Vec<JsonMap>>> = Arc::default();
+    let log = Arc::clone(&seen);
+    let observe = from_fn(move |call: &mut ToolCall, next| {
+        log.lock().unwrap().push(call.arguments.clone());
+        Box::pin(async move { next.run(call).await })
+    });
+    let (text, error) = run_with(&tool, json!({"count": "3"}), observe).await;
+    assert_eq!((text.as_str(), error), ("3", None));
+    assert_eq!(json!(*seen.lock().unwrap()), json!([{"count": 3}]));
+    // One time for the check before the middleware, and one time for the tool. A third read would be a second check.
+    assert_eq!(READS.load(Ordering::Relaxed), 2);
 }

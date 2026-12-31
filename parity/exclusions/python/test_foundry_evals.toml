@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "In Rust one value (`EvalCase`) holds a question and its answer. So there is no answer without a question, and no lists with different lengths."
+tests = [
+  "foundry/tests/test_foundry_evals.py::TestEvaluateAgentWithResponses::test_responses_without_queries_raises",
+  "foundry/tests/test_foundry_evals.py::TestEvaluateAgentWithResponses::test_query_response_count_mismatch_raises",
+]

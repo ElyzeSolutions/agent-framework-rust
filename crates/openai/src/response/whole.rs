@@ -57,6 +57,10 @@ fn read_once(json: &RawJson, context: &AnswerContext) -> Result<ChatResponse> {
         }
         let id = item.name("id").filter(|_| is_message);
         add(&mut response.messages, id, items.whole(&item)?);
+        let phase = item.name("phase").filter(|_| is_message);
+        if let (Some(phase), Some(message)) = (phase, response.messages.last_mut()) {
+            message.set_phase(&phase.into());
+        }
     }
     if response.messages.is_empty() {
         add(&mut response.messages, None, Vec::new());

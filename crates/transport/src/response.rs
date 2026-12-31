@@ -6,10 +6,9 @@ use bytes::Bytes;
 use futures_core::Stream;
 use http::{HeaderMap, StatusCode};
 
-use crate::TransportError;
+use crate::{HeaderNames, TransportError};
 
 /// The answer of the service: its head, and a body that still arrives.
-#[derive(Debug)]
 #[non_exhaustive]
 pub struct TransportResponse {
     /// The status, whatever it is.
@@ -18,6 +17,17 @@ pub struct TransportResponse {
     pub headers: HeaderMap,
     /// The body. Drop it to stop the request.
     pub body: Body,
+}
+
+/// A header can hold a cookie, so only the names are shown.
+impl fmt::Debug for TransportResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("TransportResponse")
+            .field("status", &self.status)
+            .field("headers", &HeaderNames(&self.headers))
+            .field("body", &self.body)
+            .finish()
+    }
 }
 
 impl TransportResponse {

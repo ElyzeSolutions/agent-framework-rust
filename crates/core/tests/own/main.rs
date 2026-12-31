@@ -4,6 +4,7 @@
 mod agent;
 mod compaction;
 mod events;
+mod exposed_tools;
 mod facts;
 mod history;
 mod late;

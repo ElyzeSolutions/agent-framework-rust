@@ -848,6 +848,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 **An agent as a tool that shares the session**
 
+- The inner agent gets the user of a hosted agent (`keys::USER_IDENTITY`) to read, but not the handle of the machine. What it writes there
+  does not go back.
 - The inner agent gets the values of the program, and nothing that the framework or the outer agent keeps in the session. A key that
   starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
 - The conversation of the outer agent is private too. With Python, both agents use the key `in_memory`: the inner agent reads the outer
@@ -1229,6 +1231,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - No request follows a redirect, so a token never goes to another host. Python follows it and takes away the mark of the features.
 - A token that still works stays in use when a new one cannot be fetched, with a warning. It is only for its own scope and tenant.
 - An address with a name or a password in it is refused. An error about an address never repeats it.
+- The address of a project and of its models needs `https`, because a token or a key goes there. Python also sends it over `http`.
+  `allow_http_on_this_machine` allows `http` for this machine only, for a test.
 - A project can come with its own transport. A header of one call wins over one of the client, and that one over one of the project.
 
 **Requests for a consent**
@@ -1255,6 +1259,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When the client knows the definition of the agent and the program gives some of its functions but not all, the missing ones are an error
   with their names.
 - `agent_endpoint`, `published` and the identity of a user (`HostedSession`) come from .NET. `Debug` says only that there is an identity.
+- A session that works for one user cannot be bound to another one, because the machine and the conversation in it belong to the first
+  one. .NET writes the values into a new session only.
 
 **Files and vector stores**
 
@@ -1287,6 +1293,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The general memories stay in the prompt when the search with the input fails.
 - A memory without a text adds no message.
 - The state in the session starts again when the scope changes, so memories of one person never reach another one.
+- Work of a run that ends after a deletion, or after a change of the scope, writes nothing into the session. A deletion that ends late does
+  not touch the state of the next scope.
 - The text of an error of the service is not in the log, because it can repeat what a person wrote.
 
 **Definition of an agent (`to_prompt_agent`)**
@@ -1303,6 +1311,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A run that failed, was cancelled or took too long gives results with this status, and no error.
 - A score that is missing is `NaN`, and a check without a name is `unknown`. Neither looks like a good result.
 - When a page of the results cannot be read, the results have the items so far and an error text.
+- A run reads at most 1000 pages of results. When there are more, the results have an error that says it.
 - An evaluation without items, without questions or with a pause of zero is an error before something is sent.
 - A list of evaluators that the program gives is never extended. .NET adds one for tools.
 

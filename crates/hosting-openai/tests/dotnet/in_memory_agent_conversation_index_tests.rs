@@ -76,7 +76,8 @@ async fn remove_conversation_async_existing_conversation_removes_successfully_as
     let index = Index::new();
     index.add("agent", "conv_1").await;
     assert!(index.remove("conv_1").await);
-    assert!(index.of("agent").await.is_empty());
+    let rest = index.of("agent").await;
+    assert!(rest.is_empty(), "{rest:?}");
 }
 
 #[tokio::test]
@@ -96,14 +97,16 @@ async fn remove_conversation_async_one_of_many_removes_only_targeted_async() {
 
 #[tokio::test]
 async fn get_conversation_ids_async_empty_index_returns_empty_list_async() {
-    assert!(Index::new().of("agent").await.is_empty());
+    let rest = Index::new().of("agent").await;
+    assert!(rest.is_empty(), "{rest:?}");
 }
 
 #[tokio::test]
 async fn get_conversation_ids_async_non_existent_agent_returns_empty_list_async() {
     let index = Index::new();
     index.add("agent", "conv_1").await;
-    assert!(index.of("another").await.is_empty());
+    let rest = index.of("another").await;
+    assert!(rest.is_empty(), "{rest:?}");
 }
 
 #[tokio::test]

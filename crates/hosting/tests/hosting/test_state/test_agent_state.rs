@@ -274,9 +274,13 @@ async fn test_rejects_workflow_agent_instance() {
 /// A new one for each request shares nothing, so it is allowed. Python refuses it, too.
 #[tokio::test]
 async fn test_rejects_workflow_agent_from_factory() {
-    let once = AgentState::from_factory("flow", async || echo()?.as_agent().build());
+    let once = AgentState::from_factory("flow", async || {
+        echo().and_then(|flow| flow.as_agent().build())
+    });
     is_refused(once.agent().await);
-    let each = AgentState::from_factory_each_time("flow", async || echo()?.as_agent().build());
+    let each = AgentState::from_factory_each_time("flow", async || {
+        echo().and_then(|flow| flow.as_agent().build())
+    });
     let (first, second) = (each.agent().await.unwrap(), each.agent().await.unwrap());
     assert!(!Arc::ptr_eq(&first, &second));
 }

@@ -58,7 +58,7 @@ impl CompletionChunks {
         }
     }
 
-    fn chunk(&self, choices: Value, usage: Value) -> CompletionEvent {
+    fn chunk(&self, choices: &Value, usage: Value) -> CompletionEvent {
         let mut chunk = json!({
             "id": self.head.id,
             "object": "chat.completion.chunk",
@@ -73,14 +73,14 @@ impl CompletionChunks {
         CompletionEvent::Chunk(chunk)
     }
 
-    fn delta(&self, delta: JsonMap, finish_reason: Option<&str>) -> CompletionEvent {
+    fn delta(&self, delta: &JsonMap, finish_reason: Option<&str>) -> CompletionEvent {
         let choice = json!({
             "index": 0,
             "delta": delta,
             "logprobs": null,
             "finish_reason": finish_reason,
         });
-        self.chunk(Value::Array(vec![choice]), Value::Null)
+        self.chunk(&json!([choice]), Value::Null)
     }
 
     /// The first chunk. It has only the role.
@@ -89,7 +89,7 @@ impl CompletionChunks {
         let mut delta = JsonMap::new();
         delta.insert("role".to_owned(), json!("assistant"));
         delta.insert("content".to_owned(), json!(""));
-        self.delta(delta, None)
+        self.delta(&delta, None)
     }
 
     /// The chunks of one piece.
@@ -109,7 +109,7 @@ impl CompletionChunks {
         for content in &update.contents {
             if let Some(piece) = self.parts.piece(content)? {
                 self.is_empty = false;
-                chunks.push(self.delta(piece, None));
+                chunks.push(self.delta(&piece, None));
             }
         }
         Ok(chunks)
@@ -129,7 +129,7 @@ impl CompletionChunks {
             for content in messages.flat_map(|message| &message.contents) {
                 self.parts.begin();
                 if let Some(piece) = self.parts.piece(content)? {
-                    chunks.push(self.delta(piece, None));
+                    chunks.push(self.delta(&piece, None));
                 }
             }
         }
@@ -141,11 +141,11 @@ impl CompletionChunks {
             }
             let mut delta = JsonMap::new();
             delta.insert("tool_calls".to_owned(), Value::Array(vec![call]));
-            chunks.push(self.delta(delta, None));
+            chunks.push(self.delta(&delta, None));
         }
-        chunks.push(self.delta(JsonMap::new(), Some(reason)));
+        chunks.push(self.delta(&JsonMap::new(), Some(reason)));
         if self.has_usage {
-            chunks.push(self.chunk(json!([]), usage(answer)));
+            chunks.push(self.chunk(&json!([]), usage(answer)));
         }
         chunks.push(CompletionEvent::Done);
         Ok(chunks)

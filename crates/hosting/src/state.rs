@@ -4,8 +4,10 @@ use std::sync::Arc;
 
 use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
-use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken};
+use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Error, ErrorKind, Result};
+use agent_framework_core::{
+    Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken, StreamWatch,
+};
 use tokio::sync::OnceCell;
 
 use crate::owner::hash_of;
@@ -394,8 +396,11 @@ impl OpenSession {
     ) -> Result<T> {
         request.session = Some(self.session.clone());
         request.stop = stop.clone();
+        let mut run = agent.respond(request).watch(ShareThread);
+        // An agent that does not look at its token stops too.
+        run.follow(stop);
         // The run ends with its stream, before the session is saved.
-        let end = read(agent.respond(request)).await;
+        let end = read(run).await;
         match (end, self.save().await) {
             (Ok(answer), saved) => saved.map(|()| answer),
             (Err(error), saved) => {
@@ -405,5 +410,23 @@ impl OpenSession {
                 Err(error)
             }
         }
+    }
+}
+
+/// Lets other tasks work between the updates of a run.
+///
+/// An agent can have its next update always ready. Then its reader never waits, and in a runtime with one thread nobody else could work,
+/// also not the one who stops the run.
+struct ShareThread;
+
+impl StreamWatch<AgentResponseUpdate, AgentResponse> for ShareThread {
+    fn update(
+        &mut self,
+        update: AgentResponseUpdate,
+    ) -> BoxFuture<'_, Result<AgentResponseUpdate>> {
+        Box::pin(async {
+            tokio::task::coop::consume_budget().await;
+            Ok(update)
+        })
     }
 }

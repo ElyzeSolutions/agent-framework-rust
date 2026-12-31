@@ -148,7 +148,8 @@ fn test_mcp_from_run_omits_content_not_supported_in_tool_results() {
 #[test]
 fn test_mcp_from_run_omits_user_messages() {
     let answer = AgentResponse::new(vec![Message::user("omit me")]);
-    assert!(mcp_from_run(&answer).unwrap().is_empty());
+    let rest = mcp_from_run(&answer).unwrap();
+    assert!(rest.is_empty(), "{rest:?}");
 }
 
 #[test]

@@ -6,7 +6,7 @@ use agent_framework_agent::SessionKey;
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{RunRequest, StopToken};
 use agent_framework_hosting::{Owner, WorkflowState};
-use agent_framework_testkit::{Act, ActingAgent, in_time};
+use agent_framework_testkit::{Act, ActingAgent, in_time, text_updates};
 use agent_framework_workflows::{
     Context, Executor, Workflow, WorkflowBuilder, WorkflowData, WorkflowResult, WorkflowRun,
 };
@@ -55,7 +55,9 @@ pub fn texts(result: &WorkflowResult) -> Vec<String> {
 /// An agent that says the last message again.
 pub fn echo_agent() -> ActingAgent {
     let last = |request: &RunRequest| request.input.last().map_or_default(Message::text);
-    let agent = ActingAgent::new(Act::decide(move |request| Act::say(last(request))));
+    let agent = ActingAgent::new(Act::decide(move |request| {
+        Act::Stream(text_updates("m", &[&last(request)]))
+    }));
     agent.with_info(|info| info.name = Some("echo".into()))
 }
 
@@ -79,7 +81,7 @@ pub fn text_echo() -> Result<Workflow> {
 }
 
 fn count(ctx: &Yields) -> Result<()> {
-    let count: u32 = ctx.get_state("count")?.unwrap_or_default() + 1;
+    let count = ctx.get_state::<u32>("count")?.unwrap_or_default() + 1;
     ctx.set_state("count", count)?;
     ctx.output(format!("count:{count}"));
     Ok(())
@@ -143,7 +145,7 @@ pub fn fan_out() -> Result<Workflow> {
 /// Counts in the first round and fails in the second one, when the text is `bad`.
 pub fn failing() -> Result<Workflow> {
     let first = Executor::function("first", |text: String, ctx: Context<String>| async move {
-        let count: u32 = ctx.get_state("count")?.unwrap_or_default() + 1;
+        let count = ctx.get_state::<u32>("count")?.unwrap_or_default() + 1;
         ctx.set_state("count", count)?;
         ctx.send(format!("{text}:{count}"));
         Ok(())

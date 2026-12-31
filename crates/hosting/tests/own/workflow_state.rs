@@ -3,10 +3,11 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_core::StopToken;
+use agent_framework_core::types::Result;
 use agent_framework_hosting::{Owner, WorkflowState};
 use agent_framework_testkit::{Act, ActingAgent, in_time};
 use agent_framework_workflows::{
-    CheckpointStorage, Executor, InMemoryCheckpointStorage, SubWorkflow, WorkflowBuilder,
+    CheckpointStorage, Executor, InMemoryCheckpointStorage, SubWorkflow, Workflow, WorkflowBuilder,
     WorkflowEvent,
 };
 use futures_util::StreamExt as _;
@@ -184,7 +185,7 @@ async fn a_long_conversation_keeps_few_checkpoints_and_can_be_deleted() {
 
 #[tokio::test]
 async fn a_workflow_without_a_name_is_refused() {
-    let state = WorkflowState::new("flow", async || {
+    let state = WorkflowState::new("flow", async || -> Result<Workflow> {
         let echo = Executor::function(
             "echo",
             |_: String, _: agent_framework_workflows::Context| async { Ok(()) },
@@ -199,7 +200,7 @@ async fn a_workflow_without_a_name_is_refused() {
 async fn an_executor_inside_of_another_workflow_cannot_come_again() {
     let inner = counting().unwrap();
     let state = WorkflowState::new("flow", move || {
-        let build = || {
+        let build = || -> Result<Workflow> {
             let nested = SubWorkflow::new("inner", &inner).build()?;
             WorkflowBuilder::new(&nested).name("outer").build()
         };

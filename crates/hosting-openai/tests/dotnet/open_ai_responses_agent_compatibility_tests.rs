@@ -56,9 +56,12 @@ async fn default_mapping_forwards_functions_without_requiring_discoverable_chat_
 {
     for is_wrapped in [false, true] {
         let client = FakeClient::new([say("One"), say("Two")]);
-        let sites = sites(|| match is_wrapped {
-            true => Arc::new(Wrapped(chat(&client))),
-            false => Arc::new(chat(&client)),
+        let sites = sites(|| {
+            if is_wrapped {
+                Arc::new(Wrapped(chat(&client)))
+            } else {
+                Arc::new(chat(&client))
+            }
         });
         for site in sites {
             let answer = site.respond(request(true)).await;

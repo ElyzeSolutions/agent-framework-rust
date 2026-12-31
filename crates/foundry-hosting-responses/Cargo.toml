@@ -59,7 +59,7 @@ agent-framework-rust-harness = { path = "../harness" }
 agent-framework-rust-openai = { path = "../openai" }
 agent-framework-rust-testkit = { path = "../testkit" }
 tempfile = "3"
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util", "time"] }
 # Sends requests to the router without a port.
 tower = { version = "0.5", default-features = false, features = ["util"] }
 

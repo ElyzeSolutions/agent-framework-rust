@@ -39,6 +39,7 @@ pub trait RealtimeClient: Send + Sync {
     fn open(&self, request: RealtimeRequest) -> BoxFuture<'_, Result<Arc<dyn RealtimeSession>>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: RealtimeClient + ?Sized> RealtimeClient for Arc<T> {
     fn info(&self) -> &ServiceInfo {
         (**self).info()

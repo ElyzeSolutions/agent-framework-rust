@@ -102,6 +102,10 @@ fn holds(condition: &str, document: &Value, parameter: &dyn Fn(&str) -> Value) -
             return found.is_some_and(|found| found == order || found.is_eq());
         }
     }
+    if let Some((field, name)) = condition.split_once(" < ") {
+        let (value, limit) = (field_of(document, field).as_f64(), parameter(name).as_f64());
+        return value.zip(limit).is_some_and(|(value, limit)| value < limit);
+    }
     let (field, name) = condition.split_once(" = ").unwrap();
     *field_of(document, field) == parameter(name)
 }

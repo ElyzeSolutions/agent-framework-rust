@@ -5,6 +5,7 @@ mod embed;
 mod options;
 mod search;
 
+use agent_framework_core::share;
 use std::collections::HashMap;
 use std::marker::PhantomData;
 use std::sync::Arc;
@@ -86,7 +87,7 @@ impl<T: Record> Collection<T> {
     /// Sets the client that makes the vectors. A vector field can have its own one.
     #[must_use]
     pub fn with_embedder(mut self, client: impl EmbeddingClient + 'static) -> Self {
-        self.embedder = Some(Arc::new(client));
+        self.embedder = Some(share(client, |it| it));
         self
     }
 

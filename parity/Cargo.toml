@@ -13,7 +13,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 serde.workspace = true
 serde_json.workspace = true
 # Reads our Rust tests without a build.
-syn = { version = "3", default-features = false, features = ["full", "parsing"] }
+syn = { version = "3", default-features = false, features = ["full", "parsing", "visit"] }
 thiserror.workspace = true
 toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
 

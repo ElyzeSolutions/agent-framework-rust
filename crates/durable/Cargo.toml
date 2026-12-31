@@ -19,6 +19,7 @@ name = "agent_framework_durable"
 [dependencies]
 agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-workflows.workspace = true
 # The error of a service has its code. A durable turn asks again only after one of them.
 agent-framework-rust-transport = { workspace = true, default-features = false }
 # The SDK of the scheduler uses it for the results of all handlers.
@@ -41,6 +42,8 @@ uuid.workspace = true
 [dev-dependencies]
 agent-framework-rust-agent = { path = "../agent" }
 agent-framework-rust-testkit = { path = "../testkit" }
+# The saved state must fit the schema that all languages share.
+jsonschema = { version = "0.68", default-features = false }
 tempfile = "3"
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 

@@ -8,7 +8,7 @@ use a2a_client::middleware::CallInterceptor;
 use a2a_client::{A2AClient, Transport, TransportFactory};
 use agent_framework_agent::Providers;
 use agent_framework_core::types::Result;
-use agent_framework_core::{AgentInfo, ContextProvider, Settings};
+use agent_framework_core::{AgentInfo, ContextProvider, Settings, share};
 use uuid::Uuid;
 
 use super::agent::{A2AAgent, Parts};
@@ -163,7 +163,7 @@ impl A2AAgentBuilder {
     /// Adds a context provider. It sees the input and the answer. Messages, instructions and tools that it adds do not go to the other
     /// agent.
     pub fn context_provider(mut self, provider: impl ContextProvider + 'static) -> Self {
-        self.providers.push(Arc::new(provider));
+        self.providers.push(share(provider, |it| it));
         self
     }
 

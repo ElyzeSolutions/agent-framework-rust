@@ -23,14 +23,15 @@ pub use answer::{
 };
 pub use compare::{Difference, differences};
 pub use error::Error;
-pub use model::{ModelServer, Script};
+pub use model::{Answers, EndlessServer, ModelServer, Script, Served};
 pub use normalize::normalize;
 pub use outcome::{Outcome, RequestRecord, RunError, TurnOutcome};
 pub use play::{play, sent_events};
 pub use runner::{Program, Runner};
 pub use scenario::{
-    Agent, Approval, Compaction, Context, Decision, History, HostResult, Middleware, Mode,
-    Scenario, StandingApprovals, Stop, StoredHistoryCompaction, Tool, ToolResult, Turn,
+    Agent, Approval, Compaction, Context, Decision, History, HostResult, McpServer, McpTool,
+    Middleware, Mode, Scenario, StandingApprovals, Stop, StoredHistoryCompaction, Telemetry, Tool,
+    ToolResult, Turn, Workflow,
 };
 pub use store::{LoadedScenario, Store};
 

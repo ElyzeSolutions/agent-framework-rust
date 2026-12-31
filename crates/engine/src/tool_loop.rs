@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
-use agent_framework_core::{ChatClient, StopToken};
+use agent_framework_core::{ChatClient, StopToken, share};
 
 use crate::run::Run;
 use crate::{LoopConfig, LoopRequest, LoopStream, drive};
@@ -35,18 +35,9 @@ impl ToolLoop {
     ///
     /// A setting makes no sense. See [`LoopConfig::validate`].
     pub fn new(client: impl ChatClient + 'static, config: LoopConfig) -> Result<Self> {
-        Self::from_shared(Arc::new(client), config)
-    }
-
-    /// A loop around a client that other parts use too.
-    ///
-    /// # Errors
-    ///
-    /// A setting makes no sense. See [`LoopConfig::validate`].
-    pub fn from_shared(client: Arc<dyn ChatClient>, config: LoopConfig) -> Result<Self> {
         config.validate()?;
         Ok(Self {
-            client,
+            client: share(client, |it| it),
             config: Arc::new(config),
         })
     }
@@ -55,6 +46,15 @@ impl ToolLoop {
     #[must_use]
     pub fn client(&self) -> &Arc<dyn ChatClient> {
         &self.client
+    }
+
+    /// The same loop around another client.
+    #[must_use]
+    pub fn with_client(&self, client: Arc<dyn ChatClient>) -> Self {
+        Self {
+            client,
+            config: Arc::clone(&self.config),
+        }
     }
 
     /// The settings.

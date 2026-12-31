@@ -5,12 +5,17 @@ use std::time::Duration;
 
 use agent_framework_core::Clock;
 use agent_framework_core::types::ErrorKind;
-use agent_framework_durable::{Backend, DurableClient, MemoryHub, RunRequest, Tasks, Worker};
+use agent_framework_durable::{
+    Backend, DurableAgent, DurableClient, DurableWorkflow, MemoryHub, RunRequest, Tasks,
+    TurnListener, Worker,
+};
 use agent_framework_testkit::{FakeClient, ManualClock, in_time, say};
 use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 
+use crate::bench::{Bench, single, sink};
 use crate::host::{Host, chat};
+use crate::registered::{configure, configure_with, runs, workflow};
 use crate::service::saved_session;
 
 fn time(clock: &ManualClock) -> DateTime<Utc> {
@@ -176,4 +181,81 @@ fn test_worker_delivery_window_configuration_matrix() {
             assert!(error.message().contains("positive integer"), "{error}");
         }
     }
+}
+
+/// The events of a run in its status, when a host shows them and when it does not.
+async fn shown(workflow: DurableWorkflow) -> Value {
+    let mut tasks = Tasks::new();
+    workflow.register(&mut tasks).unwrap();
+    let mut bench = Bench::of(tasks);
+    let turn = bench.run("shown", "root", json!("go")).await;
+    assert_eq!(turn.texts(), ["go"]);
+    turn.status
+}
+
+fn shown_workflow() -> DurableWorkflow {
+    DurableWorkflow::new(|| Ok(single("shown", &sink("node")))).unwrap()
+}
+
+#[tokio::test]
+async fn test_workflow_context_keeps_event_streaming_enabled_by_default() {
+    let status = shown(shown_workflow()).await;
+    let events = status["events"].as_array().unwrap();
+    assert!(
+        events
+            .iter()
+            .any(|event| event["event"]["type"] == "output")
+    );
+}
+
+#[tokio::test]
+async fn test_workflow_context_can_select_host_event_streaming() {
+    let status = shown(shown_workflow().without_events()).await;
+    assert_eq!(status["state"], "completed");
+    assert_eq!(status.get("events"), None);
+}
+
+#[test]
+fn test_worker_rejects_case_insensitive_workflow_name_collision_before_partial_registration() {
+    let mut tasks = Tasks::new();
+    configure(&mut tasks, &workflow("Orders", "assistant")).unwrap();
+    let before = tasks.names();
+    configure(&mut tasks, &workflow("orders", "assistant-2")).unwrap_err();
+    assert_eq!(tasks.names(), before);
+    assert_eq!(runs(&tasks), ["dafx-Orders"]);
+}
+
+struct Listener;
+
+impl TurnListener for Listener {}
+
+#[test]
+fn test_worker_rejects_shared_workflow_callback_mismatch_before_partial_registration() {
+    let mut tasks = Tasks::new();
+    let workflow = workflow("shared", "assistant");
+    let listeners = [Arc::new(Listener), Arc::new(Listener)];
+    let with = |number: usize| {
+        let listener: Arc<dyn TurnListener> = Arc::<Listener>::clone(&listeners[number]);
+        move |agent: DurableAgent| agent.with_listener(Arc::clone(&listener))
+    };
+    configure_with(&mut tasks, &workflow, with(0)).unwrap();
+    let before = tasks.names();
+    let error = configure_with(&mut tasks, &workflow, with(1)).unwrap_err();
+    assert!(error.contains("other settings"), "{error}");
+    configure_with(&mut tasks, &workflow, with(0)).unwrap();
+    assert_eq!(tasks.names(), before);
+}
+
+#[test]
+fn test_worker_rejects_shared_workflow_delivery_window_mismatch_before_partial_registration() {
+    let mut tasks = Tasks::new();
+    let workflow = workflow("shared", "assistant");
+    let with = |seconds: u64| {
+        move |agent: DurableAgent| agent.with_delivery_window(Duration::from_secs(seconds))
+    };
+    configure_with(&mut tasks, &workflow, with(30)).unwrap();
+    let before = tasks.names();
+    let error = configure_with(&mut tasks, &workflow, with(31)).unwrap_err();
+    assert!(error.contains("other settings"), "{error}");
+    assert_eq!(tasks.names(), before);
 }

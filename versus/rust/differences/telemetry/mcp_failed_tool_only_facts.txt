@@ -1,0 +1,5 @@
+whole.turns[0].response.messages[1].contents[0].additional_properties._mcp_tool_result_host_payload: expected {"content":[{"text":"no station in Bern","type":"text"}],"isError":true,"resultType":"complete"}, got nothing
+whole.turns[0].session.state.in_memory.messages[2].contents[0].additional_properties._mcp_tool_result_host_payload: expected {"content":[{"text":"no station in Bern","type":"text"}],"isError":true,"resultType":"complete"}, got nothing
+stream.turns[0].response.messages[1].contents[0].additional_properties._mcp_tool_result_host_payload: expected {"content":[{"text":"no station in Bern","type":"text"}],"isError":true,"resultType":"complete"}, got nothing
+stream.turns[0].session.state.in_memory.messages[2].contents[0].additional_properties._mcp_tool_result_host_payload: expected {"content":[{"text":"no station in Bern","type":"text"}],"isError":true,"resultType":"complete"}, got nothing
+stream.turns[0].updates[8].contents[0].additional_properties._mcp_tool_result_host_payload: expected {"content":[{"text":"no station in Bern","type":"text"}],"isError":true,"resultType":"complete"}, got nothing

@@ -22,7 +22,9 @@ scenario ──> runner (Python or Rust) ──HTTP──> model server with scr
 - [python-surprises.md](python-surprises.md) lists results that look strange.
 
 The area folders in `scenarios/` are `basics`, `recorded`, `history`, `approvals`, `call_ids`, `middleware`, `errors`, `stop`,
-`steering`, `limits` and `compaction`.
+`steering`, `limits`, `compaction` and `telemetry`.
+
+[clients](clients/README.md) is another check: the official Python clients talk to the servers of this framework.
 
 ## Run it
 
@@ -85,12 +87,22 @@ JSON text with `*`, or one of `nothing`, `a number`, `an object`, `an object wit
 ## Time and memory
 
 ```bash
-cargo run --release -p versus-rust -- speed 200     # needs uv
+cargo run --release -p versus-rust -- speed python            # Python and this framework, needs uv
+cargo run --release -p versus-rust -- speed python "2,000"    # only the lines with this text
+cargo run --release -p versus-rust -- speed growth            # how the time of a run grows with the length
 ```
 
-Python and this framework have the same conversation with 200 turns. In each turn the model calls a tool and then writes some
-sentences, and the history is in the session. Each framework has a process of its own. The seconds include the model server, the CPU
-seconds include the start of the program. Only Linux gives the CPU seconds and the memory.
+Each framework does the same work in a process of its own, with its normal OpenAI client. The model server is in the process that
+measures. It answers at once, and it is not the server of the scenarios: it records nothing.
+
+- **Processor time** is the time of all threads of the framework for one run, with its HTTP client. The model server is not in it.
+- **Time** is the time of one run, less the time that the server needs to make its answers.
+- **First text** is the time from the start of the run to the first text, less the time of the server.
+- **Most memory** is the most memory of the process at one time (`VmHWM`). Only Linux says it.
+- Runs to warm up do not count. Each work is done three times in turns, and the one with the lowest processor time counts.
+
+`rust/src/speed/plan.rs` has all plans, and both runners read the same plan. The measurement fails when the two frameworks send a
+different number of requests. Use a quiet machine.
 
 ## The scenario format
 
@@ -150,7 +162,9 @@ field, and this is the overview.
 | --- | --- |
 | `why` | What the scenario proves. |
 | `modes` | `whole` (one answer) and `stream` (live updates). The default is both. |
+| `telemetry` | Also compare what the framework gives to `OpenTelemetry`: `facts` with the switch for private data off, or `private_data` with the switch on. |
 | `agent` | The agent. The default is an agent without tools and without a session. |
+| `workflow` | A `name` and `agents` that work one after the other. The caller uses it as an agent, in place of `agent`. |
 | `turns` | The turns. Each turn is one run of the agent. |
 
 ### Agent
@@ -160,6 +174,7 @@ field, and this is the overview.
 | `name`, `instructions` | As in the framework. |
 | `options` | Options of each model request, for example `temperature`, `tool_choice`, `reasoning` or `response_format`. |
 | `tools` | The tools, see below. |
+| `mcp` | MCP servers with a `name` and `tools` (`name`, `description`, `parameters`, and a `result` or an `error` as text). The model server plays them at `/mcp/<name>`. |
 | `function_invocation` | Settings of the loop, for example `max_iterations`. |
 | `history` | `none`: no session. `memory`: a session with its messages in memory, and `store` = false. `service`: a session, and `store` = true. |
 | `history_settings` | Settings of the history in memory, for example `skip_excluded`. |
@@ -177,6 +192,7 @@ field, and this is the overview.
 | --- | --- |
 | `name`, `description`, `parameters` | As in the framework. `parameters` is a JSON schema. |
 | `result` | What the tool does: `value` (any JSON), `contents` (contents in the JSON form of the framework) or `error` (a text). With `delay_ms` it waits first. With `steer` it also puts a user message into the queue of the session. |
+| `agent` | The tool gives its work to this agent. Its requests use the next answers of the script. |
 | `results` | One result for each call. The last one is repeated. |
 | `approval` | `always_require` or `never_require`. |
 | `max_invocations`, `max_invocation_exceptions` | Limits of the tool. |
@@ -234,9 +250,19 @@ Rules of `normalize`:
 1. A random UUID (32 hexadecimal digits, with or without hyphens) becomes `<field-N>`, also inside a longer text such as
    `af-call-<id-1>`. `field` is the name of the closest JSON field, and `N` counts the first uses. The same id has the same name
    everywhere, so a result that belongs to the wrong call is a difference.
-2. The numbers in `elapsed_seconds`, `paused_at` and `start_time` become `<time>`.
+2. The numbers in `elapsed_seconds`, `paused_at`, `start_time`, `gen_ai.response.time_to_first_chunk` and
+   `agent_framework.function.invocation.duration` become `<time>`.
 3. A `fingerprint` becomes `<fingerprint>` when the `messages` next to it hold a random UUID, because it is a hash of them. Other
    fingerprints are compared.
+
+Rules for `telemetry`:
+
+1. `spans` has each span right after its parent, with the name of its `parent`. The children of one parent are in the order of their
+   start. `events` has the messages in their order, with the name of their span. `metrics` has the points since the last turn.
+2. The address and the port of the model server become `<server>` and `<port>`. The sum of a metric in seconds becomes `<time>`. The
+   ids of traces and spans and the times are left out.
+3. An attribute that holds JSON as text becomes `{"json": ...}`. So its spaces and the order of its keys are not compared.
+4. A stack trace becomes `<stacktrace>`.
 
 Rules of `differences`:
 
@@ -250,10 +276,12 @@ What the record does not have:
 
 1. Only the headers `accept`, `authorization` and `content-type` are recorded. The others have versions and the name of the
    machine.
-2. Log messages and warnings are not recorded.
-3. `tools` is the order in which the tools start. `while_waiting` names the tools that still waited in this moment, and only
+2. An MCP server records only the calls of its tools. Its other requests are not recorded, and spans of the MCP SDK are left out.
+   `_meta.traceparent` is `true` when it has the right form.
+3. Log messages and warnings are not recorded. The place of a measurement in the limits of its metric is not recorded either.
+4. `tools` is the order in which the tools start. `while_waiting` names the tools that still waited in this moment, and only
    tools with `delay_ms` are in it.
-4. The time of an update is not recorded. The scenarios `stop/live_*` and `stop/while_the_model_writes` check that updates are
+5. The time of an update is not recorded. The scenarios `stop/live_*` and `stop/while_the_model_writes` check that updates are
    live: the model holds its answer, and the caller stops after the words that it got. There is one for each layer around the
    model. An update that comes late, but before the caller needs it, is not a difference. A layer in a combination that has no
    scenario is not checked.

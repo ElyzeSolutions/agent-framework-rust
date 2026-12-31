@@ -1,5 +1,6 @@
 //! Another agent without a network. It gives prepared answers and remembers what it got.
 
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,6 +21,8 @@ type Answer<T> = Result<T, A2AError>;
 struct State {
     calls: Vec<&'static str>,
     items: Vec<Answer<StreamResponse>>,
+    /// The answers after the next one.
+    later: VecDeque<Vec<Answer<StreamResponse>>>,
     task: Option<Answer<Task>>,
     refuses_streams: bool,
     request: Option<SendMessageRequest>,
@@ -38,6 +41,12 @@ impl Remote {
     /// Adds an item of the next answer.
     pub fn add(&self, item: impl Into<Item>) {
         self.change(|state| state.items.push(Ok(item.into().0)));
+    }
+
+    /// Adds a whole answer. Each call gets one of them.
+    pub fn answer(&self, items: Vec<Item>) {
+        let items = items.into_iter().map(|item| Ok(item.0)).collect();
+        self.change(|state| state.later.push_back(items));
     }
 
     /// The next answer fails after the items before it.
@@ -97,7 +106,10 @@ impl Remote {
     }
 
     fn take_items(&self) -> Vec<Answer<StreamResponse>> {
-        self.change(|state| std::mem::take(&mut state.items))
+        self.change(|state| match state.later.pop_front() {
+            Some(items) => items,
+            None => std::mem::take(&mut state.items),
+        })
     }
 
     fn remember(&self, request: &SendMessageRequest) {

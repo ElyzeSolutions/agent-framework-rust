@@ -14,7 +14,55 @@ pub enum Outcome {
 }
 
 /// The tests that ran, by name: `core::test_types::test_x::test_y`.
-pub fn read(path: &Path) -> Result<BTreeMap<String, Outcome>, Error> {
+pub type Results = BTreeMap<String, Outcome>;
+
+/// What shows that a test ran.
+pub struct Evidence {
+    /// The results of this run.
+    pub results: Option<Results>,
+    /// The newest result in `parity/results` for each test, with its date.
+    pub saved: BTreeMap<String, (String, Outcome)>,
+}
+
+impl Evidence {
+    /// `names` gives the results the names that the report uses.
+    pub fn read(
+        results: Option<&Path>,
+        saved: &Path,
+        names: impl Fn(Results) -> Results,
+    ) -> Result<Self, Error> {
+        let mut newest = BTreeMap::new();
+        // The names are dates and sorted, so a newer result replaces an older one.
+        for file in files::below(saved, "txt")? {
+            let path = saved.join(&file);
+            let date = file.strip_suffix(".txt").unwrap_or(&file);
+            if !is_date(date) {
+                return Err(Error::Results(format!(
+                    "{}: the name must be a date such as 2026-12-31.txt",
+                    path.display()
+                )));
+            }
+            for (name, outcome) in names(read(&path)?) {
+                newest.insert(name, (date.to_owned(), outcome));
+            }
+        }
+        Ok(Self {
+            results: results.map(read).transpose()?.map(names),
+            saved: newest,
+        })
+    }
+}
+
+fn is_date(text: &str) -> bool {
+    let shape = "0000-00-00";
+    let same = |(found, wanted): (char, char)| match wanted {
+        '0' => found.is_ascii_digit(),
+        _ => found == wanted,
+    };
+    text.len() == shape.len() && text.chars().zip(shape.chars()).all(same)
+}
+
+fn read(path: &Path) -> Result<Results, Error> {
     let text = without_colors(&files::read(path)?);
     let mut target = None;
     let mut has_targets = false;

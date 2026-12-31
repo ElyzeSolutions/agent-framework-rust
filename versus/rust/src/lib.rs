@@ -12,7 +12,9 @@ pub mod judge;
 mod middleware;
 mod options;
 pub mod speed;
+mod telemetry;
 mod tools;
+mod workflow;
 
 use std::time::Duration;
 

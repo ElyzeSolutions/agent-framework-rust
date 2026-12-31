@@ -37,7 +37,7 @@ impl HarnessBuilder {
         let (shell_tool, about_shell) = shell.unzip();
         let search = self.web_search();
 
-        let mut agent = ChatAgent::builder_with(Arc::clone(&self.client))
+        let mut agent = ChatAgent::builder(Arc::clone(&self.client))
             .telemetry_provider(TELEMETRY_PROVIDER)
             .tools(Vec::from_iter(search.into_iter().chain(shell_tool)))
             .middleware(self.middleware()?)
@@ -180,7 +180,7 @@ impl HarnessBuilder {
             agent = agent.provider(background);
         }
         if let Some(about) = about_shell {
-            agent = agent.shared_provider(about);
+            agent = agent.provider(about);
         }
         Ok(agent)
     }

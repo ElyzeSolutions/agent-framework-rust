@@ -293,6 +293,11 @@ impl State {
                 let results: Vec<_> = (0..operations.len()).map(result).collect();
                 return (207, HeaderMap::new(), results.into());
             }
+            // A read gives the `ETag` of the document as it is.
+            let etag = match &body {
+                Some(document) => document["_etag"].clone(),
+                None => etag.into(),
+            };
             results.push(json!({ "statusCode": status, "eTag": etag, "resourceBody": body }));
         }
         let table = &self.tables[name];

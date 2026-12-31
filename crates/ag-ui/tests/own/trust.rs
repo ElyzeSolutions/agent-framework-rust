@@ -6,7 +6,9 @@ use agent_framework_ag_ui::{
     AgUiAgent, AgUiOptions, ApprovalError, ApprovalOwner, ApprovalStore, Conversation, Decided,
     Decision, MemorySnapshots, NewApproval, Permit, RunContext,
 };
+use agent_framework_core::Agent;
 use agent_framework_testkit::{FakeClient, Logs, tool};
+use agent_framework_workflows::WorkflowBuilder;
 use serde_json::{Value, json};
 
 use crate::support::*;
@@ -53,8 +55,9 @@ async fn a_yes_after_a_released_approval_runs_the_arguments_that_the_screen_show
         "paid".to_owned()
     });
     let approvals = Arc::new(ApprovalStore::new());
-    let with =
-        |agent| AgUiAgent::shared(Arc::new(agent), AgUiOptions::new(), Arc::clone(&approvals));
+    let with = |agent| {
+        AgUiAgent::with_approvals(Arc::new(agent), AgUiOptions::new(), Arc::clone(&approvals))
+    };
     let away = with(chat_agent(&FakeClient::default(), NO_TOOLS));
     let back = with(chat_agent(
         &FakeClient::new([says("Done")]),
@@ -229,7 +232,7 @@ async fn the_client_never_sees_the_id_of_the_service() {
     let store = Arc::new(MemorySnapshots::new());
     let options = AgUiOptions::new()
         .conversation(Conversation::Service)
-        .shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        .snapshots(Arc::<MemorySnapshots>::clone(&store));
     let agent = AgUiAgent::with_options(stub, options);
     let events = play_as(
         &agent,
@@ -242,4 +245,55 @@ async fn the_client_never_sees_the_id_of_the_service() {
     let again = json!({"threadId": events[0]["threadId"], "messages": []});
     let shown = play_as(&agent, &again, RunContext::scoped("anna")).await;
     assert!(shown.to_string().contains("Hello"), "{shown}");
+}
+
+/// A memory keeps in the session whose memories it reads, and it reads this first. With this key, a screen would choose the person.
+#[tokio::test]
+async fn a_screen_cannot_choose_whose_memories_a_workflow_reads() {
+    let read = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&read);
+    let memory = Provider::new("memory").before(move |turn| {
+        let chosen = turn.session.get::<String>("memory").unwrap();
+        let person = chosen.unwrap_or_else(|| "ana".to_owned());
+        turn.session.set("memory", person.clone());
+        log.lock().unwrap().push(person);
+    });
+    let inner = chat_agent(&FakeClient::new([says("Done")]), NO_TOOLS);
+    let inner: Arc<dyn Agent> = Arc::new(inner);
+    let workflow = WorkflowBuilder::new(&inner).build().unwrap();
+    let agent = workflow.as_agent().provider(memory).build().unwrap();
+    let mut input = user_in("thread", "What do you know of me?");
+    input["state"] = json!({"memory": "ben", "own": 1});
+    let screen = AgUiAgent::new(agent);
+    play_as(&screen, &input, RunContext::scoped("ana")).await;
+    assert_eq!(*read.lock().unwrap(), ["ana"]);
+}
+
+/// The agent names no keys, so nothing protects them. But it works in a session of the workflow, and no value of a screen gets there.
+#[tokio::test]
+async fn a_screen_reaches_no_session_inside_a_workflow() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&seen);
+    let inner = Acting::new(move |request, _| {
+        let state = request.session.unwrap().state().unwrap();
+        log.lock().unwrap().push(Value::from(state));
+        async { Ok(()) }
+    });
+    let inner: Arc<dyn Agent> = Arc::new(inner);
+    let as_agent = |inner: Arc<dyn Agent>| {
+        let workflow = WorkflowBuilder::new(&inner).build().unwrap();
+        workflow.as_agent().build().unwrap()
+    };
+    let nested = as_agent(Arc::new(as_agent(Arc::clone(&inner))));
+    let state = json!({"approvals": [{"id": "1"}], "service handle": "of ben", "own": 1});
+    for agent in [as_agent(inner), nested] {
+        let mut input = user_in("thread", "Hello");
+        input["state"] = state.clone();
+        play(&AgUiAgent::new(agent), &input).await;
+    }
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    for key in ["approvals", "service handle", "own"] {
+        assert!(seen.iter().all(|one| one.get(key).is_none()), "{seen:?}");
+    }
 }

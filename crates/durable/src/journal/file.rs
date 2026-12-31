@@ -15,6 +15,8 @@ use crate::state::text_digest;
 
 /// Files that are not finished, and folders on their way out.
 const WORK: &str = "work";
+/// Nobody works on one of them for so long. A program that ended in the middle left it.
+const LEFT: Duration = Duration::from_hours(24);
 /// A note can go away between two looks at its folder. Then the reader looks again.
 const LOOKS: u32 = 20;
 
@@ -54,6 +56,7 @@ impl FileJournal {
         let work = self.work();
         make_folder(&work)?;
         write_file(&work.join(name(number)), note)?;
+        sync_folder(&work)?;
         // The folder comes with the note in it. This fails when the turn has a folder with a note.
         let mut moved = fs::rename(&work, turn);
         if moved
@@ -62,10 +65,14 @@ impl FileJournal {
         {
             if let Some(session) = turn.parent() {
                 make_folder(session)?;
+                sync_folder(&self.0)?;
             }
             moved = fs::rename(&work, turn);
         }
         if moved.is_ok() {
+            if let Some(session) = turn.parent() {
+                sync_folder(session)?;
+            }
             return Ok(Some(number));
         }
         fs::remove_dir_all(&work)?;
@@ -96,6 +103,7 @@ impl FileJournal {
         if newest(turn)? != Some(number) {
             return Ok(None);
         }
+        sync_folder(turn)?;
         gone(fs::remove_file(turn.join(name(old))))?;
         Ok(Some(number))
     }
@@ -117,6 +125,7 @@ impl FileJournal {
     fn purge_all(&self, now: SystemTime) -> io::Result<()> {
         for session in folders(&self.0)? {
             if session.ends_with(WORK) {
+                remove_left(&session, now)?;
                 continue;
             }
             for turn in folders(&session)? {
@@ -265,7 +274,48 @@ fn folders(folder: &Path) -> io::Result<Vec<PathBuf>> {
         Ok(entries) => entries,
         Err(error) => return gone(Err(error)).map(|()| Vec::new()),
     };
-    entries.map(|entry| Ok(entry?.path())).collect()
+    let mut found = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        // The system can put files of its own beside them.
+        if entry.file_type()?.is_dir() {
+            found.push(entry.path());
+        }
+    }
+    Ok(found)
+}
+
+/// Removes the work that a program did not finish. It has text of conversations.
+fn remove_left(work: &Path, now: SystemTime) -> io::Result<()> {
+    for entry in fs::read_dir(work)? {
+        let entry = entry?;
+        let data = match entry.metadata() {
+            Ok(data) => data,
+            Err(error) => {
+                gone(Err(error))?;
+                continue;
+            }
+        };
+        let age = now.duration_since(data.modified()?).unwrap_or_default();
+        if age < LEFT {
+            continue;
+        }
+        gone(if data.is_dir() {
+            fs::remove_dir_all(entry.path())
+        } else {
+            fs::remove_file(entry.path())
+        })?;
+    }
+    Ok(())
+}
+
+/// The name of a new file is in its folder. Without this it can be lost with the power, although the file itself is safe.
+fn sync_folder(folder: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    fs::File::open(folder)?.sync_all()?;
+    #[cfg(not(unix))]
+    let _ = folder;
+    Ok(())
 }
 
 /// The first line has the end of the time of the note, in seconds since 1970.

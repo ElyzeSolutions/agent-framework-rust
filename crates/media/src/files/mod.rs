@@ -114,6 +114,7 @@ pub trait FileClient: Send + Sync {
     fn delete<'a>(&'a self, id: &'a str, options: FileOptions) -> BoxFuture<'a, Result<bool>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: FileClient + ?Sized> FileClient for Arc<T> {
     fn info(&self) -> &ServiceInfo {
         (**self).info()

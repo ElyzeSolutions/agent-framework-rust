@@ -27,7 +27,7 @@ fn test_chat_agent_as_tool_basic() {
 #[test]
 fn test_chat_agent_as_tool_records_the_agent_it_delegates_to() {
     let agent: Arc<dyn Agent> = Arc::new(agent("TestAgent", "Test agent for as_tool"));
-    let tool = AgentTool::of(Arc::clone(&agent)).build().unwrap();
+    let tool = AgentTool::new(Arc::clone(&agent)).build().unwrap();
     assert!(Arc::ptr_eq(tool.agent().unwrap(), &agent));
     let saved = serde_json::to_string(&tool.to_json()).unwrap();
     assert!(!saved.contains(&*agent.info().id));
@@ -36,7 +36,7 @@ fn test_chat_agent_as_tool_records_the_agent_it_delegates_to() {
 #[test]
 fn test_chat_agent_as_tool_copies_keep_pointing_at_the_wrapped_agent() {
     let agent: Arc<dyn Agent> = Arc::new(agent("TestAgent", "Test agent for as_tool"));
-    let tool = AgentTool::of(Arc::clone(&agent)).build().unwrap();
+    let tool = AgentTool::new(Arc::clone(&agent)).build().unwrap();
     let copies = [
         tool.clone(),
         tool.clone().needs_approval(),

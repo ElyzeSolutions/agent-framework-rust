@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions};
 use agent_framework_core::telemetry::{features, log_text, mark_feature_used};
-use agent_framework_core::{BoxFuture, ContextProvider, Turn};
+use agent_framework_core::{BoxFuture, ContextProvider, Turn, share};
 use agent_framework_types::{Content, Error, ErrorKind, JsonMap, Message, Result};
 use futures_util::lock::Mutex;
 use serde_json::{Value, json};
@@ -264,7 +264,7 @@ impl AzureSearchContextBuilder {
 
     /// Sets the client that turns the question into a vector. It must be the same model that made the vectors of the documents.
     pub fn embedder(mut self, client: impl EmbeddingClient + 'static) -> Self {
-        self.embedder = Some(Arc::new(client));
+        self.embedder = Some(share(client, |it| it));
         self
     }
 

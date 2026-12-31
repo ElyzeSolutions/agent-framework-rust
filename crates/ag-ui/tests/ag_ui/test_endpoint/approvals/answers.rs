@@ -223,7 +223,7 @@ async fn test_endpoint_agent_approval_resume_with_lost_registry_emits_run_error(
     let client = FakeClient::new([reply(&[json!([weather_call()])]), says("Should not run")]);
     let server = || {
         let shared: Arc<dyn SnapshotStore> = Arc::<MemorySnapshots>::clone(&store);
-        let options = AgUiOptions::new().shared_snapshots(shared);
+        let options = AgUiOptions::new().snapshots(shared);
         Talk::scoped(
             screen_with(&client, weather_tool(&ran), options),
             "thread-weather",

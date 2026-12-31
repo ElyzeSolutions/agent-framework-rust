@@ -6,16 +6,18 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::transcript::{Entry, MessageList, Origin, Transcript};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Letters, Message, Raw, Result, Role,
-    spaced_json,
+    AgentResponse, ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Raw, Result, Role,
 };
 use agent_framework_core::{
-    BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, keys,
+    BoxFuture, ChatContext, FinishedTurn, Middleware, MiddlewareFuture, Next, Session, StreamWatch,
+    Turn, keys,
 };
 
 use super::answer::HeldAnswer;
 use super::digest::{Counted, results_of};
 use super::gate::SaveGate;
+use super::held_turn::HeldTurn;
+use super::sent::{is_left, mark, sent};
 use super::{LOCAL_HISTORY_CONVERSATION, settlement, taken};
 use crate::layout::arrange;
 
@@ -58,6 +60,8 @@ pub struct SavedCall {
     pub input: Vec<Message>,
     /// The complete answer, without the `response_id`: a later run must not continue from the middle of this one.
     pub response: ChatResponse,
+    /// The save waited for a check, and then the session went back to an older state. A history in the session does not save the call.
+    pub is_left_out: bool,
 }
 
 /// Chat middleware that loads and saves the history around each model call of one run.
@@ -97,8 +101,7 @@ struct Progress {
 struct Waiting {
     /// The save ran, or the check refused the answer. In both cases it must not go to the model from here.
     is_over: Arc<AtomicBool>,
-    input: Vec<Message>,
-    answer: HeldAnswer,
+    turn: HeldTurn,
 }
 
 /// Belongs to a save that waits.
@@ -236,42 +239,6 @@ impl Middleware<ChatContext> for SaveEachCall {
     }
 }
 
-/// True for a message of a run that failed. No history has it.
-fn is_left(entry: &Entry) -> bool {
-    matches!(&entry.origin, Origin::History(id) if **id == *keys::SETTLEMENT)
-}
-
-/// The messages of the request that a history does not have. A summary is only for the model.
-fn sent(messages: &MessageList) -> SavedCall {
-    let mut call = SavedCall::default();
-    for entry in messages.entries() {
-        let message = || (*entry.message).clone();
-        match &entry.origin {
-            Origin::Context(id) => match call.context.iter_mut().find(|(known, _)| known == id) {
-                Some((_, messages)) => messages.push(message()),
-                None => call.context.push((Arc::clone(id), vec![message()])),
-            },
-            Origin::History(_) if !is_left(entry) => {}
-            _ if is_summary(entry) => {}
-            _ => call.input.push(message()),
-        }
-    }
-    call
-}
-
-/// A history can give a message back in another form. Its role and its contents stay.
-fn mark(message: &Message) -> String {
-    let parts = serde_json::json!([message.role, message.contents]);
-    spaced_json(&parts, Letters::Unicode, true)
-}
-
-fn is_summary(entry: &Entry) -> bool {
-    let group = entry.marks.group.as_ref();
-    group.is_some_and(|group| {
-        !group.summary_of_messages.is_empty() || !group.summary_of_groups.is_empty()
-    })
-}
-
 /// Saves a call when its answer is complete.
 struct Saver {
     shared: Arc<Shared>,
@@ -315,7 +282,7 @@ impl Saver {
             let question = SavedCall {
                 context: std::mem::take(&mut call.context),
                 input: std::mem::take(&mut call.input),
-                response: ChatResponse::default(),
+                ..SavedCall::default()
             };
             let held = Shared::save(shared, gate, question, accepted.clone(), true).await?;
             Shared::save(shared, gate, call, accepted, false).await?;
@@ -405,33 +372,42 @@ impl Shared {
             return saved.map(|()| None).map_err(with_answer);
         };
         let over = Over(Arc::default());
-        let answer = HeldAnswer::call(call.response.messages.clone());
-        let waiting = Waiting {
-            is_over: Arc::clone(&over.0),
-            input: call.input.clone(),
-            answer: answer.clone(),
-        };
         let shared = Arc::clone(shared);
-        shared.progress().waiting.push(waiting);
-        let allowed = answer.clone();
+        let answer = (!is_question).then(|| HeldAnswer::call(call.response.messages.clone()));
+        let turn = HeldTurn::new(Arc::new(shared.turn_of(&call)), answer);
+        shared.progress().waiting.push(Waiting {
+            is_over: Arc::clone(&over.0),
+            turn: turn.clone(),
+        });
+        let (allowed, held) = (turn.held().cloned(), turn.clone());
         let is_saved = Arc::new(AtomicBool::new(false));
         let done = Arc::clone(&is_saved);
         let save = async move {
             let _over = over;
-            if let Some(messages) = allowed.changed() {
+            if let Some(messages) = allowed.and_then(|answer| answer.changed()) {
                 call.response.messages = messages;
             }
+            call.is_left_out = turn.is_left_out();
             shared.save_now(&call).await.map_err(with_answer)?;
             done.store(true, Ordering::Release);
             Ok(())
         };
-        if is_question {
-            gate.save(save).await?;
-        } else {
-            gate.save_answer(answer, save).await?;
-        }
+        gate.save_turn(held, save).await?;
         let held = HeldBack(is_saved);
         Ok((!held.is_saved()).then_some(held))
+    }
+
+    /// The call for a later run that starts while the save still waits.
+    fn turn_of(&self, call: &SavedCall) -> FinishedTurn {
+        let mut turn = Turn::default();
+        turn.session = self.session.clone();
+        turn.input.clone_from(&call.input);
+        let mut turn = turn.finish(AgentResponse {
+            messages: call.response.messages.clone(),
+            ..AgentResponse::default()
+        });
+        turn.context.clone_from(&call.context);
+        turn
     }
 
     /// Saves in all histories, and then marks the results as saved. A result that one history does not have stays in the record.
@@ -477,8 +453,8 @@ impl Shared {
             .retain(|one| !one.is_over.load(Ordering::Acquire));
         let mut messages = Vec::new();
         for one in &progress.waiting {
-            messages.extend_from_slice(&one.input);
-            messages.extend(one.answer.messages());
+            messages.extend_from_slice(one.turn.input());
+            messages.extend(one.turn.answer());
         }
         messages
     }

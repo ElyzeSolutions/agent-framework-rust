@@ -3,9 +3,10 @@
 mod binding;
 mod output;
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result, shown_arguments};
 use agent_framework_workflows::{DataType, WorkflowData};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -22,7 +23,8 @@ use output::Output;
 
 /// The question whether a tool of an MCP server can run. Answer it with a [`ToolApprovalResponse`].
 ///
-/// After a yes the server gets exactly these arguments. The headers are not a part of the question, because they can hold a secret.
+/// After a yes the server gets these arguments, but for the ones that the program sets, see
+/// [`shown_arguments`](Self::shown_arguments). The headers are not a part of the question, because they can hold a secret.
 /// When their values change until the answer, the workflow asks again.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct McpToolApprovalRequest {
@@ -37,6 +39,11 @@ pub struct McpToolApprovalRequest {
     pub server_label: Option<String>,
     /// The arguments of the call.
     pub arguments: JsonMap,
+    /// The names of the arguments that the program sets when the tool has them. Their values in `arguments` do not go out.
+    ///
+    /// `None`: the handler does not say it, so the program can change each argument. See [`McpToolHandler::forced_arguments`].
+    #[serde(default)]
+    pub forced_arguments: Option<BTreeSet<String>>,
     /// The names of the headers that go out, sorted.
     #[serde(default)]
     pub header_names: Vec<String>,
@@ -49,6 +56,29 @@ pub struct McpToolApprovalRequest {
     /// Shows later whether the headers are still the same. It says nothing about their values.
     #[serde(default)]
     pub header_binding: Option<String>,
+}
+
+impl McpToolApprovalRequest {
+    /// What a screen must say below the arguments when the handler does not name the ones that the program sets.
+    pub const CAN_CHANGE: &str =
+        "The program can change these arguments before they go to the server.";
+
+    /// The arguments for a screen. One that the program sets has the text
+    /// [`SET_BY_THE_PROGRAM`](agent_framework_core::types::SET_BY_THE_PROGRAM) in place of its value.
+    #[must_use]
+    pub fn shown_arguments(&self) -> JsonMap {
+        let forced = self.forced_arguments.iter().flatten();
+        shown_arguments(self.arguments.clone(), forced)
+    }
+
+    /// What a person must know about these arguments. `None`: they go out as [`shown_arguments`](Self::shown_arguments) shows them.
+    #[must_use]
+    pub const fn note(&self) -> Option<&'static str> {
+        match self.forced_arguments {
+            None => Some(Self::CAN_CHANGE),
+            Some(_) => None,
+        }
+    }
 }
 
 impl WorkflowData for McpToolApprovalRequest {
@@ -108,7 +138,13 @@ impl CallServer {
     }
 
     /// Asks the outside. The answer belongs to these values, whatever the state says then.
-    fn ask(call: &Call, invocation: McpToolInvocation, conversation: Option<String>) -> Result<()> {
+    async fn ask(
+        &self,
+        call: &Call,
+        invocation: McpToolInvocation,
+        conversation: Option<String>,
+    ) -> Result<()> {
+        let forced_arguments = self.handler.forced_arguments(invocation.clone()).await?;
         let request_id = Uuid::new_v4().to_string();
         let headers = &invocation.headers;
         let header_binding = (!headers.is_empty())
@@ -122,6 +158,7 @@ impl CallServer {
             server_url: invocation.server_url,
             server_label: invocation.server_label,
             arguments: invocation.arguments,
+            forced_arguments,
             header_names,
             connection_name: invocation.connection_name,
             conversation_id: conversation,
@@ -173,7 +210,7 @@ impl Action for CallServer {
         let invocation = self.invocation(call)?;
         let conversation = optional(&self.conversation, call)?;
         if is_yes(&self.needs_approval.value(&call.state)?) {
-            Self::ask(call, invocation, conversation)?;
+            self.ask(call, invocation, conversation).await?;
             return Ok(None);
         }
         self.call(call, invocation, conversation.as_deref()).await?;
@@ -215,7 +252,7 @@ impl Asking<McpToolApprovalRequest, ToolApprovalResponse> for CallServer {
             tracing::warn!(
                 "The headers of an MCP call changed after the question, so it is asked again"
             );
-            Self::ask(call, invocation, conversation)?;
+            self.ask(call, invocation, conversation).await?;
             return Ok(None);
         }
         self.call(call, invocation, conversation.as_deref()).await?;

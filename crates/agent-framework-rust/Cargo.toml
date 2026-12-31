@@ -45,6 +45,7 @@ reqwest = [
   "agent-framework-rust-foundry-hosting-a2a?/reqwest",
   "agent-framework-rust-foundry-hosting-invocations?/reqwest",
   "agent-framework-rust-foundry-hosting-responses?/reqwest",
+  "agent-framework-rust-gemini?/google-auth",
   "agent-framework-rust-gemini?/reqwest",
   "agent-framework-rust-hosting-telegram?/reqwest",
   "agent-framework-rust-mem0?/reqwest",
@@ -130,7 +131,7 @@ documentdb = ["dep:agent-framework-rust-documentdb"]
 duckdb = ["dep:agent-framework-rust-duckdb"]
 
 # Durable agents on the Durable Task Scheduler.
-durable = ["dep:agent-framework-rust-durable"]
+durable = ["dep:agent-framework-rust-durable", "agent-framework-rust-cosmos?/journal"]
 
 # Checks of the answers of agents.
 evaluation = ["dep:agent-framework-rust-evaluation", "agent-framework-rust-workflows?/evaluation"]
@@ -250,14 +251,20 @@ vectors = ["dep:agent-framework-rust-vectors"]
 workflows = [
   "dep:agent-framework-rust-workflows",
   "agent-framework-rust-a2a?/workflows",
+  "agent-framework-rust-ag-ui?/workflows",
   "agent-framework-rust-hosting?/workflows",
   "agent-framework-rust-hosting-mcp?/workflows",
   "agent-framework-rust-hosting-openai?/workflows",
   "agent-framework-rust-cosmos?/checkpoints",
 ]
 
+# Live sessions with speech at OpenAI and Azure OpenAI, over a WebSocket.
+openai-realtime = ["openai", "agent-framework-rust-openai/realtime"]
+
 # The driver of DuckDB. It compiles DuckDB itself, so the first build takes long.
 duckdb-driver = ["duckdb", "agent-framework-rust-duckdb/driver"]
+# Real virtual machines for `hyperlight`. The build needs more than usual: docs/hyperlight.md of the repository explains it.
+hyperlight-wasm = ["hyperlight", "agent-framework-rust-hyperlight/wasm"]
 # The SDK of Microsoft that starts the service of Foundry Local.
 foundry-local-sdk = ["foundry-local", "agent-framework-rust-foundry-local/sdk"]
 # The interpreter Monty itself, in processes of its own.
@@ -342,7 +349,7 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 workspace = true
 
 [package.metadata.docs.rs]
-# All parts, without the three features that compile or load a large library.
+# All parts, without the four features that compile or load a large library.
 features = [
   "a2a",
   "ag-ui",
@@ -391,6 +398,7 @@ features = [
   "nvidia",
   "ollama",
   "openai",
+  "openai-realtime",
   "opentelemetry",
   "oracle",
   "orchestrations",

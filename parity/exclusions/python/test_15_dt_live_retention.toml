@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test measures a limit of the scheduler with its client, and no code of the package runs."
+tests = [
+  "durabletask/tests/integration_tests/test_15_dt_live_retention.py::test_live_entity_input_serialization_boundary",
+]

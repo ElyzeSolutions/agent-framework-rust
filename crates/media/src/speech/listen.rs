@@ -27,6 +27,7 @@ pub trait SpeechToTextClient: Send + Sync {
     fn listen(&self, request: SpeechToTextRequest) -> SpeechToTextStream;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: SpeechToTextClient + ?Sized> SpeechToTextClient for Arc<T> {
     fn info(&self) -> &ServiceInfo {
         (**self).info()

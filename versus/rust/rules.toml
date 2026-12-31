@@ -95,6 +95,184 @@ python = '"fc_*"'
 rust = '"fc_call_*"'
 reason = "What a failed run left comes from the session, as the history does. The service gets no item id of an older conversation."
 
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.server.address",
+  "turns[*].telemetry.metrics.gen_ai.client.operation.duration.points[*].attributes.server.address",
+  "turns[*].telemetry.metrics.gen_ai.client.token.usage.points[*].attributes.server.address",
+]
+python = '"http://<server>/v1/"'
+rust = '"127.0.0.1"'
+reason = "The address on a span is the host only. A whole address can hold a user, a password or a key."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.gen_ai.agent.id",
+]
+python = '"<gen_ai.agent.id-*>"'
+rust = '"<*agent*id-*>"'
+reason = "The same random id. Its name comes from the first place that has it, and here an update has it too."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.openai.api.type",
+]
+python = 'nothing'
+rust = '"responses"'
+reason = "The span of a request says which API of the service it used, as in .NET."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.gen_ai.request.stream",
+]
+python = 'nothing'
+rust = 'true'
+reason = "The span of a request says that the answer is a stream, as in .NET."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.gen_ai.response.time_to_first_chunk",
+]
+python = 'nothing'
+rust = '"<time>"'
+reason = "The time until the first part of a stream is measured, as in .NET."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.metrics.gen_ai.client.operation.time_to_first_chunk",
+  "turns[*].telemetry.metrics.gen_ai.client.operation.time_per_output_chunk",
+]
+python = 'nothing'
+rust = 'an object with {"unit": "s", "source": "agent_framework"}'
+reason = "The time until the first part of a stream and between two parts is measured, as in .NET."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.gen_ai.request.max_tokens",
+  "turns[*].telemetry.spans[*].attributes.gen_ai.request.temperature",
+]
+python = 'nothing'
+rust = 'a number'
+reason = "The settings of a request are also on its own span, as in .NET."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.error.type",
+  "turns[*].telemetry.metrics.gen_ai.client.operation.duration.points[*].attributes.error.type",
+]
+python = '"ChatClientException"'
+rust = '"ChatClient"'
+reason = "The type of an error is the kind of the Rust error."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.error.type",
+  "turns[*].telemetry.metrics.agent_framework.function.invocation.duration.points[*].attributes.error.type",
+  "turns[*].telemetry.spans[*].events[*].attributes.exception.type",
+]
+python = '"RuntimeError"'
+rust = '"ToolExecution"'
+reason = "The type of an error is the kind of the Rust error."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].events[*].attributes.exception.type",
+]
+python = '"agent_framework.exceptions.ChatClientException"'
+rust = '"ChatClient"'
+reason = "The type of an error is the kind of the Rust error."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].events[*].attributes.exception.stacktrace",
+]
+python = '"<stacktrace>"'
+rust = 'nothing'
+reason = "An error of Rust has no stack trace."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].events[*].attributes.exception.escaped",
+]
+python = '"False"'
+rust = 'nothing'
+reason = "The conventions do not want this attribute any more."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].events[*].attributes.target",
+]
+python = 'nothing'
+rust = '"agent_framework*::*"'
+reason = "The layer of `tracing` adds the source of the event."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].events[*].attributes.level",
+]
+python = 'nothing'
+rust = '"*"'
+reason = "The layer of `tracing` adds the level of the event."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.message.type",
+]
+python = '"MessageType.STANDARD"'
+rust = '"standard"'
+reason = "The kind of a message is a word, not the name of a Python class."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.message.payload_type",
+]
+python = '"WorkflowMessage"'
+rust = '"*"'
+reason = "The span has the type of the content. Python has the type of the envelope, which is always the same."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.message.type",
+]
+python = '"AgentExecutorResponse"'
+rust = '"agent_executor_response"'
+reason = "A type of a message has its own name, not the name of a Python class."
+
+[[rule]]
+scenarios = ["telemetry/workflow_*"]
+paths = [
+  "turns[*].response.model",
+  "turns[*].updates[*].model",
+]
+python = 'nothing'
+rust = '"test-model"'
+reason = "The answer of a workflow names the model that wrote it."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].attributes.error.type",
+  "turns[*].telemetry.metrics.agent_framework.function.invocation.duration.points[*].attributes.error.type",
+]
+python = '"ToolExecutionException"'
+rust = '"ToolExecution"'
+reason = "The type of an error is the kind of the Rust error."
+
+[[rule]]
+paths = [
+  "turns[*].telemetry.spans[*].events[*].attributes.exception.type",
+]
+python = '"agent_framework.exceptions.ToolExecutionException"'
+rust = '"*"'
+reason = "The type of an error is the kind of the Rust error, and on the span of an MCP call the word of its attribute `error.type`."
+
+[[rule]]
+paths = [
+  "turns[*].mcp[*].call._meta.progressToken",
+]
+python = 'nothing'
+rust = 'a number'
+reason = "The MCP SDK of Rust asks for the progress of each call."
+
 [[scenario]]
 names = [
   "approvals/mixed_batch",
@@ -288,3 +466,41 @@ names = [
 ]
 group = "wanted"
 reason = "A run that its caller left saves no history. The session keeps the finished and the stopped tools, and the next run goes on with them."
+
+[[scenario]]
+names = [
+  "telemetry/failed_model",
+  "telemetry/failed_tool",
+]
+group = "wanted"
+reason = "The text of an error is the text of the Rust error, without the name of a class."
+
+[[scenario]]
+names = [
+  "telemetry/middleware_ends_before_the_run",
+]
+group = "wanted"
+reason = "A run always has an answer. It is empty when middleware ends the run without one."
+
+[[scenario]]
+names = [
+  "telemetry/mcp",
+]
+group = "wanted"
+reason = "The copy of the result for the program has what the server sent. The MCP SDK of Python adds a field."
+
+[[scenario]]
+names = [
+  "telemetry/mcp_failed_tool",
+  "telemetry/mcp_failed_tool_only_facts",
+]
+group = "wanted"
+reason = "A failed tool of a server gives the program its text and no copy of the whole result. The text of an error has no name of a class."
+
+[[scenario]]
+names = [
+  "telemetry/workflow_only_facts",
+  "telemetry/workflow_with_two_agents",
+]
+group = "wanted"
+reason = "The answer of a workflow says why the model stopped, also without a stream."

@@ -4,7 +4,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::{
-    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, OwnState, RunRequest, StopToken, Tool,
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, OwnState, RunRequest, StateId,
+    StopToken, Tool,
 };
 use futures_util::StreamExt as _;
 
@@ -12,6 +13,7 @@ use super::generate::{Surfaces, listed_tool};
 use super::history::{add_context, without_open_calls};
 use super::{A2ui, A2uiContext};
 use crate::RunFacts;
+use crate::run::Watch;
 
 /// An agent with a tool for surfaces, see [`A2ui`].
 ///
@@ -92,7 +94,7 @@ impl Agent for A2uiAgent {
             request.options.tools.push(surfaces.tool());
             // A workflow refuses middleware. Its surfaces know only the messages of the request.
             if agent.own_state().is_none() {
-                request.middleware = request.middleware.with_chat(surfaces.listen());
+                request.middleware = request.middleware.with_chat(Watch(surfaces.listen()));
             }
             let mut answer = agent.respond(request);
             while let Some(update) = answer.next().await {
@@ -134,6 +136,10 @@ impl Agent for A2uiAgent {
 
     fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
         self.agent.service_keeps(options)
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.agent.state_ids()
     }
 
     fn own_state(&self) -> Option<&dyn OwnState> {

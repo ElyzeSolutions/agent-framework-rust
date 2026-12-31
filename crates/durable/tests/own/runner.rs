@@ -119,6 +119,24 @@ async fn a_batch_of_an_entity_gives_one_answer() {
     assert!(matches!(again, Err(Fault::Redeliver)));
 }
 
+/// Each item holds a thread, and its code needs one more. More items than threads must not wait for each other for ever.
+#[tokio::test]
+async fn many_items_at_once_leave_threads_for_their_code() {
+    let mut tasks = Tasks::new();
+    let handler = |_: ActivityCall| -> Reply<Value> {
+        Box::pin(async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let read = tokio::task::spawn_blocking(|| json!("read")).await;
+            Ok(read.unwrap())
+        })
+    };
+    tasks.activity("read", "", handler).unwrap();
+    let runner = Runner::new(Arc::new(tasks));
+    let all = (0..700).map(|_| runner.activity("read", "run-1", Value::Null));
+    let all = in_time(futures_util::future::join_all(all)).await;
+    assert!(all.into_iter().all(|one| one.unwrap() == json!("read")));
+}
+
 /// The first signal lets the running item end, and new ones go back. The second one asks the item to give itself back.
 #[tokio::test]
 async fn a_stop_waits_for_running_items_and_takes_no_new_one() {

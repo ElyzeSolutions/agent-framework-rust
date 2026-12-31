@@ -163,7 +163,9 @@ impl Work<'_> {
                 biased;
                 Some(signal) = line.signals.recv() => match signal {
                     Signal::Question(id, call) => {
-                        let forced: Vec<_> = line.desk.forced(&call).map(str::to_owned).collect();
+                        // Another tool of Copilot can have the name of one of ours.
+                        let own = (!call.hosted).then_some(call.name.as_str());
+                        let forced = own.map_or_default(|name| line.desk.forced(name));
                         let question = request(&id, *call, &line.id);
                         self.watch.ask(question.with_forced_arguments(forced));
                     }

@@ -30,6 +30,7 @@ mod session;
 pub mod state;
 mod time;
 pub mod worker;
+pub mod workflow;
 
 pub use backend::{Backend, MemoryHub, Scheduler};
 pub use client::{DurableClient, Polling, RemoteAgent, RunAnswer, RunHandle};
@@ -43,6 +44,7 @@ pub use retention::{Retention, RetentionMode, StateBudget, StateCapacityError};
 pub use session::DurableSession;
 pub use state::{SavedState, SessionState};
 pub use worker::{Runner, RunningWorker, Tasks, Worker};
+pub use workflow::{DurableWorkflow, RunNews, WorkflowClient, WorkflowHandle};
 
 /// The SDK of the scheduler, for its types in this interface.
 pub use durabletask;

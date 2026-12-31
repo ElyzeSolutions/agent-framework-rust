@@ -28,7 +28,7 @@ async fn ask(client: Arc<dyn ChatClient>) -> Result<String> {
         format!("The weather in {} is 21 degrees {unit}.", place.location)
     });
     let agent = AgentFactory::new()
-        .shared_client(client)
+        .client(client)
         .binding("get_weather", weather)
         .agent_from_yaml(DEFINITION)?;
     let answer = agent

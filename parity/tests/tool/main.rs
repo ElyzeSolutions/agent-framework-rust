@@ -10,6 +10,7 @@ mod compare;
 mod conditions;
 mod log_lines;
 mod news;
+mod wrappers;
 
 use std::fs;
 use std::path::Path;

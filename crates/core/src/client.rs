@@ -1,12 +1,11 @@
 //! A client of a model.
 
 use std::borrow::Cow;
-use std::sync::Arc;
 
 use agent_framework_transcript::MessageList;
 use agent_framework_types::{ChatResponse, ChatResponseUpdate, Result};
 
-use crate::{BoxFuture, ChatOptions, ModelCallInfo, ResponseStream, Tool};
+use crate::{BoxFuture, ChatOptions, ModelCallInfo, ResponseStream, StateId, Tool};
 
 /// The answer of a model: updates, and one final answer.
 pub type ChatStream = ResponseStream<ChatResponseUpdate, ChatResponse>;
@@ -70,6 +69,9 @@ pub struct ClientInfo {
     pub session_keys: &'static [&'static str],
     /// The service only gives whole answers. A run that asks for a stream ends with an error before it starts a tool.
     pub has_no_streams: bool,
+    /// The memories behind the client that all its requests share, see [`Agent::state_ids`](crate::Agent::state_ids). Only a client that
+    /// is an agent, or that is bound to one conversation, has some.
+    pub state_ids: Vec<StateId>,
 }
 
 /// Talks to a model.
@@ -107,28 +109,5 @@ pub trait ChatClient: Send + Sync {
     /// programs need no `close`. A second call does nothing, and the default does nothing at all.
     fn close(&self) -> BoxFuture<'_, Result<()>> {
         Box::pin(std::future::ready(Ok(())))
-    }
-}
-
-/// A client that several parts share is a client too.
-impl<T: ChatClient + ?Sized> ChatClient for Arc<T> {
-    fn info(&self) -> &ClientInfo {
-        (**self).info()
-    }
-
-    fn respond(&self, request: ChatRequest) -> ChatStream {
-        (**self).respond(request)
-    }
-
-    fn web_search_tool(&self) -> Option<Tool> {
-        (**self).web_search_tool()
-    }
-
-    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
-        (**self).shell_tool(tool)
-    }
-
-    fn close(&self) -> BoxFuture<'_, Result<()>> {
-        (**self).close()
     }
 }

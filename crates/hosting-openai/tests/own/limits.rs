@@ -3,12 +3,13 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_hosting::{AgentState, Owner, ShelfLimits};
+use agent_framework_hosting::{AgentState, Owner, RecentSessions, ShelfLimits};
 use agent_framework_hosting_openai::conversations::{ConversationsServer, MemoryConversations};
 use agent_framework_hosting_openai::responses::{
     ResponsesReply, ResponsesServer, ResponsesSettings,
 };
 use agent_framework_testkit::{Act, ActingAgent, in_time};
+use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 fn fields(value: Value) -> JsonMap {
@@ -107,4 +108,36 @@ async fn many_conversations_of_one_person_keep_the_one_of_another() {
         talks.create(&ana, &fields(json!({}))).await.unwrap();
     }
     talks.get(&ben, talk["id"].as_str().unwrap()).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_conversation_that_is_too_long_says_so() {
+    let sessions = RecentSessions::default().session_bytes(10);
+    let state = AgentState::new(ActingAgent::saying("ok")).sessions(Arc::new(sessions));
+    let store = Arc::new(MemoryConversations::default());
+    let server =
+        ResponsesServer::new(state).conversations(Arc::<MemoryConversations>::clone(&store));
+    let ana = owner("ana");
+    let talks = ConversationsServer::new(store);
+    let talk = talks.create(&ana, &fields(json!({}))).await.unwrap();
+    let expected = "This conversation is too long for the server. Start a new one.";
+
+    let first = ask(&server, &ana).await;
+    let body = fields(json!({"input": "Hi", "previous_response_id": first}));
+    let error = server.create(&ana, &body).await.unwrap_err();
+    assert_eq!((error.status.as_u16(), &*error.message), (400, expected));
+    assert_eq!(error.code.as_deref(), Some("context_length_exceeded"));
+
+    let mut body = fields(json!({"input": "Hi", "conversation": talk["id"]}));
+    server.create(&ana, &body).await.unwrap();
+    body.insert("background".to_owned(), true.into());
+    let ResponsesReply::Accepted(begun) = server.create(&ana, &body).await.unwrap() else {
+        panic!("it is no answer in the background");
+    };
+    let id = begun["id"].as_str().unwrap();
+    let mut events = server.read_again(&ana, id, None).unwrap();
+    while in_time(events.next()).await.is_some() {}
+    let end = server.get(&ana, id).unwrap();
+    assert_eq!(end["status"], "failed");
+    assert_eq!(end["error"]["message"], expected);
 }

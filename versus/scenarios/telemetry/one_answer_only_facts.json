@@ -1,0 +1,16 @@
+{
+  "why": "The same without the switch: names, numbers and ids, and no text of a person or of the model.",
+  "telemetry": "facts",
+  "agent": {
+    "name": "Guide",
+    "instructions": "Answer in one word.",
+    "history": "memory",
+    "options": {"temperature": 0.5, "max_tokens": 100}
+  },
+  "turns": [
+    {
+      "input": "What is the capital of France?",
+      "model": [{"items": [{"text": ["Par", "is"]}], "usage": {"input": 12, "cached": 4, "output": 3}}]
+    }
+  ]
+}

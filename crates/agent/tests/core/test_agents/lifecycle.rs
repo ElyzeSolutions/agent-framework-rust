@@ -150,7 +150,7 @@ async fn test_agent_context_accepts_client_with_sync_close() {
         let client = client(&events);
         client.fails.store(fails, Ordering::SeqCst);
         let server: Arc<dyn ToolSource> = Arc::new(Server::new("mcp", &[]).logs_to(&events));
-        let agent = ChatAgent::builder(client).shared_tool_source(server);
+        let agent = ChatAgent::builder(client).tool_source(server);
         let agent = agent.build().unwrap();
         agent.open().await.unwrap();
         assert_eq!(agent.close().await.is_err(), fails);

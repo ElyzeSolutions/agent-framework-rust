@@ -32,13 +32,14 @@ fn agent(id: &str, says: &str) -> Arc<dyn Agent> {
 /// Both hosts keep their sessions in the same place.
 fn both(first: Arc<dyn Agent>, second: Arc<dyn Agent>) -> Both {
     let state = MemoryStateStores::new();
-    let a2a = A2AHost::new(AgentSource::from_shared(first), card()).state(Arc::new(state.clone()));
-    let invocations = InvocationsHost::new(AgentSource::from_shared(second)).state(Arc::new(state));
+    let a2a = A2AHost::new(AgentSource::new(first).unwrap(), card()).state(Arc::new(state.clone()));
+    let invocations =
+        InvocationsHost::new(AgentSource::new(second).unwrap()).state(Arc::new(state));
     Both(a2a, invocations)
 }
 
 fn responses(agent: Arc<dyn Agent>) -> ResponsesHost {
-    ResponsesHost::new(AgentSource::from_shared(agent))
+    ResponsesHost::new(AgentSource::new(agent).unwrap())
         .responses(Arc::new(MemoryResponses::default()))
         .state(Arc::new(MemoryStateStores::new()))
 }

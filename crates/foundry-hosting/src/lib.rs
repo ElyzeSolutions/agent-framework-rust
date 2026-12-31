@@ -28,7 +28,8 @@ mod uri;
 
 pub use agent::{AgentSource, ExtraFields, ParsedAgentRequest};
 pub use approvals::{
-    ApprovalReply, bind_approvals, issue_approvals, prune_approvals, unanswered_approvals,
+    ApprovalReply, bind_approvals, close_approvals, issue_approvals, prune_approvals,
+    unanswered_approvals,
 };
 pub use config::{HostConfig, LiveConfig};
 pub use context::{CallId, RequestContext, RequestScope};

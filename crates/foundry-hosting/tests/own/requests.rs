@@ -6,7 +6,7 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::Environment;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_foundry_hosting::{
-    AgentSource, ExtraFields, HostConfig, InvalidHostedRequest, RequestContext,
+    AgentSource, ExtraFields, HostConfig, InvalidHostedRequest, RequestContext, RequestScope,
 };
 use agent_framework_testkit::{FakeClient, Logs, Reply};
 use http::HeaderMap;
@@ -123,4 +123,29 @@ async fn a_factory_sees_the_request() {
     assert_eq!(agent.info().name.as_deref(), Some("ana"));
     let error = source.agent(&Arc::default()).await.err().unwrap();
     assert!(InvalidHostedRequest::find(&error).is_some());
+}
+
+/// The address counts only when the settings name no session.
+#[test]
+fn a_route_can_name_the_session() {
+    let map = headers(&[
+        ("x-agent-user-id", "user-1"),
+        ("x-agent-foundry-call-id", "call-1"),
+    ]);
+    let mut context = RequestContext::from_headers(&map, "id").unwrap();
+    let config = |session: &str| HostConfig {
+        is_hosted: true,
+        session_id: session.to_owned(),
+        ..HostConfig::default()
+    };
+    context.session_id = Some("route".into());
+    let scope = RequestScope::of_route(&config(""), &context, "route").unwrap();
+    assert_eq!(
+        (scope.session_id(), scope.user_id()),
+        ("route", Some("user-1"))
+    );
+    assert!(RequestScope::of_route(&config("other"), &context, "route").is_err());
+    assert!(RequestScope::of_route(&config(""), &context, "").is_err());
+    context.call_id = None;
+    assert!(RequestScope::of_route(&config(""), &context, "route").is_err());
 }

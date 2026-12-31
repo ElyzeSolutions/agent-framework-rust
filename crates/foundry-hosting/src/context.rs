@@ -162,6 +162,24 @@ impl RequestScope {
         })
     }
 
+    /// The same for a protocol whose address names the session, because the service routes each request with it. When the settings have
+    /// no session, the one of the address counts. The user still comes from the header, so a wrong session finds nothing of another
+    /// person.
+    ///
+    /// # Errors
+    ///
+    /// The same as for [`new`](Self::new).
+    pub fn of_route(config: &HostConfig, context: &RequestContext, route: &str) -> Result<Self> {
+        if !config.is_hosted || !config.session_id.trim().is_empty() {
+            return Self::new(config, context, Some(route));
+        }
+        let config = HostConfig {
+            session_id: route.to_owned(),
+            ..config.clone()
+        };
+        Self::new(&config, context, None)
+    }
+
     /// The session of the sandbox.
     #[must_use]
     pub fn session_id(&self) -> &str {

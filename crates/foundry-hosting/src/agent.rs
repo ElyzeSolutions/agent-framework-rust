@@ -181,6 +181,15 @@ impl<R: Send + Sync + 'static> AgentSource<R> {
         })))
     }
 
+    /// The one agent for all requests. Nothing for a function that makes a new agent each time.
+    #[must_use]
+    pub fn shared(&self) -> Option<&Arc<dyn Agent>> {
+        match &self.0 {
+            Kind::Ready(agent) => Some(agent),
+            Kind::Each(_) => None,
+        }
+    }
+
     /// The agent for this request.
     ///
     /// # Errors

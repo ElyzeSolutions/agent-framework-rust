@@ -1,0 +1,21 @@
+[package]
+name = "agent-framework-rust-blocks"
+description = "Cuts streamed Markdown into blocks, decides when they go out, and keeps the state of an answer"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_blocks"
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

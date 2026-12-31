@@ -92,3 +92,27 @@ fn test_prepend_instructions_partial_dedup_no_match_keeps_prefix_behavior() {
         ]
     );
 }
+
+/// `packages/core/tests/test_types.py`, a second file with the same name.
+mod test_prepend_instructions_empty {
+    use super::*;
+
+    #[test]
+    fn test_empty_string_instructions_add_no_message() {
+        let messages = vec![Message::user("hi")];
+        let result = prepend_instructions(messages.clone(), [""], &Role::SYSTEM);
+        assert_eq!(result, messages);
+    }
+
+    #[test]
+    fn test_whitespace_only_instructions_add_no_message() {
+        let result = prepend_instructions(Vec::new(), ["", "   "], &Role::SYSTEM);
+        assert_eq!(result, []);
+    }
+
+    #[test]
+    fn test_real_instructions_still_prepend_verbatim() {
+        let result = prepend_instructions(Vec::new(), ["  real  "], &Role::SYSTEM);
+        assert_eq!(result, [Message::system("  real  ")]);
+    }
+}

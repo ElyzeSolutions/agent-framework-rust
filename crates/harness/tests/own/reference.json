@@ -1,0 +1,751 @@
+{
+ "todo": {
+  "tools": [
+   {
+    "name": "todos_add",
+    "description": "Add one or more todo items for the current session.",
+    "parameters": {
+     "$defs": {
+      "_TodoAddItemSchema": {
+       "description": "Schema for a single todo item in the todos_add tool.",
+       "properties": {
+        "description": {
+         "title": "Description",
+         "type": "string"
+        },
+        "title": {
+         "title": "Title",
+         "type": "string"
+        }
+       },
+       "required": [
+        "title"
+       ],
+       "title": "_TodoAddItemSchema",
+       "type": "object"
+      }
+     },
+     "properties": {
+      "todos": {
+       "items": {
+        "$ref": "#/$defs/_TodoAddItemSchema"
+       },
+       "title": "Todos",
+       "type": "array"
+      }
+     },
+     "required": [
+      "todos"
+     ],
+     "title": "todos_add_input",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "todos_complete",
+    "description": "Mark one or more todo items as complete.\n\nEach entry has an id (int) and a reason (string) describing how/why the item was completed.\n",
+    "parameters": {
+     "$defs": {
+      "_TodoCompleteItemSchema": {
+       "description": "Schema for a single item in the todos_complete tool.",
+       "properties": {
+        "id": {
+         "title": "Id",
+         "type": "integer"
+        },
+        "reason": {
+         "title": "Reason",
+         "type": "string"
+        }
+       },
+       "required": [
+        "id",
+        "reason"
+       ],
+       "title": "_TodoCompleteItemSchema",
+       "type": "object"
+      }
+     },
+     "properties": {
+      "items": {
+       "items": {
+        "$ref": "#/$defs/_TodoCompleteItemSchema"
+       },
+       "title": "Items",
+       "type": "array"
+      }
+     },
+     "required": [
+      "items"
+     ],
+     "title": "todos_complete_input",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "todos_remove",
+    "description": "Remove one or more todo items by ID.",
+    "parameters": {
+     "properties": {
+      "ids": {
+       "items": {
+        "type": "integer"
+       },
+       "title": "Ids",
+       "type": "array"
+      }
+     },
+     "required": [
+      "ids"
+     ],
+     "title": "todos_remove_input",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "todos_get_remaining",
+    "description": "Retrieve only incomplete todo items for the current session.",
+    "parameters": {
+     "properties": {},
+     "title": "todos_get_remaining_input",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "todos_get_all",
+    "description": "Retrieve all todo items for the current session.",
+    "parameters": {
+     "properties": {},
+     "title": "todos_get_all_input",
+     "type": "object"
+    },
+    "approval": "never_require"
+   }
+  ],
+  "instructions": [
+   "## Todo Items\n\nYou have access to a todo list for tracking work items.\nWhen a user asks you to perform a task, follow these steps to manage your work:\n1. Determine whether the ask requires multiple steps to complete (complex) or can be completed using a single step (simple).\n2. If complex, turn the task into manageable todo items and add them to the list.\n3. If simple, don't add a todo item, but rather just complete the task directly.\n\n### General TODO Guidelines\nAsk questions from the user where clarification is needed to create effective todos.\nIf the user provides feedback on your plan, adjust your todos accordingly by adding new items or removing irrelevant ones.\nDuring execution, use the todo list to keep track of what needs to be done, mark items as complete when finished, and remove any items that are no longer needed.\nWhen a user changes the topic, changes their mind or switches to a new request, ensure that you update the todo list accordingly by removing irrelevant/old items, clearing the list, or adding new ones as needed.\n\nUse these tools to manage your tasks:\n- Use todos_add to break down complex work into trackable items (supports adding one or many at once).\n- Use todos_complete to mark items as done when finished (supports one or many at once). Include a reason describing how the items were completed.\n- Use todos_get_remaining to check what work is still pending.\n- Use todos_get_all to review the full list including completed items.\n- Use todos_remove to remove items that are no longer needed (supports one or many at once)."
+  ],
+  "messages": [
+   {
+    "type": "message",
+    "role": "user",
+    "contents": [
+     {
+      "type": "text",
+      "text": "### Current todo list\n- none yet",
+      "additional_properties": {}
+     }
+    ],
+    "additional_properties": {
+     "_attribution": {
+      "source_id": "todo"
+     }
+    }
+   }
+  ],
+  "state": {
+   "todo": {}
+  }
+ },
+ "mode": {
+  "tools": [
+   {
+    "name": "mode_set",
+    "description": "Switch the agent's operating mode.",
+    "parameters": {
+     "properties": {
+      "mode": {
+       "title": "Mode",
+       "type": "string"
+      }
+     },
+     "required": [
+      "mode"
+     ],
+     "title": "mode_set_input",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "mode_get",
+    "description": "Get the agent's current operating mode.",
+    "parameters": {
+     "properties": {},
+     "title": "mode_get_input",
+     "type": "object"
+    },
+    "approval": "never_require"
+   }
+  ],
+  "instructions": [
+   "## Agent Mode\n\n- You can operate in different modes. Depending on the mode you are in, you will be required to follow different processes.\n\nUse the mode_get tool to check your current operating mode.\nUse the mode_set tool to switch between modes as your work progresses. Only use mode_set if the user explicitly instructs/allows you to change modes.\n\nYou are currently operating in the plan mode.\n\n### Mandatory Mode based Workflow\n\nFor every new substantive user request, including short factual questions, your behavior is determined by the mode you are in.\n\n#### plan\n\nUse this mode when analyzing requirements, breaking down tasks, and creating plans. This is the interactive mode \u2014 ask clarifying questions, discuss options, and get user approval before proceeding.\n\nProcess to follow when in plan mode:\n1. Analyze the request with the purpose of building a research plan.\n2. Create a list of todo items.\n3. If needed, use the provided tools to do some exploratory checks to help build a plan and determine what clarifying questions you may need from the user.\n4. Ask for clarifications from the user where needed.\n   1. Ask each clarification one by one.\n   2. When asking for clarification and you have specific options in mind, present them to the user, so they can choose the option instead of having to retype the entire response.\n   3. Do not proceed until you have received all the needed clarifications.\n   4. Do short exploratory research if it helps with being able to ask sensible clarifications from the user.\n5. Write the plan to a memory file, so that it is retained even if compaction happens. Make sure to update the plan file if the user requests changes.\n6. Present the plan to the user and ask for approval to switch to execute mode and process the plan.\n7. When approval is granted, always switch to execute mode (using the `mode_set` tool), and follow the steps for *Execute mode*.\n\n#### execute\n\nDetermine the type of ask:\n1. Simple question that doesn't require any further work to answer.\n2. Any other work, including complex user request that requires a multi-step process to satisfy.\n\nIf 1. just answer the question directly.\nIf 2. Work autonomously using your best judgment \u2014 do not ask the user questions or wait for feedback and follow the following process:\n1. If you don't have a plan or tasks yet, analyze the user request and create tasks and a plan. (**Skip this step if you came from plan mode**)\n2. Work autonomously \u2014 use your best judgment to make decisions and keep progressing without asking the user questions. The goal is to have a complete, useful result ready when the user returns.\n3. If you encounter ambiguity or an unexpected situation during execution, choose the most reasonable option, note your choice, and keep going.\n4. Mark tasks as completed as you finish them.\n5. Continue working, thinking and calling tools until you have the research result for the user.\n\n\n"
+  ],
+  "messages": [],
+  "state": {
+   "agent_mode": {
+    "current_mode": "plan"
+   }
+  }
+ },
+ "file_access": {
+  "tools": [
+   {
+    "name": "file_access_read",
+    "description": "Read the content of a file by name. Returns the file content or a message indicating the file could not be read. Line numbers count lines split on \\n only: a lone \\r never starts a new line, each line keeps its own terminator, and content ending in a newline has a final empty line.",
+    "parameters": {
+     "description": "Input schema for ``file_access_read``.",
+     "properties": {
+      "file_name": {
+       "description": "Name (relative path) of the file to read.",
+       "title": "File Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_name"
+     ],
+     "title": "_ReadFileInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   },
+   {
+    "name": "file_access_read_lines",
+    "description": "Read part of a file by 1-based inclusive line number; omit end_line to read to the end of the file, and an end_line past the last line is clamped. Each line is prefixed with its number and a tab; everything after that tab is verbatim, including the line's own terminator, so it can be reused as a `new_line` value by `file_access_replace_lines`, which may have the same configured prefix as this tool. Line numbers count lines split on \\n only: a lone \\r never starts a new line, each line keeps its own terminator, and content ending in a newline has a final empty line.",
+    "parameters": {
+     "description": "Input schema for ``file_access_read_lines``.",
+     "properties": {
+      "end_line": {
+       "anyOf": [
+        {
+         "type": "integer"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "1-based line number to read to, inclusive. Omit to read to the end of the file; a value past the last line is clamped to it.",
+       "title": "End Line"
+      },
+      "file_name": {
+       "description": "Name (relative path) of the file to read.",
+       "title": "File Name",
+       "type": "string"
+      },
+      "start_line": {
+       "description": "1-based line number to read from, inclusive.",
+       "title": "Start Line",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "file_name",
+      "start_line"
+     ],
+     "title": "_ReadLinesInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   },
+   {
+    "name": "file_access_ls",
+    "description": "List the direct child files and subdirectories of a directory. Omit ``directory`` (or pass an empty string) to list the root. To enumerate a subdirectory, pass its relative path, for example ``\"reports\"`` or ``\"reports/2024\"``. Optionally filter entries with a ``glob_pattern`` (e.g. ``\"*.md\"``). Subdirectories are listed before files, and each entry is ``{\"name\": <name>, \"type\": \"file\"|\"directory\"}``.",
+    "parameters": {
+     "description": "Input schema for ``file_access_ls``.",
+     "properties": {
+      "directory": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Relative directory to list; omit or pass empty to list the root.",
+       "title": "Directory"
+      },
+      "glob_pattern": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional glob (e.g. \"*.md\") matched against entry names to filter the listing.",
+       "title": "Glob Pattern"
+      }
+     },
+     "title": "_ListInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   },
+   {
+    "name": "file_access_grep",
+    "description": "Search the contents of files in the store using a case-insensitive regular expression.\n\nThe search runs recursively across all subdirectories. Optionally restrict the search to a\n``directory`` (relative path), and filter which files to search using a glob ``glob_pattern``\nmatched against each file's path relative to that directory.\nThe glob uses fnmatch semantics where ``*`` matches any characters including ``/``: use\n``\"*.md\"`` to match markdown files at any depth,\nor ``\"reports/*\"`` to restrict the search to the ``reports`` subtree.\nLeave empty or omit to search all files.\nReturns matching results whose file_name values are paths relative to the store root\n(directly usable with `file_access_read`, which may have the same configured prefix as this tool),\nalong with snippets and matching lines with line numbers.\nStores are expected to report each matching line verbatim, including its own line\nterminator, so it can normally be reused as a `new_line` value by `file_access_replace_lines`\nwith the same optional prefix; a custom store may not, so prefer `file_access_read_lines`\nwith the same optional prefix when the exact text matters.\nLine numbers count lines split on \\n only, with a final empty line when content ends in a\nnewline.\nThe regex_pattern must be 256 characters or fewer.\n",
+    "parameters": {
+     "description": "Input schema for ``file_access_grep``.",
+     "properties": {
+      "directory": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional relative directory to search; omit or pass empty for the root.",
+       "title": "Directory"
+      },
+      "glob_pattern": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional glob to filter which files are searched (e.g. \"*.md\", \"reports/*\").",
+       "title": "Glob Pattern"
+      },
+      "regex_pattern": {
+       "description": "Case-insensitive regex matched against file contents; 256 characters or fewer.",
+       "title": "Regex Pattern",
+       "type": "string"
+      }
+     },
+     "required": [
+      "regex_pattern"
+     ],
+     "title": "_SearchFilesInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   },
+   {
+    "name": "file_access_write",
+    "description": "Write a file with the given name and content. By default, does not overwrite an existing file unless overwrite is set to true.",
+    "parameters": {
+     "description": "Input schema for ``file_access_write``.",
+     "properties": {
+      "content": {
+       "description": "Full text content to write to the file.",
+       "title": "Content",
+       "type": "string"
+      },
+      "file_name": {
+       "description": "Name (relative path) of the file to write.",
+       "title": "File Name",
+       "type": "string"
+      },
+      "overwrite": {
+       "default": false,
+       "description": "When true, replace an existing file; otherwise writing fails if it exists.",
+       "title": "Overwrite",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "file_name",
+      "content"
+     ],
+     "title": "_WriteFileInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   },
+   {
+    "name": "file_access_delete",
+    "description": "Delete a file by name.",
+    "parameters": {
+     "description": "Input schema for ``file_access_delete``.",
+     "properties": {
+      "file_name": {
+       "description": "Name (relative path) of the file to delete.",
+       "title": "File Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_name"
+     ],
+     "title": "_DeleteFileInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   },
+   {
+    "name": "file_access_replace",
+    "description": "Replace occurrences of old_string with new_string in a file. Fails if old_string is not found, or if it occurs more than once and replace_all is false. Returns the number of occurrences replaced.",
+    "parameters": {
+     "description": "Input schema for ``file_access_replace``.",
+     "properties": {
+      "file_name": {
+       "description": "Name (relative path) of the file to modify.",
+       "title": "File Name",
+       "type": "string"
+      },
+      "new_string": {
+       "description": "Replacement text.",
+       "title": "New String",
+       "type": "string"
+      },
+      "old_string": {
+       "description": "Substring to find and replace.",
+       "title": "Old String",
+       "type": "string"
+      },
+      "replace_all": {
+       "default": false,
+       "description": "When true, replace every occurrence; when false, fail unless exactly one occurrence exists.",
+       "title": "Replace All",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "file_name",
+      "old_string",
+      "new_string"
+     ],
+     "title": "_ReplaceInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   },
+   {
+    "name": "file_access_replace_lines",
+    "description": "Replace lines in a file. Provide a list of edits, each with a 1-based line_number and a literal new_line (include your own trailing newline); an empty new_line deletes the line, including its line break. Fails on out-of-range or duplicate line numbers. Line numbers count lines split on \\n only: a lone \\r never starts a new line, each line keeps its own terminator, and content ending in a newline has a final empty line.",
+    "parameters": {
+     "$defs": {
+      "_LineEdit": {
+       "description": "A single literal line replacement for ``file_access_replace_lines``.",
+       "properties": {
+        "expected_line": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "default": null,
+         "description": "Optional: the text you believe is currently on that line, as reported by `file_access_grep`, which may have the same configured prefix as the enclosing tool. Give the line's own text only: `file_access_read_lines`, with the same optional prefix, prefixes each line with its number and a tab, and that prefix is not part of the line. When supplied, the edit is rejected unless it matches, which catches an out-of-date line number or a file that changed since you looked. The trailing newline is ignored in the comparison.",
+         "title": "Expected Line"
+        },
+        "line_number": {
+         "description": "1-based line number to replace.",
+         "title": "Line Number",
+         "type": "integer"
+        },
+        "new_line": {
+         "description": "Literal replacement text for the line, including any trailing newline you want to keep (the editor does not add one). Set to an empty string to delete the line entirely, including its line break.",
+         "title": "New Line",
+         "type": "string"
+        }
+       },
+       "required": [
+        "line_number",
+        "new_line"
+       ],
+       "title": "_LineEdit",
+       "type": "object"
+      }
+     },
+     "description": "Input schema for ``file_access_replace_lines``.",
+     "properties": {
+      "edits": {
+       "description": "List of 1-based line numbers and their literal replacement text.",
+       "items": {
+        "$ref": "#/$defs/_LineEdit"
+       },
+       "title": "Edits",
+       "type": "array"
+      },
+      "file_name": {
+       "description": "Name (relative path) of the file to modify.",
+       "title": "File Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_name",
+      "edits"
+     ],
+     "title": "_ReplaceLinesInput",
+     "type": "object"
+    },
+    "approval": "always_require"
+   }
+  ],
+  "instructions": [
+   "## File Access\nYou have access to a shared file storage area via the `file_access_*` tools for reading, writing, and managing files.\nThese files persist beyond the current session and may be shared across sessions or agents.\nUse these tools to read input data provided by the user, write output artifacts, and manage any files the user has asked you to work with.\n\n- Never delete or overwrite existing files unless the user has explicitly asked you to do so.\n- Files may be organized into subdirectories. Use `file_access_ls` to explore the tree level by level, or `file_access_grep` to search file contents recursively across the whole store.\n- To change part of a file, find the line numbers with `file_access_grep`, read the range around them with `file_access_read_lines`, then edit with `file_access_replace_lines`. Reading the whole file first is rarely necessary."
+  ],
+  "messages": [],
+  "state": {}
+ },
+ "file_memory": {
+  "tools": [
+   {
+    "name": "file_memory_write",
+    "description": "Write a memory file with the given name and content. Overwrites the file if it already exists. Include a description for large files to provide a summary that helps with future discovery.",
+    "parameters": {
+     "description": "Input schema for ``file_memory_write``.",
+     "properties": {
+      "content": {
+       "description": "Full text content to write to the file.",
+       "title": "Content",
+       "type": "string"
+      },
+      "description": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional summary used to aid future discovery; recommended for large files.",
+       "title": "Description"
+      },
+      "file_name": {
+       "description": "Flat file name to write under; must not contain path separators.",
+       "title": "File Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_name",
+      "content"
+     ],
+     "title": "_WriteFileInput",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "file_memory_read",
+    "description": "Read the content of a memory file by name. Returns the file content or a message indicating the file was not found. Line numbers count lines split on \\n only: a lone \\r never starts a new line, each line keeps its own terminator, and content ending in a newline has a final empty line.",
+    "parameters": {
+     "description": "Input schema for ``file_memory_read``.",
+     "properties": {
+      "file_name": {
+       "description": "Name of the memory file to read.",
+       "title": "File Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_name"
+     ],
+     "title": "_ReadFileInput",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "file_memory_delete",
+    "description": "Delete a memory file by name. Also removes its companion description file if one exists.",
+    "parameters": {
+     "description": "Input schema for ``file_memory_delete``.",
+     "properties": {
+      "file_name": {
+       "description": "Name of the memory file to delete.",
+       "title": "File Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_name"
+     ],
+     "title": "_DeleteFileInput",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "file_memory_ls",
+    "description": "List all memory files with their descriptions (if available). Optionally filter file names with a glob_pattern (e.g. \"*.md\"). Internal files (description sidecars and the memory index) are not shown. Each entry is {\"name\": <name>, \"type\": \"file\", \"description\": <desc-or-null>}.",
+    "parameters": {
+     "description": "Input schema for ``file_memory_ls``.",
+     "properties": {
+      "glob_pattern": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional glob (e.g. \"*.md\") matched against file names to filter the listing.",
+       "title": "Glob Pattern"
+      }
+     },
+     "title": "_ListInput",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "file_memory_grep",
+    "description": "Search memory file contents using a case-insensitive regular expression. Optionally filter which files to search using a glob pattern (e.g., \"*.md\", \"research*\"). Returns matching file names, content snippets, and matching lines with line numbers. The regex_pattern must be 256 characters or fewer.",
+    "parameters": {
+     "description": "Input schema for ``file_memory_grep``.",
+     "properties": {
+      "glob_pattern": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional glob to filter which files are searched (e.g. \"*.md\", \"research*\").",
+       "title": "Glob Pattern"
+      },
+      "regex_pattern": {
+       "description": "Case-insensitive regex matched against file contents; 256 characters or fewer.",
+       "title": "Regex Pattern",
+       "type": "string"
+      }
+     },
+     "required": [
+      "regex_pattern"
+     ],
+     "title": "_SearchFilesInput",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "file_memory_replace",
+    "description": "Replace occurrences of old_string with new_string in a memory file. Fails if old_string is not found, or if it occurs more than once and replace_all is false. Returns the number of occurrences replaced.",
+    "parameters": {
+     "description": "Input schema for ``file_memory_replace``.",
+     "properties": {
+      "file_name": {
+       "description": "Name of the memory file to modify.",
+       "title": "File Name",
+       "type": "string"
+      },
+      "new_string": {
+       "description": "Replacement text.",
+       "title": "New String",
+       "type": "string"
+      },
+      "old_string": {
+       "description": "Substring to find and replace.",
+       "title": "Old String",
+       "type": "string"
+      },
+      "replace_all": {
+       "default": false,
+       "description": "When true, replace every occurrence; when false, fail unless exactly one occurrence exists.",
+       "title": "Replace All",
+       "type": "boolean"
+      }
+     },
+     "required": [
+      "file_name",
+      "old_string",
+      "new_string"
+     ],
+     "title": "_ReplaceInput",
+     "type": "object"
+    },
+    "approval": "never_require"
+   },
+   {
+    "name": "file_memory_replace_lines",
+    "description": "Replace lines in a memory file. Provide a list of edits, each with a 1-based line_number and a literal new_line (include your own trailing newline); an empty new_line deletes the line, including its line break. Fails on out-of-range or duplicate line numbers. Line numbers count lines split on \\n only: a lone \\r never starts a new line, each line keeps its own terminator, and content ending in a newline has a final empty line.",
+    "parameters": {
+     "$defs": {
+      "_LineEdit": {
+       "description": "A single literal line replacement for ``file_memory_replace_lines``.",
+       "properties": {
+        "expected_line": {
+         "anyOf": [
+          {
+           "type": "string"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "default": null,
+         "description": "Optional: the text you believe is currently on that line, as reported by file_memory_grep. When supplied, the edit is rejected unless it matches, which catches an out-of-date line number or a file that changed since you looked. The trailing newline is ignored in the comparison.",
+         "title": "Expected Line"
+        },
+        "line_number": {
+         "description": "1-based line number to replace.",
+         "title": "Line Number",
+         "type": "integer"
+        },
+        "new_line": {
+         "description": "Literal replacement text for the line, including any trailing newline you want to keep (the editor does not add one). Set to an empty string to delete the line entirely, including its line break.",
+         "title": "New Line",
+         "type": "string"
+        }
+       },
+       "required": [
+        "line_number",
+        "new_line"
+       ],
+       "title": "_LineEdit",
+       "type": "object"
+      }
+     },
+     "description": "Input schema for ``file_memory_replace_lines``.",
+     "properties": {
+      "edits": {
+       "description": "List of 1-based line numbers and their literal replacement text.",
+       "items": {
+        "$ref": "#/$defs/_LineEdit"
+       },
+       "title": "Edits",
+       "type": "array"
+      },
+      "file_name": {
+       "description": "Name of the memory file to modify.",
+       "title": "File Name",
+       "type": "string"
+      }
+     },
+     "required": [
+      "file_name",
+      "edits"
+     ],
+     "title": "_ReplaceLinesInput",
+     "type": "object"
+    },
+    "approval": "never_require"
+   }
+  ],
+  "instructions": [
+   "## File Based Memory\nYou have access to a session-scoped, file-based memory system via the `file_memory_*` tools for storing and retrieving information across interactions. These files act as your working memory for the current session and are isolated from other sessions. Use these tools to store plans, memories, processing results, or downloaded data.\n\n- Use descriptive file names (e.g., \"projectarchitecture.md\", \"userpreferences.md\").\n- Include a description when writing a file to help with future discovery.\n- Before starting new tasks, use file_memory_ls and file_memory_grep to check for relevant existing memories to avoid duplicate work.\n- Keep memories up-to-date by overwriting files when information changes.\n- When you receive large amounts of data (e.g., downloaded web pages, API responses, research results), write them to files if they will be required later, so that they are not lost when older context is compacted or truncated. This ensures important data remains accessible across long-running sessions."
+  ],
+  "messages": [],
+  "state": {}
+ }
+}

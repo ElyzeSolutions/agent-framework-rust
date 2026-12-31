@@ -1,0 +1,79 @@
+//! What a history saves.
+
+use std::sync::Arc;
+
+use agent_framework_core::types::{Message, Result};
+use agent_framework_core::{History, SaveContext, Session};
+
+use super::Providers;
+
+/// The messages of a run or of one model call.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SavedPart<'a> {
+    /// The messages of the providers, each list with the id of its provider.
+    pub context: &'a [(Arc<str>, Vec<Message>)],
+    /// The new messages: from the caller, or the results of tools for this model call.
+    pub input: &'a [Message],
+    /// The answer.
+    pub answer: &'a [Message],
+}
+
+impl Providers {
+    /// Saves one model call in all histories, in the reverse order. The loop uses it when each call is saved.
+    ///
+    /// `input_saved` runs each time after a history saved the input.
+    ///
+    /// # Errors
+    ///
+    /// A store failed. The ones that are left do not save.
+    pub async fn save_histories(
+        &self,
+        session: &Session,
+        part: SavedPart<'_>,
+        input_saved: &(dyn Fn() -> Result<()> + Sync),
+    ) -> Result<()> {
+        for history in self.histories().rev() {
+            self.save(history, session, part, input_saved).await?;
+        }
+        Ok(())
+    }
+
+    /// Saves all messages in one step, so a store never has a question without its answer.
+    pub(super) async fn save(
+        &self,
+        history: &History,
+        session: &Session,
+        part: SavedPart<'_>,
+        input_saved: &(dyn Fn() -> Result<()> + Sync),
+    ) -> Result<()> {
+        let mut messages = Vec::new();
+        for (id, context) in part.context {
+            if self.saves_context(history, id) {
+                messages.extend_from_slice(context);
+            }
+        }
+        if history.save_input {
+            messages.extend_from_slice(part.input);
+        }
+        if history.save_answers {
+            messages.extend_from_slice(part.answer);
+        }
+        if !messages.is_empty() {
+            history.store.save(session, &messages).await?;
+        }
+        if history.save_input {
+            input_saved()?;
+        }
+        Ok(())
+    }
+
+    /// A history never saves again what it loaded. What another history loaded was saved before too, so it needs an explicit name.
+    fn saves_context(&self, history: &History, id: &str) -> bool {
+        id != history.store.id()
+            && match &history.save_context {
+                SaveContext::No => false,
+                SaveContext::All => !self.histories().any(|other| other.store.id() == id),
+                SaveContext::Of(ids) => ids.iter().any(|known| known == id),
+            }
+    }
+}

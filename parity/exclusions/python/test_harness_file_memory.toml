@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "Python marks new classes as experimental, and old ones as deprecated, with decorators that write a warning. Rust has no such mark, and deprecation is a message of the compiler."
+tests = [
+  "core/tests/core/test_harness_file_memory.py::test_file_memory_provider_does_not_emit_deprecation_warning",
+  "core/tests/core/test_harness_file_memory.py::test_file_memory_provider_is_not_experimental",
+]

@@ -13,8 +13,8 @@ use crate::provider::{Sources, with_marks};
 pub(crate) struct StoredHistory<'a> {
     id: &'a str,
     messages: Vec<Arc<Message>>,
-    /// The keys of these messages in the transcript.
-    keys: Vec<MessageKey>,
+    /// The key and the marks of each one in the transcript.
+    known: Vec<(MessageKey, Marks)>,
 }
 
 /// What a strategy did with one place of the history.
@@ -53,24 +53,27 @@ impl<'a> StoredHistory<'a> {
         Ok((!messages.is_empty()).then_some(Self {
             id,
             messages,
-            keys: Vec::new(),
+            known: Vec::new(),
         }))
     }
 
     pub(crate) fn transcript(&mut self) -> Transcript {
         let mut transcript = Transcript::new();
         let origin = Origin::History(self.id.into());
-        let messages = self.messages.iter();
-        let keys = messages.map(|message| transcript.push(Arc::clone(message), origin.clone()));
-        self.keys = keys.collect();
+        for message in &self.messages {
+            transcript.push(Arc::clone(message), origin.clone());
+        }
+        let entries = transcript.entries().iter();
+        let known = entries.filter_map(|entry| Some((entry.key()?, entry.marks.clone())));
+        self.known = known.collect();
         transcript
     }
 
     /// The messages, to find the ones that a summary replaces.
     pub(crate) fn sources(&self) -> Sources {
         let id: Arc<str> = self.id.into();
-        let messages = self.keys.iter().zip(&self.messages);
-        let named = messages.map(|(key, one)| (*key, (Arc::clone(&id), Arc::clone(one))));
+        let messages = self.known.iter().zip(&self.messages);
+        let named = messages.map(|((key, _), one)| (*key, (Arc::clone(&id), Arc::clone(one))));
         named.collect()
     }
 
@@ -107,14 +110,13 @@ impl<'a> StoredHistory<'a> {
 
     /// The entries have all stored messages in their order, with summaries between them.
     pub(crate) fn parts(&self, entries: Vec<Entry>) -> Vec<Part> {
-        let mut stored = self.keys.iter().zip(&self.messages).peekable();
+        let mut stored = self.known.iter().zip(&self.messages).peekable();
         let part = |entry: Entry| {
-            let known = stored.next_if(|(key, _)| entry.key() == Some(**key));
-            let Some((_, message)) = known else {
+            let known = stored.next_if(|((key, _), _)| entry.key() == Some(*key));
+            let Some(((_, marks), message)) = known else {
                 return Part::Summary(with_marks(entry));
             };
-            let is_kept = Arc::ptr_eq(message, &entry.message)
-                && entry.marks == Marks::read(&message.additional_properties);
+            let is_kept = Arc::ptr_eq(message, &entry.message) && entry.marks == *marks;
             if is_kept {
                 Part::Kept
             } else {

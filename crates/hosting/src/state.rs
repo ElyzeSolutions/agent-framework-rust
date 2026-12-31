@@ -204,6 +204,26 @@ impl AgentState {
         Ok(self.open_existing(key, stop).await?.ok())
     }
 
+    /// Opens a copy of a session under another key, for a conversation that can have more than one next step. The first session stays
+    /// as it is, and other runs can go on after it at the same time.
+    ///
+    /// # Errors
+    ///
+    /// The store failed, or somebody stopped the run while it waited.
+    pub async fn open_branch(
+        &self,
+        from: &SessionKey,
+        to: &SessionKey,
+        stop: &StopToken,
+    ) -> Result<Option<OpenSession>> {
+        let work = async {
+            let turn = self.0.turns.wait(to).await;
+            let session = self.0.store.load(from).await?;
+            Ok(session.map(|session| self.opened(to, session, turn)))
+        };
+        unless_stopped(stop, work).await
+    }
+
     async fn open_existing(
         &self,
         key: &SessionKey,
@@ -216,18 +236,14 @@ impl AgentState {
                 None => Err(turn),
             })
         };
-        tokio::select! {
-            biased;
-            reason = stop.stopped() => Err(Error::new(ErrorKind::Cancelled, reason.as_str())),
-            opened = work => opened,
-        }
+        unless_stopped(stop, work).await
     }
 
     fn opened(&self, key: &SessionKey, session: Session, turn: TurnGuard) -> OpenSession {
         OpenSession {
             session,
             key: key.clone(),
-            store: Arc::clone(&self.0.store),
+            store: Some(Arc::clone(&self.0.store)),
             _turn: turn,
         }
     }
@@ -236,6 +252,14 @@ impl AgentState {
     #[must_use]
     pub fn busy_sessions(&self) -> usize {
         self.0.turns.busy()
+    }
+}
+
+async fn unless_stopped<T>(stop: &StopToken, work: impl Future<Output = Result<T>>) -> Result<T> {
+    tokio::select! {
+        biased;
+        reason = stop.stopped() => Err(Error::new(ErrorKind::Cancelled, reason.as_str())),
+        end = work => end,
     }
 }
 
@@ -264,7 +288,8 @@ fn new_session(key: &SessionKey) -> Result<Session> {
 pub struct OpenSession {
     session: Session,
     key: SessionKey,
-    store: Arc<dyn SessionStore>,
+    /// None: nobody wants the session after this run.
+    store: Option<Arc<dyn SessionStore>>,
     _turn: TurnGuard,
 }
 
@@ -287,7 +312,15 @@ impl OpenSession {
     ///
     /// The store failed.
     pub async fn save(&self) -> Result<()> {
-        self.store.save(&self.key, &self.session).await
+        match &self.store {
+            Some(store) => store.save(&self.key, &self.session).await,
+            None => Ok(()),
+        }
+    }
+
+    /// Saves nothing from now on, for a caller who wants nothing kept.
+    pub fn forget(&mut self) {
+        self.store = None;
     }
 
     /// Saves the session from now on with another key. The one with the old key stays as it is.

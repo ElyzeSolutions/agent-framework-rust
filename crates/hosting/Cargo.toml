@@ -12,6 +12,7 @@ repository.workspace = true
 name = "agent_framework_hosting"
 
 [features]
+default = ["axum"]
 # Requests and answers of `axum`.
 axum = ["dep:axum", "tokio/time"]
 

@@ -1,10 +1,11 @@
 //! One tool.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::StopToken;
-use agent_framework_core::types::{Content, ErrorKind};
-use agent_framework_hosting::AgentState;
+use agent_framework_core::types::{Content, ErrorKind, Result};
+use agent_framework_hosting::{AgentState, RecentSessions};
 use agent_framework_hosting_mcp::{AgentMcpTool, AgentMcpToolBuilder};
 use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time};
 use serde_json::{Value, json};
@@ -185,4 +186,46 @@ async fn a_panic_of_the_agent_is_a_failed_call() {
         result["content"][0]["text"],
         Value::from("Error executing tool agent")
     );
+}
+
+/// The function of the program can wait for another server, and the caller does not want to wait with it.
+#[tokio::test]
+async fn a_call_stops_while_the_agent_is_made() {
+    let state = AgentState::from_factory_each_time("agent", || {
+        std::future::pending::<Result<ActingAgent>>()
+    });
+    let tool = AgentMcpTool::builder(state).build().unwrap();
+    let stop = StopToken::new();
+    let owner = ana();
+    let given = arguments(&json!({"task": "hello"}));
+
+    let run = tool.call_tool(&owner, "agent", given, &stop);
+    let stopper = async { stop.stop("enough") };
+    let (end, ()) = in_time(async { tokio::join!(run, stopper) }).await;
+
+    let result = serde_json::to_value(end.unwrap()).unwrap();
+    assert_eq!(result["content"][0]["text"], "Error executing tool agent");
+}
+
+#[tokio::test]
+async fn a_conversation_that_is_too_long_says_so() {
+    let sessions = RecentSessions::default().session_bytes(10);
+    let state = AgentState::new(ActingAgent::saying("ok")).sessions(Arc::new(sessions));
+    let tool = AgentMcpTool::builder(state)
+        .name("guide")
+        .parameter("chat", json!({"type": "string"}))
+        .session_parameter("chat")
+        .build()
+        .unwrap();
+    let given = json!({"task": "hello", "chat": "c"});
+
+    let first = call(&tool, "guide", &given).await.unwrap();
+    assert_eq!(first.is_error, Some(false));
+    let second = call(&tool, "guide", &given).await.unwrap();
+
+    let second = serde_json::to_value(second).unwrap();
+    assert_eq!(second["isError"], true);
+    let reason = "This conversation is too long for the server. Start a new one.";
+    let expected = format!("Error executing tool guide: {reason}");
+    assert_eq!(second["content"][0]["text"], expected);
 }

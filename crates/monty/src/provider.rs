@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result as AgentResult;
-use agent_framework_core::{BoxFuture, ContextProvider, DescriptionFormat, Tool, Turn};
+use agent_framework_core::{BoxFuture, ContextProvider, DescriptionFormat, StateId, Tool, Turn};
 use agent_framework_tools::code_act::parts::{needs_approval, normalize_mount_path};
 use agent_framework_tools::sandbox::ToolSet;
 use serde_json::{Value, json};
@@ -237,6 +237,10 @@ impl MontyCodeActProvider {
 impl ContextProvider for MontyCodeActProvider {
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.tools().iter().flat_map(Tool::state_ids).collect()
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, AgentResult<()>> {

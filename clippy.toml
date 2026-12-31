@@ -6,4 +6,4 @@ allow-panic-in-tests = true
 allow-print-in-tests = true
 allow-unwrap-in-tests = true
 # Names that are not Rust paths.
-doc-valid-idents = ["OpenAI", "GitHub", ".."]
+doc-valid-idents = ["OpenAI", "GitHub", "ChatKit", "DevUI", "DocumentDB", "DuckDB", "CosmosDB", "MongoDB", "PowerFx", "TypeSafe", ".."]

@@ -35,7 +35,6 @@ new = [
   "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::IsAllowed_ConfiguredAllowlist_MatchesExactOrigins",
   "OAuthConsentLinkPolicyTests.cs::OAuthConsentLinkPolicyTests::Constructor_InvalidConfiguredOrigin_Throws",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_SingleConsentError_ReturnsTrueWithUrlAndToolName",
-  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_IsSourceTypeAgnostic_ReturnsTrue",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MultipleConsentErrors_ReturnsAll",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_MixedWithNonConsentError_ReturnsFalse",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_NoJsonPayload_ReturnsFalse",
@@ -47,9 +46,75 @@ new = [
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_FailureWithoutConsent_ReturnsFalse",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_ValueIsNotAnIdentifier_ReplacesIt",
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_PayloadDoesNotMatchFailureShape_OmitsConsentLink",
+  # foundry-hosting: a saved session knows its user, and the session of another user is refused, also with a store of the program (`bind_hosted_user`, `hosted_user_id`).
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::GetFoundryHostedUserId_ReturnsNullWhenAbsent",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetHostedUserId_ThenGetFoundryHostedUserId_RoundTrips",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::GetFoundryHostedUserId_ReadsExistingStateKey",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetHostedUserId_NullOrWhitespace_Throws",
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::SetHostedUserId_SecondWrite_Throws",
+  # foundry-hosting: the sessions of two users and of two agents stay apart, and a deletion takes one session only. A deletion without a session is one debug line without an id.
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetOrCreateSessionAsync_NothingStored_ReturnsFreshSessionFromAgentAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_DifferentUser_DoesNotReadAnotherUsersSessionAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_DifferentAgent_DoesNotReadAnotherAgentsSessionAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_RemovesOnlyTheTargetedSessionAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_NothingStored_LogsTheIgnoredNotFoundAtDebugAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_StoredSession_DoesNotLogAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::BuildItemKey_UnicodeIdentityAndSessionId_PreservePersistedKeyFormat",
+  # foundry-hosting: checkpoints of two conversations stay apart, writers at the same time keep both checkpoints, and a cleanup that another process did first is no warning.
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveIndexAsync_PartitionsBySessionAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_CheckpointOfAnotherSession_ThrowsAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_LosesTheIndexRace_RetriesAndKeepsBothEntriesAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_LeavesOtherSessionsAloneAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_PruningLosesARace_DoesNotWarnAsync",
+  # foundry-hosting: on an own machine sessions and checkpoints are in files, without a sign-in.
+  "FoundryStateStoreLocalFallbackTests.cs::FoundryStateStoreLocalFallbackTests::StoresWithoutCredential_RoundTripThroughTheSdkLocalFallbackAsync",
+  # foundry-hosting: all protocols of a server host one agent (`FoundryServer::serve_agent`, `AgentSource::with_id`).
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameInstanceFromAnotherProtocol_ReusesTheFirstRegistration",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameFactoryAndLifetimeFromAnotherProtocol_ReusesTheFirstRegistration",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_DifferentInstance_ThrowsAndKeepsTheFirstRegistration",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_DifferentFactory_Throws",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_InstanceAndFactory_Throws",
+  # foundry-hosting: a host for agents refuses a workflow also when another agent is around it.
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentBehindAWrapper_IsStillReportedAsync",
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WrappedWorkflowWithoutOwnManager_IsUnhealthyAsync",
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_AgentThatDoesNotRunAWorkflow_IsPassedOverAsync",
+  # foundry-hosting: a stored value that nobody can read does not stop new checkpoints.
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_UnusableStoredIndex_IndexesNewCheckpointAsync",
+  # mcp: a redirect is followed only to the same scheme, host and port.
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::IsSameOrigin_ComparesSchemeHostAndPort",
 ]
 
 [same]
+"Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_DifferentOrigin_RemovesDefaultHeadersAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_attaches_credentials_only_to_pinned_origin"
+"Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_RelativeRequestUri_RetainsHeadersAsync" = "core/tests/core/test_mcp.py::test_mcp_streamable_http_tool_keeps_bound_headers_on_same_origin_redirect"
+"Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_SameOrigin_ForwardsDefaultHeadersAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token"
+"HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_ScopedWorkflowAgentFactory_IsCreatedFromAScopeAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_request_aware_async_factory"
+"HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentWithItsOwnCheckpointManager_IsUnhealthyAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_resolver_requires_fresh_built_graphs_and_resources"
+"HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentLeavingStorageToHosting_IsHealthyAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_resolver_accepts_fresh_graphs_after_previous_graphs_are_released"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_RetainsCheckpointsCommittedAfterTheResumeTargetAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_reclaim_leaves_a_request_that_read_the_head_before_the_claim_with_a_conflict"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_DeletesPredecessorsOfTheResumeTargetAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_superseded_cleanup_lags_one_turn_and_retries_a_failed_delete"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_PruningFails_StillReturnsTheCheckpointAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_superseded_cleanup_lags_one_turn_and_retries_a_failed_delete"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_PruningFailsForARealReason_ReportsItAndStillReturnsTheCheckpointAsync" = "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_superseded_cleanup_lags_one_turn_and_retries_a_failed_delete"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::BuildCheckpointKey_DifferentSessionsNeverShareAKey" = "foundry_hosting/tests/test_state_store.py::test_save_uses_context_scoped_store"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::GetLatestCheckpointAsync_ReturnsTheMostRecentlyCommittedCheckpointAsync" = "foundry_hosting/tests/test_state_store.py::test_get_latest_uses_timestamp_and_list_ids_filters"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_UnknownCheckpoint_ThrowsAsync" = "foundry_hosting/tests/test_state_store.py::test_load_raises_for_missing_checkpoint"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveIndexAsync_UnknownSession_ReturnsEmptyAsync" = "foundry_hosting/tests/test_state_store.py::test_get_latest_returns_none_when_no_checkpoints_exist"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_ThenRetrieveCheckpointAsync_RoundTripsAsync" = "foundry_hosting/tests/test_state_store.py::test_load_returns_checkpoint"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::Constructor_WithoutCredential_IsAllowedForTheSdkLocalFallback" = "foundry_hosting/tests/test_state_store.py::test_agent_session_provider_opens_local_store_per_operation"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::Constructor_NullOrWhitespaceStoreName_Throws" = "foundry_hosting/tests/test_state_store.py::test_session_store_name_must_be_nonempty"
+"FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::BuildCheckpointKey_StaysWithinThePlatformKeyLimit" = "foundry_hosting/tests/test_state_store.py::test_hosted_store_names_partition_sandbox_and_forward_call_id"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::BuildItemKey_StaysWithinThePlatformKeyLimitForAnyInput" = "foundry_hosting/tests/test_state_store.py::test_hosted_store_names_partition_sandbox_and_forward_call_id"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::BuildLogicalKey_DelimitersInsideComponents_DoNotCollide" = "foundry_hosting/tests/test_scope.py::test_store_key_frames_user_and_sandbox_but_not_call_id"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::BuildItemKey_IsStableAndDistinctPerLogicalKey" = "foundry_hosting/tests/test_scope.py::test_store_key_frames_user_and_sandbox_but_not_call_id"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetStoreAsync_CallerCancellation_DoesNotDiscardTheSharedBindingAsync" = "foundry_hosting/tests/test_state_store.py::test_store_cache_waiter_cancellation_keeps_shared_resolution"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetStoreAsync_FailedBinding_IsRetriedOnTheNextCallAsync" = "foundry_hosting/tests/test_state_store.py::test_store_cache_retries_after_failed_resolution"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetStoreAsync_CanceledBinding_IsRetriedOnTheNextCallAsync" = "foundry_hosting/tests/test_state_store.py::test_store_cache_retries_after_failed_resolution"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetStoreAsync_BindingFaultedWithCancellation_IsRetriedOnTheNextCallAsync" = "foundry_hosting/tests/test_state_store.py::test_store_cache_retries_after_failed_resolution"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetStoreAsync_ResolvesTheStoreOnceAcrossManyCallsAsync" = "foundry_hosting/tests/test_state_store.py::test_agent_session_provider_reuses_hosted_store_client_across_requests"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_NothingStored_DoesNotThrowAsync" = "foundry_hosting/tests/test_state_store.py::test_delete_agent_session_is_idempotent"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_NothingStored_ReturnsNullAsync" = "foundry_hosting/tests/test_state_store.py::test_get_missing_agent_session_returns_none"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::SaveSessionAsync_ThenGetSessionAsync_RoundTripsAsync" = "foundry_hosting/tests/test_state_store.py::test_get_agent_session_returns_deserialized_session"
+"FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::SaveAndGetSessionAsync_AgentIdOnlyKey_UsesAgentComponentWithoutPartitionsAsync" = "foundry_hosting/tests/test_state_store.py::test_agent_session_storage_provider_uses_foundry_store"
 "FoundryToolboxApprovalTests.cs::FoundryToolboxApprovalTests::DiscoveredTool_ApprovalMetadataIsAppliedAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_discovered_tool_honors_metadata"
 "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_InjectsBearerTokenAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token"
 "FoundryToolboxBearerTokenHandlerTests.cs::FoundryToolboxBearerTokenHandlerTests::SendAsync_UsesDefaultPublicCloudScopeAsync" = "foundry_hosting_responses/tests/test_toolbox_hosting.py::test_auth_flow_injects_bearer_token"
@@ -138,4 +203,142 @@ tests = [
 reason = "C# only: it looks for a text in a tree of exceptions. An error of the server is one value here."
 tests = [
   "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryDescribeConsentFailure_UninspectedAggregateBranch_ReturnsSafeDescription",
+]
+
+[[skip]]
+reason = "C# only: a null session."
+tests = [
+  "AgentSessionExtensionsTests.cs::AgentSessionExtensionsTests::GetFoundryHostedUserId_NullSession_Throws",
+]
+
+[[skip]]
+reason = "It is about sessions that the .NET package before version 1.28.1 wrote under another key. No Rust version wrote such keys, and a session of .NET has another form."
+tests = [
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_SessionSavedUnderLegacyKeyIdentity_IsReadForTheAgentWithThatNameAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_SessionUnderBothIdentities_ReadsTheCurrentOneAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_LegacySessionOfAnotherUser_IsNotReadAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_LegacySessionUnderAnotherKey_IsNotReadAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_AgentWithKeyIdentity_DoesNotReadAnyOtherIdentityAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_SessionReadFromLegacyIdentity_LogsAtDebugAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::SaveSessionAsync_AfterLegacyRead_SavesUnderTheCurrentIdentityAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_SessionWithLegacyCopy_DeletesBothSoNeitherIsReadAgainAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_OnlyLegacyCopyStored_DeletesItAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_CancelledAfterFirstDelete_KeepsCurrentCopyReadableAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::DeleteSessionAsync_LegacyCopyOfAnotherUser_IsKeptAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetLegacy_OnlyANameIdentityHasALegacyCounterpart",
+]
+
+[[skip]]
+reason = "The keys in the state store are the ones of Python. The name of the store has the user and the sandbox, and the key is the id of the session. The agent is no part of it: a second agent gets a store with another name."
+tests = [
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::SaveSessionAsync_StoresReadableLogicalKeyAlongsideTheSessionAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_DifferentAgentIdPartition_DoesNotReadAnotherAgentsSessionAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::SaveSessionAsync_KeyWithoutAgentId_ThrowsAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetSessionAsync_KeyWithoutAgentId_ThrowsAsync",
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::BuildLogicalKey_UsesLengthPrefixedComponents",
+]
+
+[[skip]]
+reason = "The keys in the state store are the ones of Python, and the name of the agent is no part of them."
+tests = [
+  "FoundrySessionIdentityTests.cs::FoundrySessionIdentityTests::Resolve_NamedAgent_UsesItsName",
+  "FoundrySessionIdentityTests.cs::FoundrySessionIdentityTests::Resolve_UnnamedAgent_UsesDefaultIdentity",
+]
+
+[[skip]]
+reason = "A stored value that is no session is an error, as in Python. A new session in its place would lose the conversation without a word."
+tests = [
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::GetOrCreateSessionAsync_ItemWithoutSessionBytes_CreatesFreshSessionAsync",
+]
+
+[[skip]]
+reason = "C# only: a text with one half of a character. A Rust text is always complete."
+tests = [
+  "FoundryAgentSessionStoreTests.cs::FoundryAgentSessionStoreTests::BuildItemKey_IncompleteUnicodeCharacter_IsRejected",
+]
+
+[[skip]]
+reason = "C# only: arguments of a constructor."
+tests = [
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::Constructor_WithoutCredential_IsAllowedForTheSdkLocalFallback",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::DefaultMaxIndexUpdateAttempts_IsEight",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::Constructor_MaxIndexUpdateAttemptsLessThanOne_Throws",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::Constructor_ExistingFiveParameterSignature_IsPreserved",
+]
+
+[[skip]]
+reason = "There is no list of the checkpoints that two writers change. Each checkpoint is a value of its own, as in Python, and it knows its time and the checkpoint before it."
+tests = [
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_CustomMaxIndexUpdateAttempts_LimitsRetriesAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::CreateCheckpointAsync_UsesConditionalWriteOnAnExistingIndexAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveIndexAsync_ReturnsCheckpointsInCommitOrderAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveIndexAsync_WithParent_ReturnsOnlyThatParentsChildrenAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_ParentlessEntriesStillUseCommitOrderAsync",
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_LegacyEntriesStillUseCommitOrderAsync",
+]
+
+[[skip]]
+reason = "A conversation with a workflow has one end, as in Python. A second branch from an earlier turn is refused, so none must be kept."
+tests = [
+  "FoundryJsonCheckpointStoreTests.cs::FoundryJsonCheckpointStoreTests::RetrieveCheckpointAsync_RetainsEarlierSiblingBranchAsync",
+]
+
+[[skip]]
+reason = "C# only: when the container for dependencies disposes an agent, and a factory that gives null. In Rust the last owner drops the agent, and a function gives an agent or an error."
+tests = [
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SingletonFactory_DisposesAgentOnlyAtShutdownAsync",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_TransientFactory_DisposesSynchronousAgentOnlyOncePerLeaseAsync",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SingletonFactoryReturningNull_ReportsProtocolAndCanRetryAsync",
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::StandaloneSource_SingletonFactory_UsesRootProviderAndDisposesAgentOnceAsync",
+]
+
+[[skip]]
+reason = "A host for agents refuses each agent that is a workflow, on every machine and with every storage, because the hosts for workflows keep the state of their workflows themselves. So these two cases, in which .NET allows one, do not exist."
+tests = [
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_NotInAFoundryContainer_IsHealthyAsync",
+  "HostedWorkflowCheckpointingHealthCheckTests.cs::HostedWorkflowCheckpointingHealthCheckTests::CheckHealthAsync_WorkflowAgentCheckpointedInFoundryBeforeWrapping_IsHealthyAsync",
+]
+
+[[skip]]
+reason = "The host itself gives its storage to each new workflow. No copy of an agent with another storage is necessary."
+tests = [
+  "WorkflowAgentExtensionsTests.cs::WorkflowAgentExtensionsTests::WithFoundryCheckpointing_WorkflowAgent_ReturnsACopyThatStoresItsCheckpointsInFoundry",
+  "WorkflowAgentExtensionsTests.cs::WorkflowAgentExtensionsTests::WithFoundryCheckpointing_CalledAgain_ReturnsTheSameCopy",
+  "WorkflowAgentExtensionsTests.cs::WorkflowAgentExtensionsTests::WithFoundryCheckpointing_CopyBehindATelemetryWrapper_IsStillRecognized",
+  "WorkflowAgentExtensionsTests.cs::WorkflowAgentExtensionsTests::WithFoundryCheckpointing_WorkflowAgentAlreadyWrapped_IsReturnedUnchanged",
+  "WorkflowAgentExtensionsTests.cs::WorkflowAgentExtensionsTests::WithFoundryCheckpointing_WorkflowAgentWithItsOwnCheckpointManager_IsReturnedUnchanged",
+  "WorkflowAgentExtensionsTests.cs::WorkflowAgentExtensionsTests::WithFoundryCheckpointing_AgentThatDoesNotRunAWorkflow_IsReturnedUnchanged",
+  "WorkflowAgentExtensionsTests.cs::WorkflowAgentExtensionsTests::WithFoundryCheckpointing_NullArguments_Throw",
+]
+
+[[skip]]
+reason = "The client follows a redirect to the same origin only, and each other one is an error. So no request goes to another origin, and there is no list of headers that it must lose."
+tests = [
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::DefaultHeaderNames_ContainsCredentialHeaders",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_DifferentOrigin_PreservesOtherHeadersAsync",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_CustomHeaderNames_RemovesOnlyConfiguredHeadersAsync",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::SendAsync_CustomHeaderNames_SameOrigin_RetainsConfiguredHeadersAsync",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::IsSameOrigin_MissingOrRelativeRequestUri_ReturnsTrue",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_NullEndpoint_Throws",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_RelativeEndpoint_Throws",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_EmptyHeaderNames_Throws",
+  "Shared/OriginPinningHandlerTests.cs::OriginPinningHandlerTests::Constructor_InvalidHeaderName_Throws",
+]
+
+[[skip]]
+reason = "The same rule as `RegisterHostedAgent_SameFactoryAndLifetimeFromAnotherProtocol_ReusesTheFirstRegistration`, with another C# way to write the function."
+tests = [
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameMethodGroupFromAnotherProtocol_ReusesTheFirstRegistration",
+]
+
+[[skip]]
+reason = "A Rust source has no lifetime to compare: it has one agent for all requests, or a function that makes one for each request. `RegisterHostedAgent_InstanceAndFactory_Throws` covers one of each."
+tests = [
+  "FoundryHostedAgentRegistrationTests.cs::FoundryHostedAgentRegistrationTests::RegisterHostedAgent_SameFactoryWithDifferentLifetime_Throws",
+]
+
+[[skip]]
+reason = "Python wins: only a source of the type `mcp` or `a2a_preview` can ask for a consent. See \"Toolboxes\" in `docs/differences.md`."
+tests = [
+  "ToolboxConsentParserTests.cs::ToolboxConsentParserTests::TryParseConsentRequired_IsSourceTypeAgnostic_ReturnsTrue",
 ]

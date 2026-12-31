@@ -14,8 +14,9 @@ usage: parity <command> [options]
   fetch                  make shallow clones of Microsoft's projects in .cache/upstream
   catalog                write the lists of their tests in parity/catalog
     --check              change nothing, fail when a list is not up to date
+  news                   compare the lists with the newest versions of Microsoft, in Markdown; fails when there is news
   check                  find mistakes in our tests, exclusions and answers
-  report                 show how many tests are written and open
+  report                 show how many tests are written and open, and which ignored tests ran by hand
     --results <file>     add the saved output of `cargo test --no-fail-fast`
     --list               show each test that needs work
     --json               write JSON
@@ -40,6 +41,7 @@ pub enum Command {
     Catalog {
         check: bool,
     },
+    News,
     Check,
     Report {
         results: Option<PathBuf>,
@@ -97,6 +99,7 @@ pub fn parse(mut words: impl Iterator<Item = String>) -> Result<Arguments, Error
         "help" | "--help" | "-h" => Command::Help,
         "fetch" => Command::Fetch,
         "catalog" => Command::Catalog { check },
+        "news" => Command::News,
         "check" => Command::Check,
         "report" => Command::Report {
             results,

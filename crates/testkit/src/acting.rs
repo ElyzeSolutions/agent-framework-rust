@@ -8,7 +8,9 @@ use std::time::Duration;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, Message, Role,
 };
-use agent_framework_core::{Agent, AgentInfo, AgentStream, Emitter, RunRequest};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentSetup, AgentStream, Emitter, RunRequest, StateId,
+};
 use tokio::sync::Semaphore;
 
 use crate::in_time;
@@ -61,6 +63,8 @@ struct State {
 #[derive(Clone)]
 pub struct ActingAgent {
     info: AgentInfo,
+    setup: Option<AgentSetup>,
+    state_ids: Vec<StateId>,
     state: Arc<State>,
 }
 
@@ -76,6 +80,8 @@ impl ActingAgent {
         };
         let agent = Self {
             info,
+            setup: None,
+            state_ids: Vec::new(),
             state: Arc::default(),
         };
         agent.then(act)
@@ -103,6 +109,20 @@ impl ActingAgent {
     #[must_use]
     pub fn with_info(mut self, change: impl FnOnce(&mut AgentInfo)) -> Self {
         change(&mut self.info);
+        self
+    }
+
+    /// The agent says how it is set up. Without this, it is an agent of somebody else.
+    #[must_use]
+    pub fn with_setup(mut self, setup: AgentSetup) -> Self {
+        self.setup = Some(setup);
+        self
+    }
+
+    /// The agent remembers something itself, as a workflow does. A clone has the same memory.
+    #[must_use]
+    pub fn remembering(mut self) -> Self {
+        self.state_ids.push(StateId::new());
         self
     }
 
@@ -161,6 +181,14 @@ impl ActingAgent {
 impl Agent for ActingAgent {
     fn info(&self) -> &AgentInfo {
         &self.info
+    }
+
+    fn setup(&self) -> Option<AgentSetup> {
+        self.setup.clone()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.state_ids.clone()
     }
 
     #[expect(clippy::panic, reason = "a test wants it")]

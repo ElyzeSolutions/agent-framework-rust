@@ -23,7 +23,6 @@ struct State {
     items: Vec<Answer<StreamResponse>>,
     /// The answers after the next one.
     later: VecDeque<Vec<Answer<StreamResponse>>>,
-    messages: Vec<Message>,
     task: Option<Answer<Task>>,
     refuses_streams: bool,
     request: Option<SendMessageRequest>,
@@ -85,11 +84,6 @@ impl Remote {
         self.request().message
     }
 
-    /// All messages, the oldest first.
-    pub fn messages(&self) -> Vec<Message> {
-        self.change(|state| state.messages.clone())
-    }
-
     /// The settings of an agent that talks to this one.
     pub fn builder(&self) -> A2AAgentBuilder {
         let transport: Box<dyn Transport> = Box::new(self.clone());
@@ -119,10 +113,7 @@ impl Remote {
     }
 
     fn remember(&self, request: &SendMessageRequest) {
-        self.change(|state| {
-            state.messages.push(request.message.clone());
-            state.request = Some(request.clone());
-        });
+        self.change(|state| state.request = Some(request.clone()));
     }
 
     fn call(&self, name: &'static str) {

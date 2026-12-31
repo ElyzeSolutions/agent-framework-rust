@@ -2,10 +2,13 @@
 
 use std::sync::{Arc, OnceLock};
 
-use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, Raw, Result, Role};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, Error, Message, Raw, Result, Role,
+};
 use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, StopToken, StreamWatch, Turn};
 use agent_framework_engine::{
-    HeldAnswer, LoopAnswer, LoopStream, SaveGate, StoppedRun, is_stopped_by_person, run_saved,
+    HeldAnswer, HeldTurn, LoopAnswer, LoopStream, SaveGate, StoppedRun, held_run_saved,
+    is_stopped_by_person, run_saved,
 };
 
 use super::each_call::Histories;
@@ -162,18 +165,27 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for SaveAtEnd {
         Box::pin(async move {
             match (end, save) {
                 (Ok(answer), Some(save)) => save.after_run(answer, for_history).await,
-                (end @ Err(_), Some(save)) if is_stopped_by_person(&save.stop) => {
-                    save.after_stop().await;
-                    end
+                (Err(error), Some(save)) => {
+                    save.after_error(&error).await;
+                    Err(error)
                 }
-                // After an error nothing is saved, so the caller can send the same input again. The session is free now.
-                (end, _) => end,
+                (end, None) => end,
             }
         })
     }
 }
 
 impl Save {
+    /// Keeps what a person stopped. After another error nothing is saved, so the caller can send the same input again. The session is free
+    /// after it.
+    async fn after_error(self, error: &Error) {
+        if is_stopped_by_person(&self.stop) {
+            self.after_stop(error).await;
+        } else {
+            self.providers.run_failed(self.turn, error).await;
+        }
+    }
+
     /// Runs the providers and saves the history.
     async fn after_run(
         self,
@@ -201,7 +213,7 @@ impl Save {
             let messages = shown.as_ref().unwrap_or(&answer.messages);
             HeldAnswer::new(messages.clone())
         });
-        let allowed = held.clone();
+        let (allowed, answer_of_turn) = (held.clone(), held.clone());
         let turn = Arc::new(turn.finish(answer));
         let mut saved = Arc::clone(&turn);
         // A run that still waits for other answers of a person did not call the model, so nobody saved its input.
@@ -215,7 +227,17 @@ impl Save {
         let is_open = gate.is_none() && mode == HistoryMode::AtEnd;
         let stopped = stopped.filter(|run| is_open && (is_paused || run.keeps_each_end()));
         let unsaved = Unsaved::new(stopped, &turn);
+        let waiting = held.map(|held| HeldTurn::new(Arc::clone(&turn), Some(held)));
+        let held = waiting.clone();
+        let turn_session = turn.session.clone();
         let work = async move {
+            // The session went back to a state before this turn, so its histories do not get it.
+            let is_left_out = held.as_ref().is_some_and(HeldTurn::is_left_out);
+            let providers = if is_left_out {
+                providers.without_session()
+            } else {
+                providers
+            };
             if let Some(messages) = allowed.and_then(|answer| answer.changed()) {
                 Arc::make_mut(&mut saved).answer.messages = messages;
             }
@@ -223,13 +245,24 @@ impl Save {
             let input_saved = || {
                 let context = saved.context.iter().flat_map(|(_, messages)| messages);
                 let messages = context.chain(&saved.input).chain(&saved.answer.messages);
-                run_saved(&saved.session, messages)
+                if held.is_some() {
+                    held_run_saved(&saved.session, messages)
+                } else {
+                    run_saved(&saved.session, messages)
+                }
             };
             providers.after_run(&saved, mode, end, &input_saved).await?;
+            if is_left_out {
+                input_saved()?;
+            }
             run_saved(&saved.session, [])
         };
-        let done = match (gate, held) {
-            (Some(gate), Some(held)) => gate.save_answer(held, work).await,
+        let done = match (gate, waiting, answer_of_turn) {
+            (Some(gate), Some(turn), _) if mode == HistoryMode::AtEnd => {
+                gate.save_turn(turn, work).await
+            }
+            // The loop gave the messages to the histories.
+            (Some(gate), _, Some(answer)) => gate.save_end(turn_session, answer, work).await,
             _ => work.await,
         };
         unsaved.end();

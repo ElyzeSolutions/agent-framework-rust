@@ -40,7 +40,7 @@ pub mod parts {
     pub use super::resolve::{Input, add_command_flag, is_powershell, resolve_shell};
     pub use super::search::{find_executable, require_full_path, restrict_executable_search};
     pub use super::session::{
-        CommandOutput, Dialect, SessionOutput, Stream, command_script, dialect_script, parse_status,
+        CommandOutput, Dialect, SessionOutput, Stream, command_script, parse_status,
     };
     pub use super::stateless::{StatelessOptions, run_stateless};
 }

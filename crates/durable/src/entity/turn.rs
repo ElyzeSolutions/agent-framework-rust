@@ -18,16 +18,19 @@ use super::{HistoryMode, Settings, cleanup, replace, session};
 use crate::history::{fill, load, mark_inputs};
 use crate::invalid;
 use crate::journal::{Claim, JournalObserver, Left, TurnJournal, TurnKey};
-use crate::live::TurnInfo;
+use crate::live::{LiveTurn, TurnInfo};
 use crate::request::RunRequest;
 use crate::retention::{End, Watch};
-use crate::state::{SessionState, StoredResponse};
+use crate::state::{SessionState, StoredResponse, is_readable};
 use crate::worker::{EntityCall, EntityReply, Fault};
 
 /// A second delivery looks this often whether the first worker is done.
 const LOOK: Duration = Duration::from_millis(500);
 /// After an error of the store of the notes.
 const PAUSE: Duration = Duration::from_secs(1);
+
+/// A tool or a caller can give such a value, and the model can write one.
+const TOO_DEEP: &str = "A message of this turn has JSON that is nested too deep to be saved.";
 
 /// The parts of a turn that stay the same while it runs.
 struct Open<'a> {
@@ -37,6 +40,14 @@ struct Open<'a> {
     state: &'a SessionState,
     input: Vec<Message>,
     session_id: String,
+}
+
+impl Open<'_> {
+    /// The address of the turn, for the notes and for the readers.
+    fn key(&self) -> TurnKey {
+        let entity = self.call.entity.to_string();
+        TurnKey::new(entity, self.request.correlation_id.as_str())
+    }
 }
 
 impl Settings {
@@ -50,6 +61,7 @@ impl Settings {
         let request = read(call.input.clone().unwrap_or_default())?;
         let id = request.correlation_id.as_str();
         self.forget_saved(&own, &old).await;
+        self.tidy_notes();
         if let Some(answer) = old.response(id, self.now())? {
             let result = Some(reply(&old, id, &answer)?);
             if is_upgraded {
@@ -77,7 +89,17 @@ impl Settings {
             new: &new,
         };
         let now = self.now();
+        let before = state.clone();
         self.commit(&mut state, turn, &end, now)?;
+        if !is_readable(state.json()) {
+            // The turn ran, so it needs an end. Only its messages cannot stay.
+            let end = self.ended_without_answer(id, "InvalidValue", TOO_DEEP)?;
+            state = before;
+            self.commit(&mut state, turn, &end, now)?;
+            if !is_readable(state.json()) {
+                return Err(invalid(TOO_DEEP).into());
+            }
+        }
         let end = self.move_end(&mut state, &call, now)?;
         let check = self.plan_cleanup(&mut state, &call, now)?;
         self.fit(&mut state, &old, id, now)?;
@@ -122,10 +144,7 @@ impl Settings {
                 _ = ending.stopped() => Err(Fault::Redeliver),
             };
         };
-        let key = TurnKey::new(
-            open.call.entity.to_string(),
-            open.request.correlation_id.as_str(),
-        );
+        let key = open.key();
         self.has_notes(&key);
         loop {
             let until = match journal.claim(&key).await {
@@ -190,12 +209,12 @@ impl Settings {
     /// The end of a turn that ran before, and nobody knows how far. The conversation stays as it was.
     fn unknown(&self, open: &Open<'_>) -> Result<Finished> {
         let text = "The program stopped in the middle of this turn, and it cannot say how far the turn came. It does not start again, because a tool can have had its effect.";
-        self.ended_without_answer(open, "TurnLost", text)
+        self.ended_without_answer(&open.request.correlation_id, "TurnLost", text)
     }
 
-    fn ended_without_answer(&self, open: &Open<'_>, code: &str, text: &str) -> Result<Finished> {
+    fn ended_without_answer(&self, id: &str, code: &str, text: &str) -> Result<Finished> {
         let now = self.now();
-        let answer = failed(code, text, &open.request.correlation_id, now);
+        let answer = failed(code, text, id, now);
         let answer = StoredResponse::new(&answer, None)?;
         Ok(Finished::new(
             answer,
@@ -249,13 +268,18 @@ impl Settings {
             *notes = Some(Arc::clone(&observer));
             observer
         };
-        let work = Work {
+        let live = match &self.live {
+            Some(live) => Some(LiveTurn::open(Arc::clone(live), open.key()).await),
+            None => None,
+        };
+        let mut work = Work {
             settings: self,
             request: open.request,
             input,
             session: session.clone(),
             saved_session: open.state.session(),
             info,
+            live,
             observer: &observer,
         };
         let ended = work.run().await;
@@ -267,6 +291,9 @@ impl Settings {
             tracing::warn!("a durable turn stopped because its notes cannot be written");
             tokio::time::sleep(PAUSE).await;
             return Err(Fault::Redeliver);
+        }
+        if let Some(live) = work.live.take() {
+            live.end().await;
         }
         let now = self.now();
         let id = open.request.correlation_id.as_str();

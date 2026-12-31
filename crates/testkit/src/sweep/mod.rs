@@ -13,8 +13,7 @@ use std::sync::Arc;
 use agent_framework_agent::ChatAgentBuilder;
 use agent_framework_core::HistoryStore;
 use agent_framework_core::types::Message;
-use futures_util::future::join_all;
-use futures_util::stream::{self, StreamExt};
+use futures_util::{StreamExt as _, stream};
 
 pub use troubles::{TroubledHistory, WriteTrouble, WriteTroubles};
 
@@ -22,8 +21,11 @@ use chat::{Chat, Way, asks, uses_tool};
 
 use crate::say;
 
-/// So many conversations run at the same time.
-const AT_ONCE: usize = 128;
+/// No run of the sweep has so many steps or writes.
+const MOST: usize = 80;
+
+/// So many conversations play at the same time.
+const AT_ONCE: usize = 12;
 
 /// The place of a history for one conversation.
 pub struct SweptPlace {
@@ -93,45 +95,38 @@ impl<F: AsyncFn() -> SweptPlace> HistorySweep<F> {
     pub async fn check(&self) {
         let ends = [End::Stop, End::Drop].into_iter();
         let ends = ends.chain(WriteTrouble::ALL.map(End::Write));
-        let ways = ends.flat_map(|end| {
+        let mut cases = Vec::new();
+        for end in ends {
             // Only after an error does the person send the same message again.
             let is_error = matches!(end, End::Write(_));
-            let ways = Way::all().filter(move |way| is_error || !way.sends_again);
-            ways.map(move |way| (end, way))
-        });
-        let ways: Vec<_> = ways.collect();
-        let steps = ways.iter().map(|(end, way)| self.steps(*end, *way));
-        let steps = join_all(steps).await;
-        let cases = ways.into_iter().zip(steps).flat_map(|((end, way), steps)| {
-            (1..=steps).map(move |number| self.ends_at(end, way, number))
-        });
-        // Some cases wait for a time limit. So many of them wait together.
+            for way in Way::all().filter(|way| is_error || !way.sends_again) {
+                cases.push(self.each_number(end, way));
+            }
+        }
+        // Each case can have a server and connections of its own, and a process has a limit of open files.
         let cases = stream::iter(cases).buffer_unordered(AT_ONCE);
         cases.collect::<()>().await;
     }
 
-    /// The number of events or writes in a run that nothing ends.
-    async fn steps(&self, end: End, way: Way) -> usize {
-        let name = format!("{end:?} {way:?}");
-        let mut chat = self.after_older_turns(way, name).await;
-        let steps = chat.run_to(end, usize::MAX).await;
-        assert!(steps > 0, "{}: nothing happened", chat.name);
-        steps
+    async fn each_number(&self, end: End, way: Way) {
+        for number in 1..MOST {
+            if !self.is_reached(end, way, number).await {
+                assert!(number > 1, "{end:?} {way:?}: nothing happened");
+                return;
+            }
+        }
+        panic!("{end:?} {way:?}: the run has more steps than the sweep");
     }
 
-    async fn after_older_turns(&self, way: Way, name: String) -> Chat {
+    /// One conversation. `false`: the run has no step with this number.
+    async fn is_reached(&self, end: End, way: Way, number: usize) -> bool {
         let place = (self.place)().await;
+        let name = format!("{end:?} {number} {way:?}");
         let mut chat = Chat::new(place, way, self.change.clone(), name);
         chat.older_turns().await;
-        chat
-    }
-
-    /// One conversation with a run that ends at this step.
-    async fn ends_at(&self, end: End, way: Way, number: usize) {
-        let name = format!("{end:?} {number} {way:?}");
-        let mut chat = self.after_older_turns(way, name).await;
-        let steps = chat.run_to(end, number).await;
-        assert!(steps >= number, "{}: the run has no such step", chat.name);
+        if !chat.run_to(end, number).await {
+            return false;
+        }
         let has_started = chat.count("quick") > 0;
         let is_write = matches!(end, End::Write(_));
         if is_write && way.sends_again {
@@ -154,6 +149,7 @@ impl<F: AsyncFn() -> SweptPlace> HistorySweep<F> {
         }
         let is_whole = !is_write && self.change.is_none();
         chat.check_history(is_whole).await;
+        true
     }
 }
 

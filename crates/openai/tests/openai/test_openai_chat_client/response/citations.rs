@@ -1,9 +1,13 @@
 //! Citations of files and addresses.
 
+use agent_framework_ag_ui::{AgUiAgent, EventKind, RunContext};
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{Annotation, ChatResponse, ChatResponseUpdate, Content};
 use agent_framework_openai::response::read_events;
+use agent_framework_testkit::in_time;
 use agent_framework_transport::Body;
 use futures_util::StreamExt as _;
+use http::StatusCode;
 use serde_json::{Value, json};
 
 use super::structured::OutputStruct;
@@ -11,6 +15,7 @@ use crate::answers::{
     body, contents, context, delta, last_update, only, props, run, stream, stream_with, to_json,
     update,
 };
+use crate::requests::{Service, client_of};
 
 const TEXT: &str = "The answer is in the document.";
 
@@ -395,4 +400,68 @@ fn test_streaming_annotation_added_with_url_citation_no_indices() {
 fn test_streaming_annotation_added_with_unknown_type() {
     let source = json!({"type": "some_future_annotation_type", "data": "test"});
     check_added(0, source, None);
+}
+
+/// The citations come one time to a screen: they are in the end of the part, in the end of the message, and perhaps in an event of
+/// their own.
+#[tokio::test]
+async fn test_completed_sharepoint_citations_reach_agui_stream() {
+    let url = "https://example.sharepoint.com/document.pdf";
+    let citation = json!({
+        "type": "url_citation", "title": "Document", "url": url, "start_index": 21, "end_index": 29,
+    });
+    for with_added_event in [false, true] {
+        let mut events = vec![delta("output_text", "msg_citations", TEXT)];
+        if with_added_event {
+            events.push(annotation_added(0, citation.clone()));
+        }
+        events.push(part_done("msg_citations", 0, TEXT, json!([citation])));
+        events.push(item_done(TEXT, json!([citation])));
+        // Without it the answer counts as cut. Python does not look at this.
+        events.push(json!({"type": "response.completed", "response": {"status": "completed"}}));
+        let service = Service::with_text(StatusCode::OK, body(&events));
+        let agent = ChatAgent::builder(client_of(&service)).name("grounded-assistant");
+        let agent = AgUiAgent::new(agent.build().unwrap());
+        let input = json!({
+            "thread_id": "thread-citations",
+            "run_id": "run-citations",
+            "messages": [{"role": "user", "content": "Find the document."}],
+        });
+        let run = agent.run(serde_json::from_value(input).unwrap(), RunContext::new());
+        let events: Vec<_> = in_time(run.collect::<Vec<_>>()).await;
+        let events: Vec<_> = events
+            .into_iter()
+            .map(|event| event.unwrap().kind)
+            .collect();
+
+        let (mut text, mut text_id) = (String::new(), None);
+        let (mut notes, mut end) = (Vec::new(), None);
+        for (place, event) in events.iter().enumerate() {
+            match event {
+                EventKind::TextMessageContent { message_id, delta } => {
+                    text.push_str(delta);
+                    text_id.get_or_insert(message_id);
+                }
+                EventKind::Custom { name, value } if name == "annotations" => {
+                    notes.push((place, value));
+                }
+                EventKind::RunFinished { .. } => end = Some(place),
+                _ => {}
+            }
+        }
+        assert_eq!(text, TEXT);
+        let [(place, value)] = notes[..] else {
+            panic!("one event with citations: {notes:?}");
+        };
+        assert_eq!(value["messageId"], text_id.unwrap().as_str());
+        let expected = json!([{
+            "type": "citation",
+            "title": "Document",
+            "url": url,
+            "annotated_regions": [{"type": "text_span", "start_index": 21, "end_index": 29}],
+            "additional_properties": {"annotation_index": 0},
+        }]);
+        assert_eq!(value["annotations"], expected);
+        assert!(place < end.unwrap());
+    }
 }

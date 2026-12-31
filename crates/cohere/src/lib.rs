@@ -20,3 +20,8 @@ pub use connection::FOUNDRY_SCOPE;
 pub const COHERE_URL: &str = "https://api.cohere.com";
 /// The most inputs in one request. The client splits a longer list.
 pub const MOST_INPUTS: usize = 96;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

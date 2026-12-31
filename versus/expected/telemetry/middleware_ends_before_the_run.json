@@ -1,0 +1,19 @@
+{
+  "stream": {
+    "turns": [
+      {
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{},"type":"session"},
+        "telemetry": {"events":[],"metrics":{},"spans":[]},
+        "updates": []
+      }
+    ]
+  },
+  "whole": {
+    "turns": [
+      {
+        "session": {"service_session_id":null,"session_id":"<session_id-1>","state":{},"type":"session"},
+        "telemetry": {"events":[],"metrics":{},"spans":[]}
+      }
+    ]
+  }
+}

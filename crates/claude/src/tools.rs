@@ -3,10 +3,8 @@
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use agent_framework_core::types::{
-    Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Result,
-};
-use agent_framework_core::{Tool, ToolContext, ToolError};
+use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{ApprovalQuestion, Tool, ToolContext, ToolError};
 use futures_util::FutureExt;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -75,6 +73,16 @@ impl ToolServer {
     /// Starts a run.
     pub(crate) fn begin(&self, context: ToolContext) {
         *self.context.lock().unwrap_or_else(PoisonError::into_inner) = context;
+    }
+
+    /// The arguments that the program sets in a call of the tool with this full name.
+    pub(crate) fn forced(&self, full_name: &str) -> impl Iterator<Item = &str> {
+        let name = own_name(full_name);
+        let tool = self.tools.iter().find(|tool| Some(tool.name()) == name);
+        let forced = tool
+            .into_iter()
+            .flat_map(|tool| &tool.spec().forced_arguments);
+        forced.map(String::as_str)
     }
 
     /// The error that must end the run.
@@ -172,8 +180,8 @@ impl ToolServer {
             };
         };
         let call_id = format!("af-claude-approval::{name}");
-        let call = FunctionCall::new(call_id, name, arguments.clone());
-        let answer = AssertUnwindSafe(callback(call)).catch_unwind().await;
+        let question = ApprovalQuestion::new(tool.spec(), call_id, arguments.clone());
+        let answer = AssertUnwindSafe(callback(question)).catch_unwind().await;
         if matches!(answer, Ok(Ok(true))) {
             return Ok(());
         }

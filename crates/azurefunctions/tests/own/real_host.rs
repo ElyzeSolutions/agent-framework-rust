@@ -19,7 +19,7 @@ async fn send(method: &str, path: &str, body: &str) -> (u16, Value) {
         let mut stream = TcpStream::connect(host).await.unwrap();
         let length = body.len();
         let request = format!(
-            "{method} {path} HTTP/1.0\r\nHost: {host}\r\nContent-Type: application/json\r\nContent-Length: {length}\r\n\r\n{body}"
+            "{method} {path} HTTP/1.0\r\nHost: {host}\r\nContent-Type: application/json\r\nAccept: application/json, text/event-stream\r\nContent-Length: {length}\r\n\r\n{body}"
         );
         stream.write_all(request.as_bytes()).await.unwrap();
         let mut answer = String::new();
@@ -77,6 +77,23 @@ async fn a_repeated_request_runs_once_in_a_real_host() {
         assert_eq!(status, 200, "{body}");
         assert_eq!(body["response"], "1: one");
     }
+}
+
+#[tokio::test]
+#[ignore = "needs a Functions host with the example; set FUNCTIONS_HOST_URL"]
+async fn an_agent_is_a_tool_in_a_real_host() {
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "Counter", "arguments": {"query": "hello"}},
+    });
+
+    let (status, events) = send("POST", "/runtime/webhooks/mcp", &call.to_string()).await;
+
+    assert_eq!(status, 200, "{events}");
+    let mut lines = events.as_str().unwrap().lines();
+    let data = lines.find_map(|line| line.strip_prefix("data: ")).unwrap();
+    let answer: Value = serde_json::from_str(data).unwrap();
+    assert_eq!(answer["result"]["content"][0]["text"], "1: hello");
 }
 
 #[tokio::test]

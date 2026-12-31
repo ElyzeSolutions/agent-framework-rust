@@ -1,11 +1,11 @@
 //! The friendly way to run an agent, and the notebook of a run.
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
-use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message};
+use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, JsonMap, Message};
 use agent_framework_core::{
-    Agent, AgentExt, AgentInfo, AgentStream, ChatOptions, Delivery, ResponseStream, RunRequest,
-    Session, Turn,
+    Agent, AgentExt, AgentInfo, AgentStream, BoxFuture, ChatOptions, Delivery, ResponseStream,
+    RunRequest, Session, StateId, Tool, ToolBody, ToolContext, ToolError, Turn, share,
 };
 use futures_util::StreamExt as _;
 use serde_json::json;
@@ -45,6 +45,132 @@ async fn await_gives_the_answer_and_stream_gives_the_parts() {
         first.text(),
         format!("One+Two in , {:?}", Delivery::Streamed)
     );
+}
+
+/// Remembers something itself, and can hold tools.
+struct Keeper(AgentInfo, Vec<Tool>, Vec<StateId>);
+
+impl Agent for Keeper {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        self.1.clone()
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        ResponseStream::generate(|_| async { Ok(AgentResponse::default()) })
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let tools = self.1.iter().flat_map(Tool::state_ids);
+        self.2.iter().cloned().chain(tools).collect()
+    }
+}
+
+/// A tool that starts an agent.
+struct Starts(Arc<dyn Agent>);
+
+impl ToolBody for Starts {
+    fn call(&self, _: JsonMap, _: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn agent(&self) -> Option<&Arc<dyn Agent>> {
+        Some(&self.0)
+    }
+}
+
+/// Holds tools, and says nothing about a memory.
+struct Holder(AgentInfo, Vec<Tool>);
+
+impl Agent for Holder {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        self.1.clone()
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        ResponseStream::generate(|_| async { Ok(AgentResponse::default()) })
+    }
+}
+
+fn asks(agent: impl Agent + 'static) -> Tool {
+    let schema = json!({"type": "object"});
+    Tool::from_body(
+        "ask",
+        "Asks an agent.",
+        schema,
+        Starts(share(agent, |it| it)),
+    )
+}
+
+#[test]
+fn an_agent_names_the_memories_of_the_agents_behind_its_tools() {
+    let (first, second) = (StateId::new(), StateId::new());
+    let inner = Keeper(AgentInfo::default(), Vec::new(), vec![second.clone()]);
+    let middle = Keeper(AgentInfo::default(), vec![asks(inner)], vec![first.clone()]);
+    // A changed copy of the tool still starts the same agent.
+    let tool = asks(middle).with_result_parser(|value| value);
+    let outer = Holder(AgentInfo::default(), vec![tool]);
+    assert_eq!(outer.state_ids(), [first, second]);
+    assert!(outer.keeps_state());
+
+    let harmless = Holder(AgentInfo::default(), vec![asks(Parrot::default())]);
+    assert!(!harmless.keeps_state());
+}
+
+/// Makes its tool anew for each question. The agent behind it comes later, so two of them can hold each other.
+struct Knows(AgentInfo, StateId, OnceLock<Arc<dyn Agent>>);
+
+impl Agent for Knows {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        let other = self.2.get().cloned();
+        other.into_iter().map(asks).collect()
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let others = self.tools().into_iter().flat_map(|tool| tool.state_ids());
+        others.chain([self.1.clone()]).collect()
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        ResponseStream::generate(|_| async { Ok(AgentResponse::default()) })
+    }
+}
+
+#[test]
+fn agents_that_are_tools_of_each_other_name_all_memories() {
+    let new = || Arc::new(Knows(AgentInfo::default(), StateId::new(), OnceLock::new()));
+    let (one, other) = (new(), new());
+    let hold = |agent: &Knows, inner: &Arc<Knows>| agent.2.set(Arc::<Knows>::clone(inner)).is_ok();
+    assert!(hold(&one, &other) && hold(&other, &one));
+    // The second time is as the first one: nothing stays from an earlier question.
+    for _ in 0..2 {
+        for agent in [&one, &other] {
+            let ids = agent.state_ids();
+            assert!(ids.contains(&one.1) && ids.contains(&other.1), "{ids:?}");
+            assert!(agent.keeps_state());
+        }
+    }
+}
+
+#[test]
+fn a_memory_goes_to_one_request_only() {
+    let (one, other) = (StateId::new(), StateId::new());
+    assert_ne!(one, other);
+    // The same memory in two places of one request.
+    assert!(StateId::take_all(&[one.clone(), one.clone()]));
+    assert!(!StateId::take_all(&[one, other.clone()]));
+    assert!(!other.take());
 }
 
 #[test]

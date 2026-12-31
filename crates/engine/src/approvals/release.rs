@@ -244,10 +244,10 @@ impl Run {
         let name = name_of(&call);
         let tool = find(name, &self.tools.snapshot());
         let host_tool = find(name, &self.setup.config.host_tools);
-        let mut known = tool.iter().chain(&host_tool);
+        let known = || tool.iter().chain(&host_tool);
         // Nobody approved this call. It ran beside others, and its tool got a new rule since then.
-        if approval.is_none() && known.any(|tool| tool.spec().needs_approval) {
-            return Step::Show(approval_request(call));
+        if approval.is_none() && known().any(|tool| tool.spec().needs_approval) {
+            return Step::Show(approval_request(call, known().next()));
         }
         let is_for_host = tool
             .as_ref()

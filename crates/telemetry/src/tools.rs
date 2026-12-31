@@ -11,6 +11,19 @@ pub(crate) fn definitions(tools: &[Tool]) -> Option<String> {
     (!all.is_empty()).then(|| Value::Array(all).to_string())
 }
 
+/// The same with only the types and the names: a description or a schema can say something private.
+#[cfg(feature = "media")]
+pub(crate) fn names(tools: &[Tool]) -> Option<String> {
+    let short = |tool| {
+        let mut definition = definition(tool)?;
+        let fields = definition.as_object_mut()?;
+        fields.retain(|key, _| matches!(key.as_str(), "type" | "name"));
+        Some(definition)
+    };
+    let all: Vec<Value> = tools.iter().filter_map(short).collect();
+    (!all.is_empty()).then(|| Value::Array(all).to_string())
+}
+
 /// One tool: its type, its name, its description and the schema of its arguments. Any other field can hold a secret, for example a
 /// header, so it stays out.
 fn definition(tool: &Tool) -> Option<Value> {

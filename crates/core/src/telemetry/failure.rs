@@ -21,6 +21,7 @@ impl Telemetry {
         span.record(ERROR_TYPE, name);
         span.record("otel.status_code", "ERROR");
         if self.is_sensitive() {
+            // Safe in a span: `text` is here only when the switch for private data is on.
             span.record("otel.status_description", text);
             // The layer for `OpenTelemetry` makes the event `exception` of it.
             span.in_scope(

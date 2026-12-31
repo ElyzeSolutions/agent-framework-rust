@@ -60,7 +60,7 @@ pub(crate) struct Group {
 }
 
 /// The two ids of a call.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub(crate) struct CallRef {
     #[serde(default)]
     pub(crate) id: Option<String>,

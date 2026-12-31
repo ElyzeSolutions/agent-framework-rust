@@ -203,12 +203,32 @@ impl McpServerBuilder {
     /// to the server. For a name that is in [`extra_arguments`](Self::extra_arguments) too, the same is true for tools that do not
     /// declare it. A name that is in [`forward_values`](Self::forward_values) too follows the rule here.
     ///
-    /// The model still sees the argument in the schema, and a person who approves the call sees what the model wrote, not the value that
-    /// goes out. The server gets the value as an argument, so it is only as safe as the way to the server.
+    /// The model still sees the argument in the schema. A person who approves the call sees the name of the argument and the text
+    /// [`SET_BY_THE_PROGRAM`](agent_framework_core::types::SET_BY_THE_PROGRAM), not the value: it can be private. The server gets the value as an argument, so it is only as safe as the way to the server.
     pub fn force_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
         let names = names.into_iter().map(Into::into);
         self.settings.arguments.forced.extend(names);
         self
+    }
+
+    /// The same as [`force_values`](Self::force_values) for one argument, with a value that is the same in each call. A value of the run
+    /// with this name does not count.
+    pub fn force_value(
+        mut self,
+        name: impl Into<String>,
+        value: impl Into<serde_json::Value>,
+    ) -> Self {
+        let name = name.into();
+        let rules = &mut self.settings.arguments;
+        rules.fixed.insert(name.clone(), value.into());
+        rules.forced.insert(name);
+        self
+    }
+
+    /// The names of [`force_values`](Self::force_values) and [`force_value`](Self::force_value), in order. A tool gets a value for each
+    /// one that it declares.
+    pub fn forced_values(&self) -> impl Iterator<Item = &str> {
+        self.settings.arguments.forced_names()
     }
 
     /// Lets the server ask for messages of a model.
@@ -292,6 +312,9 @@ impl McpServerBuilder {
     }
 
     /// Gives the trace context of now as pairs of a key and a text, for example `traceparent`. It goes to the server with each call.
+    ///
+    /// Without this function, the server gets the place of the span of the call when the telemetry of the run knows it. The crate
+    /// `agent-framework-rust-opentelemetry` does.
     pub fn trace_context(
         mut self,
         context: impl Fn() -> Vec<(String, String)> + Send + Sync + 'static,

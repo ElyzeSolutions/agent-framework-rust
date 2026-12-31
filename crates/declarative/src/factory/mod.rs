@@ -13,7 +13,7 @@ use std::sync::Arc;
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder};
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{ChatClient, Tool};
+use agent_framework_core::{ChatClient, Tool, share};
 
 pub use client::ClientRequest;
 pub(crate) use file::read_yaml;
@@ -78,14 +78,8 @@ impl AgentFactory {
 
     /// Sets the client for definitions that name no provider or no model.
     #[must_use]
-    pub fn client(self, client: impl ChatClient + 'static) -> Self {
-        self.shared_client(Arc::new(client))
-    }
-
-    /// The same as [`Self::client`] with a client that others use too.
-    #[must_use]
-    pub fn shared_client(mut self, client: Arc<dyn ChatClient>) -> Self {
-        self.client = Some(client);
+    pub fn client(mut self, client: impl ChatClient + 'static) -> Self {
+        self.client = Some(share(client, |it| it));
         self
     }
 
@@ -218,7 +212,7 @@ impl AgentFactory {
                 "The template and the additional instructions of a definition have no effect"
             );
         }
-        let mut agent = ChatAgent::builder_with(client).options(&options);
+        let mut agent = ChatAgent::builder(client).options(&options);
         if let Some(name) = &definition.name {
             agent = agent.name(name.as_str());
         }

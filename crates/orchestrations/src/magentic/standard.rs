@@ -259,6 +259,10 @@ impl MagenticManager for StandardMagenticManager {
         Box::pin(async move { Ok(self.last_answer(&task, ctx).await?) })
     }
 
+    fn agents(&self) -> Vec<Arc<dyn Agent>> {
+        vec![Arc::clone(&self.agent)]
+    }
+
     fn save(&self) -> Result<Value> {
         Ok(serde_json::to_value(&*self.lock())?)
     }

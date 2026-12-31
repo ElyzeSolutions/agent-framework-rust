@@ -23,6 +23,7 @@ mod executor;
 mod function;
 mod graph;
 mod message;
+mod reserve;
 mod run;
 mod runner;
 mod spans;
@@ -30,7 +31,8 @@ mod state;
 mod workflow;
 
 pub use agent::{
-    AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, RunValues,
+    AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, AgentView,
+    RunValues, agent_answer_messages, agent_question_id,
 };
 pub use as_agent::{
     RequestInfoArguments, RunCheckpoints, ShowSteps, WorkflowAgent, WorkflowAgentBuilder,
@@ -43,7 +45,7 @@ pub use data::{Any, At, Carries, DataType, DataTypes, DataValue, Open, WorkflowD
 pub use drawing::{DrawingFormat, WorkflowDrawing};
 pub use event::{ErrorDetails, EventOrigin, RunState, WorkflowEvent};
 pub use executor::{
-    BoxError, Context, Executor, ExecutorBuilder, HandlerResult, Memory, SubWorkflow,
+    BoxError, Context, Delivery, Executor, ExecutorBuilder, HandlerResult, Memory, SubWorkflow,
     SubWorkflowRequest, SubWorkflowResponse,
 };
 pub use function::{FunctionOutput, FunctionWorkflow, FunctionWorkflowBuilder, RunContext, Step};
@@ -53,7 +55,12 @@ pub use graph::{
 };
 pub use message::{MessageKind, RequestInfo, WorkflowMessage, internal_source};
 pub use run::{WorkflowResult, WorkflowRun, WorkflowStream};
-pub use runner::{DeliveryStatus, EdgeRunner, RunnerContext};
+pub use runner::{DeliveryStatus, EdgeRunner, Route, RunnerContext};
 pub use spans::WorkflowSpan;
 pub use state::State;
 pub use workflow::Workflow;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -5,14 +5,14 @@ use std::time::Instant;
 use agent_framework_core::telemetry::metrics::{TIME_PER_OUTPUT_CHUNK, TIME_TO_FIRST_CHUNK};
 use agent_framework_core::telemetry::{MessageEvent, Telemetry, names};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, Error, ErrorKind, Raw, Result,
+    ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, Error, Raw, Result,
 };
-use agent_framework_core::{ChatRequest, ClientInfo, Delivery, StopReason, StopToken};
+use agent_framework_core::{ChatRequest, ClientInfo, Delivery, StopToken};
 use serde_json::{Map, Value};
 use tracing::Span;
 
 use crate::agent::stopped;
-use crate::operation::{Operation, Start, seconds_since};
+use crate::operation::{Operation, Start, fault, seconds_since};
 use crate::record::{RunRecord, TelemetryConversation};
 use crate::{content, events, settings};
 
@@ -40,6 +40,8 @@ impl ChatCall {
                 provider: &info.provider,
                 model: options.model.as_deref().or(info.model.as_deref()),
                 address: info.server_address.as_deref(),
+                choices: Some(1),
+                ..Start::default()
             },
         );
         let span = operation.span();
@@ -50,6 +52,7 @@ impl ChatCall {
         }
         let values = &request.call.values;
         if let Some(conversation) = values.get::<TelemetryConversation>() {
+            // Safe in a span: `conversation` is an id.
             span.record(names::CONVERSATION_ID, conversation.as_str());
         }
         let run = values.get::<RunRecord>().cloned();
@@ -88,9 +91,11 @@ impl ChatCall {
         }
         if telemetry.shows_content() {
             let messages = content::messages(request.messages.visible(), None);
+            // Safe in a span: `messages` is here only when the switch for private data is on.
             self.span().record(names::INPUT_MESSAGES, messages);
             if !instructions.is_empty() {
                 let instructions = content::instructions(instructions);
+                // Safe in a span: `instructions` is here only when the switch for private data is on.
                 self.span().record(names::SYSTEM_INSTRUCTIONS, instructions);
             }
         }
@@ -149,22 +154,17 @@ impl ChatCall {
     /// Writes down how the request ended.
     pub(super) fn end(&mut self, end: &Result<ChatResponse>) {
         self.operation.stop_clock();
-        let error = match end {
+        match end {
             Ok(response) => {
                 self.parts = None;
                 self.answered(response);
-                return;
             }
-            Err(error) => error,
-        };
-        let stopped = (error.kind() == ErrorKind::Cancelled)
-            .then(|| error.detail::<StopReason>())
-            .flatten();
-        match stopped {
-            // The reader closed the stream. The drop tells about the parts so far.
-            Some(reason) if reason.is_closed() => {}
-            Some(reason) => self.failed(reason.error().unwrap_or(error)),
-            None => self.failed(error),
+            // When the reader closed the stream, the drop tells about the parts so far.
+            Err(error) => {
+                if let Some(error) = fault(error) {
+                    self.failed(error);
+                }
+            }
         }
     }
 
@@ -198,6 +198,7 @@ impl ChatCall {
         }
         if telemetry.shows_content() {
             let messages = content::messages(&response.messages, reason);
+            // Safe in a span: `messages` is here only when the switch for private data is on.
             self.span().record(names::OUTPUT_MESSAGES, messages);
         }
     }

@@ -27,6 +27,7 @@ const ID: &str = "secure_agent";
 /// - Everything else from a client, a history or a store counts as a text of a stranger. A label on it can only make it stricter.
 /// - A message of another provider counts as one of the program, with the label that it has. Set
 ///   [`message_labeler`](Self::message_labeler) to decide it yourself.
+/// - A summary that this agent writes into its history has the strictest label of the messages that it takes the place of, and not more.
 ///
 /// The policy also decides about the tools that the caller runs, before the caller gets the call. It does not see a call with an unknown
 /// name, and it sees nothing when the loop is off: then the caller has to check each call itself.
@@ -183,6 +184,31 @@ impl SecureAgent {
         }
         scope.learn_more(news).map(drop)
     }
+
+    /// Reads a summary that the stored history has now in the place of these messages. The model wrote it, or the program, from nothing but
+    /// them.
+    fn read_summary(
+        &self,
+        turn: &FinishedTurn,
+        summary: &Message,
+        originals: &[Arc<Message>],
+    ) -> Result<()> {
+        // The program decides about each message of a history itself. Without originals, nobody knows where the text comes from.
+        if self.labeler.is_some() || originals.is_empty() {
+            return Ok(());
+        }
+        // The history can be ready before this provider has read the answer.
+        self.read_answer(&turn.session, &turn.answer.messages)?;
+        let scope = self.scope(&turn.session);
+        if !scope.has_label()? {
+            return Ok(());
+        }
+        let mut reader = Reader::new(&scope, &turn.session)?;
+        reader.strangers(originals.iter().map(|one| &**one))?;
+        reader.provided(summary)?;
+        let news = reader.news;
+        scope.learn_more(news).map(drop)
+    }
 }
 
 impl ContextProvider for SecureAgent {
@@ -200,6 +226,10 @@ impl ContextProvider for SecureAgent {
             turn.add_tool_middleware(policy.clone());
         }
         turn.add_tool_gate(HostGate::new(self.tracker.clone(), self.policy.clone()));
+        let secure = self.clone();
+        turn.on_stored_summary(move |turn, summary, originals| {
+            secure.read_summary(turn, summary, originals)
+        });
         Box::pin(std::future::ready(Ok(())))
     }
 

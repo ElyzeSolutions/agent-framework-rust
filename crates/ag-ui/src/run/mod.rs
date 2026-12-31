@@ -5,6 +5,7 @@
 //! 3. `finish` closes what is open, keeps the conversation and ends the run.
 
 mod cleaning;
+mod close;
 mod confirm;
 mod context;
 mod decision;
@@ -14,24 +15,31 @@ mod history;
 mod input;
 mod legacy;
 mod options;
-mod payload;
+pub(crate) mod payload;
 mod permits;
 mod record;
 mod session;
 mod shared_state;
 mod start;
+mod watch;
 mod work;
 
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{Agent, ResponseStream, StopToken};
+use agent_framework_core::{Agent, Owner, ResponseStream, StopToken, share};
 
 use crate::approvals::ApprovalStore;
+use crate::ownership::{self, Refused};
 use crate::protocol::{Event, RunInput};
 
+#[cfg(feature = "workflows")]
+pub(crate) use context::run_values;
 pub use context::{RunContext, RunFacts};
+#[cfg(feature = "workflows")]
+pub(crate) use input::without_decisions;
 pub use options::{AgUiOptions, Conversation};
+pub(crate) use watch::Watch;
 
 /// The events of one run. The stream has no other answer.
 pub type EventStream = ResponseStream<Event, ()>;
@@ -61,6 +69,8 @@ struct Parts {
     agent: Arc<dyn Agent>,
     options: AgUiOptions,
     approvals: Arc<ApprovalStore>,
+    /// To whom the agent belongs, when it keeps something and cannot say it itself.
+    owner: Owner,
 }
 
 impl std::fmt::Debug for AgUiAgent {
@@ -82,21 +92,25 @@ impl AgUiAgent {
     /// An agent with these options.
     #[must_use]
     pub fn with_options(agent: impl Agent + 'static, options: AgUiOptions) -> Self {
-        Self::shared(Arc::new(agent), options, Arc::new(ApprovalStore::new()))
+        Self::with_approvals(agent, options, Arc::new(ApprovalStore::new()))
     }
 
-    /// An agent that others use too, and a store for its approvals. Two agents of one program can use the same store only when
+    /// An agent with these options and this store for its approvals. Two agents of one program can use the same store only when
     /// their threads never have the same id.
+    ///
+    /// Do not put one agent that keeps a state of its own ([`Agent::keeps_state`]) behind two of these. Each one remembers by itself who
+    /// uses the agent, so two people could see one state.
     #[must_use]
-    pub fn shared(
-        agent: Arc<dyn Agent>,
+    pub fn with_approvals(
+        agent: impl Agent + 'static,
         options: AgUiOptions,
         approvals: Arc<ApprovalStore>,
     ) -> Self {
         Self(Arc::new(Parts {
-            agent,
+            agent: share(agent, |it| it),
             options,
             approvals,
+            owner: Owner::new(),
         }))
     }
 
@@ -134,6 +148,11 @@ impl AgUiAgent {
         });
         events.follow(&outer);
         events
+    }
+
+    /// Makes the scope the owner of what the agent keeps itself, or says why it cannot run.
+    fn claim(&self, scope: Option<&str>) -> Result<(), Refused> {
+        ownership::claim_agent(&self.0.agent, &self.0.owner, scope)
     }
 
     /// The server keeps the id of the conversation at the service, and the client has only an id of the server.

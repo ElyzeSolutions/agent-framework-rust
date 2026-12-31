@@ -1,7 +1,7 @@
 //! A run: its limits, its model calls, and what is left when it fails.
 
 use std::num::NonZeroU32;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use agent_framework_types::{Message, Result, UsageDetails};
@@ -56,19 +56,41 @@ pub struct ModelCallInfo {
 
 /// Lets a tool or a middleware steer the run. All copies steer the same run.
 #[derive(Debug, Clone, Default)]
-pub struct RunControl(Arc<Mutex<Option<FinalReason>>>);
+pub struct RunControl(Arc<Mutex<Steering>>);
+
+#[derive(Debug, Default)]
+struct Steering {
+    answer_now: Option<FinalReason>,
+    is_ending: bool,
+}
 
 impl RunControl {
     /// Asks for the answer now: the next model call is the last one and has no tools.
     pub fn answer_now(&self) {
-        let mut reason = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        reason.get_or_insert(FinalReason::Requested);
+        let mut steering = self.steering();
+        steering.answer_now.get_or_insert(FinalReason::Requested);
     }
 
     /// The reason, when somebody asked for the answer.
     #[must_use]
     pub fn requested(&self) -> Option<FinalReason> {
-        *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.steering().answer_now
+    }
+
+    /// Says that a call of this batch ended the run. The loop does it when a tool or a middleware gives
+    /// [`ToolError::EndRun`](crate::ToolError::EndRun).
+    pub fn mark_ending(&self) {
+        self.steering().is_ending = true;
+    }
+
+    /// True when the run ends after this batch. A tool that starts now can leave out work that nobody will use.
+    #[must_use]
+    pub fn is_ending(&self) -> bool {
+        self.steering().is_ending
+    }
+
+    fn steering(&self) -> MutexGuard<'_, Steering> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 

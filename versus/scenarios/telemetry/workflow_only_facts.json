@@ -1,0 +1,14 @@
+{
+  "why": "The same without the switch: no sentence leaves the process.",
+  "telemetry": "facts",
+  "workflow": {
+    "name": "Relay",
+    "agents": [{"name": "Writer", "instructions": "Write one sentence."}, {"name": "Editor", "instructions": "Make it shorter."}]
+  },
+  "turns": [
+    {
+      "input": "A sentence about Bern.",
+      "model": [{"items": [{"text": "Bern is a city in Switzerland."}]}, {"items": [{"text": "Bern is Swiss."}]}]
+    }
+  ]
+}

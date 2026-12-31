@@ -13,6 +13,11 @@ use sha2::{Digest as _, Sha256};
 pub fn snapshot_digest(json: &JsonMap) -> String {
     let mut text = String::new();
     write_object(&mut text, json);
+    text_digest(&text)
+}
+
+/// The SHA-256 of a text, as small hexadecimal digits.
+pub(crate) fn text_digest(text: &str) -> String {
     hex(&Sha256::digest(text))
 }
 
@@ -66,7 +71,8 @@ fn write_float(text: &mut String, number: f64) {
     };
 }
 
-fn hex(bytes: &[u8]) -> String {
+/// Writes bytes as small hexadecimal digits.
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
         let _ = write!(text, "{byte:02x}");
         text

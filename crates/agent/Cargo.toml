@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-agent"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "chat", "tools"]
+categories = ["artificial-intelligence", "asynchronous"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_agent"
@@ -25,10 +30,10 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-compaction.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
-agent-framework-rust-skills.workspace = true
-agent-framework-rust-testkit = { workspace = true, features = ["agent"] }
+agent-framework-rust-compaction = { path = "../compaction" }
+agent-framework-rust-core = { path = "../core", features = ["schema", "testkit"] }
+agent-framework-rust-skills = { path = "../skills" }
+agent-framework-rust-testkit = { path = "../testkit", features = ["agent"] }
 # Counts the allocations of a run: the only number for copies that is the same on each machine.
 allocation-counter = "0.8"
 schemars.workspace = true

@@ -1,7 +1,6 @@
 //! The client of the Embeddings API: texts become vectors. It works at `OpenAI`, at Azure, or at another service with the same API.
 
 mod answer;
-mod errors;
 
 use std::fmt;
 use std::sync::Arc;
@@ -17,13 +16,14 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::client::{Api, ClientBuilder, Sender, Service};
+use crate::errors::of_service;
 use crate::request::OpenAi;
 use crate::request::item::not_empty;
 
 /// The settings of the Embeddings API.
 static EMBEDDINGS: Api = Api {
-    openai_models: ["OPENAI_EMBEDDING_MODEL", "OPENAI_MODEL"],
-    azure_models: ["AZURE_OPENAI_EMBEDDING_MODEL", "AZURE_OPENAI_MODEL"],
+    openai_models: &["OPENAI_EMBEDDING_MODEL", "OPENAI_MODEL"],
+    azure_models: &["AZURE_OPENAI_EMBEDDING_MODEL", "AZURE_OPENAI_MODEL"],
     azure_version: "2024-10-21",
     by_deployment: true,
 };
@@ -176,7 +176,7 @@ impl Inner {
         };
         let body = serde_json::to_vec(&body)?;
         let answer = self.send(model, body, options).await;
-        let answer = answer.map_err(errors::of_service);
+        let answer = answer.map_err(|error| of_service(error, "make the embeddings"));
         let answer = answer.and_then(|body| answer::read(&body, texts.len(), model));
         let answer = answer.map_err(|error| self.dialect.explain(error))?;
         Ok(answer.with_options(options.clone()))

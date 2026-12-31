@@ -80,8 +80,15 @@ pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> 
         let mut show = Show::new(&turn.agent, is_streamed, W::ask);
         show.steps = work.shows_steps;
         let (workflow, talk) = (work.agent.workflow().clone(), work.talk.take());
-        work.run(&turn, talk.as_ref(), &mut show, &out).await?;
-        let turn = turn.finish(show.finish()?);
+        let played = work.run(&turn, talk.as_ref(), &mut show, &out).await;
+        let answer = match played.and_then(|()| show.finish()) {
+            Ok(answer) => answer,
+            Err(error) => {
+                providers.run_failed(turn, &error).await;
+                return Err(error);
+            }
+        };
+        let turn = turn.finish(answer);
         after(&providers, &turn).await?;
         if let Some(talk) = talk {
             talk.end(&workflow)?;
@@ -113,11 +120,8 @@ async fn prepare<W: Hosted>(
     // These are for this workflow, and not for a workflow that is one of its agents.
     let typed = request.values.typed_mut();
     let checkpoints: RunCheckpoints = typed.remove().unwrap_or_default();
-    let mut run_values: Option<RunValues> = typed.remove();
     let shows_steps = typed.remove::<ShowSteps>().is_some();
-    for (name, value) in std::mem::take(request.values.all_json_mut()) {
-        run_values = Some(run_values.unwrap_or_default().with(name, value));
-    }
+    let run_values = take_run_values(&mut request.values);
     let providers = agent.0.providers.for_run(ForRun {
         has_session: request.session.is_some(),
         ..ForRun::default()
@@ -175,6 +179,15 @@ async fn prepare<W: Hosted>(
         );
     }
     Ok((work, turn, providers))
+}
+
+/// The JSON values of the caller, for the agents of the workflow.
+pub(super) fn take_run_values(values: &mut Values) -> Option<RunValues> {
+    let mut run_values: Option<RunValues> = values.typed_mut().remove();
+    for (name, value) in std::mem::take(values.all_json_mut()) {
+        run_values = Some(run_values.unwrap_or_default().with(name, value));
+    }
+    run_values
 }
 
 /// What the workflow gets.

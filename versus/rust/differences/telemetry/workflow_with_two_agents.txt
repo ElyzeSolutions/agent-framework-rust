@@ -1,0 +1,2 @@
+whole.turns[0].response.additional_properties.agent_framework.evaluation: expected nothing, got {}
+whole.turns[0].response.finish_reason: expected nothing, got "stop"

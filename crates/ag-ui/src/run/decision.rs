@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use agent_framework_core::types::{Content, JsonMap};
 use serde_json::Value;
 
-use super::payload::{self, INVALID, Said};
+use super::payload::{self, Editing, INVALID, Said};
 use crate::approvals::{
     Approval, ApprovalError, ApprovalOwner, ApprovalStatus, ApprovalStore, ApprovalThread, Decided,
     Decision, Permit,
@@ -76,6 +76,8 @@ impl Answered {
 pub(super) struct Desk<'a> {
     pub(super) store: &'a ApprovalStore,
     pub(super) thread: &'a ApprovalThread,
+    /// The agent keeps its questions itself, as a workflow does.
+    pub(super) keeps_questions: bool,
 }
 
 impl Desk<'_> {
@@ -170,6 +172,18 @@ impl Desk<'_> {
         )
     }
 
+    fn editing(&self, approval: &Approval) -> Editing {
+        let question = &approval.question;
+        let id = question.occurrence_id.as_deref();
+        if question.server_label.is_some() {
+            Editing::Hosted
+        } else if self.keeps_questions && id.is_some_and(|id| !id.is_empty()) {
+            Editing::Recorded
+        } else {
+            Editing::Person
+        }
+    }
+
     fn take(
         &self,
         answers: &[StrictAnswer],
@@ -201,8 +215,13 @@ impl Desk<'_> {
                 continue;
             }
             let shown = shown_arguments(&approval);
-            let is_hosted = approval.question.server_label.is_some();
-            let said = payload::read(&answer.payload, id, &shown, is_hosted)?;
+            let asked = payload::Asked {
+                id,
+                arguments: &shown,
+                forced: &approval.question.forced_arguments,
+                editing: self.editing(&approval),
+            };
+            let said = payload::read(&answer.payload, &asked)?;
             decisions.push(Decision {
                 interrupt_id: id.clone(),
                 is_yes: said.is_yes,
@@ -247,7 +266,7 @@ impl Desk<'_> {
     }
 }
 
-/// The arguments that the person saw. A later answer must be compared with them, not with the ones that the person made.
+/// The arguments of the question. A later answer must be compared with them, not with the ones that the person made.
 fn shown_arguments(approval: &Approval) -> String {
     let decision = approval
         .decision

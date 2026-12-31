@@ -4,20 +4,19 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::{
-    AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result, Role,
+    AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{Agent, BoxFuture, Session};
 use tracing::{debug, warn};
 
 use super::memory::AgentMemory;
 use super::requests;
+use super::view::{AgentView, Part};
 use super::{AgentExecutorRequest, AgentExecutorResponse, AgentHost};
 use crate::{Any, Context, Executor, ExecutorBuilder, WorkflowData, internal_source};
 
 /// The context of an agent executor.
 pub type AgentContext = Context<AgentExecutorResponse, (AgentResponse, AgentResponseUpdate)>;
-
-type Filter = Arc<dyn Fn(Vec<Message>) -> Vec<Message> + Send + Sync>;
 
 /// What happens in place of the usual turn of an agent.
 type Turn = Arc<dyn Fn(AgentHost, AgentContext) -> BoxFuture<'static, Result<()>> + Send + Sync>;
@@ -46,17 +45,8 @@ pub struct AgentExecutor {
     agent: Arc<dyn Agent>,
     id: Option<Arc<str>>,
     session: Option<Session>,
-    view: View,
-    user_turn_last: bool,
+    view: AgentView,
     turn: Option<Turn>,
-}
-
-/// How much of the conversation of another agent this agent sees.
-#[derive(Clone)]
-enum View {
-    All,
-    LastAnswer,
-    Filter(Filter),
 }
 
 /// Everything that the handlers share.
@@ -64,8 +54,7 @@ pub(super) struct Shared {
     pub(super) id: Arc<str>,
     pub(super) agent: Arc<dyn Agent>,
     memory: Mutex<AgentMemory>,
-    view: View,
-    user_turn_last: bool,
+    view: AgentView,
     pub(super) turn: Option<Turn>,
 }
 
@@ -76,8 +65,7 @@ impl AgentExecutor {
             agent,
             id: None,
             session: None,
-            view: View::All,
-            user_turn_last: false,
+            view: AgentView::default(),
             turn: None,
         }
     }
@@ -104,7 +92,7 @@ impl AgentExecutor {
 
     /// The agent gets only the answer of the agent before it, and not the whole conversation.
     pub fn last_answer_only(mut self) -> Self {
-        self.view = View::LastAnswer;
+        self.view.part = Part::LastAnswer;
         self
     }
 
@@ -113,14 +101,14 @@ impl AgentExecutor {
     where
         F: Fn(Vec<Message>) -> Vec<Message> + Send + Sync + 'static,
     {
-        self.view = View::Filter(Arc::new(filter));
+        self.view.part = Part::Filter(Arc::new(filter));
         self
     }
 
     /// Adds "please continue." of a user when the messages end with an answer. Some model services need a user message at the end. The
     /// other agents do not see this message.
     pub const fn user_turn_last(mut self) -> Self {
-        self.user_turn_last = true;
+        self.view.user_turn_last = true;
         self
     }
 
@@ -143,7 +131,13 @@ impl AgentExecutor {
     ///
     /// There is no id, and the agent has no name and no id.
     pub fn build(self) -> Result<Executor> {
-        self.parts()?.0.build()
+        let view = self.turn.is_none().then(|| self.view.clone());
+        let (build, _) = self.parts()?;
+        let build = match view {
+            Some(view) => build.agent_view(view),
+            None => build,
+        };
+        build.build()
     }
 
     /// Gives the executor before it is ready, to add handlers for more messages, and the host of the agent for these handlers.
@@ -165,15 +159,15 @@ impl AgentExecutor {
             agent: Arc::clone(&self.agent),
             memory: Mutex::new(AgentMemory::new(self.session.unwrap_or_default())),
             view: self.view,
-            user_turn_last: self.user_turn_last,
             turn: self.turn,
         });
         let host = AgentHost(Arc::clone(&shared));
         let (answered, cancelled) = (Arc::clone(&shared), Arc::clone(&shared));
-        let saved = Arc::clone(&shared);
+        let (saved, held) = (Arc::clone(&shared), Arc::clone(&shared));
         let build = Executor::builder(id)
             .kind("AgentExecutor")
-            .agent(self.agent);
+            .agent(self.agent)
+            .session(move || held.memory().session.clone());
         let forgetful = host.clone();
         let build = build.on_forget(move || {
             // The program keeps a session of its own, and knows what it does with it.
@@ -183,7 +177,7 @@ impl AgentExecutor {
         });
         let build = on::<AgentExecutorRequest>(build, &shared, |_, input, _| input);
         let build = on::<AgentExecutorResponse>(build, &shared, |shared, input, _| {
-            AgentExecutorRequest::new(shared.see(input))
+            AgentExecutorRequest::new(shared.view.select(&input))
         });
         let build = on::<String>(build, &shared, |shared, input, ctx| {
             shared.warn_about_text(ctx);
@@ -253,15 +247,6 @@ impl Shared {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The part of another conversation that the agent gets.
-    fn see(&self, prior: AgentExecutorResponse) -> Vec<Message> {
-        match &self.view {
-            View::All => prior.full_conversation,
-            View::LastAnswer => prior.agent_response.messages,
-            View::Filter(filter) => filter(prior.full_conversation),
-        }
-    }
-
     fn warn_about_text(&self, ctx: &AgentContext) {
         let is_input = *ctx.source_ids() == [internal_source(&self.id)];
         if self.memory().cache.is_empty() && !is_input {
@@ -276,13 +261,12 @@ impl Shared {
     /// The messages for the agent. The added user turn is only for this call.
     pub(super) fn input(&self) -> Vec<Message> {
         let mut messages = self.memory().cache.clone();
-        let ends_with_answer = messages.last().map(|last| &last.role) == Some(&Role::ASSISTANT);
-        if self.user_turn_last && ends_with_answer {
+        if let Some(turn) = self.view.added_turn(&messages) {
             debug!(
                 "AgentExecutor {}: the messages end with an answer. A user turn is added for this call only.",
                 self.id
             );
-            messages.push(Message::user("please continue."));
+            messages.push(turn);
         }
         messages
     }

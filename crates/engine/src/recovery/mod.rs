@@ -4,19 +4,23 @@
 //! - `record`: the places where a run writes into the session. `settlement` is the record itself, `digest` has its marks.
 //! - `open_batch`: the calls that run now, for a program that crashes and a reader that drops the stream.
 //! - `abort`: gives each call of a stopped batch a result.
-//! - `each_call`: chat middleware that loads and saves the history around each model call.
-//! - `gate`: holds saves back until a check allowed the output.
+//! - `each_call`: chat middleware that loads and saves the history around each model call. `sent` finds what is new in a request.
+//! - `gate`: holds saves back until a check allowed the output. `answer` has what the saves write, and changes it after a check.
+//!   `held_turn` is what waits, as history for the next run behind the gate.
 //! - `stopped`: the question and the half answer of a run that a person stopped. `cut` takes the part that a service accepts.
 //! - `taken`: late messages that a run took, until an answer carries them.
 //! - `settle`: sends results to a conversation that the service keeps.
 
 mod abort;
+mod answer;
 mod cut;
 mod digest;
 mod each_call;
 mod gate;
+mod held_turn;
 mod open_batch;
 mod record;
+mod sent;
 mod settle;
 mod settlement;
 mod start;
@@ -31,13 +35,15 @@ use serde_json::Value;
 
 use crate::run::Run;
 
+pub use answer::HeldAnswer;
 pub(crate) use digest::Counted;
 pub use digest::RequestKeys;
 pub use each_call::{CallHistory, NamedMessages, SaveEachCall, SavedCall};
-pub use gate::{HeldAnswer, HeldSaves, SaveGate};
+pub use gate::{HeldSaves, SaveGate};
+pub use held_turn::HeldTurn;
 pub(crate) use record::Kept;
 pub(crate) use settle::has_waiting;
-pub use start::{RunInput, run_saved};
+pub use start::{RunInput, held_run_saved, run_saved};
 pub(crate) use stopped::Unfinished;
 pub use stopped::{STOPPED_ANSWER, StoppedRun, is_stopped_by_person, stopped_messages};
 pub(crate) use taken::left as left_messages;

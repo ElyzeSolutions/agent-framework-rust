@@ -43,6 +43,7 @@ pub trait SkillsSource: Send + Sync {
     }
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: SkillsSource + ?Sized> SkillsSource for Arc<T> {
     fn skills<'a>(
         &'a self,

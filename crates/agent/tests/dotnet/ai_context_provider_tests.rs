@@ -49,6 +49,7 @@ async fn invoked_core_async_default_filter_excludes_non_external_messages_async(
     assert!(!seen.join(" ").contains("fact"));
 }
 
+/// The providers hear of the failure, last one first. They get nothing to store.
 #[tokio::test]
 async fn invoked_core_async_skips_storage_when_invoke_exception_is_not_null_async() {
     for is_streamed in [false, true] {
@@ -60,7 +61,11 @@ async fn invoked_core_async_skips_storage_when_invoke_exception_is_not_null_asyn
         let (agent, session) = (agent.build().unwrap(), Session::new());
         let run = agent.run("new").session(&session);
         play(run, is_streamed).await.unwrap_err();
-        assert_eq!(seen.take(), ["one before new", "two before new"]);
+        let seen = seen.take();
+        assert_eq!(seen[..2], ["one before new", "two before new"]);
+        let failed = "failed new: The service is down.";
+        let expected = [format!("two {failed}"), format!("one {failed}")];
+        assert_eq!(seen[2..], expected);
         assert_eq!(saved_history(&session), []);
     }
 }

@@ -47,9 +47,14 @@ pub use config::LoopConfig;
 pub use contents::answer_to;
 pub use injection::{SessionInbox, enqueue_messages, pending_messages};
 pub use recovery::{
-    CallHistory, HeldAnswer, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys,
-    RunInput, STOPPED_ANSWER, SaveEachCall, SaveGate, SavedCall, StoppedRun, is_stopped_by_person,
-    run_saved, stopped_messages,
+    CallHistory, HeldAnswer, HeldSaves, HeldTurn, LOCAL_HISTORY_CONVERSATION, NamedMessages,
+    RequestKeys, RunInput, STOPPED_ANSWER, SaveEachCall, SaveGate, SavedCall, StoppedRun,
+    held_run_saved, is_stopped_by_person, run_saved, stopped_messages,
 };
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

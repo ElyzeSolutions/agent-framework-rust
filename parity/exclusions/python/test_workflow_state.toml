@@ -1,4 +1,24 @@
 [[exclude]]
+reason = "A `WorkflowSource` gives a `Workflow` by its type, so it cannot give an agent."
+tests = [
+  "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_workflow_sources_reject_agents_before_dispatch",
+]
+
+[[exclude]]
+reason = "Python agents, tools and tables hold state of a request, so two workflows may not share one. In Rust an agent keeps nothing outside of its session, and only the executors must be new. Own test: `one_agent_in_two_workflows_keeps_two_conversations_apart`."
+tests = [
+  "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_resolver_rejects_reused_local_and_mcp_tools",
+  "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_resolver_rejects_reused_registry_backed_agent_resources",
+  "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_resolver_tracks_non_weak_referenceable_resources_without_rejecting_fresh_ones",
+]
+
+[[exclude]]
+reason = "Checks that the hash does not pickle an object twice. The Rust checkpoints are plain JSON."
+tests = [
+  "foundry_hosting/tests/foundry_hosting/test_workflow_state.py::test_default_store_integrity_hashes_the_persisted_encoding_without_repickling",
+]
+
+[[exclude]]
 reason = "The test is about the simple evaluator that Python uses when its engine is missing. It guesses at text that is no PowerFx. Rust always follows the rules of PowerFx."
 tests = [
   "declarative/tests/test_workflow_state.py::TestWorkflowStateEvalSimple::test_addition_string_concat",

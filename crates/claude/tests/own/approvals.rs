@@ -2,8 +2,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_claude::{ClaudeAgent, ClaudeOptions};
-use agent_framework_core::types::{AgentResponse, Content, ErrorKind, JsonMap, Message, Role};
+use agent_framework_claude::{ClaudeAgent, ClaudeOptions, PermissionAnswer};
+use agent_framework_core::types::{
+    AgentResponse, Content, ErrorKind, JsonMap, Message, Role, SET_BY_THE_PROGRAM,
+};
 use agent_framework_core::{AgentExt, Session, Tool, keys};
 use agent_framework_testkit::{in_time, tool};
 use serde_json::{Value, json};
@@ -489,4 +491,56 @@ async fn answers_that_do_not_fit_change_nothing() {
     // The same answer two times is one answer.
     scene.run([yes.clone(), yes].concat()).await;
     assert_eq!(scene.runs(), 1);
+}
+
+#[tokio::test]
+async fn a_question_says_which_arguments_the_program_sets() {
+    let input = file("a.txt");
+    let mut scene = Scene::new([Script::new([vec![waits(DELETE, &input)]])]);
+    let tool = delete(&scene.runs);
+    let tool = tool.change(|spec| spec.forced_arguments = ["file".to_owned()].into());
+    scene.agent = scene.fake.builder().tools(tool).build().unwrap();
+    let answer = scene.run("Delete a.txt").await;
+    let question = answer.user_input_requests().next().unwrap();
+    assert!(question.forced_arguments().eq(["file"]));
+}
+
+/// A function of the program that asks a person must not show the value of the model as the one that goes out.
+#[tokio::test]
+async fn the_functions_of_the_program_hear_which_arguments_the_program_sets() {
+    let messages = vec![
+        may("q-1", DELETE, &file("a.txt")),
+        may("q-2", "delete", &file("a.txt")),
+        calls("q-3", "delete", &file("a.txt")),
+        result("s-1", &json!({})),
+    ];
+    let fake = FakeClaude::saying(messages);
+    let runs = Arc::default();
+    let tool = delete(&runs).change(|spec| spec.forced_arguments = ["file".to_owned()].into());
+    let agent = fake
+        .builder()
+        .tools(tool)
+        .can_use_tool(async |question| {
+            let is_ours = question.tool_name == DELETE;
+            assert_eq!(question.forced_arguments.contains("file"), is_ours);
+            let shown = if is_ours { SET_BY_THE_PROGRAM } else { "a.txt" };
+            assert_eq!(question.shown_input()["file"], shown);
+            assert_eq!(question.input["file"], "a.txt");
+            Ok(PermissionAnswer::Allow { input: None })
+        })
+        .on_function_approval(async |question| {
+            assert!(question.forced_arguments.iter().eq(["file"]));
+            let shown = question.call.arguments.unwrap().to_map();
+            assert_eq!(Value::from(shown), file(SET_BY_THE_PROGRAM));
+            Ok(question.call.name == "delete")
+        });
+    in_time(agent.build().unwrap().run("Delete a.txt"))
+        .await
+        .unwrap();
+    let answers = fake.answers();
+    for answer in &answers[..2] {
+        assert_eq!(answer["response"]["updatedInput"], file("a.txt"));
+    }
+    // The call that runs is the one of the model: the tool itself sets the value.
+    assert_eq!(runs.lock().unwrap()[0]["file"], "a.txt");
 }

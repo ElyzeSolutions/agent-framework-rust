@@ -9,13 +9,13 @@ use agent_framework_core::transcript::{
 };
 use agent_framework_core::types::{JsonMap, Message, Result};
 use agent_framework_core::{
-    BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Session, Turn, keys,
+    BoxFuture, Compaction, CompactionStrategy, ContextProvider, FinishedTurn, Turn, keys,
 };
 use serde_json::Value;
 
 use crate::apply::{Phase, apply_compaction};
 use crate::origins::ATTRIBUTION;
-use crate::stored::StoredHistory;
+use crate::stored::{Part, StoredHistory};
 
 /// Makes the loaded context smaller before a run, and the stored history after it.
 ///
@@ -152,7 +152,8 @@ impl CompactionProvider {
         Ok(())
     }
 
-    async fn compact_history(&self, session: &Session) -> Result<()> {
+    async fn compact_history(&self, turn: &FinishedTurn) -> Result<()> {
+        let session = &turn.session;
         let Some(strategy) = &self.after else {
             return Ok(());
         };
@@ -161,14 +162,26 @@ impl CompactionProvider {
         };
         let mut transcript = stored.transcript();
         let mut list = self.run(&transcript, strategy, Phase::AfterRun).await?;
+        let mut summaries = originals(list.entries(), &stored.sources());
         transcript.apply(list.take_changes());
         drop(list);
-        if !stored.replace(session, std::mem::take(transcript.entries_mut()))? {
+        let parts = stored.parts(std::mem::take(transcript.entries_mut()));
+        let mut new = Vec::new();
+        for summary in parts.iter().filter_map(Part::summary) {
+            let id = summary.message_id.as_deref();
+            if let Some(originals) = id.and_then(|id| summaries.remove(id)) {
+                let originals: Vec<_> = originals.into_iter().map(|(_, one)| one).collect();
+                new.push((summary.clone(), originals));
+            }
+        }
+        if !stored.replace(session, parts)? {
             tracing::warn!(
                 "The stored history changed during its compaction, so it stays as it is."
             );
+            return Ok(());
         }
-        Ok(())
+        let mut new = new.iter();
+        new.try_for_each(|(summary, originals)| turn.stored_summary(summary, originals))
     }
 }
 
@@ -183,7 +196,7 @@ impl ContextProvider for CompactionProvider {
     }
 
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
-        Box::pin(self.compact_history(&turn.session))
+        Box::pin(self.compact_history(turn))
     }
 
     /// A loop still works with the history, so it changes only at the end.
@@ -214,8 +227,8 @@ fn name_source(message: &mut Message, source: &str) {
 }
 
 /// The messages of the context, each one with the id of its provider.
-type Sources = HashMap<MessageKey, NamedMessage>;
-type NamedMessage = (Arc<str>, Arc<Message>);
+pub(crate) type Sources = HashMap<MessageKey, NamedMessage>;
+pub(crate) type NamedMessage = (Arc<str>, Arc<Message>);
 
 /// The provider of all these messages, when it is only one.
 fn only_source(originals: &[NamedMessage]) -> Option<&Arc<str>> {

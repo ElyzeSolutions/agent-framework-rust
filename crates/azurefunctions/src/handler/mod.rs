@@ -1,6 +1,7 @@
 //! The running app: it does what the host asks for.
 
 mod clients;
+mod owner;
 mod run;
 mod server;
 mod tool;
@@ -12,8 +13,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::Result;
-use agent_framework_durable::durabletask::EntityId;
-use agent_framework_durable::{AddressVersion, AgentSessionId, DurableClient, Runner, Tasks};
+use agent_framework_durable::{DurableClient, Runner, Tasks};
 use http::StatusCode;
 use serde_json::json;
 
@@ -141,22 +141,6 @@ impl AppHandler {
     pub async fn stop(&self, grace: Duration) {
         self.0.runner.stop(grace).await;
     }
-
-    /// The conversation that a caller means. An address in the id loses its agent: a caller cannot leave the agent of the route.
-    fn address(&self, agent: &str, id: Option<&str>) -> Result<AgentSessionId, RequestError> {
-        let Some(id) = id else {
-            let version = self.0.settings.address_version;
-            return Ok(AgentSessionId::random(agent).with_version(version));
-        };
-        let refused = |why: &str| RequestError::new(format!("Invalid session ID: {why}"));
-        let address = AgentSessionId::parse(id, Some(agent), None)
-            .map_err(|_| refused("its generation is not known."))?;
-        // The Python programs that use the same conversations cannot have another key.
-        let name = address.entity_name().unwrap_or_default();
-        EntityId::python(&name, &address.key)
-            .map_err(|_| refused("its key must have a character and no '@'."))?;
-        Ok(address)
-    }
 }
 
 impl fmt::Debug for AppHandler {
@@ -165,14 +149,6 @@ impl fmt::Debug for AppHandler {
             .field("settings", &self.0.settings)
             .field("functions", &self.0.functions)
             .finish_non_exhaustive()
-    }
-}
-
-/// The id of a conversation as its caller can send it again.
-fn text_of(address: &AgentSessionId) -> String {
-    match address.version {
-        AddressVersion::V1 => address.key.clone(),
-        AddressVersion::V2 => address.to_string(),
     }
 }
 

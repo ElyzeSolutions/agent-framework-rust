@@ -8,7 +8,8 @@ mod files;
 mod texts;
 mod tool_set;
 
-pub use calls::{HostCalls, HostFailure, host_failure};
+pub(crate) use calls::host_failure;
+pub use calls::{HostCalls, HostFailure};
 pub use files::{FileRead, FoundFile, Walk, WalkLimits, WalkProblem, is_link, read_found, walk};
 pub use texts::{ListStyle, tool_lines};
 pub use tool_set::ToolSet;

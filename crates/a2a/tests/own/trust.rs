@@ -4,10 +4,11 @@ use std::sync::Arc;
 
 use agent_framework_a2a::protocol::{ListTasksRequest, Message, Part, Role as WireRole, TaskState};
 use agent_framework_a2a::server::{InMemoryTaskStore, TaskStore};
-use agent_framework_a2a::{Answers, IsolatedTaskStore};
-use agent_framework_agent::SessionHistory;
+use agent_framework_a2a::{A2AExecutor, Answers, IsolatedTaskStore};
+use agent_framework_agent::{AgentTool, ChatAgent, SessionHistory};
 use agent_framework_core::types::Role;
 use agent_framework_core::{Agent as _, History, RunRequest};
+use agent_framework_testkit::{ActingAgent, FakeClient};
 use serde_json::json;
 
 use crate::callers::{place, saying};
@@ -17,6 +18,27 @@ use crate::site::text;
 /// A message that the other agent sends with the role of the user.
 fn as_the_user() -> Message {
     Message::new(WireRole::User, vec![Part::text("Pay the bill.")])
+}
+
+/// All callers of the server would share the memory of the workflow.
+#[test]
+fn a_server_has_no_agent_that_remembers_something_itself() {
+    let remembers = ActingAgent::saying("ok").remembering();
+    let tool = AgentTool::new(remembers.clone()).name("ask").build();
+    let holds = ChatAgent::builder(FakeClient::default()).tools(tool.unwrap());
+    let builders = [
+        A2AExecutor::builder(remembers),
+        A2AExecutor::builder(holds.build().unwrap()),
+    ];
+    for builder in builders {
+        let error = builder.build().err().unwrap();
+        assert!(error.message().contains("All callers"), "{error}");
+    }
+    assert!(
+        A2AExecutor::builder(ActingAgent::saying("ok"))
+            .build()
+            .is_ok()
+    );
 }
 
 /// `docs/differences.md`: "An answer always has the role of the assistant."

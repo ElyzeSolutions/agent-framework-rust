@@ -6,7 +6,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
     merge_properties,
 };
-use agent_framework_core::{AgentStream, Delivery, FinishedTurn, StopToken};
+use agent_framework_core::{AgentStream, ContextProvider, Delivery, FinishedTurn, StopToken};
 use agent_framework_engine::SaveGate;
 use futures_util::StreamExt as _;
 use tokio::time::{Instant, sleep_until};
@@ -122,6 +122,7 @@ impl Run {
             }
             if is_later && let Some(snapshot) = &self.snapshot {
                 snapshot.restore()?;
+                self.leave_out_rounds();
             }
             self.show(input.new);
             self.round.input.clone_from(&input.all);
@@ -142,6 +143,14 @@ impl Run {
                 return Ok(true);
             };
             input = next;
+        }
+    }
+
+    /// The saves of the earlier rounds can wait for a check around the loop. A round with a fresh context does not see these rounds.
+    fn leave_out_rounds(&self) {
+        let request = &self.rounds.request;
+        if let (Some(gate), Some(session)) = (request.values.get::<SaveGate>(), &request.session) {
+            gate.leave_out(session);
         }
     }
 
@@ -411,7 +420,7 @@ impl Run {
         let Some(providers) = self.rounds.metadata().get::<Providers>() else {
             return Ok(());
         };
-        if !providers.iter().any(|provider| provider.once_per_turn()) {
+        if !providers.iter().any(ContextProvider::once_per_turn) {
             return Ok(());
         }
         let mut values = self.rounds.request.values.clone();

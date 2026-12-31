@@ -7,7 +7,7 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{Session, StoredMessages};
 use serde_json::Value;
 
-use crate::provider::with_marks;
+use crate::provider::{Sources, with_marks};
 
 /// The messages as they were when the strategy began.
 pub(crate) struct StoredHistory<'a> {
@@ -18,11 +18,21 @@ pub(crate) struct StoredHistory<'a> {
 }
 
 /// What a strategy did with one place of the history.
-enum Part {
-    /// The stored message, as it is.
+pub(crate) enum Part {
+    /// The stored message, as it is. An old summary of the store is one too: it can say anything about itself.
     Kept,
     Changed(Message),
     Summary(Message),
+}
+
+impl Part {
+    /// The message, when it is a new summary.
+    pub(crate) fn summary(&self) -> Option<&Message> {
+        match self {
+            Self::Summary(message) => Some(message),
+            Self::Kept | Self::Changed(_) => None,
+        }
+    }
 }
 
 impl<'a> StoredHistory<'a> {
@@ -56,11 +66,18 @@ impl<'a> StoredHistory<'a> {
         transcript
     }
 
+    /// The messages, to find the ones that a summary replaces.
+    pub(crate) fn sources(&self) -> Sources {
+        let id: Arc<str> = self.id.into();
+        let messages = self.keys.iter().zip(&self.messages);
+        let named = messages.map(|(key, one)| (*key, (Arc::clone(&id), Arc::clone(one))));
+        named.collect()
+    }
+
     /// Puts the changed messages into the session. `false`: the messages there are other ones now, and they stay.
     ///
     /// Most messages of a long history do not change, and nothing copies these.
-    pub(crate) fn replace(&self, session: &Session, entries: Vec<Entry>) -> Result<bool> {
-        let parts = self.parts(entries);
+    pub(crate) fn replace(&self, session: &Session, parts: Vec<Part>) -> Result<bool> {
         if parts.iter().all(|part| matches!(part, Part::Kept)) {
             return Ok(true);
         }
@@ -89,7 +106,7 @@ impl<'a> StoredHistory<'a> {
     }
 
     /// The entries have all stored messages in their order, with summaries between them.
-    fn parts(&self, entries: Vec<Entry>) -> Vec<Part> {
+    pub(crate) fn parts(&self, entries: Vec<Entry>) -> Vec<Part> {
         let mut stored = self.keys.iter().zip(&self.messages).peekable();
         let part = |entry: Entry| {
             let known = stored.next_if(|(key, _)| entry.key() == Some(**key));

@@ -41,6 +41,7 @@ async fn the_store_follows_the_contract() {
     }
 }
 
+/// The emulator is not enough: on 31 December 2026 it refused each index of vectors but `diskANN`.
 #[tokio::test]
 #[ignore = "needs an account of Azure Cosmos DB with vector search in the variables AZURE_COSMOS_ENDPOINT, AZURE_COSMOS_DATABASE_NAME and AZURE_COSMOS_KEY"]
 async fn a_real_account_follows_the_contract() {

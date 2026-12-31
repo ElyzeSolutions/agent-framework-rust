@@ -6,11 +6,12 @@ use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Error, ErrorKind, Result};
 use agent_framework_core::{
-    Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken, StreamWatch,
+    Agent, AgentStream, BoxFuture, RunRequest, Session, StateId, StopToken, StreamWatch, share,
 };
 use tokio::sync::OnceCell;
 
 use crate::owner::hash_of;
+use crate::sessions::release;
 use crate::{Owner, RecentSessions, TurnGuard, Turns, new_id};
 
 type Factory = Box<dyn Fn() -> BoxFuture<'static, Result<Arc<dyn Agent>>> + Send + Sync>;
@@ -64,12 +65,7 @@ impl AgentState {
     ///
     /// The name of the agent is a part of the keys of its sessions. Without a name it is the id, which can be new in each process.
     pub fn new(agent: impl Agent + 'static) -> Self {
-        Self::from_shared(Arc::new(agent))
-    }
-
-    /// The same as [`new`](Self::new), for an agent that others use too.
-    #[must_use]
-    pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
+        let agent: Arc<dyn Agent> = share(agent, |it| it);
         let info = agent.info();
         let has_name = info.name.is_some();
         let name = info.name.as_ref().unwrap_or(&info.id);
@@ -141,7 +137,7 @@ impl AgentState {
         self.0.has_name.then(|| self.name())
     }
 
-    /// The agent.
+    /// The agent. This waits as long as the function of the program: see [`unless_stopped`].
     ///
     /// # Errors
     ///
@@ -151,15 +147,23 @@ impl AgentState {
         let agent = match &*self.0.source {
             Source::Ready(agent) => Arc::clone(agent),
             Source::Once(make, made) => Arc::clone(made.get_or_try_init(make).await?),
-            Source::EachTime(make) => return make().await,
+            Source::EachTime(make) => {
+                let agent = make().await?;
+                // A copy of a workflow, or a tool with an old agent behind it, has the memory of the request before.
+                if StateId::take_all(&agent.state_ids()) {
+                    return Ok(agent);
+                }
+                return refuse(
+                    "The function gave an agent that remembers something of an earlier request, so two people would share it. Make this \
+                     agent, and each one behind its tools, new for each request.",
+                );
+            }
         };
         if agent.keeps_state() {
-            let text = "This agent keeps the state of its conversation itself, so all requests would share it. Make a new one for each \
-                        request, or host a workflow with `WorkflowState`.";
-            // The caller learns nothing about it, so the author reads it here.
-            // Safe in a log: `text` is written above.
-            tracing::error!("{text}");
-            return Err(Error::new(ErrorKind::InvalidValue, text));
+            return refuse(
+                "This agent keeps the state of its conversation itself, or an agent behind one of its tools does it. So all requests would \
+                 share it. Make a new one for each request, or host a workflow with `WorkflowState`.",
+            );
         }
         Ok(agent)
     }
@@ -190,21 +194,44 @@ impl AgentState {
     /// The store failed.
     pub async fn session(&self, key: &SessionKey) -> Result<Session> {
         let _turn = self.0.turns.wait(key).await;
-        if let Some(session) = self.0.store.load(key).await? {
-            return Ok(session);
-        }
-        let session = new_session(key)?;
-        self.0.store.save(key, &session).await?;
+        let session = if let Some(session) = self.0.store.load(key).await? {
+            session
+        } else {
+            let session = new_session(key)?;
+            self.0.store.save(key, &session).await?;
+            session
+        };
+        // A copy is no run.
+        release(&session);
         Ok(session)
     }
 
-    /// Saves a session.
+    /// Saves a session. For an empty one in the place of the old one use [`start_again`](Self::start_again).
     ///
     /// # Errors
     ///
-    /// The store failed.
+    /// The store failed. A store can refuse a session that takes the place of one that nobody loaded.
     pub async fn set_session(&self, key: &SessionKey, session: &Session) -> Result<()> {
         self.0.store.save(key, session).await
+    }
+
+    /// Puts an empty session in the place of the old one, for a person who wants a new conversation. A run that still works in the old one
+    /// ends first, else it would save the old one again.
+    ///
+    /// The new session has an id of its own, not the one of the key: a history outside of the agent finds its messages with the id, so
+    /// the id of the key would bring the old conversation back.
+    ///
+    /// # Errors
+    ///
+    /// The store failed, or somebody stopped it while it waited.
+    pub async fn start_again(&self, key: &SessionKey, stop: &StopToken) -> Result<()> {
+        let work = async {
+            let _turn = self.0.turns.wait(key).await;
+            // A store can refuse a session that takes the place of one that nobody loaded.
+            self.0.store.delete(key).await?;
+            self.0.store.save(key, &Session::new()).await
+        };
+        unless_stopped(stop, work).await
     }
 
     /// Opens a session for a run, or starts a new one. The next run with the same key waits until this one is dropped: else the last
@@ -300,7 +327,15 @@ impl AgentState {
     }
 }
 
-pub(crate) async fn unless_stopped<T>(
+/// Does this work, or ends with an error of the kind `Cancelled` when somebody stops the token before. The work is dropped then.
+///
+/// It is for steps before the run that know no token, for example [`AgentState::agent`]: the function of the program can wait for
+/// another server.
+///
+/// # Errors
+///
+/// The work failed, or somebody stopped it.
+pub async fn unless_stopped<T>(
     stop: &StopToken,
     work: impl Future<Output = Result<T>>,
 ) -> Result<T> {
@@ -349,6 +384,13 @@ pub struct OpenSession {
 impl std::fmt::Debug for OpenSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("OpenSession")
+    }
+}
+
+impl Drop for OpenSession {
+    fn drop(&mut self) {
+        // The agent can still have a clone.
+        release(&self.session);
     }
 }
 
@@ -430,4 +472,11 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for ShareThread {
             Ok(update)
         })
     }
+}
+
+/// The caller learns nothing about a mistake of the program, so the author reads it in the log.
+fn refuse<T>(text: &'static str) -> Result<T> {
+    // Safe in a log: `text` is a sentence of this file.
+    tracing::error!("{text}");
+    Err(Error::new(ErrorKind::InvalidValue, text))
 }

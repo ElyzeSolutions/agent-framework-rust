@@ -7,10 +7,14 @@ mod acting;
 mod agent;
 mod client;
 mod confirm;
+mod ears;
 mod faults;
 mod held;
 mod history_rule;
+mod left_out;
+mod links;
 mod logs;
+mod passes_on;
 mod play;
 mod private;
 mod record;
@@ -18,6 +22,7 @@ mod run;
 mod scripted;
 mod session;
 mod small_agent;
+mod socket;
 #[cfg(feature = "agent")]
 mod sweep;
 mod tools;
@@ -32,10 +37,14 @@ pub use acting::{Act, ActingAgent, agent_update, text_updates};
 pub use agent::{AgentPlayed, FakeAgent, history, play_agent, restored};
 pub use client::{BROKE_OUT, FakeClient, Reply};
 pub use confirm::check_no_local_call;
+pub use ears::Ears;
 pub use faults::{Fault, Requests, StrictPairs, broken_pair};
 pub use held::{Decision, checks_output};
 pub use history_rule::check_history_rule;
+pub use left_out::{check_left_out, left_out_warnings, middleware_of_all_kinds};
+pub use links::symlink;
 pub use logs::Logs;
+pub use passes_on::check_passes_on;
 pub use play::{Play, Played, in_time, options};
 pub use private::{in_another_process, sensitive_values};
 pub use record::{Line, Measured, Recorder, Recording, SpanRecord};
@@ -43,6 +52,7 @@ pub use run::{Events, Inbox, ManualClock};
 pub use scripted::{AgentReply, ScriptedAgent};
 pub use session::{SessionLog, describe, recorded, recorded_results, reloaded, saved_history};
 pub use small_agent::TestAgent;
+pub use socket::FakeSocket;
 #[cfg(feature = "agent")]
 pub use sweep::{
     HistorySweep, SweptPlace, TroubledHistory, WriteTrouble, WriteTroubles, check_forgotten_calls,

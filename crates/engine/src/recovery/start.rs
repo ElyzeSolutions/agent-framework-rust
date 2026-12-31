@@ -1,5 +1,6 @@
 //! The start of a run: what failed runs left comes back, and an input that is there already does not come a second time.
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -8,6 +9,7 @@ use agent_framework_core::types::{Content, ContentKind, Message, Result};
 use agent_framework_core::{Session, keys};
 
 use super::digest::{RequestKeys, key_of, keys_of};
+use super::held_turn::HeldTurn;
 use super::open_batch;
 use super::settlement::{self, Settlement};
 
@@ -49,10 +51,31 @@ impl RunInput {
     ///
     /// The record in the session is damaged. The run must not start: its tools could run a second time.
     pub fn read(session: &Session, messages: Vec<Message>) -> Result<Self> {
+        Self::read_behind(session, &[], messages)
+    }
+
+    /// The same as [`read`](Self::read), for a run behind a [`SaveGate`](crate::SaveGate) where these turns wait. They did not fail, and
+    /// the run gets them as history. So nothing of them comes back here, and a text that the caller says again is new. The record keeps
+    /// them, because the check can still say no.
+    ///
+    /// # Errors
+    ///
+    /// The same as for [`read`](Self::read).
+    pub fn read_behind(
+        session: &Session,
+        waiting: &[HeldTurn],
+        messages: Vec<Message>,
+    ) -> Result<Self> {
         open_batch::close(session)?;
         let request_keys = RequestKeys::of(&messages);
         let read = settlement::look(session, |record| {
-            record.map(|record| (record.restore(), without_known(&messages, record)))
+            let record = record?;
+            let record = if waiting.is_empty() {
+                Cow::Borrowed(record)
+            } else {
+                Cow::Owned(record.without(waiting))
+            };
+            Some((record.restore(), without_known(&messages, &record)))
         })?;
         let Some((left, (new, again))) = read else {
             return Ok(Self {
@@ -73,7 +96,8 @@ impl RunInput {
     /// Forgets the results that a history has, with everything before them. A save can work and still give an error, for example when
     /// the answer of a database is lost.
     ///
-    /// `is_stored` says for a message with results whether the history has them. Do it before the agent looks at [`left`](Self::left).
+    /// `waiting` are the turns that [`read_behind`](Self::read_behind) got. `is_stored` says for a message with results whether the
+    /// history has them. Do it before the agent looks at [`left`](Self::left).
     ///
     /// # Errors
     ///
@@ -81,10 +105,11 @@ impl RunInput {
     pub fn forget_stored(
         &mut self,
         session: &Session,
+        waiting: &[HeldTurn],
         is_stored: impl Fn(&Message) -> bool,
     ) -> Result<()> {
         if self.left.iter().any(&is_stored) {
-            self.left = settlement::forget_stored(session, is_stored)?;
+            self.left = settlement::forget_stored(session, waiting, is_stored)?;
         }
         Ok(())
     }
@@ -211,5 +236,19 @@ pub fn run_saved<'a>(
     messages: impl IntoIterator<Item = &'a Message>,
 ) -> Result<()> {
     settlement::forget(session, messages)?;
+    settlement::drop_empty(session)
+}
+
+/// The same as [`run_saved`], for a run whose save waited behind a [`SaveGate`](crate::SaveGate). Other runs of the session can wait there
+/// too, and each one takes only its own results out of the record.
+///
+/// # Errors
+///
+/// The record in the session is damaged.
+pub fn held_run_saved<'a>(
+    session: &Session,
+    messages: impl IntoIterator<Item = &'a Message>,
+) -> Result<()> {
+    settlement::forget_runs(session, messages)?;
     settlement::drop_empty(session)
 }

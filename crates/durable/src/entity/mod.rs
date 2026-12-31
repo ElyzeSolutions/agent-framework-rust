@@ -12,6 +12,7 @@ mod maintenance;
 mod notes;
 mod old;
 mod run;
+mod same;
 mod session;
 mod turn;
 
@@ -27,7 +28,7 @@ use serde_json::Value;
 
 use crate::invalid;
 use crate::journal::Journal;
-use crate::live::TurnListener;
+use crate::live::{LiveChannel, TurnListener};
 use crate::names::AddressVersion;
 use crate::retention::{Retention, SCHEDULER_STATE_LIMIT, StateBudget};
 use crate::state::SessionState;
@@ -35,6 +36,8 @@ use crate::worker::{EntityCall, EntityHandler, EntityReply, Fault, StateWrite, T
 use notes::OpenNotes;
 use old::OldSessions;
 pub use old::{FindProof, OldProof};
+
+pub(crate) use failure::STOPPED;
 
 /// The names of the operations. Case does not count, because .NET writes them in another way.
 /// The operation for one turn.
@@ -104,6 +107,7 @@ struct Settings {
     journal: Option<Journal>,
     notes: OpenNotes,
     listener: Option<Arc<dyn TurnListener>>,
+    live: Option<Arc<dyn LiveChannel>>,
     clock: Arc<dyn Clock>,
 }
 
@@ -115,7 +119,7 @@ impl DurableAgent {
     ///
     /// # Errors
     ///
-    /// The agent has no name.
+    /// The agent has no name, or it remembers something itself, see [`named`](Self::named).
     pub fn new(agent: Arc<dyn Agent>) -> Result<Self> {
         let name = agent.info().name.as_deref().unwrap_or_default().to_owned();
         Self::named(name, agent)
@@ -125,11 +129,18 @@ impl DurableAgent {
     ///
     /// # Errors
     ///
-    /// The name is blank.
+    /// The name is blank, or the agent remembers something itself, see [`Agent::state_ids`]: all its conversations would share it, and a
+    /// restart would lose it.
     pub fn named(name: impl Into<String>, agent: Arc<dyn Agent>) -> Result<Self> {
         let name = name.into();
         if name.trim().is_empty() {
             return Err(invalid("A durable agent needs a name."));
+        }
+        if agent.keeps_state() {
+            return Err(invalid(
+                "This agent, or an agent behind one of its tools, keeps the state of its conversation itself. All durable conversations \
+                 would share it.",
+            ));
         }
         Ok(Self(Arc::new(Settings {
             agent,
@@ -147,6 +158,7 @@ impl DurableAgent {
             journal: None,
             notes: OpenNotes::default(),
             listener: None,
+            live: None,
             clock: Arc::new(SystemClock),
         })))
     }
@@ -221,6 +233,8 @@ impl DurableAgent {
     /// Deletes a conversation that had no turn for this time. Without it a conversation stays for ever, as in Python. .NET takes 14
     /// days when nobody sets a time.
     ///
+    /// Take a longer time than the one that a person has for a [decision](crate::orchestration::Decisions).
+    ///
     /// With the conversation, the proof goes away that its turns finished. A request that comes again after that runs again.
     #[must_use]
     pub fn with_time_to_live(self, time: Duration) -> Self {
@@ -246,6 +260,13 @@ impl DurableAgent {
     #[must_use]
     pub fn with_listener(self, listener: Arc<dyn TurnListener>) -> Self {
         self.with(|settings| settings.listener = Some(listener))
+    }
+
+    /// Sends the parts of each answer to this channel, for readers in other programs, and stops a turn when one of them asks for it.
+    /// The clients need the same channel, see [`DurableClient::with_live`](crate::DurableClient::with_live).
+    #[must_use]
+    pub fn with_live(self, channel: Arc<dyn LiveChannel>) -> Self {
+        self.with(|settings| settings.live = Some(channel))
     }
 
     /// Measures with these switches and this sink, and not with the ones of the process. It counts for what the entity does to its

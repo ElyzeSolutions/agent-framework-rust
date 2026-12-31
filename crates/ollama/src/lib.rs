@@ -26,3 +26,8 @@ pub use agent_framework_transport::ServiceError;
 pub use client::{OllamaChatClient, OllamaChatClientBuilder};
 pub use embedding::{OllamaEmbeddingClient, OllamaEmbeddingClientBuilder};
 pub use response::OllamaAnswer;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

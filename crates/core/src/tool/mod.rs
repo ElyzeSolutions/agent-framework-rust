@@ -10,17 +10,21 @@ mod error;
 mod exposed;
 mod function;
 mod json;
+mod limits;
 mod list;
+mod memories;
 mod output;
 mod parts;
 mod problem;
 mod properties;
+mod question;
 mod saved;
 mod schema;
 mod source;
 mod spec;
 mod trace;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::num::NonZeroU32;
 use std::sync::Arc;
@@ -38,13 +42,14 @@ pub use exposed::{ExposedTools, RecordTools};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
 pub use properties::ResultProperties;
+pub use question::ApprovalQuestion;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
 pub use source::ToolSource;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
-use crate::{Agent, BoxFuture};
+use crate::{Agent, BoxFuture, StateId};
 use trace::Trace;
 
 /// The code of a tool. Most tools are async functions, see [`Tool::new`]. Implement the trait for a tool with a type of its own.
@@ -80,6 +85,11 @@ pub trait ToolBody: Send + Sync {
     fn agent(&self) -> Option<&Arc<dyn Agent>> {
         None
     }
+
+    /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. A tool with other tools inside gives theirs.
+    fn state_ids(&self) -> Vec<StateId> {
+        self.agent().map_or_default(Agent::state_ids)
+    }
 }
 
 /// Whether a tool can run beside other tools of the same answer.
@@ -108,6 +118,8 @@ pub struct ToolSpec {
     pub kind: Option<String>,
     /// Beside others, or alone.
     pub execution: Execution,
+    /// A call also runs while another call of the same answer waits for the host, see [`Tool::immediate`].
+    pub is_immediate: bool,
     /// The call counts for the limit of tool calls of a run.
     pub counts: bool,
     /// The most calls in the life of the tool.
@@ -122,6 +134,10 @@ pub struct ToolSpec {
     pub effect: ToolEffect,
     /// The most tokens of one result for the model. `None` is no limit.
     pub result_limit: Option<NonZeroU32>,
+    /// The arguments that the program sets in each call, whatever the model or a person writes. The loop does not set them, the code of the
+    /// tool does. A person who must say yes sees that the program sets them, see
+    /// [`Content::shown_call`](agent_framework_types::Content::shown_call).
+    pub forced_arguments: BTreeSet<String>,
     /// JSON of the program. The model never sees it.
     pub additional_properties: JsonMap,
 }
@@ -190,6 +206,15 @@ impl Tool {
         match &self.0.runner {
             ToolRunner::Local(body) => body.agent(),
             ToolRunner::Host | ToolRunner::Service(_) => None,
+        }
+    }
+
+    /// The memories of the agents that the tool can start, see [`Agent::state_ids`]. Agents can be tools of each other.
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        match &self.0.runner {
+            ToolRunner::Local(body) => memories::once(self, || body.state_ids()),
+            ToolRunner::Host | ToolRunner::Service(_) => Vec::new(),
         }
     }
 

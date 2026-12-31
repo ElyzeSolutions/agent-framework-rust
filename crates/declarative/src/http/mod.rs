@@ -13,6 +13,7 @@ use agent_framework_core::types::Result;
 
 pub use client::HttpClient;
 pub use handler::DefaultHttpRequestHandler;
+#[cfg(feature = "mcp")]
 pub(crate) use handler::check_headers;
 
 pub(crate) use address::{Allowed, without_secrets};
@@ -126,4 +127,11 @@ pub trait HttpRequestHandler: Send + Sync {
     ///
     /// There is no answer. An answer with any status is no error here.
     fn send(&self, request: HttpRequestInfo) -> BoxFuture<'_, Result<HttpRequestResult>>;
+}
+
+#[deny(clippy::missing_trait_methods)]
+impl<H: HttpRequestHandler + ?Sized> HttpRequestHandler for std::sync::Arc<H> {
+    fn send(&self, request: HttpRequestInfo) -> BoxFuture<'_, Result<HttpRequestResult>> {
+        (**self).send(request)
+    }
 }

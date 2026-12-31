@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 
-use agent_framework_types::Error;
+use agent_framework_types::{Error, Result};
+
+use crate::stream::or_stopped;
 
 /// The reason of a stream that its reader closed.
 const CLOSED: &str = "closed by the reader";
@@ -121,6 +123,15 @@ impl StopToken {
     pub async fn stopped(&self) -> StopReason {
         let mut wait = self.wait();
         std::future::poll_fn(|context| wait.poll(context)).await
+    }
+
+    /// Waits for the work or for the stop, whichever comes first. The work runs at least to its first wait.
+    ///
+    /// # Errors
+    ///
+    /// The error of the work. After a stop it has the kind `Cancelled` and the detail [`StopReason`].
+    pub async fn guard<T>(&self, work: impl Future<Output = Result<T>>) -> Result<T> {
+        or_stopped(work, self).await
     }
 
     /// A place that waits for the stop.

@@ -15,7 +15,7 @@ use crate::names::AgentSessionId;
 use crate::state::{EntryKind, SavedState, StoredResponse};
 
 /// One read of the state must not take the whole time of the caller.
-const READ: Duration = Duration::from_secs(10);
+pub(super) const READ: Duration = Duration::from_secs(10);
 
 /// One request to a durable agent.
 ///

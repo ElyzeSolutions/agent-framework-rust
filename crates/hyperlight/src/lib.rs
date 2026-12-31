@@ -9,6 +9,9 @@
 //!
 //! The virtual machine itself is behind the trait [`SandboxRuntime`]. There is no way to run the code without it: a provider needs a runtime,
 //! and a runtime that does not start is an error. [`Sandboxes`] keeps some machines ready.
+//!
+//! The feature `wasm` brings the runtime `WasmRuntime`, which runs Python in WebAssembly in a real virtual machine. The program gives it the
+//! file of the guest.
 
 mod control;
 mod domains;
@@ -25,6 +28,8 @@ mod pool;
 mod provider;
 mod sandbox;
 mod texts;
+#[cfg(feature = "wasm")]
+mod wasm;
 mod worker;
 
 pub use domains::AllowedDomain;
@@ -39,6 +44,8 @@ pub use provider::HyperlightCodeActProvider;
 pub use sandbox::{
     Guest, Interrupt, RunResult, Sandbox, SandboxError, SandboxRuntime, SandboxSetup,
 };
+#[cfg(feature = "wasm")]
+pub use wasm::WasmRuntime;
 
 pub use agent_framework_tools::code_act::CodeActApproval;
 pub use agent_framework_tools::sandbox::HostFailure;
@@ -53,3 +60,8 @@ pub mod parts {
     pub use super::texts::{describe, files, instructions};
     pub use super::worker::Report;
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

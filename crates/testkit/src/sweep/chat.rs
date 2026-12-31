@@ -15,7 +15,7 @@ use agent_framework_engine::pending_approvals;
 use futures_util::StreamExt;
 
 use super::{Change, End, SweptPlace, WriteTrouble};
-use crate::{FakeClient, Reply, answer, broken_pair, describe, in_time, reloaded, say, tool};
+use crate::{FakeClient, Reply, answer, broken_pair, describe, reloaded, say, tool};
 
 /// The settings of a conversation.
 #[derive(Debug, Clone, Copy)]
@@ -151,7 +151,7 @@ impl Chat {
         self.session = reloaded(&self.session);
         let client = FakeClient::new(answers);
         let agent = self.agent(&client);
-        let end = in_time(agent.run(input).session(&self.session)).await;
+        let end = self.in_time(agent.run(input).session(&self.session)).await;
         if let Err(error) = end {
             panic!("{}: {error}", self.name);
         }
@@ -174,8 +174,8 @@ impl Chat {
             .clear();
     }
 
-    /// Works until the event or the write with this number, or to the end. The answer is the number of events or writes until then.
-    pub(super) async fn run_to(&mut self, end: End, number: usize) -> usize {
+    /// Works until the event or the write, or to the end. `false`: the run has none with this number.
+    pub(super) async fn run_to(&mut self, end: End, number: usize) -> bool {
         self.session = reloaded(&self.session);
         let first = if self.way.has_approval {
             asks(1)
@@ -199,11 +199,11 @@ impl Chat {
         let mut stream = run.observer(Arc::<AtEvent>::clone(&observer)).stream();
         let has_left = || match end {
             End::Drop => observer.is_reached(),
-            End::Write(WriteTrouble::Silence) => troubles.seen() >= number,
+            End::Write(WriteTrouble::Silence) => troubles.has_hit(),
             _ => false,
         };
         let mut is_over = false;
-        in_time(async {
+        self.in_time(async {
             while !is_over && !has_left() {
                 // A look at the clock lets the time of a test go on.
                 let next = tokio::time::timeout(Duration::from_millis(1), stream.next()).await;
@@ -215,9 +215,15 @@ impl Chat {
         troubles.end();
         self.check_requests(&client);
         match end {
-            End::Write(_) => troubles.seen(),
-            _ => observer.seen.load(Ordering::SeqCst),
+            End::Write(_) => troubles.has_hit(),
+            _ => observer.is_reached(),
         }
+    }
+
+    /// Ends a case that hangs, and says which one it is.
+    async fn in_time<F: IntoFuture>(&self, work: F) -> F::Output {
+        let end = tokio::time::timeout(Duration::from_secs(20), work).await;
+        end.unwrap_or_else(|_| panic!("{}: the work must end in time", self.name))
     }
 
     /// The person says yes to all that waits.

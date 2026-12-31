@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test checks a helper of the Python tests that looks for pickle."
+tests = [
+  "durabletask/tests/test_workflow_child_provenance.py::test_probe_detects_actual_checkpoint_construction_but_json_validation_does_not",
+]

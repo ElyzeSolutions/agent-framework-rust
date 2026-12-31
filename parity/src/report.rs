@@ -7,7 +7,7 @@ use std::ops::Add;
 use serde::Serialize;
 
 use crate::judge::{Case, Judgement, Package, State};
-use crate::results::Outcome;
+use crate::results::{Evidence, Outcome};
 use crate::sources::Language;
 
 #[derive(Clone, Copy, Debug, Default, Serialize)]
@@ -18,9 +18,11 @@ pub struct Counts {
     /// .NET tests with the behavior of a Python test.
     pub same: usize,
     pub written: usize,
+    /// Rust tests with `#[ignore]` that somebody ran and that passed. They are not a part of each check.
+    pub by_hand: usize,
     /// A condition can stop the Rust test, and no saved result shows that it ran.
     pub conditional: usize,
-    /// Includes the Rust tests with `#[ignore]`.
+    /// Includes the Rust tests with `#[ignore]`, if no result shows that they passed.
     pub open: usize,
     pub unanswered: usize,
     /// The last three are only there with saved results. They divide the written tests.
@@ -39,6 +41,9 @@ pub struct Report {
     pub python: Section,
     pub dotnet: Section,
 }
+
+/// Stands for a date when the results of this run have the test.
+pub const THIS_RUN: &str = "this run";
 
 /// One language.
 #[derive(Default, Serialize)]
@@ -60,21 +65,21 @@ pub struct FileReport {
     pub counts: Counts,
     /// The tests of Microsoft that still need work.
     pub open: Vec<String>,
+    /// The date of the saved results for each test that ran by hand, or `THIS_RUN`.
+    pub by_hand: BTreeMap<String, String>,
     pub conditional: Vec<String>,
     pub failed: Vec<String>,
     pub did_not_run: Vec<String>,
 }
 
-type Results = BTreeMap<String, Outcome>;
-
 impl Report {
-    pub fn new(judgement: Judgement, results: Option<&Results>) -> Self {
+    pub fn new(judgement: Judgement, evidence: &Evidence) -> Self {
         let Judgement { packages, problems } = judgement;
         let section = |language| {
             let packages = packages
                 .iter()
                 .filter(|package| package.language == language)
-                .map(|package| PackageReport::new(package, results));
+                .map(|package| PackageReport::new(package, evidence));
             let packages: Vec<PackageReport> = packages.collect();
             Section {
                 counts: packages.iter().map(|package| package.counts).sum(),
@@ -98,11 +103,11 @@ impl Report {
 }
 
 impl PackageReport {
-    fn new(package: &Package, results: Option<&Results>) -> Self {
+    fn new(package: &Package, evidence: &Evidence) -> Self {
         let files = package
             .cases
             .chunk_by(|left, right| left.test.file() == right.test.file())
-            .map(|cases| FileReport::new(cases, results));
+            .map(|cases| FileReport::new(cases, evidence));
         let files: Vec<FileReport> = files.collect();
         Self {
             package: package.name.clone(),
@@ -113,11 +118,19 @@ impl PackageReport {
 }
 
 impl FileReport {
-    fn new(cases: &[Case], results: Option<&Results>) -> Self {
+    fn new(cases: &[Case], evidence: &Evidence) -> Self {
+        let results = evidence.results.as_ref();
         let outcome = |case: &Case| results?.get(&case.test.rust).copied();
-        // A result proves that the condition was true.
+        // When an ignored test passed. A failure of this run counts more than an old success.
+        let by_hand = |case: &Case| match (outcome(case), evidence.saved.get(&case.test.rust)) {
+            (Some(Outcome::Passed), _) => Some(THIS_RUN),
+            (None, Some((date, Outcome::Passed))) => Some(date.as_str()),
+            _ => None,
+        };
         let state = |case: &Case| match case.state {
-            State::Conditional if outcome(case).is_some() => State::Written,
+            State::Ignored if by_hand(case).is_some() => State::ByHand,
+            // A result proves that the condition was true, or that somebody ran the ignored test and it failed.
+            State::Conditional | State::Ignored if outcome(case).is_some() => State::Written,
             state => state,
         };
         let ids = |wanted: &dyn Fn(&Case) -> bool| -> Vec<String> {
@@ -142,6 +155,7 @@ impl FileReport {
                 excluded: count(State::Excluded),
                 same: count(State::Same),
                 written: count(State::Written),
+                by_hand: count(State::ByHand),
                 conditional: count(State::Conditional),
                 open: count(State::Open) + count(State::Ignored),
                 unanswered: count(State::Unanswered),
@@ -149,7 +163,12 @@ impl FileReport {
                 failed: results.map(|_| failed.len()),
                 did_not_run: results.map(|_| did_not_run.len()),
             },
-            open: ids(&|case| open.contains(&case.state)),
+            open: ids(&|case| open.contains(&state(case))),
+            by_hand: cases
+                .iter()
+                .filter(|case| state(case) == State::ByHand)
+                .filter_map(|case| Some((case.test.id.clone(), by_hand(case)?.to_owned())))
+                .collect(),
             conditional: ids(&|case| state(case) == State::Conditional),
             failed,
             did_not_run,
@@ -179,6 +198,7 @@ impl Add for Counts {
             excluded: self.excluded + other.excluded,
             same: self.same + other.same,
             written: self.written + other.written,
+            by_hand: self.by_hand + other.by_hand,
             conditional: self.conditional + other.conditional,
             open: self.open + other.open,
             unanswered: self.unanswered + other.unanswered,

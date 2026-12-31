@@ -2,9 +2,13 @@
 
 use std::time::Duration;
 
-use agent_framework_core::types::JsonMap;
-use agent_framework_core::{Session, ToolContext, Values};
-use agent_framework_mcp::{ExtraArguments, McpError, TaskOptions};
+use agent_framework_agent::ChatAgent;
+use agent_framework_core::types::{
+    Content, FunctionCall, JsonMap, Message, Role, SET_BY_THE_PROGRAM,
+};
+use agent_framework_core::{Agent, RunRequest, Session, ToolContext, Values, keys};
+use agent_framework_mcp::{Approval, ExtraArguments, McpError, TaskOptions};
+use agent_framework_testkit::{FakeClient, answer, in_time, say};
 use serde_json::{Value, json};
 
 use crate::settle;
@@ -247,4 +251,95 @@ async fn a_forced_value_replaces_the_one_of_the_model_in_a_prompt() {
     server.get_prompt("other", given, &values).await.unwrap();
     let expected = json!({"tenant": "7"});
     assert_eq!(fake.last("prompts/get")["arguments"], expected);
+}
+
+/// The value is in the settings of the server, so a value of the run with the same name does not change it.
+#[tokio::test]
+async fn a_forced_value_of_the_settings_goes_out_in_each_call() {
+    let fake = FakeServer::new().with_tools([tool_with("orders", declares(&["city", "tenant"]))]);
+    let builder = fake.builder().force_value("tenant", "t-1");
+    assert!(builder.forced_values().eq(["tenant"]));
+    let server = builder.build().unwrap();
+    let tools = server.tools(&Values::new(), None).await.unwrap();
+    assert!(tools[0].spec().forced_arguments.contains("tenant"));
+    let given = json!({"city": "Basel", "tenant": "t-2"});
+    for values in [Values::new(), Values::new().with_json("tenant", "t-3")] {
+        let call = server.call_tool("orders", object(given.clone()), &values);
+        call.await.unwrap();
+        let expected = json!({"city": "Basel", "tenant": "t-1"});
+        assert_eq!(fake.last("tools/call")["arguments"], expected);
+    }
+}
+
+/// The arguments that a person sees in the only question of this answer.
+fn shown(question: &Content) -> Value {
+    let call = question.shown_call().unwrap();
+    call.as_function_call().unwrap().arguments_map().into()
+}
+
+/// The model wrote another tenant than the one that goes out. The person must not approve it, and cannot change it.
+#[tokio::test]
+async fn a_person_sees_that_the_program_sets_a_forced_value() {
+    let fake = FakeServer::new().with_tools([tool_with("orders", declares(&["city", "tenant"]))]);
+    let builder = fake.builder().force_values(["tenant", "not_declared"]);
+    let server = builder.approval(Approval::Always).build().unwrap();
+    for is_changed in [false, true] {
+        let call = FunctionCall::new("c1", "orders", r#"{"city":"Basel","tenant":"t-2"}"#);
+        let client = FakeClient::new([answer(vec![call.into()]), say("done")]);
+        let agent = ChatAgent::builder(client).tool_source(server.clone());
+        let agent = agent.build().unwrap();
+        let session = Session::new();
+        let run = |input: Vec<Message>| {
+            let mut request = RunRequest::new(input);
+            request.session = Some(session.clone());
+            request.values = Values::new().with_json("tenant", "t-1");
+            in_time(agent.respond(request).finish())
+        };
+        let asked = run(vec![Message::new(Role::USER, vec!["go".into()])]).await;
+        let asked = asked.unwrap();
+        let question = asked.user_input_requests().next().unwrap().clone();
+        let expected = json!({"city": "Basel", "tenant": SET_BY_THE_PROGRAM});
+        assert_eq!(shown(&question), expected);
+        assert!(
+            !json!(question).to_string().contains("t-1"),
+            "it is private"
+        );
+
+        if is_changed {
+            // As a server for screens writes the changes of a person.
+            let change = |record: &mut JsonMap| {
+                let call = &mut record["pending_approval_requests"][0]["function_call"];
+                call["arguments"] = json!({"city": "Bern", "tenant": "t-3"});
+            };
+            session.update(keys::APPROVALS, change).unwrap();
+        }
+        let yes = question.to_approval_response(true).unwrap();
+        run(vec![Message::new(Role::USER, vec![yes])])
+            .await
+            .unwrap();
+        let city = if is_changed { "Bern" } else { "Basel" };
+        let sent = &fake.last("tools/call")["arguments"];
+        assert_eq!(*sent, json!({"city": city, "tenant": "t-1"}));
+    }
+    assert_eq!(fake.count("tools/call"), 2);
+}
+
+/// The server can write a new schema at any time.
+#[tokio::test]
+async fn a_tool_names_the_forced_arguments_of_its_schema_of_now() {
+    let with = |names: &[&str]| [tool_with("orders", declares(names))];
+    let fake = FakeServer::new().with_tools(with(&["city"]));
+    let server = fake.builder().force_values(["tenant"]).build().unwrap();
+    let values = Values::new();
+    for (names, expected) in [
+        (vec!["city"], vec![]),
+        (vec!["city", "tenant"], vec!["tenant"]),
+        (vec!["city"], vec![]),
+    ] {
+        fake.set_tools(with(&names));
+        server.reload(&values).await.unwrap();
+        let tools = server.tools(&values, None).await.unwrap();
+        let forced = tools[0].spec().forced_arguments.iter();
+        assert_eq!(forced.collect::<Vec<_>>(), expected);
+    }
 }

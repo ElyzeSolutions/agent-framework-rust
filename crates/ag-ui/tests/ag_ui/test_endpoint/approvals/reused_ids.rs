@@ -20,7 +20,7 @@ fn reused() -> (AgUiAgent, Ran, Arc<MemorySnapshots>) {
         .map(|name| call_with_id(&format!("{name}-occurrence"), name, SHARED, "{}"));
     let client = FakeClient::new([reply(&[json!(three)]), says("Done.")]);
     let store = Arc::new(MemorySnapshots::new());
-    let options = AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let options = AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store));
     (screen_with(&client, tools, options), ran, store)
 }
 

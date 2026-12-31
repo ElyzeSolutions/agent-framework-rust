@@ -14,3 +14,5 @@ mod test_middleware_with_agent;
 mod test_middleware_with_chat;
 mod test_observability;
 mod test_sessions;
+mod test_skills;
+mod test_types;

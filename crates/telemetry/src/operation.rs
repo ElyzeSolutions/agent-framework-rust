@@ -2,11 +2,12 @@
 
 use std::time::Instant;
 
+use agent_framework_core::StopReason;
 use agent_framework_core::telemetry::metrics::{OPERATION_DURATION, TOKEN_USAGE};
 use agent_framework_core::telemetry::{
     Amount, Conventions, Metric, MetricAttributes, Origin, Telemetry, error_name, names,
 };
-use agent_framework_core::types::{Error, UsageDetails};
+use agent_framework_core::types::{Error, ErrorKind, UsageDetails};
 use serde_json::json;
 use tracing::Span;
 use tracing::field::Empty;
@@ -17,13 +18,18 @@ use crate::usage;
 pub(crate) const UNKNOWN: &str = "unknown";
 
 /// What is known before the request.
+#[derive(Default)]
 pub(crate) struct Start<'a> {
     /// `chat` or `embeddings`.
     pub operation: &'static str,
+    /// The start of the name of the span, when it is not the operation.
+    pub label: Option<&'static str>,
     pub provider: &'a str,
     pub model: Option<&'a str>,
     /// A host or a whole address.
     pub address: Option<&'a str>,
+    /// How many answers the request asks for.
+    pub choices: Option<u32>,
 }
 
 /// Tells about one request. When it is dropped, the time and the tokens are measured and the span ends. So it ends one time on every
@@ -32,6 +38,7 @@ pub(crate) struct Operation {
     span: Span,
     telemetry: Telemetry,
     name: &'static str,
+    label: &'static str,
     provider: String,
     model: String,
     response_model: Option<String>,
@@ -44,25 +51,37 @@ pub(crate) struct Operation {
     usage: Option<UsageDetails>,
 }
 
-impl Operation {
-    pub(crate) fn start(telemetry: &Telemetry, start: &Start<'_>) -> Self {
-        let model = start.model.filter(|model| !model.is_empty());
-        let model = model.unwrap_or(UNKNOWN);
-        let provider = Some(start.provider).filter(|name| !name.is_empty());
-        let provider = provider.unwrap_or(UNKNOWN);
-        let (host, port) = place(start.address);
-        let name = start.operation;
+impl Start<'_> {
+    fn label(&self) -> &'static str {
+        self.label.unwrap_or(self.operation)
+    }
+
+    fn model(&self) -> &str {
+        let model = self.model.filter(|model| !model.is_empty());
+        model.unwrap_or(UNKNOWN)
+    }
+
+    fn provider(&self) -> &str {
+        let provider = Some(self.provider).filter(|name| !name.is_empty());
+        provider.unwrap_or(UNKNOWN)
+    }
+
+    /// Only the span, for work that is not measured.
+    pub(crate) fn span(&self, telemetry: &Telemetry) -> Span {
+        let (host, port) = place(self.address);
+        let (label, model) = (self.label(), self.model());
+        // Safe in a span: `label` is the name of the operation.
         let span = tracing::info_span!(
             "gen_ai.request",
-            otel.name = format_args!("{name} {model}"),
+            otel.name = format_args!("{label} {model}"),
             otel.kind = "internal",
             otel.status_code = Empty,
             otel.status_description = Empty,
-            gen_ai.operation.name = name,
+            gen_ai.operation.name = self.operation,
             gen_ai.provider.name = Empty,
             gen_ai.system = Empty,
             gen_ai.request.model = model,
-            gen_ai.request.choice.count = 1,
+            gen_ai.request.choice.count = self.choices.map(i64::from),
             gen_ai.request.stream = Empty,
             gen_ai.request.seed = Empty,
             gen_ai.request.temperature = Empty,
@@ -86,20 +105,41 @@ impl Operation {
             gen_ai.usage.cache_creation.input_tokens = Empty,
             gen_ai.usage.cache_read.input_tokens = Empty,
             gen_ai.usage.reasoning.output_tokens = Empty,
+            gen_ai.usage.input_audio_tokens = Empty,
+            gen_ai.usage.input_text_tokens = Empty,
+            gen_ai.usage.output_audio_tokens = Empty,
+            gen_ai.usage.output_text_tokens = Empty,
+            gen_ai.output.type = Empty,
+            gen_ai.request.image.width = Empty,
+            gen_ai.request.image.height = Empty,
+            gen_ai.realtime.session_kind = Empty,
+            gen_ai.realtime.voice = Empty,
+            gen_ai.realtime.output_modalities = Empty,
+            gen_ai.realtime.received_modalities = Empty,
+            gen_ai.tool.definitions = Empty,
             gen_ai.embeddings.dimension.count = Empty,
             agent_framework.request.additional_properties = Empty,
             agent_framework.response.additional_properties = Empty,
             server.address = host.as_deref(),
-            server.port = port,
+            // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.
+            server.port = port.map(i64::from),
             error.type = Empty,
         );
-        span.record(provider_key(telemetry), provider);
+        span.record(provider_key(telemetry), self.provider());
+        span
+    }
+}
+
+impl Operation {
+    pub(crate) fn start(telemetry: &Telemetry, start: &Start<'_>) -> Self {
+        let (host, port) = place(start.address);
         Self {
-            span,
+            span: start.span(telemetry),
             telemetry: telemetry.clone(),
-            name,
-            provider: provider.to_owned(),
-            model: model.to_owned(),
+            name: start.operation,
+            label: start.label(),
+            provider: start.provider().to_owned(),
+            model: start.model().to_owned(),
             response_model: None,
             host,
             port,
@@ -127,6 +167,12 @@ impl Operation {
         self.start
     }
 
+    /// The request began before its span.
+    #[cfg(feature = "media")]
+    pub(crate) const fn set_began(&mut self, start: Instant) {
+        self.start = start;
+    }
+
     /// The work is done. What comes now is not a part of its time.
     pub(crate) fn stop_clock(&mut self) {
         self.seconds.get_or_insert(seconds_since(self.start));
@@ -143,8 +189,9 @@ impl Operation {
             self.span.record(names::RESPONSE_ID, id);
         }
         if let Some(reason) = finish_reason {
-            self.span
-                .record(names::FINISH_REASONS, json!([reason]).to_string());
+            let reasons = json!([reason]).to_string();
+            // Safe in a span: `reasons` are words of the protocol.
+            self.span.record(names::FINISH_REASONS, reasons);
         }
         if let Some(model) = model.filter(|model| !model.is_empty()) {
             self.span.record(names::RESPONSE_MODEL, model);
@@ -153,7 +200,7 @@ impl Operation {
             if self.model == UNKNOWN {
                 model.clone_into(&mut self.model);
                 self.span.record(names::REQUEST_MODEL, model);
-                let name = format!("{} {model}", self.name);
+                let name = format!("{} {model}", self.label);
                 self.telemetry.sink().rename(&self.span, &name);
             }
         }
@@ -167,10 +214,20 @@ impl Operation {
 
     /// Writes down the error that ended the request.
     pub(crate) fn failed(&mut self, error: &Error) {
+        self.failed_as(error_name(error), &error.to_string());
+    }
+
+    /// The same for an error of the service with a name of its own.
+    pub(crate) fn failed_as(&mut self, name: String, text: &str) {
         self.stop_clock();
-        let name = error_name(error);
-        self.telemetry.fail(&self.span, &name, &error.to_string());
+        self.telemetry.fail(&self.span, &name, text);
         self.error = Some(name);
+    }
+
+    /// Somebody may see the messages, and somebody reads them.
+    #[cfg(feature = "media")]
+    pub(crate) fn shows_content(&self) -> bool {
+        self.telemetry.shows_content() && self.telemetry.sink().is_recording(&self.span)
     }
 
     /// Measures something about this request.
@@ -232,6 +289,18 @@ impl Drop for Operation {
     }
 }
 
+/// The error that a stream ended with. `None` when its reader closed it: that is no error.
+pub(crate) fn fault(error: &Error) -> Option<&Error> {
+    let stopped = (error.kind() == ErrorKind::Cancelled)
+        .then(|| error.detail::<StopReason>())
+        .flatten();
+    match stopped {
+        Some(reason) if reason.is_closed() => None,
+        Some(reason) => Some(reason.error().unwrap_or(error)),
+        None => Some(error),
+    }
+}
+
 pub(crate) fn seconds_since(start: Instant) -> f64 {
     start.elapsed().as_secs_f64()
 }
@@ -245,7 +314,7 @@ pub(crate) fn provider_key(telemetry: &Telemetry) -> &'static str {
 }
 
 /// The host and the port. A whole address loses its user, password, path and query: they can hold a key.
-fn place(address: Option<&str>) -> (Option<String>, Option<u16>) {
+pub(crate) fn place(address: Option<&str>) -> (Option<String>, Option<u16>) {
     let Some(address) = address.filter(|address| !address.is_empty()) else {
         return (None, None);
     };

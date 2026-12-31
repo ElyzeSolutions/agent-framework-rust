@@ -1,7 +1,9 @@
 //! Who plans the work of a Magentic team.
 
-use agent_framework_core::BoxFuture;
+use std::sync::Arc;
+
 use agent_framework_core::types::{Message, Result};
+use agent_framework_core::{Agent, BoxFuture};
 use agent_framework_workflows::{BoxError, Context};
 use serde_json::Value;
 
@@ -40,6 +42,12 @@ pub trait MagenticManager: Send + Sync {
         task: MagenticContext,
         ctx: &'a Context,
     ) -> BoxFuture<'a, Result<Message, BoxError>>;
+
+    /// The agents that the manager asks. A server needs them to see whether two people would share something, see
+    /// [`ExecutorBuilder::holds_agents`](agent_framework_workflows::ExecutorBuilder::holds_agents).
+    fn agents(&self) -> Vec<Arc<dyn Agent>> {
+        Vec::new()
+    }
 
     /// The state for a checkpoint.
     ///

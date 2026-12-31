@@ -1,7 +1,7 @@
 //! The host answers one call of a batch, and the agent keeps the other one.
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{Content, Message, Role};
+use agent_framework_core::types::{ChatResponse, Content, Message, Role};
 use agent_framework_core::{AgentExt as _, Session, Tool};
 use agent_framework_testkit::{
     FakeClient, answer, broken_pair, in_time, reloaded, results, say, tool,
@@ -9,7 +9,7 @@ use agent_framework_testkit::{
 use futures_util::StreamExt as _;
 use serde_json::json;
 
-use crate::support::{call, last, play};
+use crate::support::{call, last, left_in, play};
 
 fn backend() -> Tool {
     tool("backend", &[], |_| "from the backend".to_owned())
@@ -78,4 +78,47 @@ async fn get_response_async_duplicate_tool_names_preserves_pending_calls_for_ret
         let request = last(&client);
         assert_eq!(broken_pair(request.messages.visible()), None);
     }
+}
+
+/// Nothing waits for the host, so the session has only the conversation.
+async fn leaves_nothing(replies: Vec<ChatResponse>, is_streamed: bool, runs: u32) {
+    let backend = backend();
+    let count = replies.len();
+    let client = FakeClient::new(replies);
+    let agent = agent(&client, &[backend.clone(), frontend()]);
+    let session = Session::new();
+    let done = play(agent.run("go").session(&session), is_streamed).await;
+    let done = done.unwrap();
+    assert_eq!(done.text(), "Hello");
+    assert!(
+        !done
+            .messages
+            .iter()
+            .flat_map(|one| &one.contents)
+            .any(|part| part.user_input_request)
+    );
+    assert_eq!((client.calls(), backend.call_count()), (count, runs));
+    assert_eq!(left_in(&session), [""; 0]);
+}
+
+#[tokio::test]
+async fn get_response_async_no_function_calls_passes_through_unchanged_async() {
+    leaves_nothing(vec![say("Hello")], false, 0).await;
+}
+
+#[tokio::test]
+async fn get_streaming_response_async_no_function_calls_passes_through_unchanged_async() {
+    leaves_nothing(vec![say("Hello")], true, 0).await;
+}
+
+#[tokio::test]
+async fn get_response_async_only_invocable_calls_passes_through_unchanged_async() {
+    let calls = answer(vec![call("call1", "backend")]);
+    leaves_nothing(vec![calls, say("Hello")], false, 1).await;
+}
+
+#[tokio::test]
+async fn get_streaming_response_async_invocable_only_passes_through_without_bypassing_async() {
+    let calls = answer(vec![call("call1", "backend"), call("call2", "backend")]);
+    leaves_nothing(vec![calls, say("Hello")], true, 2).await;
 }

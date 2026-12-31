@@ -97,7 +97,6 @@ print('done', total)
     assert!(!texts(&contents).iter().any(|text| text.contains("done")));
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn test_symlinks_inside_workspace_are_not_followed_by_runtime() {
     let folder = TempDir::new().unwrap();
@@ -105,7 +104,7 @@ async fn test_symlinks_inside_workspace_are_not_followed_by_runtime() {
     fs::create_dir(&workspace).unwrap();
     let outside = folder.path().join("outside_secret.txt");
     fs::write(&outside, "SECRET_OUTSIDE_WORKSPACE").unwrap();
-    std::os::unix::fs::symlink(&outside, workspace.join("leak.txt")).unwrap();
+    agent_framework_testkit::symlink(&outside, workspace.join("leak.txt")).unwrap();
     let options = MontyOptions {
         workspace_root: Some(workspace),
         ..MontyOptions::default()

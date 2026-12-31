@@ -40,3 +40,8 @@ pub use server::{
     ChatRule, CommandReply, RecentUpdates, SECRET_HEADER, SeenUpdates, TelegramLimits,
     TelegramOrigin, TelegramServer, TelegramServerBuilder, TelegramTexts,
 };
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

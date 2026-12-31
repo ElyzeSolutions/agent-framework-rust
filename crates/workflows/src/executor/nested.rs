@@ -69,6 +69,24 @@ impl SubWorkflow {
         self
     }
 
+    /// The workflow inside.
+    #[must_use]
+    pub const fn workflow(&self) -> &Workflow {
+        &self.workflow
+    }
+
+    /// True after [`SubWorkflow::direct_output`].
+    #[must_use]
+    pub const fn has_direct_output(&self) -> bool {
+        self.direct_output
+    }
+
+    /// True after [`SubWorkflow::propagate_requests`].
+    #[must_use]
+    pub const fn propagates_requests(&self) -> bool {
+        self.propagate_requests
+    }
+
     /// Makes the executor.
     ///
     /// # Errors
@@ -84,7 +102,7 @@ impl SubWorkflow {
         }
         let workflow = self.workflow.clone();
         let mut build = Executor::builder(Arc::clone(&self.id)).kind("WorkflowExecutor");
-        build.nest(workflow.clone());
+        build.nest(self.clone());
         let types = self.types();
         let this = Arc::new(self);
         for input in workflow.input_types() {
@@ -219,6 +237,7 @@ impl SubWorkflow {
     fn equip(&self, run: WorkflowRun, ctx: &Context<Any, Any>) -> Result<WorkflowRun> {
         let run = run.tools(ctx.tools().iter().cloned());
         let run = run.typed_values(ctx.typed_values());
+        let run = run.choose_options(ctx.choose_options());
         Ok(match ctx.run_values()? {
             Some(values) => run.values(values.inside(&self.id, self.workflow.graph())),
             None => run,
@@ -236,6 +255,9 @@ impl SubWorkflow {
         }
         for output in result.intermediate_values() {
             ctx.show_progress(output.clone());
+        }
+        if result.is_halted() {
+            ctx.halt();
         }
         for request in result.requests() {
             if self.propagate_requests {

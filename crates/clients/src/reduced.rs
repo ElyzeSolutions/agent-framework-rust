@@ -3,10 +3,9 @@
 use std::sync::Arc;
 
 use agent_framework_compaction::{Phase, apply_compaction_with, check_history_is_local};
-use agent_framework_core::types::Result;
-use agent_framework_core::{
-    BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Compaction, CompactionContext,
-};
+use agent_framework_core::{ChatClient, ChatRequest, ChatStream, Compaction, CompactionContext};
+
+use crate::same::same_as_next;
 
 /// Runs a strategy of compaction before each request.
 ///
@@ -28,9 +27,7 @@ impl ReducedClient {
 }
 
 impl ChatClient for ReducedClient {
-    fn info(&self) -> &ClientInfo {
-        self.next.info()
-    }
+    same_as_next!(next);
 
     fn respond(&self, mut request: ChatRequest) -> ChatStream {
         let next = Arc::clone(&self.next);
@@ -47,9 +44,5 @@ impl ChatClient for ReducedClient {
         });
         stream.follow(&caller);
         stream
-    }
-
-    fn close(&self) -> BoxFuture<'_, Result<()>> {
-        self.next.close()
     }
 }

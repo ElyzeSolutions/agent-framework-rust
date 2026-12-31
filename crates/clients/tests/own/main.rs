@@ -6,6 +6,7 @@ mod cache_store;
 mod images;
 #[path = "../common/live.rs"]
 mod live;
+mod offers;
 mod realtime;
 mod reduced;
 mod routing;

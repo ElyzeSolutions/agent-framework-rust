@@ -6,10 +6,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::embedding::EmbeddingClient;
 use agent_framework_core::types::Result;
-use agent_framework_core::{
-    BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Tool, ToolRunner,
-};
+use agent_framework_core::{BoxFuture, ChatClient, ChatRequest, ChatStream, Tool, ToolRunner};
 
+use crate::same::same_as_next;
 use crate::similar::{cosine, last_question, vectors};
 
 /// Chooses the tools of a request.
@@ -38,9 +37,7 @@ impl ToolSelectingClient {
 }
 
 impl ChatClient for ToolSelectingClient {
-    fn info(&self) -> &ClientInfo {
-        self.next.info()
-    }
+    same_as_next!(next);
 
     fn respond(&self, mut request: ChatRequest) -> ChatStream {
         if request.options.tools.is_empty() {
@@ -56,10 +53,6 @@ impl ChatClient for ToolSelectingClient {
         });
         stream.follow(&caller);
         stream
-    }
-
-    fn close(&self) -> BoxFuture<'_, Result<()>> {
-        self.next.close()
     }
 }
 

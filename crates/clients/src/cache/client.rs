@@ -3,9 +3,8 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
 use agent_framework_core::{
-    BoxFuture, CacheStore, CallPurpose, ChatClient, ChatRequest, ChatStream, ClientInfo, StopToken,
+    CacheStore, CallPurpose, ChatClient, ChatRequest, ChatStream, StopToken,
 };
 use futures_util::StreamExt as _;
 use serde_json::Value;
@@ -14,6 +13,7 @@ use tracing::{debug, warn};
 use super::CacheScope;
 use super::entry::{Entry, can_keep};
 use super::key::{KeyParts, key};
+use crate::same::same_as_next;
 
 type Rule = dyn Fn(&ChatRequest) -> bool + Send + Sync;
 
@@ -159,9 +159,7 @@ impl Inner {
 }
 
 impl ChatClient for CachedClient {
-    fn info(&self) -> &ClientInfo {
-        self.0.next.info()
-    }
+    same_as_next!(0.next);
 
     fn respond(&self, request: ChatRequest) -> ChatStream {
         let Some(key) = self.0.key(&request) else {
@@ -206,9 +204,5 @@ impl ChatClient for CachedClient {
         });
         stream.follow(&caller);
         stream
-    }
-
-    fn close(&self) -> BoxFuture<'_, Result<()>> {
-        self.0.next.close()
     }
 }

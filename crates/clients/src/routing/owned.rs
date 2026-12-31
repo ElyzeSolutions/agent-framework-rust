@@ -33,7 +33,7 @@ pub(super) async fn close_all<'a>(
 /// The facts about several clients behind one.
 ///
 /// The provider, the model and the host are there when all clients have the same one. When one client keeps conversations by
-/// default, all are treated so.
+/// default, all are treated so. When one client has no streams, all count as clients without them.
 ///
 /// # Errors
 ///
@@ -58,6 +58,7 @@ pub fn shared_info<'a>(
         info.server_address = None;
     }
     info.stores_by_default = infos.iter().any(|info| info.stores_by_default);
+    info.has_no_streams = infos.iter().any(|info| info.has_no_streams);
     info.session_keys = widest(infos.iter().map(|info| info.session_keys))?;
     info.continuation_options = widest(infos.iter().map(|info| info.continuation_options))?;
     Ok(info)

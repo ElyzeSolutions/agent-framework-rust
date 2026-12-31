@@ -9,12 +9,13 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Message, Result, Role};
 use agent_framework_core::{
-    BoxFuture, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery, Emitter,
-    ModelCallInfo, Tool, ToolChoice, ToolMode, ToolRunner,
+    ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery, Emitter, ModelCallInfo,
+    Tool, ToolChoice, ToolMode, ToolRunner,
 };
 use agent_framework_media::image::{ImageGenerator, ImageRequest};
 use futures_util::StreamExt as _;
 
+use crate::same::same_as_next;
 use options::take_options;
 use round::Round;
 use tools::Workshop;
@@ -82,9 +83,7 @@ impl ImageGeneratingClient {
 }
 
 impl ChatClient for ImageGeneratingClient {
-    fn info(&self) -> &ClientInfo {
-        self.next.info()
-    }
+    same_as_next!(next);
 
     fn respond(&self, mut request: ChatRequest) -> ChatStream {
         let options = match take_options(&mut request.options) {
@@ -116,10 +115,6 @@ impl ChatClient for ImageGeneratingClient {
         let mut stream = ChatStream::generate(|out| work.run(request, out));
         stream.follow(&stop);
         stream
-    }
-
-    fn close(&self) -> BoxFuture<'_, Result<()>> {
-        self.next.close()
     }
 }
 

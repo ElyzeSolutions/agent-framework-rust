@@ -16,7 +16,7 @@ use crate::{ask, request};
 const WORDS: [&str; 3] = ["weather", "money", "music"];
 
 #[derive(Clone, Default)]
-struct Words {
+pub struct Words {
     seen: Arc<Mutex<Vec<String>>>,
     fails: bool,
 }

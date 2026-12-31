@@ -2,13 +2,13 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
 use agent_framework_core::{
-    BoxFuture, CacheStore, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Compaction,
+    CacheStore, ChatClient, ChatOptions, ChatRequest, ChatStream, Compaction,
 };
 
 use agent_framework_media::image::ImageGenerator;
 
+use crate::same::same_as_next;
 use crate::{
     CacheScope, CachedClient, ImageGeneratingClient, ReducedClient, ToolSelectingClient,
     ToolSelector,
@@ -119,15 +119,9 @@ impl<F> ChatClient for WithFunction<F>
 where
     F: Fn(ChatRequest, &dyn ChatClient) -> ChatStream + Send + Sync,
 {
-    fn info(&self) -> &ClientInfo {
-        self.next.info()
-    }
+    same_as_next!(next);
 
     fn respond(&self, request: ChatRequest) -> ChatStream {
         (self.call)(request, self.next.as_ref())
-    }
-
-    fn close(&self) -> BoxFuture<'_, Result<()>> {
-        self.next.close()
     }
 }

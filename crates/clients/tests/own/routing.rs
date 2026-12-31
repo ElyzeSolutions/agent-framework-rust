@@ -36,12 +36,13 @@ fn shared_facts_are_only_what_is_true_for_all() {
         info.model = None;
         info.server_address = None;
         info.stores_by_default = true;
+        info.has_no_streams = true;
         info.session_keys = &["handle"];
     });
     let mixed = shared_info(&[with_info(|_| {}), other]).unwrap();
     assert_eq!(mixed.provider, "");
     assert_eq!([mixed.model, mixed.server_address], [None, None]);
-    assert!(mixed.stores_by_default);
+    assert!(mixed.stores_by_default && mixed.has_no_streams);
     assert_eq!(mixed.session_keys, ["handle"]);
 }
 

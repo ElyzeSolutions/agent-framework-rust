@@ -1,13 +1,12 @@
-//! The command line of Claude Code.
+//! How Claude Code starts.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_program::ProgramCommand;
 use serde_json::{Value, json};
 
-use super::ProgramCommand;
-use super::find::find;
-use super::variables::variables;
+use crate::variables::variables;
 use crate::{ClaudeOptions, Skills, SystemPrompt, TOOLS_SERVER, Thinking};
 
 /// What the agent adds to the options for one start.
@@ -32,11 +31,26 @@ pub(crate) fn command(options: &ClaudeOptions, start: &Start<'_>) -> Result<Prog
             "`cli_path` cannot be a batch file. Use the program itself.",
         ));
     }
-    Ok(ProgramCommand {
-        program,
-        arguments: arguments(options, start)?,
-        environment: variables(options),
-        folder: options.cwd.clone(),
+    let mut command = ProgramCommand::new(program);
+    command.arguments = arguments(options, start)?;
+    command.environment = variables(options);
+    command.folder.clone_from(&options.cwd);
+    Ok(command)
+}
+
+/// Where the ways to install Claude Code put it, below the home folder.
+const HOME_FOLDERS: [&str; 5] = [
+    ".npm-global/bin",
+    ".local/bin",
+    "node_modules/.bin",
+    ".yarn/bin",
+    ".claude/local",
+];
+
+fn find() -> Result<PathBuf> {
+    agent_framework_program::find("claude", &HOME_FOLDERS).ok_or_else(|| {
+        let text = "Claude Code not found. Install it, for example with `npm install -g @anthropic-ai/claude-code`, or give its place in `cli_path`.";
+        Error::new(ErrorKind::Agent, text)
     })
 }
 

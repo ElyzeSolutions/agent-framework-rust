@@ -9,9 +9,11 @@ use tokio::process::{Child, Command};
 use tokio::runtime::Handle;
 use tokio::time::timeout;
 
-use super::{GRACE, Launcher, Program, ProgramCommand, RunningProgram};
+use crate::{GRACE, Launcher, Program, ProgramCommand, RunningProgram};
 
-pub(crate) struct ChildLauncher;
+/// Starts real programs.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ChildLauncher;
 
 impl Launcher for ChildLauncher {
     fn launch(&self, command: ProgramCommand) -> BoxFuture<'_, Result<Program>> {
@@ -85,7 +87,7 @@ impl RunningProgram for ChildProgram {
 }
 
 impl Drop for ChildProgram {
-    /// Nobody can wait here. So a task gives the program its time: Claude Code runs commands in groups of their own, and only it can end
+    /// Nobody can wait here. So a task gives the program its time: it can have commands in groups of their own, and only it can end
     /// them.
     fn drop(&mut self) {
         let Some(mut tree) = self.0.take() else {

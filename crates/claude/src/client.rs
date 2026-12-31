@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{IntoTools, Session, Tool};
+use agent_framework_program::{ChildLauncher, Launcher};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
@@ -12,7 +13,7 @@ use crate::approvals::{Approvals, Decision};
 use crate::callbacks::{
     ApprovalCallback, Hook, PermissionAnswer, PermissionCallback, PermissionQuestion,
 };
-use crate::program::{ChildLauncher, Launcher, Start, command};
+use crate::command::{Start, command};
 use crate::tools::{self, ToolServer, full_name};
 use crate::wire::{Host, Link};
 use crate::{ClaudeOptions, Skills, SystemPrompt};

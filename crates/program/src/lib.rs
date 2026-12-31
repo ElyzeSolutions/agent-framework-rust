@@ -1,6 +1,9 @@
-//! The Claude Code program: how it starts and how it ends.
+//! Child processes for the agents that run in another program.
+//!
+//! [`ChildLauncher`] starts a program without a shell. It gets only the variables of [`ProgramCommand::environment`]. It runs in a
+//! group of its own, and a drop of [`Program::running`] ends the whole group: first in order, and after [`GRACE`] by force. A test can
+//! put its own [`Launcher`] in its place.
 
-mod arguments;
 mod child;
 mod find;
 mod variables;
@@ -16,11 +19,12 @@ use agent_framework_core::types::Result;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::time::timeout;
 
-pub(crate) use arguments::{Start, command};
-pub(crate) use child::ChildLauncher;
+pub use child::ChildLauncher;
+pub use find::find;
+pub use variables::variables;
 
 /// How long the program can take to end in order, before the next stronger way.
-pub(crate) const GRACE: Duration = Duration::from_secs(5);
+pub const GRACE: Duration = Duration::from_secs(5);
 
 /// How to start a program. No shell reads it. `Debug` shows no value.
 #[derive(Clone, PartialEq, Eq)]
@@ -34,6 +38,18 @@ pub struct ProgramCommand {
     pub environment: BTreeMap<String, OsString>,
     /// The folder where it works.
     pub folder: Option<PathBuf>,
+}
+
+impl ProgramCommand {
+    /// A program without arguments, without variables, in the folder of this process.
+    pub fn new(program: impl Into<PathBuf>) -> Self {
+        Self {
+            program: program.into(),
+            arguments: Vec::new(),
+            environment: BTreeMap::new(),
+            folder: None,
+        }
+    }
 }
 
 impl fmt::Debug for ProgramCommand {
@@ -78,7 +94,7 @@ pub trait RunningProgram: Send {
 }
 
 /// Ends a program that does not end by itself: first in order, then by force.
-pub(crate) async fn end(running: &mut dyn RunningProgram) {
+pub async fn end(running: &mut dyn RunningProgram) {
     running.terminate();
     if timeout(GRACE, running.wait()).await.is_err() {
         running.kill();

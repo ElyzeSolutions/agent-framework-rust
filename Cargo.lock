@@ -210,10 +210,10 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-program",
  "agent-framework-rust-testkit",
  "bytes",
  "futures-util",
- "rustix",
  "schemars",
  "serde",
  "serde_json",
@@ -436,6 +436,15 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-program"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "rustix",
+ "tokio",
 ]
 
 [[package]]

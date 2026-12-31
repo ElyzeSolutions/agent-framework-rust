@@ -33,16 +33,18 @@ mod approvals;
 mod builder;
 mod callbacks;
 mod client;
+mod command;
 mod messages;
 mod options;
-mod program;
 mod prompt;
 mod run;
 mod settings;
 mod tools;
+mod variables;
 mod wire;
 
 pub use agent::ClaudeAgent;
+pub use agent_framework_program::{Launcher, Program, ProgramCommand, RunningProgram};
 pub use builder::ClaudeAgentBuilder;
 pub use callbacks::{
     ApprovalCallback, Hook, PermissionAnswer, PermissionCallback, PermissionQuestion,
@@ -50,6 +52,5 @@ pub use callbacks::{
 pub use client::ClaudeClient;
 pub use messages::{STRUCTURED_OUTPUT, structured_output};
 pub use options::{ClaudeOptions, Skills, SystemPrompt, Thinking};
-pub use program::{Launcher, Program, ProgramCommand, RunningProgram};
 pub use settings::ClaudeSettings;
 pub use tools::TOOLS_SERVER;

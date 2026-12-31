@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_program::{self as program, GRACE, Program, RunningProgram};
 use bytes::{Bytes, BytesMut};
 use futures_util::future::{AbortHandle, abortable};
 use futures_util::stream::{FuturesUnordered, StreamExt};
@@ -22,7 +23,6 @@ use tokio::time::timeout;
 
 pub(crate) use host::{Host, take_map, take_text};
 
-use crate::program::{self, GRACE, Program, RunningProgram};
 use lines::Lines;
 
 /// How long the program can take to answer a request. It starts its MCP servers before the first answer.

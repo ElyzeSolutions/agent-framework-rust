@@ -27,6 +27,7 @@ agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
+agent-framework-rust-program = { path = "crates/program", version = "0.1.0" }
 agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }

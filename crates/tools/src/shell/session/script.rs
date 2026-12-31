@@ -3,7 +3,7 @@
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
-use crate::shell::quote::quote_posix;
+use crate::shell::quote::{quote_posix, quote_powershell};
 
 /// The language of a shell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,12 +17,20 @@ pub enum Dialect {
 }
 
 /// The line that runs a command and then writes the marker, `_` and the exit code.
+///
+/// The command starts in `directory`, or without one where the shell is. When the shell cannot go to the directory, the command does not run
+/// and the exit code is 1: a command that deletes files must not run in another place. The Python version runs it where the shell is.
 #[must_use]
-pub fn command_script(dialect: Dialect, command: &str, marker: &str) -> String {
+pub fn command_script(
+    dialect: Dialect,
+    directory: Option<&str>,
+    command: &str,
+    marker: &str,
+) -> String {
     match dialect {
-        Dialect::PowerShell => powershell(command, marker),
-        Dialect::Zsh => posix(command, marker, true),
-        Dialect::Posix => posix(command, marker, false),
+        Dialect::PowerShell => powershell(directory, command, marker),
+        Dialect::Zsh => posix(directory, command, marker, true),
+        Dialect::Posix => posix(directory, command, marker, false),
     }
 }
 
@@ -35,7 +43,7 @@ pub fn command_script(dialect: Dialect, command: &str, marker: &str) -> String {
 /// - A function with the name `command` can take the call away. Then `__af_xr` is not set, although the exit code is 0. The script says so
 ///   and removes the function.
 /// - It uses only parts of the shell itself, so it also works when the system starts no more processes.
-fn posix(command: &str, marker: &str, zsh: bool) -> String {
+fn posix(directory: Option<&str>, command: &str, marker: &str, zsh: bool) -> String {
     let text = format!("__af_xr=1; case $__af_e in *x*) set -x;; esac; {command}");
     let call = if zsh {
         // Only with this option `command eval` finds the `eval` of the shell. The command itself runs with the option as it was.
@@ -49,6 +57,15 @@ fn posix(command: &str, marker: &str, zsh: bool) -> String {
         )
     } else {
         format!(" \\command eval {}; __af_rc=$?;", quote_posix(&text))
+    };
+    let call = match directory {
+        // In zsh `command cd` starts a program, and that cannot change the directory of the shell.
+        Some(path) => {
+            let builtin = if zsh { "builtin" } else { "command" };
+            let path = quote_posix(path);
+            format!(" if \\{builtin} cd -- {path}; then{call} else __af_rc=1; fi;")
+        }
+        None => call,
     };
     format!(
         "__af_e=$-; set +ex; __af_xr=;{call} \
@@ -65,10 +82,16 @@ fn posix(command: &str, marker: &str, zsh: bool) -> String {
 ///
 /// - `$LASTEXITCODE` stays from an earlier command. Each program sets a new object, so another object says that this command set it.
 /// - `Out-Default` writes tables before the marker. Without it PowerShell writes them after the whole block.
-fn powershell(command: &str, marker: &str) -> String {
+fn powershell(directory: Option<&str>, command: &str, marker: &str) -> String {
+    let go = directory.map_or_else(String::new, |path| {
+        let path = quote_powershell(path);
+        format!(
+            "Microsoft.PowerShell.Management\\Set-Location -LiteralPath {path} -ErrorAction Stop; "
+        )
+    });
     let encoded = STANDARD.encode(command);
     format!(
-        "& {{ $__af_rc = 0; $__af_last = $LASTEXITCODE; try {{ \
+        "& {{ $__af_rc = 0; $__af_last = $LASTEXITCODE; try {{ {go}\
          $__af_cmd = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')); \
          Invoke-Expression $__af_cmd | Out-Default; $__af_ok = $?; \
          if (-not [object]::ReferenceEquals($LASTEXITCODE, $__af_last)) {{ $__af_rc = $LASTEXITCODE }} \

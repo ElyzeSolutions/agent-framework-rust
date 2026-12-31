@@ -134,7 +134,7 @@ pub fn restrict_executable_search(
         return Err(ShellError::Options(
             "The shell's PATH must contain at least one full directory path, such as '/usr/bin'. \
              Empty and relative PATH entries are removed, and an empty or missing PATH would search \
-             the current directory. Set PATH in env (required when clean_env is set)."
+             the current directory. Set PATH in env (required when clean_env is set, or when inherit does not name it)."
                 .to_owned(),
         ));
     }

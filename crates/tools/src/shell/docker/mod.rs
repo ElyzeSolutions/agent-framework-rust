@@ -5,6 +5,7 @@ mod container;
 mod options;
 
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -18,7 +19,7 @@ use super::executor::{ShellExecutor, ShellFunction, admit, shell_function};
 use super::host::{Host, ThisHost};
 use super::resolve::Input;
 use super::search::require_full_path;
-use super::session::{SessionOptions, ShellSession};
+use super::session::{CountOnDrop, SessionOptions, ShellSession};
 use super::stateless::{program, result};
 use super::{ShellError, ShellFamily, ShellMode, ShellResult};
 use crate::process::{GRACE, Process};
@@ -43,7 +44,11 @@ const END_PROCESSES: &str = "case \"$(tr '\\000' ' ' < /proc/1/cmdline)\" in *'s
 pub struct DockerShellTool {
     options: DockerShellOptions,
     name: String,
-    /// Held during a start and a close.
+    /// One command at a time, together with the cleaning after it.
+    turn: tokio::sync::Mutex<()>,
+    /// Changes with each close, so a command that waited during a close does not start a new container.
+    closes: AtomicU64,
+    /// Held during a start, a cleaning and a close.
     lifecycle: tokio::sync::Mutex<()>,
     state: Mutex<State>,
     removal: Removal,
@@ -78,6 +83,8 @@ impl DockerShellTool {
         Ok(Self {
             name: name.unwrap_or_else(new_name),
             options,
+            turn: tokio::sync::Mutex::default(),
+            closes: AtomicU64::new(0),
             lifecycle: tokio::sync::Mutex::default(),
             state: Mutex::default(),
             removal: Removal::default(),
@@ -157,7 +164,28 @@ impl DockerShellTool {
         })
     }
 
+    /// Runs a command and cleans up after it, before the next command gets the container.
     async fn run_in_session(
+        &self,
+        command: &str,
+        timeout: Option<Duration>,
+    ) -> Result<ShellResult, ShellError> {
+        let closes = self.closes.load(Ordering::Acquire);
+        let _turn = self.turn.lock().await;
+        if closes != self.closes.load(Ordering::Acquire) {
+            let text = "the container was closed while the command waited";
+            return Err(ShellError::Session(text.to_owned()));
+        }
+        let mut guard = DropContainer {
+            tool: self,
+            is_done: false,
+        };
+        let result = self.run_and_clean(command, timeout).await;
+        guard.is_done = true;
+        result
+    }
+
+    async fn run_and_clean(
         &self,
         command: &str,
         timeout: Option<Duration>,
@@ -166,24 +194,19 @@ impl DockerShellTool {
             Some(session) => session,
             None => self.started().await?,
         };
-        let guard = DropContainer(self, &session);
         let result = session.run(command, timeout).await;
         if session.process_id().await.is_none() {
             // The local program ended, and the command in the container did not notice it.
-            self.end_processes(&session).await;
+            self.end_processes().await;
         }
-        drop(guard);
         result
     }
 
     /// Ends all processes in the container except its first one, so the next shell starts in an empty container with the same files.
-    async fn end_processes(&self, session: &Arc<ShellSession>) {
+    async fn end_processes(&self) {
         let _lifecycle = self.lifecycle.lock().await;
-        let is_ours = |state: &State| {
-            let current = state.session.as_ref();
-            current.is_some_and(|current| Arc::ptr_eq(current, session))
-        };
-        if !is_ours(&self.state()) || session.process_id().await.is_some() {
+        if self.session().is_none() {
+            // Somebody closed the tool.
             return;
         }
         let options = &self.options;
@@ -267,7 +290,11 @@ impl ShellExecutor for DockerShellTool {
     fn start(&self) -> BoxFuture<'_, Result<(), ShellError>> {
         Box::pin(async {
             match self.options.mode {
-                ShellMode::Persistent => self.started().await.map(drop),
+                ShellMode::Persistent => {
+                    // A new shell must not start before the cleaning after the old one.
+                    let _turn = self.turn.lock().await;
+                    self.started().await.map(drop)
+                }
                 ShellMode::Stateless => Ok(()),
             }
         })
@@ -275,7 +302,10 @@ impl ShellExecutor for DockerShellTool {
 
     fn close(&self) -> BoxFuture<'_, Result<(), ShellError>> {
         Box::pin(async {
+            self.closes.fetch_add(1, Ordering::AcqRel);
             let _lifecycle = self.lifecycle.lock().await;
+            // Commands that came during the close are refused too.
+            let _again = CountOnDrop(&self.closes);
             let session = self.session();
             if let Some(session) = session {
                 session.close().await;
@@ -313,23 +343,20 @@ impl ShellExecutor for DockerShellTool {
     }
 }
 
-/// A run that is gone leaves a command in the container behind, so the container goes away too.
-struct DropContainer<'a>(&'a DockerShellTool, &'a Arc<ShellSession>);
+/// A run that is gone leaves a command or a half cleaned container behind, so the container goes away. Only the run whose turn it is has
+/// one, so no other command uses the container now.
+struct DropContainer<'a> {
+    tool: &'a DockerShellTool,
+    is_done: bool,
+}
 
 impl Drop for DropContainer<'_> {
     fn drop(&mut self) {
-        let Self(tool, session) = self;
-        if !session.has_dropped() {
-            return;
+        if !self.is_done {
+            let ended = std::mem::take(&mut *self.tool.state());
+            // After the lock: this starts a program.
+            drop(ended);
         }
-        let ended = {
-            let mut state = tool.state();
-            let current = state.session.as_ref();
-            let is_ours = current.is_some_and(|current| Arc::ptr_eq(current, session));
-            is_ours.then(|| std::mem::take(&mut *state))
-        };
-        // After the lock: this starts a program.
-        drop(ended);
     }
 }
 

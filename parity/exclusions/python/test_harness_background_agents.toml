@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "Python must collect the error of a task that nobody waits for, and must keep such a task from its garbage collector. In Rust a task that does not stop in time is aborted, and there is nothing to collect. test_release_session_times_out_if_task_repeatedly_suppresses_cancellation covers the end of such a task."
+tests = [
+  "core/tests/core/test_harness_background_agents.py::test_release_session_timeout_retrieves_exceptions_of_finished_tasks",
+  "core/tests/core/test_harness_background_agents.py::test_release_session_timeout_keeps_abandoned_tasks_alive",
+]
+
+[[exclude]]
+reason = "Python keeps the changes of the tools apart by running them on one thread. In Rust the tools run on many threads and a lock keeps them apart; own tests start and read tasks from four threads at the same time."
+tests = [
+  "core/tests/core/test_harness_background_agents.py::test_background_tools_run_on_the_event_loop_thread",
+]

@@ -1,7 +1,7 @@
 //! The complete prompt. The model reads it, so each letter counts.
 
 use agent_framework_core::Instructions;
-use agent_framework_skills::SkillsProvider;
+use agent_framework_skills::{InMemorySkillsSource, SkillsProvider};
 
 use crate::{skill, turn};
 
@@ -96,4 +96,18 @@ async fn an_empty_id_gives_the_usual_id() {
 
     let provider = SkillsProvider::new([skill("a", "A.", "Body")]).with_id("");
     assert_eq!(provider.id(), "agent_skills");
+}
+
+/// The skills of a second source stand beside the first ones, and a name that is there already keeps its first skill.
+#[tokio::test]
+async fn more_skills_come_behind_the_ones_that_are_there() {
+    let first = [skill("travel", "The first.", "Body")];
+    let more = InMemorySkillsSource::new([
+        skill("travel", "The second.", "Body"),
+        skill("cooking", "Finds recipes.", "Body"),
+    ]);
+    let text = prompt(SkillsProvider::new(first).with_more_skills(more)).await;
+    assert!(text.contains("The first."));
+    assert!(text.contains("Finds recipes."));
+    assert!(!text.contains("The second."));
 }

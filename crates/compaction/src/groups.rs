@@ -12,6 +12,7 @@ use crate::annotate::{annotate, annotate_from};
 use crate::ids::TakenIds;
 use crate::links::has_open_call;
 use crate::origins::with_origins;
+use crate::token_text::token_text;
 
 /// The groups of a list in order. A strategy hides groups or puts a summary in their place; it can never cut one.
 ///
@@ -303,7 +304,11 @@ impl<'a> Groups<'a> {
             }
         }
         let summary = summary.with_id(id.clone());
-        let mut entry = Entry::new(with_origins(summary, messages()), Origin::ThisCall);
+        let summary = with_origins(summary, messages());
+        let tokens = self
+            .tokenizer
+            .map_or(0, |tokenizer| tokenizer.count(&token_text(&summary)));
+        let mut entry = Entry::new(summary, Origin::ThisCall);
         entry.marks.group = Some(mark);
         self.summaries.push((first, entry));
 
@@ -321,6 +326,8 @@ impl<'a> Groups<'a> {
                 group.visible = 0;
             }
         }
+        self.visible_messages += 1;
+        self.visible_tokens = self.visible_tokens.saturating_add(tokens);
         self.is_changed = true;
         Some(id)
     }

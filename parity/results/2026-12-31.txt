@@ -1,0 +1,48 @@
+# Ignored tests that ran by hand. ../README.md says how to add one.
+
+# PostgreSQL 17 with pgvector
+Running tests/postgres/main.rs
+test test_postgres_integration::index::test_ann_indexes_creation_filtered_query_and_exact_override ... ok
+test test_postgres_integration::index::test_ann_sql_uses_index_and_restores_callers_settings ... ok
+test test_postgres_integration::records::test_atomic_batch_failure_does_not_rollback_callers_prior_work ... ok
+test test_postgres_integration::records::test_filters_match_portable_semantics_in_database ... ok
+test test_postgres_integration::records::test_generated_and_preserved_typed_keys ... ok
+test test_postgres_integration::records::test_generated_key_only_table_and_zero_vectors ... ok
+test test_postgres_integration::records::test_identity_collision_fails_instead_of_overwriting ... ok
+test test_postgres_integration::records::test_lifecycle_crud_multiple_vectors_and_aliases ... ok
+test test_postgres_integration::records::test_missing_schema_is_not_created ... ok
+test test_postgres_integration::records::test_msgspec_typed_roundtrip ... ok
+test test_postgres_integration::search::test_floating_vector_types_preserve_typed_roundtrips ... ok
+test test_postgres_integration::search::test_generation_selection_and_search_tool_params ... ok
+test test_postgres_integration::search::test_metric_units_threshold_ranking_and_offset ... ok
+test test_postgres_integration::search::test_thousand_records_two_1536_dimensional_vectors ... ok
+test test_postgres_integration::settings::test_owned_pool_and_borrowed_pool_lifetimes ... ok
+test test_postgres_integration::settings::test_settings_resolved_owned_connections ... ok
+
+# SQL Server 2025
+Running tests/sql_server/main.rs
+test test_integration::test_failed_batch_rolls_back_without_losing_prior_committed_write ... ok
+test test_integration::test_generated_key_and_vector_metrics ... ok
+test test_integration::test_portable_scalar_filters_match_in_memory ... ok
+test test_integration::test_typed_lifecycle_crud_search_and_portable_filters ... ok
+
+# Azure Cosmos DB: the emulator (vnext-preview)
+Running tests/azure_cosmos/main.rs
+test test_cosmos_checkpoint_storage::test_cosmos_checkpoint_storage_roundtrip_with_emulator ... ok
+test test_cosmos_history_provider::test_cosmos_history_provider_roundtrip_with_emulator ... ok
+
+# PowerShell 7.5.4 on macOS
+Running tests/dotnet/main.rs
+test shell_environment_provider_tests::real::refresh_async_on_power_shell_host_reports_power_shell_async ... ok
+Running tests/tools/main.rs
+test test_local_shell_tool::powershell::test_persistent_powershell_does_not_inherit_previous_exit_code ... ok
+test test_local_shell_tool::powershell::test_persistent_powershell_propagates_cmdlet_error ... ok
+test test_local_shell_tool::powershell::test_persistent_powershell_reports_repeated_native_exit_code ... ok
+test test_local_shell_tool::powershell::test_persistent_powershell_returns_formatted_object_output ... ok
+test test_local_shell_tool::powershell::test_persistent_powershell_utf8_roundtrip ... ok
+test test_local_shell_tool::powershell::test_persistent_preserves_state_powershell ... ok
+test test_local_shell_tool::powershell::test_persistent_resets_workdir_each_call_by_default_powershell ... ok
+
+# Oracle Database 23 Free
+Running tests/oracle/main.rs
+test test_integration::test_oracle_vector_lifecycle_crud_filters_and_search ... ok

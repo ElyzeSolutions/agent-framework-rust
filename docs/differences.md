@@ -313,6 +313,36 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - `McpToolset` gives an agent the tools of many servers. One that is down, slow or without a sign-in does not stop the others.
 
+## Security labels
+
+The crate `security` is the FIDES feature of Python. .NET does not have it. Labels, hidden contents and entries of the log have the same JSON.
+
+**Stricter than Python**
+
+- A call that no tracker saw is refused. Python lets it pass with a warning.
+- Only the tool gets a hidden content. In Python the middleware between the policy and the tool can read it too.
+- The text of an error of an untrusted tool, or of a tool with hidden arguments, is replaced before the model can get it. The first error is
+  the cause of the new one. The text of a trusted error counts as read, also when a middleware around the tracker tries the call again.
+- A conversation that the service keeps goes on only while the session has its label. Python can make a lost label again from a local history.
+- Work that the service did with its own tools makes the conversation untrusted.
+- A result with two trackers, or a tracker and a policy with two different states, is an error.
+- Only the model of the own tracker reads hidden contents. Python has one more for the whole process.
+
+**Other ways to the same end**
+
+- The place of the provider in the list does not matter: it reads the messages when all providers are ready. In Python it must be the last one
+  when it has a labeler.
+- The session keeps a hash of each content that its label covers, about 80 bytes. Python marks the messages. So a history from another place
+  counts as untrusted, and a host that kept it itself calls `SecureAgent::remember`.
+- A reference as a whole object in an argument is plain JSON. The text forms count.
+- The labels of an MCP server are a setting, `McpLabels::protect`. They hold for tools, prompts and skills, and for calls of the program. Python
+  has an own class around the server.
+- A server can name persons only on top of the ones of the program, also when a tool of the program asks it. When this tool makes a new content
+  from the answer, it must give its own context to the inner call: Rust has no variable of the running task that could find it.
+- The descriptions of the skills of a server are in the instructions without a label, as in Python.
+- An agent that is a tool and shares the session never gets the labels of the outer agent, and cannot change them. With a `SecureAgent` of its
+  own it starts trusted, also in an untrusted conversation. The policy of the outer agent decides if the model may call it there.
+
 ## Approvals in the tool loop
 
 - An answer always runs the call that the session recorded, and only after the framework id of the call fits. This check cannot be
@@ -508,6 +538,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The client sends each request to the address of the settings. The newest client for Python first asks the service for the address.
 - An answer has the id of the agent, its time and the finish reason `stop`, as in .NET. In a stream the last part of the text has the
   finish reason, so each part waits for the next one.
+- A part of the text that has only spaces stays when a word came before it. .NET drops it, and then two words are one. Spaces before the
+  first word are left out, as in .NET.
 - A second run of a session that is still busy is an error. In Python two first runs start two conversations.
 - The agent takes no context providers. Python takes them and never calls them. Middleware of a run works; Python does not call it.
 
@@ -518,6 +550,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A call that a person must allow ends the run with an approval request when the caller has a session. The answer goes into the next
   run, and only the call that waited runs, one time. Python can only decide at once with a function, and it refuses the call without
   one. A question of Claude Code itself becomes an approval request in the same way. For it, Claude makes the call a second time.
+- An approval request has an id of its own, because Claude Code can use the id of a call again. An answer is for this one call: the same
+  conversation, the same id, the same tool and the same arguments. Two answers that contradict each other are an error.
+- A program that ends without a result is an error, also when it ends well. Python takes the part of the answer that came as the whole.
 - When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
 - Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
   all variables, also the secrets of the program. `inherit_environment` does the same.
@@ -543,6 +578,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
   and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
 - When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
+- An approval request has an id of its own, because Copilot can use its ids again. An answer is for this one question. For a tool of the
+  framework it allows one call with the same id, the same tool and the same arguments. When Copilot does not tell the id of the call, the
+  tool and the arguments decide. Two answers that contradict each other are an error.
 - A function for permissions that fails, or that panics, means no for this one question.
 - An answer "for the session" gets a scope only when Copilot named it completely. With a command or a tool that has no name, it is an
   answer for one time.
@@ -560,7 +598,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - `CopilotOptions` is a value of the run. An unknown name in `options.extra` is an error. Python gives it to the library.
 - The end of the time for an answer is an error of the kind `TimedOut`, with the number of seconds.
 - `provider` also switches the models of GitHub off, because version 2 can have both.
-- A message that Copilot sends without its parts is also in the stream. Python leaves it out.
+- A message that Copilot sends without its parts is also in the stream, and so is the rest of a message that came only in part. Python
+  leaves it out. When the parts say something else, the message takes their place (`MergeMode::Replace`).
 - An update has its time. The token counts also have `cost` and `duration`. A tool that failed without a text says "Tool execution
   failed". Arguments that are no object stand below the name `value`. All of this is as in .NET.
 - A tool of the service, for example the search of a chat service, is left out with a warning.
@@ -809,6 +848,50 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a program scores only the agents, the results of the workflow have no counts. Python adds the numbers of the agents.
 - A streamed answer is joined before it is scored. Python scores only its last part.
 - `WorkflowEvaluation::new_for_each_run` keeps the questions apart. In Python a question can see the conversations of the ones before it.
+
+## Orchestrations
+
+**All teams**
+
+- A team gives the answers of the other agents to an agent as texts, with the name of who said it. Calls of tools, their results and
+  thoughts stay with the agent that made them. In Python, a Magentic team sends them to everybody.
+- A builder makes each manager with a function, so two workflows of one builder never share its state. In Python they can.
+- The builder refuses a wrong setting when it builds, and not in each setter.
+- .NET turns the answers of other agents into messages of a user, and shows the answers of all participants as progress. Python does
+  neither, and so does Rust.
+
+**Concurrent**
+
+- The usual aggregator writes the name of the agent on an answer that has none.
+- One participant alone is allowed.
+
+**Group chat**
+
+- The usual limit is 40 rounds, as in .NET. Python has no limit of its own: the chat ends with the error of the workflow after 100
+  steps. `max_rounds(None)` takes the limit away.
+- The count of the rounds and the order of a round robin begin again with each new input. Python goes on with the old count, so a chat
+  that has reached its limit never works again.
+- An agent hears what was said after its last turn, also when a later input begins. In Python it misses the end of the chat.
+- Only the answer of the participant with the turn moves the chat on. Other messages are kept for all.
+- After an error of its service, the agent that manages the chat gets the same input again. Only a wrong answer gets the text about
+  the mistake. Python sends that text in both cases, and the input is lost.
+- `"true"` and `"false"` as texts are accepted in the decision of a manager.
+- An agent that manages a team cannot ask a person or the host. It is an error, because nobody could answer it.
+- .NET ends the chat when a manager chooses the same agent two times. Python does not, and so does Rust.
+
+**Magentic**
+
+- The usual limit is 50 rounds. Python has none of its own, and ends with the error of the workflow after 100 steps.
+- Three failed looks at the progress in a row end the run with the error of the manager. Python makes a new plan again and again.
+- The answer about the progress must have all its fields. Python reads a missing one as an empty text. When the task is done, the next
+  speaker and its instruction are not necessary.
+- A new message while the team works, or while a person looks at the plan, is ignored with a warning. Python starts a second plan and
+  mixes both tasks.
+- An answer of a participant without the turn is kept, but it does not give the turn to a second one.
+- Places in a prompt are filled in one pass. Text of a person with braces stays as it is. A brace in a prompt needs no second one.
+- The signal to begin again goes only to participants with a handler for it.
+- The calls of the manager for the facts and for the plan give back only text to it, without its thoughts.
+- .NET asks a person about the plan by default. Python does not, and so does Rust.
 
 ## Microsoft Foundry
 

@@ -93,10 +93,10 @@ impl Approvals {
         Arc::new(move |question| Box::pin(std::future::ready(Ok(approvals.answer(question)))))
     }
 
-    /// Whether this call of a tool of the framework may run.
-    pub(crate) fn gate(&self, name: &str, input: &JsonMap) -> Gate {
+    /// Whether this call of a tool of the framework may run. `id` is the one that Claude Code uses for the call, if it tells it.
+    pub(crate) fn gate(&self, id: Option<&str>, name: &str, input: &JsonMap) -> Gate {
         let mut state = self.state();
-        match state.decide_call(name, input) {
+        match state.decide_call(id, name, input) {
             Some(Ok(())) => Gate::Open,
             Some(Err(text)) => Gate::Refused(text.to_owned()),
             None if state.can_wait => Gate::Refused(state.ask_again(name, input)),
@@ -107,8 +107,9 @@ impl Approvals {
     fn before_call(&self, mut input: JsonMap) -> JsonMap {
         let name = take_text(&mut input, "tool_name").unwrap_or_default();
         let arguments = take_map(&mut input, "tool_input");
+        let id = take_text(&mut input, "tool_use_id");
         let mut state = self.state();
-        let output = match state.decide_hook(&name, &arguments) {
+        let output = match state.decide_hook(id.as_deref(), &name, &arguments) {
             Some(Ok(())) => json!({ "permissionDecision": "allow" }),
             Some(Err(text)) => {
                 json!({ "permissionDecision": "deny", "permissionDecisionReason": text })
@@ -128,8 +129,9 @@ impl Approvals {
 
     fn answer(&self, question: PermissionQuestion) -> PermissionAnswer {
         let (name, input) = (question.tool_name, question.input);
+        let id = question.tool_use_id;
         let mut state = self.state();
-        let message = match state.decide_call(&name, &input) {
+        let message = match state.decide_call(id.as_deref(), &name, &input) {
             Some(Ok(())) => return PermissionAnswer::Allow { input: None },
             Some(Err(text)) => text.to_owned(),
             None if state.can_wait => state.ask_again(&name, &input),
@@ -149,14 +151,19 @@ impl Approvals {
 type Verdict = Option<Result<(), &'static str>>;
 
 impl State {
-    fn decided(&mut self, name: &str, input: &JsonMap) -> Option<&mut Decided> {
+    /// The decision, if it is about this call: the same id, the same tool and the same arguments.
+    fn decided(&mut self, id: Option<&str>, name: &str, input: &JsonMap) -> Option<&mut Decided> {
         self.decision.as_mut().filter(|known| {
-            known.decision.name == name && same_arguments(&known.decision.input, input)
+            // Some versions call a tool without an id. Claude Code calls only what the hook let through, and the hook saw the id.
+            let is_same = id.map_or(known.hook_done, |id| known.decision.call_id == id);
+            is_same && known.decision.name == name && same_arguments(&known.decision.input, input)
         })
     }
 
-    fn decide_hook(&mut self, name: &str, input: &JsonMap) -> Verdict {
-        let known = self.decided(name, input).filter(|known| !known.hook_done)?;
+    fn decide_hook(&mut self, id: Option<&str>, name: &str, input: &JsonMap) -> Verdict {
+        let known = self
+            .decided(id, name, input)
+            .filter(|known| !known.hook_done)?;
         known.hook_done = true;
         // Claude Code runs its own tool now, and it does not come back for this call. A tool of the framework comes to the gate.
         if known.decision.approved != Some(true) || own_name(name).is_none() {
@@ -165,8 +172,10 @@ impl State {
         Some(known.decision.verdict())
     }
 
-    fn decide_call(&mut self, name: &str, input: &JsonMap) -> Verdict {
-        let known = self.decided(name, input).filter(|known| !known.call_done)?;
+    fn decide_call(&mut self, id: Option<&str>, name: &str, input: &JsonMap) -> Verdict {
+        let known = self
+            .decided(id, name, input)
+            .filter(|known| !known.call_done)?;
         (known.hook_done, known.call_done) = (true, true);
         Some(known.decision.verdict())
     }

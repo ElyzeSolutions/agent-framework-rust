@@ -158,9 +158,9 @@ async fn load(skills: Skills, arguments: JsonMap, context: ToolContext) -> Outpu
         return Ok(no_skill(&skill_name));
     };
     info!("Loading skill '{skill_name}'");
-    let text = skill.content().await?;
+    let text = skill.instructions(Some(&context)).await?;
     mark(&context, &*skill);
-    Ok(vec![Content::text(text.as_ref())])
+    Ok(vec![text])
 }
 
 async fn read(skills: Skills, arguments: JsonMap, context: ToolContext) -> Output {

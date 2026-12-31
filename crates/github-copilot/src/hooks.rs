@@ -69,9 +69,8 @@ impl Hooks {
             Some("allow") => {
                 let arguments = output.modified_args.as_ref().unwrap_or(&input.tool_args);
                 let arguments = arguments.as_object().cloned().unwrap_or_default();
-                // The hook does not know the id of the call.
-                let mut call = FunctionCall::new("", &input.tool_name, arguments);
-                call.id = Some(String::new());
+                // The hook does not know the id of the call, so it is empty.
+                let call = FunctionCall::new("", &input.tool_name, arguments);
                 self.desk.allow(call);
             }
             Some(_) => {}

@@ -20,7 +20,7 @@ use crate::sdk::{ConfigureHttp, HttpConnector, ProcessConnector};
 use crate::trace::Trace;
 use crate::{
     Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
-    TaskOptions,
+    ServerGuard, TaskOptions,
 };
 
 enum Source {
@@ -217,6 +217,12 @@ impl McpServerBuilder {
         adapt: impl Fn(&RemoteTool, Tool) -> Tool + Send + Sync + 'static,
     ) -> Self {
         self.settings.adapt = Some(Arc::new(adapt));
+        self
+    }
+
+    /// Looks at each tool and each answer before the model gets them, for example to give them security labels.
+    pub fn guard(mut self, guard: Arc<dyn ServerGuard>) -> Self {
+        self.settings.guard = Some(guard);
         self
     }
 

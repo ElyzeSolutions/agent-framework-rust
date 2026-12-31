@@ -18,17 +18,22 @@ pub(super) fn read(session: Option<&Session>, messages: Vec<Message>) -> Result<
     }
 }
 
-/// The list for the loop, after the providers worked. What a failed run left stands before the input, and it goes to the input of the
+/// The list for the loop, after the providers worked. They all see it before the loop starts. What a failed run left stands before the input, and it goes to the input of the
 /// turn too, because a history has to save it.
 pub(super) fn conversation(
     providers: &Providers,
     turn: &mut Turn,
     start: &mut RunInput,
-) -> MessageList {
+) -> Result<MessageList> {
     let mut list = providers.transcript(turn).for_call();
-    if start.left.is_empty() {
-        return list;
+    if !start.left.is_empty() {
+        add_left(&mut list, providers, turn, start);
     }
+    providers.context_ready(turn, &list)?;
+    Ok(list)
+}
+
+fn add_left(list: &mut MessageList, providers: &Providers, turn: &mut Turn, start: &mut RunInput) {
     let is_history = |id: &str| providers.histories().any(|known| known.store.id() == id);
     let loaded = turn.context().iter().filter(|(id, _)| is_history(id));
     let loaded: Vec<Message> = loaded.flat_map(|(_, messages)| messages.clone()).collect();
@@ -37,5 +42,4 @@ pub(super) fn conversation(
     let place = entries.len().saturating_sub(turn.input.len());
     entries.splice(place..place, start.entries_left());
     turn.input.splice(0..0, std::mem::take(&mut start.left));
-    list
 }

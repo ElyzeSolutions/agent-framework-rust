@@ -430,7 +430,6 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-testkit",
- "agent-framework-rust-workflows",
  "futures-util",
  "serde_json",
  "tokio",
@@ -655,6 +654,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-compaction",
  "agent-framework-rust-core",
+ "agent-framework-rust-security",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
@@ -703,6 +703,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-orchestrations"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-postgres"
 version = "0.1.0"
 dependencies = [
@@ -744,6 +760,28 @@ dependencies = [
  "futures-util",
  "http",
  "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-security"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-ag-ui",
+ "agent-framework-rust-agent",
+ "agent-framework-rust-compaction",
+ "agent-framework-rust-core",
+ "agent-framework-rust-engine",
+ "agent-framework-rust-mcp",
+ "agent-framework-rust-skills",
+ "agent-framework-rust-telemetry",
+ "agent-framework-rust-testkit",
+ "futures-util",
  "serde",
  "serde_json",
  "sha2",
@@ -913,8 +951,10 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-evaluation",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
  "futures-util",
  "regex",
  "serde",

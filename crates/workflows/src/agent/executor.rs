@@ -6,18 +6,21 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result, Role,
 };
-use agent_framework_core::{Agent, Session};
+use agent_framework_core::{Agent, BoxFuture, Session};
 use tracing::{debug, warn};
 
 use super::memory::AgentMemory;
 use super::requests;
-use super::{AgentExecutorRequest, AgentExecutorResponse};
+use super::{AgentExecutorRequest, AgentExecutorResponse, AgentHost};
 use crate::{Any, Context, Executor, ExecutorBuilder, WorkflowData, internal_source};
 
-/// What the executor sends and yields.
-pub(super) type Place = Context<AgentExecutorResponse, (AgentResponse, AgentResponseUpdate)>;
+/// The context of an agent executor.
+pub type AgentContext = Context<AgentExecutorResponse, (AgentResponse, AgentResponseUpdate)>;
 
 type Filter = Arc<dyn Fn(Vec<Message>) -> Vec<Message> + Send + Sync>;
+
+/// What happens in place of the usual turn of an agent.
+type Turn = Arc<dyn Fn(AgentHost, AgentContext) -> BoxFuture<'static, Result<()>> + Send + Sync>;
 
 /// Makes one executor out of an agent.
 ///
@@ -45,6 +48,7 @@ pub struct AgentExecutor {
     session: Option<Session>,
     view: View,
     user_turn_last: bool,
+    turn: Option<Turn>,
 }
 
 /// How much of the conversation of another agent this agent sees.
@@ -62,13 +66,7 @@ pub(super) struct Shared {
     memory: Mutex<AgentMemory>,
     view: View,
     user_turn_last: bool,
-}
-
-/// The id of the executor for an agent: its name, or else its id.
-pub(crate) fn executor_id(agent: &dyn Agent) -> Arc<str> {
-    let info = agent.info();
-    let name = info.name.as_ref().filter(|name| !name.is_empty());
-    Arc::clone(name.unwrap_or(&info.id))
+    pub(super) turn: Option<Turn>,
 }
 
 impl AgentExecutor {
@@ -80,7 +78,16 @@ impl AgentExecutor {
             session: None,
             view: View::All,
             user_turn_last: false,
+            turn: None,
         }
+    }
+
+    /// The id of an executor for this agent when nobody chose one: the name of the agent, or else its id.
+    #[must_use]
+    pub fn id_of(agent: &dyn Agent) -> Arc<str> {
+        let info = agent.info();
+        let name = info.name.as_ref().filter(|name| !name.is_empty());
+        Arc::clone(name.unwrap_or(&info.id))
     }
 
     /// Sets the id. Two executors in one workflow cannot have the same.
@@ -117,13 +124,35 @@ impl AgentExecutor {
         self
     }
 
+    /// Calls this function when it is the turn of the agent, in place of the usual turn. That is after a request, and after the last
+    /// answer to the questions of the agent.
+    ///
+    /// The usual turn runs the agent and sends its answer to the next executors. The function decides both itself, see [`AgentHost`].
+    pub fn on_turn<F, R>(mut self, turn: F) -> Self
+    where
+        F: Fn(AgentHost, AgentContext) -> R + Send + Sync + 'static,
+        R: Future<Output = Result<()>> + Send + 'static,
+    {
+        self.turn = Some(Arc::new(move |host, ctx| Box::pin(turn(host, ctx))));
+        self
+    }
+
     /// Makes the executor.
     ///
     /// # Errors
     ///
     /// There is no id, and the agent has no name and no id.
     pub fn build(self) -> Result<Executor> {
-        let id = self.id.unwrap_or_else(|| executor_id(&*self.agent));
+        self.parts()?.0.build()
+    }
+
+    /// Gives the executor before it is ready, to add handlers for more messages, and the host of the agent for these handlers.
+    ///
+    /// # Errors
+    ///
+    /// There is no id, and the agent has no name and no id.
+    pub fn parts(self) -> Result<(ExecutorBuilder, AgentHost)> {
+        let id = self.id.unwrap_or_else(|| Self::id_of(&*self.agent));
         if id.is_empty() {
             return Err(Error::new(
                 ErrorKind::InvalidValue,
@@ -136,7 +165,9 @@ impl AgentExecutor {
             memory: Mutex::new(AgentMemory::new(self.session.unwrap_or_default())),
             view: self.view,
             user_turn_last: self.user_turn_last,
+            turn: self.turn,
         });
+        let host = AgentHost(Arc::clone(&shared));
         let (answered, cancelled) = (Arc::clone(&shared), Arc::clone(&shared));
         let saved = Arc::clone(&shared);
         let build = Executor::builder(id)
@@ -159,15 +190,21 @@ impl AgentExecutor {
         let build = on::<Vec<String>>(build, &shared, |_, input, _| {
             AgentExecutorRequest::new(input.into_iter().map(Message::user).collect())
         });
-        build
-            .on_answer(move |question: Content, answer: Content, ctx: Place| {
-                let shared = Arc::clone(&answered);
-                async move { Ok(shared.answer(&question, answer, &ctx).await?) }
-            })
+        let build = build
+            .on_answer(
+                move |question: Content, answer: Content, ctx: AgentContext| {
+                    let shared = Arc::clone(&answered);
+                    async move { Ok(AgentHost(shared).answer(&question, answer, &ctx).await?) }
+                },
+            )
             .check_answers(|request, answer| requests::check(&request.data, answer))
             .on_cancel(move |request, ctx: Context<Any, Any>| {
                 let shared = Arc::clone(&cancelled);
-                async move { Ok(shared.cancel(&request.request_id, &ctx.cast()).await?) }
+                async move {
+                    Ok(AgentHost(shared)
+                        .cancel(&request.request_id, &ctx.cast())
+                        .await?)
+                }
             })
             .on_save(move || {
                 let state = saved.memory().save();
@@ -177,8 +214,8 @@ impl AgentExecutor {
                 let restored = AgentMemory::restore(state);
                 let result = restored.map(|memory| *shared.memory() = memory);
                 async move { Ok(result?) }
-            })
-            .build()
+            });
+        Ok((build, host))
     }
 }
 
@@ -186,16 +223,16 @@ impl AgentExecutor {
 fn on<M: WorkflowData>(
     build: ExecutorBuilder,
     shared: &Arc<Shared>,
-    read: fn(&Shared, M, &Place) -> AgentExecutorRequest,
+    read: fn(&Shared, M, &AgentContext) -> AgentExecutorRequest,
 ) -> ExecutorBuilder {
     let shared = Arc::clone(shared);
-    build.on(move |input: M, ctx: Place| {
+    build.on(move |input: M, ctx: AgentContext| {
         let shared = Arc::clone(&shared);
         async move {
             let request = read(&shared, input, &ctx);
             shared.memory().cache.extend(request.messages);
             if request.should_respond {
-                shared.run(&ctx).await?;
+                AgentHost(shared).take_turn(&ctx).await?;
             }
             Ok(())
         }
@@ -217,7 +254,7 @@ impl Shared {
         }
     }
 
-    fn warn_about_text(&self, ctx: &Place) {
+    fn warn_about_text(&self, ctx: &AgentContext) {
         let is_input = *ctx.source_ids() == [internal_source(&self.id)];
         if self.memory().cache.is_empty() && !is_input {
             warn!(

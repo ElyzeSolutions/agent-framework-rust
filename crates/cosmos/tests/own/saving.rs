@@ -1,9 +1,9 @@
 //! Lost answers, lost races, and the limits of the service.
 
-use std::time::Duration;
+use std::time::{Duration, Instant, SystemTime};
 
 use agent_framework_core::types::{Content, ErrorKind, FunctionCall, FunctionResult, Message};
-use agent_framework_core::{HistoryStore, Session};
+use agent_framework_core::{Clock, HistoryStore, Session};
 use agent_framework_cosmos::CosmosHistory;
 
 use crate::support::{Fake, Seen, Trouble};
@@ -22,6 +22,36 @@ fn second(fake: &Fake) -> CosmosHistory {
 
 fn texts(messages: &[Message]) -> Vec<String> {
     messages.iter().map(Message::text).collect()
+}
+
+/// Runs the work of another process. The fake is not asynchronous, so it has a thread and a runtime of its own.
+fn elsewhere(work: impl Future<Output = ()> + Send + 'static) {
+    std::thread::spawn(|| {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build();
+        runtime.unwrap().block_on(work);
+    })
+    .join()
+    .unwrap();
+}
+
+/// A clock that does not go.
+struct Stopped;
+
+impl Clock for Stopped {
+    fn now(&self) -> Instant {
+        Instant::now()
+    }
+
+    fn wall(&self) -> SystemTime {
+        SystemTime::UNIX_EPOCH
+    }
+}
+
+/// The query of a writer that does not know what became of its batch.
+fn looks_for_its_batch(seen: &Seen) -> bool {
+    seen.is_query() && seen.query().contains("c.sort_key >= @first")
 }
 
 async fn stored(fake: &Fake) -> Vec<String> {
@@ -83,8 +113,7 @@ async fn a_save_that_ended_without_an_answer_goes_on_in_the_next_save() {
         };
         fake.trouble(Seen::is_batch, trouble);
         // The first query of a save works, the ones after the lost answer do not.
-        let is_look = |seen: &Seen| seen.is_query() && seen.query().contains("c.id = @id");
-        fake.trouble(is_look, Trouble::Status(403, vec![]));
+        fake.trouble(looks_for_its_batch, Trouble::Status(403, vec![]));
         let error = first.save(&session, &["yes".into()]).await.unwrap_err();
         assert_eq!(error.kind(), ErrorKind::Storage);
 
@@ -117,15 +146,7 @@ async fn two_writers_do_not_mix_or_lose_messages() {
                     .await
                     .unwrap();
             };
-            // The fake is not asynchronous, so the other writer has a thread and a runtime of its own.
-            std::thread::spawn(|| {
-                let runtime = tokio::runtime::Builder::new_current_thread()
-                    .enable_time()
-                    .build();
-                runtime.unwrap().block_on(work);
-            })
-            .join()
-            .unwrap();
+            elsewhere(work);
         }));
         fake.trouble(Seen::is_batch, other);
 
@@ -340,21 +361,95 @@ async fn the_newest_messages_never_start_with_a_result_without_its_call() {
     assert_eq!(store.count(&session).await.unwrap(), 4);
 }
 
+/// Saves a turn whose acknowledgement is lost, and nobody can look what became of it.
+async fn save_without_an_answer(fake: &Fake, session: &Session, turn: &[Message]) {
+    fake.trouble(Seen::is_batch, Trouble::LostAnswer);
+    fake.trouble(looks_for_its_batch, Trouble::Status(403, vec![]));
+    store(fake).save(session, turn).await.unwrap_err();
+    assert_eq!(stored(fake).await, texts(turn));
+}
+
 #[tokio::test(start_paused = true)]
-#[ignore = "finding 1"]
-async fn changed_tail_after_lost_ack_is_not_discarded() {
+async fn a_changed_reply_after_a_lost_answer_is_saved_with_its_question() {
     let fake = Fake::new();
     let session = Session::with_id("s1");
-    fake.trouble(Seen::is_batch, Trouble::LostAnswer);
-    fake.trouble(
-        |seen| seen.is_query() && seen.query().contains("c.id = @id"),
-        Trouble::Status(403, vec![]),
-    );
     let first = [Message::user("status"), Message::assistant("pending")];
-    store(&fake).save(&session, &first).await.unwrap_err();
-    assert_eq!(stored(&fake).await, ["status", "pending"]);
+    save_without_an_answer(&fake, &session, &first).await;
 
     let next = [Message::user("status"), Message::assistant("complete")];
     second(&fake).save(&session, &next).await.unwrap();
-    assert_eq!(stored(&fake).await.last().unwrap(), "complete");
+
+    // It is another turn, as after a save with an answer.
+    let expected = ["status", "pending", "status", "complete"];
+    assert_eq!(stored(&fake).await, expected);
+    second(&fake).save(&session, &next).await.unwrap();
+    assert_eq!(stored(&fake).await, expected);
+}
+
+#[tokio::test(start_paused = true)]
+async fn only_a_complete_batch_counts_as_saved_after_a_lost_answer() {
+    let long: Vec<Message> = (0..5).map(|index| format!("m{index}").into()).collect();
+    for changed in 0..long.len() {
+        let fake = Fake::new();
+        let session = Session::with_id("s1");
+        save_without_an_answer(&fake, &session, &long).await;
+        let mut next = long.clone();
+        next[changed] = "other".into();
+        second(&fake).save(&session, &next).await.unwrap();
+        let expected = [texts(&long), texts(&next)].concat();
+        assert_eq!(stored(&fake).await, expected, "changed: {changed}");
+    }
+
+    // The same messages and a new one: only the new one goes to the service.
+    let fake = Fake::new();
+    let session = Session::with_id("s1");
+    save_without_an_answer(&fake, &session, &long).await;
+    let mut next = long.clone();
+    next.push("new".into());
+    second(&fake).save(&session, &next).await.unwrap();
+    assert_eq!(stored(&fake).await, texts(&next));
+}
+
+/// The real text of an error never goes into JSON, so the stored message is not equal to the one of the caller.
+#[tokio::test(start_paused = true)]
+async fn a_result_with_a_hidden_error_is_found_after_a_lost_answer() {
+    let fake = Fake::new();
+    let mut result = FunctionResult::new("c1", vec!["failed".into()]);
+    result.exception = Some("the password is wrong".into());
+    let turn = [
+        Message::user("q"),
+        Message::tool(vec![Content::from(result)]),
+        Message::user("yes"),
+    ];
+    fake.trouble(Seen::is_batch, Trouble::LostAnswer);
+    let session = Session::with_id("s1");
+    store(&fake).save(&session, &turn).await.unwrap();
+    assert_eq!(stored(&fake).await.len(), 3);
+}
+
+/// The clock of both writers is behind the conversation, so both get the same places and the same ids.
+#[tokio::test(start_paused = true)]
+async fn two_writers_with_the_same_question_keep_both_answers() {
+    let fake = Fake::new();
+    let at = |fake: &Fake| {
+        let container = fake.client().container("db1", "history").unwrap();
+        let builder = CosmosHistory::builder()
+            .source_id("mem")
+            .clock(std::sync::Arc::new(Stopped));
+        builder.in_container(container).build().unwrap()
+    };
+    fake.history_table();
+    let session = Session::with_id("s1");
+    let other = Trouble::Before(Box::new(move |fake| {
+        let fake = fake.clone();
+        elsewhere(async move {
+            let turn = [Message::user("status"), Message::assistant("theirs")];
+            let session = Session::with_id("s1");
+            at(&fake).save(&session, &turn).await.unwrap();
+        });
+    }));
+    fake.trouble(Seen::is_batch, other);
+    let turn = [Message::user("status"), Message::assistant("mine")];
+    at(&fake).save(&session, &turn).await.unwrap();
+    assert_eq!(stored(&fake).await, ["status", "theirs", "status", "mine"]);
 }

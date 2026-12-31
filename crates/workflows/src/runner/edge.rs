@@ -2,9 +2,10 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use serde_json::{Value, json};
 
+use super::join::{self, Join, Waiting};
 use super::{RunnerContext, all};
 use crate::graph::list;
 use crate::{
@@ -65,14 +66,12 @@ impl std::fmt::Display for DeliveryStatus {
     }
 }
 
-type Buffer = Vec<(String, Vec<WorkflowMessage>)>;
-
 /// A group of edges with its executors. A fan-in keeps its collected messages here.
 pub struct EdgeRunner {
     group: EdgeGroup,
     targets: Vec<Executor>,
     target_ids: Vec<String>,
-    buffer: Mutex<Buffer>,
+    join: Mutex<Join>,
 }
 
 /// The way of one message through a group of edges, see [`EdgeRunner::route`].
@@ -114,7 +113,7 @@ impl EdgeRunner {
             group,
             targets,
             target_ids,
-            buffer: Mutex::default(),
+            join: Mutex::default(),
         })
     }
 
@@ -124,8 +123,9 @@ impl EdgeRunner {
         &self.group
     }
 
-    fn buffer(&self) -> MutexGuard<'_, Buffer> {
-        self.buffer.lock().unwrap_or_else(PoisonError::into_inner)
+    /// What a fan-in holds. Other groups hold nothing.
+    pub(super) fn join(&self) -> MutexGuard<'_, Join> {
+        self.join.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Brings a message to the right targets and waits until they are done. When one target fails, the others stop.
@@ -257,18 +257,15 @@ impl EdgeRunner {
         if !executor.can_take(&DataValue::list(vec![message.data.clone()])) {
             return DeliveryStatus::TypeMismatch.into();
         }
-        let mut buffer = self.buffer();
-        match buffer.iter_mut().find(|(id, _)| *id == message.source_id) {
-            Some((_, messages)) => messages.push(message),
-            None => buffer.push((message.source_id.clone(), vec![message])),
-        }
         let sources = self.group.source_ids();
-        let has_message = |source: &&str| buffer.iter().any(|(id, _)| id == source);
-        if !sources.iter().all(has_message) {
+        let complete = {
+            let mut join = self.join();
+            join.add(message);
+            join.take(&sources)
+        };
+        let Some(mut parts) = complete else {
             return DeliveryStatus::Buffered.into();
-        }
-        let mut parts = std::mem::take(&mut *buffer);
-        drop(buffer);
+        };
         // The order of the edges counts, not the order in which the sources were ready.
         parts.sort_by_key(|(id, _)| sources.iter().position(|source| source == id));
         let messages: Vec<WorkflowMessage> = parts.into_iter().flat_map(|(_, all)| all).collect();
@@ -297,26 +294,16 @@ impl EdgeRunner {
     }
 
     /// The collected messages for a checkpoint. `None` when there are none.
-    pub(crate) fn save(&self) -> Result<Option<Value>> {
-        let buffer = self.buffer();
-        if buffer.is_empty() {
-            return Ok(None);
-        }
-        let mut sources = JsonMap::new();
-        for (source, messages) in &*buffer {
-            sources.insert(source.clone(), serde_json::to_value(messages)?);
-        }
-        Ok(Some(json!({"buffer": sources})))
+    pub(super) fn save(&self) -> Result<Option<Value>> {
+        self.join().to_json()
     }
 
-    /// Takes the collected messages of a checkpoint, and forgets all that are here.
-    pub(crate) fn restore(&self, saved: Option<Value>) -> Result<()> {
-        let mut buffer = self.buffer();
-        buffer.clear();
+    /// Reads the collected messages of a checkpoint. It changes nothing.
+    pub(super) fn read(&self, saved: Option<Value>) -> Result<Waiting> {
         let Some(saved) = saved else {
-            return Ok(());
+            return Ok(Waiting::new());
         };
-        let malformed = |source: Option<serde_json::Error>| {
+        join::read(saved).map_err(|source| {
             let id = self.group.id();
             let text =
                 format!("Fan-in buffer for edge group {id} is malformed. Unable to restore.");
@@ -325,22 +312,7 @@ impl EdgeRunner {
                 Some(source) => error.with_source(source),
                 None => error,
             }
-        };
-        let Value::Object(mut saved) = saved else {
-            return Err(malformed(None));
-        };
-        match saved.remove("buffer") {
-            None => Ok(()),
-            Some(Value::Object(sources)) => {
-                for (source, messages) in sources {
-                    let messages =
-                        serde_json::from_value(messages).map_err(|error| malformed(Some(error)))?;
-                    buffer.push((source, messages));
-                }
-                Ok(())
-            }
-            Some(_) => Err(malformed(None)),
-        }
+        })
     }
 }
 

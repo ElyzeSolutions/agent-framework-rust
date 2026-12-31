@@ -365,6 +365,16 @@ impl Executor {
         }
     }
 
+    /// True when a checkpoint can change the executor.
+    pub(crate) fn takes_state(&self) -> bool {
+        self.0.restore.is_some() || !self.0.memories.is_empty()
+    }
+
+    /// True when a function of the author gives the state.
+    pub(crate) fn saves_by_function(&self) -> bool {
+        self.0.save.is_some()
+    }
+
     /// Takes the own state of a checkpoint. A value that is not in it stays as it is.
     ///
     /// # Errors

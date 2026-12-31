@@ -18,6 +18,7 @@ impl Engine {
         out: &Emitter<WorkflowEvent>,
         after_round: &(dyn Fn() -> BoxFuture<'a, ()> + Send + Sync + 'a),
     ) -> Result<()> {
+        self.progress().worked = true;
         forward(context, out).await;
         loop {
             let round = self.progress().iteration + 1;
@@ -27,7 +28,7 @@ impl Engine {
             out.send(WorkflowEvent::SuperstepStarted { iteration: round })
                 .await;
             // Also a run that somebody drops in the middle of a round leaves no change.
-            let undo = Undo(Some(context));
+            let undo = Undo(Some((self, context)));
             let result = self.round(context, out).await;
             let is_halted = context.board.take_halt();
             // The reader sees what happened before the failure.
@@ -35,9 +36,8 @@ impl Engine {
             result?;
             undo.keep();
             self.progress().iteration = round;
-            context.state().commit();
             if is_halted {
-                self.drop_work(&context.board)?;
+                self.drop_work(&context.board);
             }
             after_round().await;
             out.send(WorkflowEvent::SuperstepCompleted { iteration: round })
@@ -57,16 +57,13 @@ impl Engine {
     }
 
     /// The run is over, so nothing of it may reach the next one, also not from the workflows inside.
-    fn drop_work(&self, board: &Board) -> Result<()> {
+    fn drop_work(&self, board: &Board) {
         board.drop_work();
-        for edge in &self.edges {
-            edge.restore(None)?;
-        }
+        self.empty_joins();
         for inner in &self.inner {
             inner.0.engine.progress().status = RunState::Idle;
-            inner.0.engine.drop_work(&inner.0.board)?;
+            inner.0.engine.drop_work(&inner.0.board);
         }
-        Ok(())
     }
 
     /// Delivers all messages that wait, and shows events while the executors work.
@@ -131,18 +128,27 @@ async fn forward(context: &RunnerContext, out: &Emitter<WorkflowEvent>) {
     }
 }
 
-struct Undo<'a>(Option<&'a RunnerContext>);
+/// Takes back the changes of a round that does not end well: the shared state, and what waits in the joins.
+struct Undo<'a>(Option<(&'a Engine, &'a RunnerContext)>);
 
 impl Undo<'_> {
     fn keep(mut self) {
-        self.0 = None;
+        if let Some((engine, context)) = self.0.take() {
+            context.state().commit();
+            for edge in &engine.edges {
+                edge.join().keep();
+            }
+        }
     }
 }
 
 impl Drop for Undo<'_> {
     fn drop(&mut self) {
-        if let Some(context) = self.0 {
+        if let Some((engine, context)) = self.0 {
             context.state().discard();
+            for edge in &engine.edges {
+                edge.join().undo();
+            }
         }
     }
 }

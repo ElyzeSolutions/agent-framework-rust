@@ -170,7 +170,8 @@ impl Workflow {
             ));
         }
         self.0.board.take_messages();
-        self.0.engine.empty_edges()
+        self.0.engine.empty_joins();
+        Ok(())
     }
 
     fn context(&self) -> RunnerContext {

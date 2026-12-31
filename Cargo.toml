@@ -16,6 +16,7 @@ agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
+agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }
@@ -26,6 +27,7 @@ bytes = "1.11"
 futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 http = "1"
+percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 regex = "1"
 schemars = "1"

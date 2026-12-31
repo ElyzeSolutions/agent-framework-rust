@@ -1,0 +1,29 @@
+[[exclude]]
+reason = "The test gives a reader a Python object in the place of JSON. Here the reader takes only JSON."
+tests = [
+  "durabletask/tests/test_response_utils_codec.py::test_existing_message_inputs_and_raw_host_payloads_remain_readable",
+  "durabletask/tests/test_response_utils_codec.py::test_legacy_inline_data_still_uses_the_fixed_core_data_factory",
+  "durabletask/tests/test_response_utils_codec.py::test_legacy_inline_data_still_rejects_text_instead_of_decoding_it_as_bytes",
+  "durabletask/tests/test_response_utils_codec.py::test_existing_instance_is_returned_unchanged_and_none_still_fails",
+]
+
+[[exclude]]
+reason = "A Python answer can hold the format that somebody asked for, and it parses its text later with it. Here only the caller has the format."
+tests = [
+  "durabletask/tests/test_response_utils_codec.py::test_caller_supplied_legacy_response_format_keeps_lazy_parsing",
+  "durabletask/tests/test_response_utils_codec.py::test_absent_value_uses_the_requested_format_without_evaluating_the_old_format",
+]
+
+[[exclude]]
+reason = "Python turns the structured value of an answer into an object of a Pydantic class. Here the value stays the JSON that the agent gave."
+tests = [
+  "durabletask/tests/test_response_utils_codec.py::test_structured_values_survive_inline_json_delivery_without_reparsing_text",
+  "durabletask/tests/test_response_utils_codec.py::test_distinct_serialization_aliases_roundtrip_through_shared_profile",
+  "durabletask/tests/test_response_utils_codec.py::test_strict_retained_values_are_validated_as_json",
+]
+
+[[exclude]]
+reason = "The same check is in `test_state_reader`, for the same files."
+tests = [
+  "durabletask/tests/test_response_utils_codec.py::test_snapshot_validator_accepts_existing_literal_fixtures_without_runtime_projection",
+]

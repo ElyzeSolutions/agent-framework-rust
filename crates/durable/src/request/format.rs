@@ -26,6 +26,14 @@ pub(crate) fn write(format: &ResponseFormat) -> Value {
     }
 }
 
+/// Reads a form that can also be the one of a service.
+pub(super) fn read_any(value: Value) -> Result<ResponseFormat> {
+    match value {
+        Value::Object(map) if !map.contains_key(KIND) => Ok(ResponseFormat::Other(map)),
+        other => read(other),
+    }
+}
+
 /// An answer in another form than the caller wants is a wrong answer, so an unknown form is an error.
 pub(super) fn read(value: Value) -> Result<ResponseFormat> {
     let Value::Object(mut map) = value else {

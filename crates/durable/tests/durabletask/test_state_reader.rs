@@ -3,11 +3,13 @@
 mod corpus;
 mod lookup;
 
+use agent_framework_core::types::AgentResponse;
+use agent_framework_durable::state::StoredResponse;
 use agent_framework_durable::{SavedState, SessionState};
 use serde_json::{Value, json};
 
 use crate::state::{
-    COMPLETED, VERSIONS, empty, finished, map, opaque, read, refused, small_values,
+    COMPLETED, VERSIONS, empty, finished, map, noon, opaque, read, refused, small_values,
 };
 
 fn counter_state(version: &str, field: &str, value: &Value) -> Value {
@@ -226,7 +228,7 @@ fn test_unknown_history_profiles_and_session_payloads_are_inert_json() {
         let unknown = json!({"$type": "unknown", "content": profile});
         contents.as_array_mut().unwrap().push(unknown);
         let state = read(&raw);
-        let response = state.response("c", crate::state::noon()).unwrap().unwrap();
+        let response = state.response("c", noon()).unwrap().unwrap();
         let content = response.messages[0].contents.last().unwrap();
         assert_eq!(content.additional_properties["content"], profile);
         assert_eq!(response.user_input_requests().count(), 0);
@@ -321,7 +323,7 @@ fn test_complete_snapshot_detaches_input_exports_projections_and_synthesized_err
     raw["data"]["expirationTimeUtc"] = Value::Null;
     raw["future"] = opaque();
     let state = read(&raw);
-    let mut response = state.response("c", crate::state::noon()).unwrap().unwrap();
+    let mut response = state.response("c", noon()).unwrap().unwrap();
     response.messages.clear();
     assert_eq!(Value::from(state.json().clone()), raw);
     // The numbers `0` and `0.0` are two things here.
@@ -329,6 +331,38 @@ fn test_complete_snapshot_detaches_input_exports_projections_and_synthesized_err
         Value::from(state.json().clone()).to_string(),
         raw.to_string()
     );
-    let again = state.response("c", crate::state::noon()).unwrap().unwrap();
+    let again = state.response("c", noon()).unwrap().unwrap();
     assert!(again.text().contains("canonical result"));
+}
+
+#[test]
+fn test_response_counter_overflow_preserves_previous_delivery() {
+    let window = std::time::Duration::from_mins(1);
+    let answer = |usage: Value| -> AgentResponse {
+        serde_json::from_value(json!({"messages": [], "usage_details": usage})).unwrap()
+    };
+    let mut state = SessionState::new();
+    let good = StoredResponse::new(&answer(json!({"total_token_count": 1})), None).unwrap();
+    assert!(state.record("prior", &good, window, noon()).unwrap());
+    let before = state.clone();
+    let large = answer(json!({"total_token_count": 9_223_372_036_854_775_808_u64}));
+    let result = StoredResponse::new(&large, None)
+        .and_then(|large| state.record("overflow", &large, window, noon()));
+    assert!(result.unwrap_err().to_string().contains("Int64"));
+    assert_eq!(state, before);
+}
+
+#[test]
+fn test_opaque_number_decoding_keeps_existing_float_semantics() {
+    for (token, value) in [
+        ("1e-9999999999999999999", 0.0),
+        ("1.00000000000000001", 1.0),
+        ("0e9999999999999999999", 0.0),
+    ] {
+        let mut raw = empty("2.0.0");
+        raw["data"]["session"] = json!({"tiny": "TOKEN"});
+        let text = raw.to_string().replace("\"TOKEN\"", token);
+        let state = SavedState::from_text(&text).unwrap();
+        assert_eq!(state.json()["data"]["session"], json!({"tiny": value}));
+    }
 }

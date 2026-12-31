@@ -1,0 +1,9 @@
+[[exclude]]
+reason = "The test checks the source of a Python sample, not a part of the library."
+tests = [
+  "durabletask/tests/test_runtime_streaming_sample.py::test_external_history_sample_declares_its_direct_authentication_dependency",
+  "durabletask/tests/test_runtime_streaming_sample.py::test_reliable_streaming_http_demo_uses_accepted_session_id",
+  "durabletask/tests/test_runtime_streaming_sample.py::test_agent_http_sample_accepted_examples_use_session_id",
+  "durabletask/tests/test_runtime_streaming_sample.py::test_streaming_sample_workflow_name_is_stable",
+  "durabletask/tests/test_runtime_streaming_sample.py::test_streaming_sample_schedules_once_streams_and_waits_off_loop",
+]

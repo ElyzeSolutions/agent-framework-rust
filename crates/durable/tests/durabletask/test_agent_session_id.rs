@@ -180,26 +180,30 @@ mod test_durable_agent_session {
         AgentSessionId::new("TestAgent", "test-key")
     }
 
+    fn found(session: &DurableSession) -> Option<AgentSessionId> {
+        session.address().unwrap()
+    }
+
     #[test]
     fn test_init_with_durable_session_id() {
-        assert_eq!(DurableSession::at(address()).address, Some(address()));
+        assert_eq!(found(&DurableSession::at(&address())), Some(address()));
     }
 
     #[test]
     fn test_init_without_durable_session_id() {
-        assert_eq!(DurableSession::new().address, None);
+        assert_eq!(found(&DurableSession::new()), None);
     }
 
     #[test]
     fn test_durable_session_id_setter() {
-        let mut session = DurableSession::new();
-        session.address = Some(address());
-        assert_eq!(session.address, Some(address()));
+        let session = DurableSession::new();
+        session.set_address(&address());
+        assert_eq!(found(&session), Some(address()));
     }
 
     #[test]
     fn test_from_session_id() {
-        let address = DurableSession::at(address()).address.unwrap();
+        let address = DurableSession::at(&address()).address().unwrap().unwrap();
         assert_eq!(
             (address.name.as_str(), address.key.as_str()),
             ("TestAgent", "test-key")
@@ -208,15 +212,15 @@ mod test_durable_agent_session {
 
     #[test]
     fn test_init_with_service_session_id() {
-        let session = DurableSession::at(address());
+        let session = DurableSession::at(&address());
         session.session.set_service_id(Some(json!("service-123")));
         assert_eq!(session.session.service_id(), Some(json!("service-123")));
-        assert_eq!(session.address, Some(address()));
+        assert_eq!(found(&session), Some(address()));
     }
 
     #[test]
     fn test_to_dict_with_durable_session_id() {
-        let saved = json!(DurableSession::at(address()));
+        let saved = json!(DurableSession::at(&address()));
         assert_eq!(saved["durable_session_id"], "@TestAgent@test-key");
         assert_eq!(saved["type"], "session");
     }
@@ -239,7 +243,7 @@ mod test_durable_agent_session {
     #[test]
     fn test_from_dict_with_durable_session_id() {
         let session: DurableSession = serde_json::from_value(saved()).unwrap();
-        assert_eq!(session.address, Some(address()));
+        assert_eq!(found(&session), Some(address()));
         assert_eq!(session.session.id(), "session-123");
         assert_eq!(session.session.service_id(), Some(json!("service-123")));
     }
@@ -249,7 +253,7 @@ mod test_durable_agent_session {
         let mut saved = saved();
         saved.as_object_mut().unwrap().remove("durable_session_id");
         let session: DurableSession = serde_json::from_value(saved).unwrap();
-        assert_eq!(session.address, None);
+        assert_eq!(found(&session), None);
         assert_eq!(session.session.id(), "session-123");
     }
 
@@ -257,12 +261,9 @@ mod test_durable_agent_session {
     fn test_round_trip_serialization() {
         let original = DurableSession::from(Session::with_id("s"));
         original.session.set("kept", json!({"n": 1}));
-        let original = DurableSession {
-            address: Some(address()),
-            ..original
-        };
+        original.set_address(&address());
         let restored: DurableSession = serde_json::from_value(json!(original)).unwrap();
-        assert_eq!(restored.address, original.address);
+        assert_eq!(found(&restored), found(&original));
         assert_eq!(json!(restored), json!(original));
     }
 
@@ -293,8 +294,8 @@ mod test_model_integration {
     #[test]
     fn test_session_with_durable_id_preserves_on_serialization() {
         let address = AgentSessionId::new("TestAgent", "preserved-key");
-        let saved = json!(DurableSession::at(address.clone()));
+        let saved = json!(DurableSession::at(&address));
         let restored: DurableSession = serde_json::from_value(saved).unwrap();
-        assert_eq!(restored.address, Some(address));
+        assert_eq!(restored.address().unwrap(), Some(address));
     }
 }

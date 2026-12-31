@@ -1,0 +1,18 @@
+[[exclude]]
+reason = "The test checks that a list in the test file has each kind of the JSON schema."
+tests = [
+  "durabletask/tests/test_shared_transcript.py::test_cases_cover_all_canonical_content_discriminators",
+]
+
+[[exclude]]
+reason = "In Python an entry is an object with a copy of its JSON behind it, and both can be changed. Here an entry is only a view of the saved JSON."
+tests = [
+  "durabletask/tests/test_shared_transcript.py::test_direct_entry_factory_owns_detached_raw_shadow",
+  "durabletask/tests/test_shared_transcript.py::test_typed_field_and_unknown_sibling_removal_overrides_raw",
+]
+
+[[exclude]]
+reason = "The compiler checks that a text is a text."
+tests = [
+  "durabletask/tests/test_shared_transcript.py::test_new_text_must_be_a_string",
+]

@@ -5,7 +5,9 @@ use std::fmt;
 use agent_framework_core::types::{JsonMap, Message, Result};
 use serde_json::Value;
 
-use super::shared::{has_profile, message_to_core};
+use super::shared::{Owner, has_profile, message_to_core};
+
+use crate::invalid;
 
 /// The own name of a message in the conversation, when its public id is missing or not its own.
 const HISTORY_ID: &str = "pythonHistoryId";
@@ -33,7 +35,7 @@ impl<'a> StoredMessage<'a> {
     ///
     /// It has no form that this program can read.
     pub fn message(self) -> Result<Message> {
-        message_to_core(self.0)
+        message_to_core(self.0, Owner::Entry)
     }
 
     /// The id that the program or the model gave.
@@ -53,6 +55,16 @@ impl<'a> StoredMessage<'a> {
             .and_then(Value::as_str);
         own.or_else(|| self.message_id())
             .filter(|id| !id.is_empty())
+    }
+
+    /// A name of this version must be one. The name of another program is only for that program.
+    pub(super) fn check_history_id(self) -> Result<()> {
+        let is_ours = has_profile(self.0.get(HISTORY_IDENTITY), HISTORY_PROFILE);
+        let id = self.0.get(HISTORY_ID).and_then(Value::as_str);
+        if is_ours && id.is_none_or(|id| id.trim().is_empty()) {
+            return Err(invalid("pythonHistoryId must be a non-empty string."));
+        }
+        Ok(())
     }
 
     /// The contents in the shared form.

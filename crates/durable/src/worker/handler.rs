@@ -42,6 +42,20 @@ pub struct EntityCall {
     pub ending: StopToken,
 }
 
+impl EntityCall {
+    /// A call of an entity without a state.
+    pub fn new(entity: EntityId, operation: impl Into<String>, input: Option<Value>) -> Self {
+        Self {
+            entity,
+            operation: operation.into(),
+            input,
+            state: None,
+            is_signal: false,
+            ending: StopToken::new(),
+        }
+    }
+}
+
 /// Input and state are private.
 impl fmt::Debug for EntityCall {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

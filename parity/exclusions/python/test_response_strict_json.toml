@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "The value of an answer is an object of a Pydantic class in Python, and its own code can write a number that JSON does not have. Here the value is JSON from the start."
+tests = [
+  "durabletask/tests/test_response_strict_json.py::test_alias_only_nonfinite_json_is_rejected_before_validation_or_delivery",
+  "durabletask/tests/test_response_strict_json.py::test_finite_alias_only_serializer_keeps_its_existing_alias_payload",
+  "durabletask/tests/test_response_strict_json.py::test_configured_nonfinite_field_already_rejects_before_model_validation",
+  "durabletask/tests/test_response_strict_json.py::test_retained_configured_nonfinite_field_is_rejected_before_requested_validation",
+  "durabletask/tests/test_response_strict_json.py::test_retained_nonfinite_json_never_reaches_the_requested_validator",
+  "durabletask/tests/test_response_strict_json.py::test_retained_encoding_errors_have_a_stable_private_diagnostic",
+  "durabletask/tests/test_response_strict_json.py::test_real_tasks_report_encoding_failure_without_private_input",
+  "durabletask/tests/test_response_strict_json.py::test_validator_produced_nonfinite_fields_cannot_escape_the_lossless_check",
+  "durabletask/tests/test_response_strict_json.py::test_valid_json_serialization_alias_keeps_checked_field_name_fallback",
+  "durabletask/tests/test_response_strict_json.py::test_retained_valid_json_keeps_the_requested_models_validation_error",
+  "durabletask/tests/test_response_strict_json.py::test_non_idempotent_validation_still_fails_after_the_existing_field_fallback",
+]

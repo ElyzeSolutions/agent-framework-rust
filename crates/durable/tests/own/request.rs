@@ -1,3 +1,5 @@
+mod compose;
+
 use agent_framework_durable::RunRequest;
 use chrono::{TimeZone, Utc};
 use serde_json::{Value, json};

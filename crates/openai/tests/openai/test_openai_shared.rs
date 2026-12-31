@@ -7,6 +7,8 @@ use agent_framework_openai::client::{
     AZURE_SCOPE, CredentialError, Environment, OpenAiChatClient, OpenAiChatClientBuilder,
     TokenCredential, token_from,
 };
+use agent_framework_openai::completions::OpenAiChatCompletionClient;
+use agent_framework_openai::embeddings::OpenAiEmbeddingClient;
 use agent_framework_transport::{BoxFuture, TransportRequest};
 use http::{HeaderMap, HeaderName, HeaderValue};
 
@@ -198,12 +200,20 @@ fn test_azure_api_version_from_env_file() {
 fn test_azure_clients_read_api_version_from_environment() {
     let environment = environment(&["AZURE_OPENAI_API_VERSION"]);
     let environment = environment.with("AZURE_OPENAI_API_VERSION", "2025-04-01-preview");
-    let builder = OpenAiChatClient::builder().environment(environment);
-    let client = builder.build().unwrap();
-    assert_eq!(
-        client.service().api_version.as_deref(),
-        Some("2025-04-01-preview")
-    );
+    let builder = OpenAiChatClient::builder().environment(environment.clone());
+    let responses = builder.build().unwrap();
+    let builder = OpenAiChatCompletionClient::builder().environment(environment.clone());
+    let completions = builder.build().unwrap();
+    let builder = OpenAiEmbeddingClient::builder().environment(environment);
+    let embeddings = builder.build().unwrap();
+    for service in [
+        responses.service(),
+        completions.service(),
+        embeddings.service(),
+    ] {
+        let version = service.api_version.as_deref();
+        assert_eq!(version, Some("2025-04-01-preview"));
+    }
 }
 
 /// Gives the scope itself as the token.

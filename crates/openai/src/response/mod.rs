@@ -13,19 +13,20 @@ mod calls;
 mod citations;
 mod collector;
 mod computer;
-mod errors;
+pub(crate) mod errors;
 mod hook;
 mod items;
-mod json;
-mod lifecycle;
+pub(crate) mod json;
+pub(crate) mod lifecycle;
 mod media_types;
 mod parser;
-mod repair;
+mod reading;
+pub(crate) mod repair;
 mod results;
 mod shell;
 mod sse;
-mod stream;
-mod text;
+pub(crate) mod stream;
+pub(crate) mod text;
 mod texts;
 mod whole;
 
@@ -101,7 +102,7 @@ pub fn read_body(body: &[u8], context: &AnswerContext) -> Result<ChatResponse> {
 /// Each event gives one update at once. The stream ends with an error when the service sends one, and also when the body ends before
 /// the answer does. Such an error has [`Interrupted`] as a detail. The updates before it are not a complete answer.
 pub fn read_events(body: Body, context: AnswerContext) -> ChatStream {
-    stream::read(body, context)
+    stream::read(body, reading::Reading::new(context))
 }
 
 /// All contents of these messages.

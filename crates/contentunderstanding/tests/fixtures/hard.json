@@ -1,0 +1,251 @@
+{
+ "result": null,
+ "cases": {
+  "pages": {
+   "contents": [
+    {
+     "kind": "document",
+     "mimeType": "application/pdf",
+     "markdown": "Première page à Zürich 🏔\nfin\n\n<!-- PageBreak -->\n\nZweite Seite – 100 €\n<!-- PageBreak -->\n\n\n第三页",
+     "startPageNumber": 2,
+     "endPageNumber": 6,
+     "pages": [
+      {
+       "pageNumber": 2,
+       "spans": [
+        {
+         "offset": 0,
+         "length": 1
+        }
+       ]
+      },
+      {
+       "pageNumber": 3,
+       "spans": [
+        {
+         "offset": 50,
+         "length": 1
+        }
+       ]
+      },
+      {
+       "pageNumber": 6,
+       "spans": [
+        {
+         "offset": 92,
+         "length": 1
+        }
+       ]
+      }
+     ],
+     "metadata": {
+      "author": "A: B",
+      "pages": "3"
+     },
+     "fields": {
+      "Zeta": {
+       "type": "string",
+       "valueString": "line 1\n---\nline 2"
+      },
+      "Alpha": {
+       "type": "string",
+       "valueString": "it's: fine"
+      },
+      "No": {
+       "type": "string"
+      },
+      "Yes": {
+       "type": "string",
+       "valueString": "yes"
+      },
+      "Num": {
+       "type": "number",
+       "valueNumber": 12.5
+      },
+      "Whole": {
+       "type": "number",
+       "valueNumber": 7.0
+      },
+      "Int": {
+       "type": "integer",
+       "valueInteger": -3
+      },
+      "Flag": {
+       "type": "boolean",
+       "valueBoolean": false
+      },
+      "Text number": {
+       "type": "string",
+       "valueString": "0042"
+      },
+      "When": {
+       "type": "time",
+       "valueTime": "14:30:00"
+      },
+      "Day": {
+       "type": "date",
+       "valueDate": "2026-12-31"
+      },
+      "Rows": {
+       "type": "array",
+       "valueArray": [
+        {
+         "type": "object",
+         "valueObject": {
+          "B": {
+           "type": "string",
+           "valueString": "x"
+          },
+          "A": {
+           "type": "object",
+           "valueObject": {
+            "Deep": {
+             "type": "integer",
+             "valueInteger": 1
+            }
+           }
+          },
+          "L": {
+           "type": "array",
+           "valueArray": [
+            {
+             "type": "string",
+             "valueString": "- a"
+            },
+            {
+             "type": "string",
+             "valueString": "b"
+            }
+           ]
+          }
+         }
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      "Nothing": {
+       "type": "array",
+       "valueArray": []
+      },
+      "Json": {
+       "type": "json",
+       "valueJson": {
+        "k": [
+         1,
+         2.5,
+         null,
+         true
+        ],
+        "a": "#tag"
+       }
+      }
+     }
+    }
+   ],
+   "warnings": [
+    {
+     "code": "LLMStats",
+     "message": "LLMStats: 5 tokens"
+    },
+    {
+     "code": "ContentFiltered",
+     "message": "Text was filtered: 2 lines",
+     "target": "contents/0"
+    }
+   ]
+  },
+  "classified": {
+   "contents": [
+    {
+     "kind": "document",
+     "path": "input1",
+     "mimeType": "application/pdf",
+     "markdown": "FACTURE É1\n\n<!-- PageBreak -->\n\nContrat 中文 long\n\nReçu",
+     "startPageNumber": 1,
+     "endPageNumber": 3,
+     "segments": [
+      {
+       "segmentId": "s1",
+       "category": "invoice",
+       "span": {
+        "offset": 0,
+        "length": 10
+       },
+       "startPageNumber": 1,
+       "endPageNumber": 1
+      },
+      {
+       "segmentId": "s2",
+       "category": "contract",
+       "span": {
+        "offset": 32,
+        "length": 15
+       },
+       "startPageNumber": 2,
+       "endPageNumber": 2
+      },
+      {
+       "segmentId": "s3",
+       "category": "receipt",
+       "span": {
+        "offset": 49,
+        "length": 4
+       },
+       "startPageNumber": 3,
+       "endPageNumber": 3
+      }
+     ]
+    },
+    {
+     "kind": "document",
+     "path": "input1/s2",
+     "category": "contract",
+     "mimeType": "application/pdf",
+     "markdown": "Contrat 中文 long",
+     "startPageNumber": 2,
+     "endPageNumber": 2,
+     "fields": {
+      "Party": {
+       "type": "string",
+       "valueString": "Müller & Söhne"
+      }
+     }
+    }
+   ]
+  },
+  "marked": {
+   "contents": [
+    {
+     "kind": "document",
+     "mimeType": "application/pdf",
+     "markdown": "<!-- InputPageNumber: 4 -->\n\nready"
+    }
+   ]
+  },
+  "breaks": {
+   "contents": [
+    {
+     "kind": "document",
+     "markdown": "\n<!-- PageBreak -->\nonly second\n<!-- PageBreak --><!-- PageBreak -->last\n",
+     "startPageNumber": 3
+    }
+   ]
+  },
+  "sound": {
+   "contents": [
+    {
+     "kind": "audioVisual",
+     "mimeType": "audio/mpeg",
+     "startTimeMs": 0,
+     "endTimeMs": 3723000,
+     "markdown": "one scene"
+    }
+   ]
+  },
+  "empty": {
+   "contents": []
+  }
+ }
+}

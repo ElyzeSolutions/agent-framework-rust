@@ -3,7 +3,6 @@ use agent_framework_core::{ChatClient as _, ChatOptions, Delivery};
 use agent_framework_telemetry::ObservedClient;
 use agent_framework_testkit::Recorder;
 use http::StatusCode;
-use serde_json::json;
 
 use crate::requests::{Service, client_of, hello, run};
 
@@ -16,7 +15,7 @@ fn open_ai_api_type_tag_set_to_responses() {
     for delivery in [Delivery::Whole, Delivery::Streamed] {
         let recording = Recorder::start();
         let service = match delivery {
-            Delivery::Streamed => Service::with(StatusCode::OK, &json!(EVENTS)),
+            Delivery::Streamed => Service::with_text(StatusCode::OK, EVENTS.to_owned()),
             Delivery::Whole => Service::new(),
         };
         let client = ObservedClient::new(client_of(&service));

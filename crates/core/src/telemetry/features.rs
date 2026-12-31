@@ -50,6 +50,12 @@ features! {
     ANTHROPIC = 57, "anthropic";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
+    /// The provider of Azure Content Understanding took part in a run.
+    AZURE_CONTENTUNDERSTANDING = 67, "azure_contentunderstanding";
+    /// The memory of Mem0 took part in a run.
+    MEM0 = 69, "mem0";
+    /// The client of Microsoft Purview was used.
+    PURVIEW = 70, "purview";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
 }

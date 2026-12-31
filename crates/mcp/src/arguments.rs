@@ -1,0 +1,154 @@
+//! Which arguments and which `_meta` go to the server.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+use agent_framework_core::Values;
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use serde_json::Value;
+
+use crate::RemoteTool;
+
+/// The key of data beside the arguments.
+pub(crate) const META: &str = "_meta";
+
+/// Names of the framework. A server that declares one of them does not get the value.
+const FRAMEWORK_NAMES: [&str; 9] = [
+    "chat_options",
+    "tools",
+    "tool_choice",
+    "session",
+    "thread",
+    "conversation_id",
+    "options",
+    "response_format",
+    META,
+];
+
+/// Names of arguments that go to a tool although its schema does not have them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExtraArguments {
+    all: BTreeSet<String>,
+    by_tool: BTreeMap<String, BTreeSet<String>>,
+}
+
+impl ExtraArguments {
+    /// No names.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Names for all tools of the server.
+    #[must_use]
+    pub fn for_all<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        self.all.extend(names.into_iter().map(Into::into));
+        self
+    }
+
+    /// Names for one tool. It is the name that the server uses.
+    #[must_use]
+    pub fn for_tool<N: Into<String>>(
+        mut self,
+        tool: impl Into<String>,
+        names: impl IntoIterator<Item = N>,
+    ) -> Self {
+        let known = self.by_tool.entry(tool.into()).or_default();
+        known.extend(names.into_iter().map(Into::into));
+        self
+    }
+
+    fn contains(&self, tool: &str, argument: &str) -> bool {
+        self.all.contains(argument)
+            || self
+                .by_tool
+                .get(tool)
+                .is_some_and(|names| names.contains(argument))
+    }
+}
+
+/// The arguments for the server. Values of the program fill what the model did not give.
+///
+/// `tool` is `None` for a tool that is not in the list. Then only the extra names go out.
+pub(crate) fn for_server(
+    name: &str,
+    tool: Option<&RemoteTool>,
+    extra: &ExtraArguments,
+    values: &Values,
+    arguments: JsonMap,
+) -> JsonMap {
+    let is_allowed = |argument: &str| {
+        let is_declared = || {
+            !FRAMEWORK_NAMES.contains(&argument) && tool.is_some_and(|tool| tool.declares(argument))
+        };
+        argument != META && (extra.contains(name, argument) || is_declared())
+    };
+    let mut result = JsonMap::new();
+    for (argument, value) in values.all_json() {
+        if is_allowed(argument) {
+            result.insert(argument.clone(), value.clone());
+        }
+    }
+    let given = arguments.into_iter();
+    result.extend(given.filter(|(argument, _)| is_allowed(argument)));
+    result
+}
+
+/// Gives the trace context of now as keys and texts, for example `traceparent`. The program connects its tracing library here.
+pub(crate) type TraceContext = Arc<dyn Fn() -> Vec<(String, String)> + Send + Sync>;
+
+/// The `_meta` of a call. The later part wins: values of the program, trace context, `_meta` of the tool from its list. Some servers
+/// want the last one back.
+pub(crate) fn meta(
+    values: &Values,
+    trace: Option<&TraceContext>,
+    tool: Option<&RemoteTool>,
+) -> Result<Option<JsonMap>> {
+    let mut meta = match values.json(META) {
+        None | Some(Value::Null) => JsonMap::new(),
+        Some(Value::Object(meta)) => meta.clone(),
+        Some(_) => {
+            return Err(wrong(
+                "MCP tool metadata provided via _meta must be a JSON object.",
+            ));
+        }
+    };
+    if let Some(trace) = trace {
+        let entries = trace().into_iter();
+        meta.extend(entries.map(|(key, value)| (key, Value::String(value))));
+    }
+    if let Some(of_tool) = tool.and_then(RemoteTool::meta) {
+        meta.extend(
+            of_tool
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
+    }
+    if let Some(key) = meta.keys().find(|key| !is_meta_key(key)) {
+        return Err(wrong(format!("Invalid MCP _meta key name: '{key}'.")));
+    }
+    Ok((!meta.is_empty()).then_some(meta))
+}
+
+fn wrong(text: impl Into<String>) -> Error {
+    Error::new(ErrorKind::ToolExecution, text)
+}
+
+/// The form of the protocol: an optional prefix of labels with a slash, and a name.
+fn is_meta_key(key: &str) -> bool {
+    let (prefix, name) = match key.split_once('/') {
+        Some((prefix, name)) => (Some(prefix), name),
+        None => (None, key),
+    };
+    let is_label = |label: &str| {
+        label.starts_with(|c: char| c.is_ascii_alphabetic())
+            && label.ends_with(|c: char| c.is_ascii_alphanumeric())
+            && label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+    };
+    let is_name = name.starts_with(|c: char| c.is_ascii_alphanumeric())
+        && name.ends_with(|c: char| c.is_ascii_alphanumeric())
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'));
+    is_name && prefix.is_none_or(|prefix| prefix.split('.').all(is_label))
+}

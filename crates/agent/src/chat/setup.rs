@@ -9,7 +9,7 @@ use agent_framework_core::{
     Session, SkipHistories, StopToken, Tool, Turn, Values, join_tools,
 };
 use agent_framework_engine::{
-    LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox, StoppedRun,
+    HeldTurn, LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox, StoppedRun,
 };
 
 use agent_framework_telemetry::{RunFacts, RunSpan};
@@ -23,6 +23,7 @@ use super::input;
 use super::record::ToolRecord;
 use super::source::{self, Sources};
 use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
+use crate::outside::forget_outer_gate;
 use crate::providers::with_additions;
 use crate::{ForRun, HistoryMode, Providers, RunEnd};
 
@@ -117,18 +118,24 @@ pub(super) async fn prepare(
     let mut merged = settings.options.merge(&request.options);
     let client = agent.client().info();
     let conversation = Conversation::settle(&mut merged, request.session.as_ref(), client)?;
-    let providers = providers_of_run(agent, &mut request, conversation);
+    let providers = providers_of_run(agent, &mut request, conversation, gate.as_ref());
     let session = run_session(request.session.as_ref(), &providers);
     let saves_each_call = settings.saves_each_call && providers.histories().next().is_some();
     let mode = history_mode(saves_each_call, conversation)?;
-    let mut start = input::read(session.get(), std::mem::take(&mut request.input))?;
+    let mut start = input::read(
+        &providers,
+        session.get(),
+        std::mem::take(&mut request.input),
+    )?;
 
     let is_wanted = saves_stopped.map_or(settings.saves_stopped_runs, |wish| wish.0);
     let can_get_lost = !conversation.service_keeps && !conversation.continues;
     let stopped = (can_get_lost && !is_in_background(&merged))
         .then(|| stopped_run(agent, is_wanted, gate.is_some(), &request.stop));
     // Declared behind the lease, so it is dropped before it.
-    let question = keep_question(stopped.as_ref(), &session, &start.new, last, &mut lease);
+    let asked = HeldTurn::question_of(providers.waiting());
+    let asked = asked.as_deref().unwrap_or(&start.new);
+    let question = keep_question(stopped.as_ref(), &session, asked, last, &mut lease);
 
     let mut turn = new_turn(agent, &session, &request);
     let conversation_id = merged.conversation_id.clone();
@@ -169,6 +176,7 @@ pub(super) async fn prepare(
         session,
         history: conversation.owner(),
         request_keys: start.keys,
+        waiting: providers.waiting().to_vec(),
         values,
         middleware,
         delivery: request.delivery,
@@ -205,12 +213,17 @@ fn providers_of_run(
     agent: &ChatAgent,
     request: &mut RunRequest,
     conversation: Conversation,
+    gate: Option<&SaveGate>,
 ) -> Providers {
     let providers = agent.0.providers.for_run(ForRun {
         has_session: request.session.is_some(),
         continues: conversation.continues,
         service_keeps: conversation.service_keeps,
     });
+    let providers = match (gate, &request.session) {
+        (Some(gate), Some(session)) => providers.behind(gate.waiting(session)),
+        _ => providers,
+    };
     // It counts for this run only. A tool of the run can start other agents.
     match request.values.typed_mut().remove::<SkipHistories>() {
         Some(SkipHistories) => providers.without_loading(),
@@ -221,9 +234,10 @@ fn providers_of_run(
 /// Takes the gate of a check out of the request. When a middleware runs the agent again, for example in a loop, this run needs the answer
 /// of the one before.
 async fn take_gate(request: &mut RunRequest) -> Result<Option<SaveGate>> {
+    forget_outer_gate(&mut request.values);
     let gate = request.values.typed_mut().remove::<SaveGate>();
     if let Some(gate) = &gate {
-        gate.release_ends().await?;
+        gate.start_run(request.session.as_ref()).await?;
     }
     Ok(gate)
 }

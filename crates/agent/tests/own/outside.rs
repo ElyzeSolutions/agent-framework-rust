@@ -1,12 +1,14 @@
 //! Agents whose work happens in another program: their saves wait for a check too.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{ChatAgent, Providers, SessionHistory, finish_run, with_middleware};
+use agent_framework_agent::{
+    ChatAgent, HistoryMode, Providers, SessionHistory, finish_run, with_middleware,
+};
 use agent_framework_core::types::{AgentResponse, ErrorKind, JsonMap, Message};
 use agent_framework_core::{
-    Agent, AgentExt, AgentInfo, AgentStream, FinishedTurn, History, MiddlewareSet, RunRequest,
-    Session, Tool, ToolContext, Turn,
+    Agent, AgentContext, AgentExt, AgentInfo, AgentStream, FinishedTurn, History, MiddlewareSet,
+    RunRequest, Session, Tool, ToolContext, Turn, from_fn,
 };
 use agent_framework_testkit::{
     Decision, FakeClient, checks_output, describe, in_time, saved_history,
@@ -18,6 +20,8 @@ struct Remote {
     info: AgentInfo,
     providers: Providers,
     tool: Option<Tool>,
+    /// The history that each run got.
+    seen: Arc<Mutex<Vec<Vec<String>>>>,
 }
 
 impl Remote {
@@ -27,6 +31,7 @@ impl Remote {
             info: AgentInfo::default(),
             providers: Providers::new(vec![Arc::new(history)]).unwrap(),
             tool,
+            seen: Arc::default(),
         }
     }
 }
@@ -38,13 +43,19 @@ impl Agent for Remote {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         let (providers, tool) = (self.providers.clone(), self.tool.clone());
+        let seen = Arc::clone(&self.seen);
         with_middleware(self, request, move |request| {
             let (providers, tool) = (providers.clone(), tool.clone());
+            let seen = Arc::clone(&seen);
             AgentStream::from_future(async move {
                 let mut turn = Turn::default();
                 turn.session = request.session.unwrap_or_default();
                 turn.input = request.input;
                 turn.values = request.values;
+                let mode = HistoryMode::AtEnd;
+                providers.before_run(&mut turn, mode).await?;
+                let history = turn.context().iter().flat_map(|(_, list)| list);
+                seen.lock().unwrap().push(describe(history));
                 if let Some(tool) = tool {
                     let context = ToolContext {
                         values: turn.values.clone(),
@@ -132,4 +143,24 @@ async fn an_agent_inside_of_a_tool_does_not_wait_for_the_outer_check() {
         assert_eq!(saved_history(&inner).len(), 2, "is_chat: {is_chat}");
         assert_eq!(saved_history(&outer), []);
     }
+}
+
+/// A middleware behind the check starts the agent again. The save of the first run still waits, and the second one knows it.
+#[tokio::test]
+async fn a_second_run_behind_a_check_knows_the_first_one() {
+    let twice = from_fn(|context: &mut AgentContext, next| {
+        Box::pin(async move {
+            next.run(context).await?;
+            context.response().await?;
+            context.reply = None;
+            next.run(context).await
+        })
+    });
+    let (agent, session) = (Remote::new(None), Session::new());
+    let set = checked(Decision::Refuse("no")).with_agent(twice);
+    let run = agent.run("hi").session(&session).middleware(set);
+    in_time(run).await.unwrap_err();
+    in_time(agent.run("hi").session(&session)).await.unwrap();
+    let first = vec!["user:text:hi".to_owned(), "assistant:text:done".to_owned()];
+    assert_eq!(*agent.seen.lock().unwrap(), [vec![], first, vec![]]);
 }

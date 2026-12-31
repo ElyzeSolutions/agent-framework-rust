@@ -159,7 +159,12 @@ impl Run {
             .stopped_run
             .zip(saved.filter(|_| request.history == HistoryOwner::Program))
             .map(|(run, session)| Unfinished::new(run, session.clone(), &late.owner));
-        let kept = Kept::new(&conversation, request.request_keys, unfinished);
+        let kept = Kept::new(
+            &conversation,
+            request.request_keys,
+            unfinished,
+            &request.waiting,
+        );
         let budget = saved_budget(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {

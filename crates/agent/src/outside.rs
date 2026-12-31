@@ -5,9 +5,9 @@ use std::sync::Arc;
 use agent_framework_core::types::{AgentResponse, Result};
 use agent_framework_core::{
     Agent, AgentContext, AgentInfo, AgentStream, Endpoint, FinishedTurn, Halt, MiddlewareFuture,
-    Next, RunRequest,
+    Next, RunRequest, Turn, Values,
 };
-use agent_framework_engine::SaveGate;
+use agent_framework_engine::{HeldTurn, SaveGate};
 
 use crate::{OwnKeys, Providers, RunEnd};
 
@@ -91,6 +91,18 @@ pub async fn finish_run(providers: &Providers, mut turn: FinishedTurn) -> Result
 /// of a tool never waits for the gate of the outer run.
 #[derive(Clone)]
 struct RunSaves(Option<SaveGate>);
+
+/// The turns that wait at the gate of a run that [`with_middleware`] started.
+pub(crate) fn waiting_of(turn: &Turn) -> Vec<HeldTurn> {
+    let gate = turn.values.get::<RunSaves>();
+    let gate = gate.and_then(|saves| saves.0.as_ref());
+    gate.map_or_default(|gate| gate.waiting(&turn.session))
+}
+
+/// The gate belongs to the agent that has this run as its tool, not to the run.
+pub(crate) fn forget_outer_gate(values: &mut Values) {
+    values.typed_mut().remove::<RunSaves>();
+}
 
 struct Start<S> {
     info: AgentInfo,

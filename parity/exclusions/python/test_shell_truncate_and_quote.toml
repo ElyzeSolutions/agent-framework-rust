@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The limit is an unsigned number in Rust, so it cannot be negative."
+tests = [
+  "tools/tests/test_shell_truncate_and_quote.py::test_truncate_negative_cap_raises",
+]

@@ -3,6 +3,7 @@
 //! The forms are the ones of `PowerFx`: `yyyy-mm-dd`, `#,##0.00`. A form that Microsoft refuses is an error here too.
 
 mod dates;
+pub(super) mod html;
 mod language;
 mod numbers;
 mod picture;

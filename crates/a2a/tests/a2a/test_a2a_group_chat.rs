@@ -12,7 +12,6 @@ use agent_framework_core::types::{Content, Result};
 use agent_framework_orchestrations::{GroupChatBuilder, GroupChatState, Participant};
 use agent_framework_testkit::ScriptedAgent;
 use agent_framework_workflows::{RequestInfo, WorkflowResult, WorkflowRun};
-use futures_util::StreamExt as _;
 
 use crate::remote::*;
 

@@ -7,7 +7,6 @@ use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, R
 use agent_framework_workflows::{
     AgentExecutor, Any, Context, Executor, RunState, WorkflowBuilder, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 
 use super::{increment, number, only};

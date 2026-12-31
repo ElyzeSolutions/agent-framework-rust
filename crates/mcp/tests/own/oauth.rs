@@ -754,6 +754,32 @@ async fn a_person_can_say_no() {
     assert_eq!(site.at("/register").len(), 2);
 }
 
+/// The person closes the page. The refresh token that the server refused must not go out with each later call.
+#[tokio::test]
+async fn an_ended_refresh_token_goes_out_one_time() {
+    let site = Site::start(World::default()).await;
+    let store = Arc::new(MemoryStore::new());
+    let shared = || Arc::clone(&store) as Arc<dyn TokenStore>;
+    let first = site.builder().store(shared()).build().unwrap();
+    call(&site.server(first)).await.unwrap();
+    site.end_tokens();
+    site.world.lock().unwrap().refresh.clear();
+    age(&store, &site.http.url()).await;
+    let nobody = site.acts(|_, _| Ok(Returned::Cancelled));
+    let sign_in = SignIn::builder(site.http.url(), client(), nobody);
+    let server = site.server(sign_in.store(shared()).build().unwrap());
+    for _ in 0..2 {
+        let error = call(&server).await.unwrap_err();
+        assert!(needs_sign_in(&error), "{error:?}");
+    }
+    let forms = site.forms();
+    let sent = forms.iter().map(|form| form["grant_type"].as_str());
+    assert_eq!(
+        sent.collect::<Vec<_>>(),
+        ["authorization_code", "refresh_token"]
+    );
+}
+
 /// The protocol of 2025-03-26: the server is its own authorization server.
 #[tokio::test]
 async fn a_server_without_metadata_signs_in_itself() {

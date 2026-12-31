@@ -7,7 +7,6 @@ use agent_framework_core::{ChatClient, ChatOptions, ChatRequest, Delivery, Envir
 use agent_framework_foundry::project::FoundryProjectBuilder;
 use agent_framework_foundry::{FoundryChatClient, FoundryProject};
 use agent_framework_transport::{BoxFuture, CredentialError, TokenCredential};
-use futures_util::StreamExt as _;
 use serde_json::Value;
 
 use crate::answers::Read;

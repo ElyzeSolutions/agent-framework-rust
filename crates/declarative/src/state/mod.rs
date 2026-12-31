@@ -13,7 +13,7 @@ use std::fmt;
 use agent_framework_core::types::Result;
 
 use crate::definition::AllowedValues;
-use crate::formula::{Formula, FormulaClock, Names};
+use crate::formula::{Formula, FormulaClock, FormulaRandom, Names, Sources};
 use crate::value::{Record, Value};
 use size::Size;
 use template::Slot;
@@ -48,6 +48,7 @@ pub struct WorkflowState {
     limits: StateLimits,
     values: AllowedValues,
     clock: FormulaClock,
+    random: FormulaRandom,
 }
 
 impl WorkflowState {
@@ -77,6 +78,7 @@ impl WorkflowState {
             limits,
             values: AllowedValues::none(),
             clock: FormulaClock::system().clone(),
+            random: FormulaRandom::default(),
         })
     }
 
@@ -91,6 +93,14 @@ impl WorkflowState {
     #[must_use]
     pub fn formula_clock(mut self, clock: FormulaClock) -> Self {
         self.clock = clock;
+        self
+    }
+
+    /// The random numbers of the formulas. [`Self::to_json`] saves how many are used, so a state from a checkpoint goes on with the next
+    /// one.
+    #[must_use]
+    pub fn formula_random(mut self, random: FormulaRandom) -> Self {
+        self.random = random;
         self
     }
 
@@ -269,7 +279,11 @@ impl WorkflowState {
             state: self,
             env: env.map(Value::Record),
         };
-        Ok(formula.evaluate_in(&names, &self.clock)?)
+        let sources = Sources {
+            clock: &self.clock,
+            random: &self.random,
+        };
+        Ok(formula.evaluate_in(&names, sources)?)
     }
 
     /// The same for each text in a value of a definition.

@@ -13,7 +13,6 @@ use agent_framework_core::{
     ModelCallInfo, Tool, ToolChoice, ToolMode, ToolRunner,
 };
 use agent_framework_media::image::{ImageGenerator, ImageRequest};
-use futures_util::StreamExt as _;
 
 use crate::same::same_as_next;
 use options::take_options;

@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
 
-use agent_framework_compaction::{approval_pairs, group_messages};
+use agent_framework_compaction::{approval_pairs, group_messages, open_approvals};
 use agent_framework_core::types::{Content, ContentKind, Message};
 
 /// Joins messages to groups. The group of a message is the place of its first message.
@@ -160,5 +160,7 @@ fn questions(messages: &[&Message], found: &mut Calls) {
     let open = (copies.iter().enumerate())
         .filter(|(place, message)| asks(message) && !answered.contains(place));
     found.open.extend(open.map(|(place, _)| place));
+    // One message can have two questions, and an answer to only one of them.
+    found.open.extend(open_approvals(&copies));
     found.links.extend(pairs);
 }

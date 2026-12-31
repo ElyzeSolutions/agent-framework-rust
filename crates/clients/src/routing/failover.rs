@@ -10,7 +10,6 @@ use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Error, Error
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Emitter, StopToken,
 };
-use futures_util::StreamExt as _;
 
 use super::{Attempt, OrderedRouter, Router, RoutingContext};
 

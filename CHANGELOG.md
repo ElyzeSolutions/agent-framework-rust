@@ -36,6 +36,8 @@
 - The exporters take own certificates from the program or from the usual variables, the compression `deflate`, and with HTTP the user and the password of an address.
 - Agents and workflows from YAML: models, tools, MCP servers and output schemas, and workflows with variables, conditions, loops, questions to a person, agents, tools, HTTP and MCP. Formulas have the syntax of PowerFx. A definition reaches only what the program registered or allowed.
 - Seventeen short programs for a new user, in `examples`, each with a test that needs no key, and the page `docs/getting-started.md` that leads through them.
+- Sign in to Azure with `AzureCredential`: the Azure CLI, a managed identity, a workload identity, an app with a secret, or the first one that works. It uses the official library of Microsoft.
+- A builder takes a client, an agent or a provider as a value, as an `Arc` and as an `Arc<dyn ...>` with one method. A stream has its own `next`, and a question for approval its `tool_name` and `arguments`. An async function is a middleware with `from_async_fn`, and `FunctionWorkflow::builder_with_parts` gives each run its agents.
 - The crate `agent-framework-rust-opentelemetry` brings them to OpenTelemetry, and `agent-framework-rust-exporters` sets up OTLP, the console and the resource from the usual variables.
 - Requests to the model name the framework in `User-Agent`. Requests to Azure also say which features the process used. Two variables switch it off, the same ones as in Python.
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment, of a profile or of your own source, or use an API key. A wrong clock of the machine is corrected.
@@ -71,5 +73,11 @@
 - Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
 - Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
   and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
+- Formulas of YAML: `AddColumns`, `DropColumns`, `ShowColumns`, `RenameColumns`, `SortByColumns`, `Summarize`, `Patch`, `Column`,
+  `ColumnNames`, names for a row (`Local.orders As Order`), trigonometry, logarithms, `StdevP`, `VarP`, `Dec2Hex`, `Hex2Dec`, `UniChar`,
+  `EncodeUrl`, `EncodeHTML`, `PlainText`, `IsNumeric`, `IsBlankOrError`, `Error` with `FirstError` and `AllErrors`, `GUID`, `Rand`,
+  `RandBetween` and `Shuffle`. `FormulaRandom` sets the random numbers, and a restart does not choose again.
+- Formulas of YAML count as the engine of Microsoft: a blank argument does not count in `Average` or `Min`, an empty text is zero in a
+  calculation, `Sort` puts `é` next to `e`, and functions such as `Abs` and `Concatenate` take a table and give one.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.
 - `ToolChoice` has no public fields. `only` gives an error for a choice that contradicts itself, for example "exactly `delete`" with "only `read`". Every model client keeps the list of allowed tools: it sends the list where the service has a field for it, and only the allowed tools elsewhere.

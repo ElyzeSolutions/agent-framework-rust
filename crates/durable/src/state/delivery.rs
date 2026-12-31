@@ -211,6 +211,18 @@ pub(super) fn expire(state: &mut JsonMap, now: DateTime<Utc>) -> Result<usize> {
     Ok(over.len())
 }
 
+/// Removes the proofs of these turns.
+pub(super) fn remove_receipts<'a>(
+    state: &mut JsonMap,
+    ids: impl Iterator<Item = &'a str>,
+) -> Result<()> {
+    let receipts = part_mut(state, "completionReceipts")?;
+    for id in ids {
+        receipts.remove(id);
+    }
+    Ok(())
+}
+
 /// The next time when an answer can go.
 pub(super) fn next_end(state: &JsonMap, now: DateTime<Utc>) -> Result<Option<DateTime<Utc>>> {
     let clock = Instant::of(now);

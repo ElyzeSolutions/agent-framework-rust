@@ -20,7 +20,6 @@ name = "agent_framework_agent"
 agent-framework-rust-core.workspace = true
 agent-framework-rust-engine.workspace = true
 agent-framework-rust-telemetry.workspace = true
-futures-util.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # The names of files with a long id are the ones of the Python version: a SHA-256.
@@ -34,6 +33,9 @@ agent-framework-rust-compaction = { path = "../compaction" }
 agent-framework-rust-core = { path = "../core", features = ["schema", "testkit"] }
 agent-framework-rust-skills = { path = "../skills" }
 agent-framework-rust-testkit = { path = "../testkit", features = ["agent"] }
+# Counts the allocations of a run: the only number for copies that is the same on each machine.
+allocation-counter = "0.8"
+futures-util.workspace = true
 schemars.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

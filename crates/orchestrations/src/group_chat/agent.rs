@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{Agent, BoxFuture, RunRequest, Session};
+use agent_framework_core::{Agent, BoxFuture, RunRequest, Session, share};
 use agent_framework_workflows::{AgentExecutor, BoxError, Context};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,9 +42,9 @@ enum Failure {
 impl AgentManager {
     /// Starts with the agent. The orchestrator has the id that an executor for the agent has.
     #[must_use]
-    pub fn new(agent: Arc<dyn Agent>) -> Self {
+    pub fn new(agent: impl Agent + 'static) -> Self {
         Self {
-            agent,
+            agent: share(agent, |it| it),
             retries: 0,
             memory: Mutex::new(Memory {
                 session: Session::new(),

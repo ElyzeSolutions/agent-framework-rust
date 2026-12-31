@@ -3,7 +3,6 @@
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Error, Result};
 use agent_framework_openai::response::{AnswerContext, read_body, read_events};
 use agent_framework_transport::Body;
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 /// The context of a new request of a client with the model `test-model`.

@@ -56,7 +56,8 @@ impl Workflow {
     ///
     /// # Errors
     ///
-    /// The workflow runs now, or the checkpoint does not fit it. After a failure in the middle, build the workflow again.
+    /// The workflow runs now, or the checkpoint does not fit it. The workflow is then as it was before. Only the executors
+    /// that the error names can have a part of the new state, see [`WorkflowRun::checkpoint`](crate::WorkflowRun::checkpoint).
     pub async fn restore(&self, checkpoint: WorkflowCheckpoint) -> Result<()> {
         let _turn = Turn::take(self, &Caller::Program)?;
         self.take_back(checkpoint).await?;

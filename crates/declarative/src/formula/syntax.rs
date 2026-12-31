@@ -25,6 +25,8 @@ pub(super) enum ExprKind {
     Call(&'static Function, Vec<Expr>),
     Record(Vec<(String, Expr)>),
     Table(Vec<Expr>),
+    /// A table with a name for its row, `Local.orders As Order`, or a result with the name of its column. Only an argument has it.
+    As(Box<Expr>, String),
     /// A text with formulas inside: `$"Hello {name}"`.
     Template(Vec<Expr>),
 }

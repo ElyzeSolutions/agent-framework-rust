@@ -36,6 +36,9 @@ pub struct EntityCall {
     pub input: Option<Value>,
     /// The saved state as JSON text.
     pub state: Option<String>,
+    /// `state` is the one that the scheduler has. `false`: an earlier operation of the same delivery changed it, and nobody saved that yet.
+    /// The delivery can still get lost, so the code must not remove what it would need for a second try.
+    pub is_saved: bool,
     /// Nobody waits for an answer.
     pub is_signal: bool,
     /// Stops when the worker ends and the time for its running steps is over. The code then gives back [`Fault::Redeliver`].
@@ -50,6 +53,7 @@ impl EntityCall {
             operation: operation.into(),
             input,
             state: None,
+            is_saved: true,
             is_signal: false,
             ending: StopToken::new(),
         }

@@ -116,7 +116,7 @@ async fn no_strategy_hides_a_pinned_message_or_its_group() {
 #[tokio::test]
 async fn a_summary_does_not_cover_a_pinned_message() {
     let client = FakeClient::saying("short");
-    let strategy = SummarizationStrategy::new(Arc::clone(&client) as _)
+    let strategy = SummarizationStrategy::new(Arc::clone(&client))
         .with_target_count(1)
         .unwrap()
         .with_threshold(0);

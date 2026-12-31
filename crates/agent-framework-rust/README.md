@@ -141,6 +141,7 @@ A feature with the name `hosting-openai` gives the module `agent_framework::host
 
 | Feature | What it is |
 | --- | --- |
+| `azure-identity` | Sign in to Azure: the Azure CLI, a managed identity, a workload identity or an app. |
 | `security` | Labels that keep secrets in and strange instructions out. |
 | `agent-hooks` | Hooks of the AGENT-HOOKS-0.1 contract. |
 | `purview` | Policies of Microsoft Purview. |

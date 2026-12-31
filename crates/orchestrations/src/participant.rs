@@ -11,7 +11,7 @@ use agent_framework_workflows::{AgentExecutor, Executor};
 
 use crate::invalid;
 
-/// An agent, or an executor of your own. Both become one by themselves.
+/// An agent, an `Arc` of an agent, or an executor of your own. Each one becomes a participant by itself.
 #[derive(Clone)]
 pub enum Participant {
     /// An agent. The orchestration makes an executor out of it. Its id is the name of the agent, or the id of an agent without a name.
@@ -67,6 +67,19 @@ impl<A: Agent + 'static> From<Arc<A>> for Participant {
 impl<A: Agent + 'static> From<&Arc<A>> for Participant {
     fn from(agent: &Arc<A>) -> Self {
         Self::from(Arc::clone(agent))
+    }
+}
+
+impl From<ChatAgent> for Participant {
+    fn from(agent: ChatAgent) -> Self {
+        Self::Agent(Arc::new(agent))
+    }
+}
+
+/// Each call makes another participant. To use one agent in two places, give an `Arc` of it.
+impl From<&ChatAgent> for Participant {
+    fn from(agent: &ChatAgent) -> Self {
+        Self::from(agent.clone())
     }
 }
 

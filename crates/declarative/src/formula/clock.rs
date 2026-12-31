@@ -15,12 +15,12 @@ use jiff::{SignedDuration, Timestamp};
 /// their zone.
 ///
 /// ```
-/// use agent_framework_declarative::{Formula, FormulaClock, Record};
+/// use agent_framework_declarative::{Formula, FormulaClock, FormulaRandom, Record};
 ///
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let clock = FormulaClock::default().time_zone("Europe/Zurich")?;
 /// let formula = Formula::parse(r#"DateTimeValue("2024-07-01T10:00:00Z")"#)?;
-/// let value = formula.evaluate_with(&Record::new(), &clock)?;
+/// let value = formula.evaluate_with(&Record::new(), &clock, &FormulaRandom::default())?;
 /// assert_eq!(value.as_text(), Some("2024-07-01T12:00:00"));
 /// # Ok(())
 /// # }

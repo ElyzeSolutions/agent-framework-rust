@@ -9,7 +9,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 use agent_framework_testkit::{FakeClient, Play, in_time, options, say};
-use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 
 /// A client that counts how often its connection ends.

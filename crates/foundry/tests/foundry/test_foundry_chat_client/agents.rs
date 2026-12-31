@@ -9,7 +9,6 @@ use agent_framework_openai::client::{Environment, OpenAiChatClient};
 use agent_framework_transport::{
     Body, BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
 };
-use futures_util::StreamExt as _;
 use http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 use tokio::sync::Barrier;

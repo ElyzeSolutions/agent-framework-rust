@@ -4,7 +4,6 @@ use agent_framework_core::AgentExt as _;
 use agent_framework_core::types::{Content, ContentKind};
 use agent_framework_harness::ToolApproval;
 use agent_framework_testkit::{in_time, results, update};
-use futures_util::StreamExt as _;
 
 use super::rules::allows;
 use super::{always, rules};

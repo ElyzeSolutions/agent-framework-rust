@@ -199,3 +199,35 @@ async fn options_have_the_same_effect_in_each_way_to_write_them() {
         assert_eq!(sent.extra["own_option"], 1, "{options}");
     }
 }
+
+/// Threads of a server have 2 MiB for their stack. The deepest formula needs less than half of it, also without the optimizer.
+#[test]
+fn a_deep_formula_needs_a_small_stack() {
+    let deep = |open: &str, inner: &str, close: &str| {
+        let levels = 60;
+        format!("{}{inner}{}", open.repeat(levels), close.repeat(levels))
+    };
+    for formula in [
+        deep("(", "1", ")"),
+        deep("Abs(", "1", ")"),
+        deep("Concatenate(", "1", ")"),
+        deep("IfError(1/0, ", "1", ")"),
+        deep("AddColumns(", "[1]", ", a, 1)"),
+        deep("Summarize([1], Value, ", "1", " As x)"),
+        deep("With({a: 1}, ", "1", ")"),
+        deep("ForAll([1], ", "1", ")"),
+        deep("Sort([1], ", "1", ")"),
+        deep("{a: ", "1", "}"),
+        deep("[", "1", "]"),
+    ] {
+        // An overflow ends the whole program, so this line is the only one that says where.
+        let start: String = formula.chars().take(40).collect();
+        println!("{start}");
+        let run = move || {
+            let formula = agent_framework_declarative::Formula::parse(&formula).unwrap();
+            let _ = formula.evaluate(&agent_framework_declarative::Record::new());
+        };
+        let thread = std::thread::Builder::new().stack_size(1024 * 1024);
+        thread.spawn(run).unwrap().join().unwrap();
+    }
+}

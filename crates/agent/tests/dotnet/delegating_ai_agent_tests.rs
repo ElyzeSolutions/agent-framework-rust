@@ -6,7 +6,6 @@ use agent_framework_agent::ProvidedAgent;
 use agent_framework_core::types::AgentResponseUpdate;
 use agent_framework_core::{Agent as _, AgentExt as _, Session};
 use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
-use futures_util::StreamExt as _;
 
 /// An agent, and one around it.
 fn agents() -> (Arc<ScriptedAgent>, ProvidedAgent) {

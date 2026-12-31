@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ResponseStream, StopToken, StreamWatch};
-use futures_util::StreamExt as _;
 
 type Numbers = ResponseStream<u32, u32>;
 
@@ -405,5 +404,24 @@ async fn a_look_at_the_first_part_shows_a_refused_request() {
         }
         let expected = if is_converted { 6 } else { 5 };
         assert_eq!(stream.finish().await.unwrap(), expected);
+    }
+}
+
+/// A program reads a stream without another crate. This module has no `StreamExt`.
+mod without_another_crate {
+    use std::sync::Arc;
+
+    use super::numbers;
+
+    #[tokio::test]
+    async fn a_stream_has_its_own_next() {
+        let mut stream = numbers(&Arc::default());
+        let mut all = Vec::new();
+        while let Some(update) = stream.next().await {
+            all.push(update.unwrap());
+        }
+        assert_eq!(all, [1, 2, 3]);
+        assert!(stream.next().await.is_none(), "the end stays the end");
+        assert_eq!(stream.finish().await.unwrap(), 6);
     }
 }

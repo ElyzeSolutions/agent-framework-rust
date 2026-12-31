@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use agent_framework_core::types::{AgentResponse, Content, Message, Role};
 use agent_framework_durable::{
     Retention, RetentionMode, SessionState, StateBudget, StateCapacityError,
 };
@@ -62,4 +63,37 @@ fn an_error_of_the_framework_still_says_the_sizes() {
     assert_eq!(sizes.budget, 100);
     assert!(sizes.floor > 100);
     assert!(!error.to_string().contains("some words"));
+}
+
+/// The caller answered only one of two questions in the same message. The other one still needs its question.
+#[test]
+fn a_question_without_an_answer_stays_beside_an_answered_one() {
+    let ask = |id: &str| Content::approval_request(id, Content::function_call(id, "send", "{}"));
+    let questions = Message::new(Role::ASSISTANT, vec![ask("a"), ask("b")]);
+    let answer = |id: &str| ask(id).to_approval_response(true).unwrap();
+    for (answers, stays) in [(vec!["a"], true), (vec!["a", "b"], false)] {
+        let answers = answers.into_iter().map(answer).collect();
+        let mut state = SessionState::new();
+        let mut say = |turn: usize, messages: Vec<Message>| {
+            let answer = AgentResponse::new(messages);
+            let at = now() - chrono::TimeDelta::days(1);
+            state
+                .add_response(&format!("turn-{turn}"), &answer, at)
+                .unwrap();
+        };
+        say(
+            0,
+            vec![questions.clone(), Message::new(Role::USER, answers)],
+        );
+        for turn in 1..20 {
+            say(turn, vec![Message::assistant("x".repeat(1_000))]);
+        }
+        let rules = Retention::new().with_budget(StateBudget::Bytes(12_000));
+        assert!(rules.enforce(&mut state, 0, None, now()).unwrap().oldest > 0);
+        let mut first = state
+            .entries()
+            .filter(|entry| entry.correlation_id() == Some("turn-0"));
+        let kept = first.any(|entry| entry.stored_messages().count() > 0);
+        assert_eq!(kept, stays);
+    }
 }

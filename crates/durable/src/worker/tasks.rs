@@ -4,6 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_workflows::Workflow;
 use anyhow::bail;
 use durabletask::task_registry::{Orchestration, TaskRegistry};
 use durabletask::wire::{OrchestratorRequest, OrchestratorResponse};
@@ -83,12 +84,12 @@ impl Tasks {
         added.map_err(|_| refused("orchestration", name))
     }
 
-    /// Adds an orchestration that reads its history itself. `signature` names its form.
+    /// Adds an orchestration that reads its history itself.
     pub(crate) fn replayed(
         &mut self,
         name: &str,
         version: &str,
-        signature: String,
+        workflow: Workflow,
         code: impl Fn(OrchestratorRequest) -> anyhow::Result<OrchestratorResponse>
         + Send
         + Sync
@@ -98,13 +99,13 @@ impl Tasks {
         self.orchestration(name, version, [], |_, _| {
             bail!("a workflow has its own code")
         })?;
-        self.1.add(name, version, signature, Arc::new(code));
+        self.1.add(name, version, workflow, Arc::new(code));
         Ok(())
     }
 
-    /// True when the same workflow is there already. Another one with the name is an error.
-    pub(crate) fn has_same(&self, name: &str, version: &str, signature: &str) -> Result<bool> {
-        self.1.has_same(name, version, signature)
+    /// The workflow with the name of this orchestration, if the worker has one.
+    pub(crate) fn workflow(&self, name: &str, version: &str) -> Option<&Workflow> {
+        self.1.workflow(name, version)
     }
 
     /// The own code of an orchestration, if it has one.
@@ -120,22 +121,22 @@ impl Tasks {
         agent.register(self)
     }
 
-    /// Adds a step of a workflow with this form.
+    /// Adds a step of this workflow.
     pub(crate) fn own_step(
         &mut self,
         name: &str,
         version: &str,
-        signature: &str,
+        workflow: &Workflow,
         handler: impl ActivityHandler + 'static,
     ) -> Result<()> {
         self.activity(name, version, handler)?;
-        self.1.own_step(name, version, signature);
+        self.1.own_step(name, version, workflow);
         Ok(())
     }
 
-    /// True when a workflow of this form has the step already.
-    pub(crate) fn has_step(&self, name: &str, version: &str, signature: &str) -> bool {
-        self.1.has_step(name, version, signature)
+    /// The workflow that has the step, if the worker has one.
+    pub(crate) fn owner_of_step(&self, name: &str, version: &str) -> Option<&Workflow> {
+        self.1.owner_of_step(name, version)
     }
 
     /// The agent of this workflow with this entity, if it is there.

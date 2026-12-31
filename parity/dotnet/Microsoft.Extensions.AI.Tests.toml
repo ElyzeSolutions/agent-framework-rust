@@ -258,6 +258,20 @@ new = [
   # live sessions: the last layer is the outer one, and no layer changes nothing.
   "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Build_PipelineOrder_FirstAddedIsOutermost",
   "Realtime/RealtimeClientBuilderTests.cs::RealtimeClientBuilderTests::Build_WithNoMiddleware_ReturnsInnerClient",
+  # live sessions: the reader gets the call, the tool runs, its result goes to the model, and the model answers. An unknown name and a failure are texts for the model. A tool without code, an unknown name when the program wants it, and the end of the run give the word to the program.
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_ConcurrentInvocation_InvokesInParallel",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_FunctionCall_FromAdditionalTools",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_FunctionCall_InvokesAndInjectsResult",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_FunctionError_HidesDetailsWhenNotEnabled",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_FunctionError_IncludesDetailedErrors",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_FunctionErrorWithTerminate_StopsLoop",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_FunctionInvoker_CustomDelegate",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_MaxIterations_StopsInvoking",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_NoFunctionCalls_PassesThrough",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_NonInvocableTool_TerminatesLoop",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_TerminateOnUnknownCalls_False_SendsError",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_TerminateOnUnknownCalls_StopsLoop",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_UnknownFunction_SendsErrorByDefault",
 ]
 
 # The Python test with the same behavior.
@@ -963,4 +977,27 @@ tests = [
 reason = "An optimization of the .NET builder for a logger that is off. `tracing` decides that at the place of the line."
 tests = [
   "Realtime/LoggingRealtimeClientTests.cs::LoggingRealtimeClientTests::UseLogging_AvoidsInjectingNopSession",
+]
+
+[[skip]]
+reason = "C# only: null checks, `GetService`, and a function that changes the client object in its builder. The limits have a type that refuses zero."
+tests = [
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::Ctor_NullArgs_Throws",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::MaximumIterationsPerRequest_InvalidValue_Throws",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::MaximumConsecutiveErrorsPerRequest_InvalidValue_Throws",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetService_ReturnsSelf",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::UseFunctionInvocation_NullBuilder_Throws",
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::UseFunctionInvocation_ConfigureCallback_IsInvoked",
+]
+
+[[skip]]
+reason = "It reads back the defaults of the class. The own tests in `crates/clients/tests/own/realtime.rs` check what they do."
+tests = [
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::Properties_DefaultValues",
+]
+
+[[skip]]
+reason = "Rust behaves as a run of an agent does, in Python too: after too many failures the model answers without tools. An error would end the talk with the person."
+tests = [
+  "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_ConsecutiveErrors_ExceedsLimit_Throws",
 ]

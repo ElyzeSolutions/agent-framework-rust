@@ -489,6 +489,17 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - The text of an event that is no JSON is in no error, because it can be private.
 - The older names of the events are read too, because other services with the same API still send them.
 
+**Tools in live sessions** (`RealtimeToolClient`)
+
+- The reader gets the next messages while a tool works, so the sound does not stop. .NET reads nothing until the tool ends.
+- The model gets one request for its answer, when all tools are done and its running answer is over. .NET sends one after each item, and
+  the service refuses a request while the model still speaks.
+- At a limit of calls or of failures the model gets one answer without tools, as in a run of an agent. .NET leaves the calls without a
+  result at the first limit, and ends the reader with the error at the second one.
+- The limits begin again when the person says something. In .NET they count for the whole reader.
+- A tool that needs an approval never runs here: the reader ends, and the program decides. The .NET layer runs it.
+- A tool that asks for a person shows its question in a message of its own.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

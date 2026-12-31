@@ -5,6 +5,7 @@
 //! - [`RoutingClient`]: a [`Router`] chooses the client of each request, for example the [`SemanticRouter`].
 //! - [`FailoverClient`]: another client takes over when one fails.
 //! - [`ImageGeneratingClient`]: the image tool of a service works with every model.
+//! - [`RealtimeToolClient`]: runs the tools that the model calls in a live session.
 //! - [`ReducedClient`]: makes the messages of each request smaller.
 //! - [`ToolSelectingClient`]: sends only the tools that fit the request.
 //!
@@ -14,6 +15,7 @@ mod cache;
 mod hash;
 mod images;
 mod layers;
+mod realtime;
 mod reduced;
 mod routing;
 mod select;
@@ -22,6 +24,7 @@ mod similar;
 pub use cache::{CacheScope, CachedClient, MemoryStore};
 pub use images::{ImageGeneratingClient, ImageView};
 pub use layers::{ChatClientBuilder, ChatLayers};
+pub use realtime::RealtimeToolClient;
 pub use reduced::ReducedClient;
 pub use routing::{
     Attempt, FailoverClient, OrderedRouter, Router, RoutingClient, RoutingContext,

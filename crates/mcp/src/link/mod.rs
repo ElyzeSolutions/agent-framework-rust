@@ -130,7 +130,7 @@ pub enum Target {
     },
     /// A child process.
     Process {
-        /// The command with its arguments.
+        /// The program. Never the arguments: one of them can be a secret.
         command: String,
     },
     /// Something else, for example a server in memory.

@@ -1069,8 +1069,21 @@ is not finished, and a new version can change it.
   caller, as for every agent here. .NET puts them behind.
 - `ProvidedAgent` refuses a history, and it leaves calls and results of tools and decisions about approvals out of the messages of a
   provider. The agent inside cannot see that they do not come from the caller, so an old decision would count again.
+- A provider also hears of a run that failed or that somebody stopped (`ContextProvider::run_failed`), as in .NET. Python calls no provider
+  then. A history gets no such call: it has nothing to save.
 - Where a message comes from is a part of the run (`Origin`). In .NET a property of the message says it, and the caller can set it.
 - The answer and the updates of an agent can become the ones of a model (`From`), as in .NET.
+
+**One run with other parts, and several models**
+
+- `RunClient` and `RunHistory` are values of a run: another model client, and another history. Python has neither. .NET has the
+  client as `ChatClientFactory`, and the history as an open property of the run. The model name that the agent took from its own client
+  does not go to the other one. A history that is only written stays, and a client that keeps an unknown handle in the session is refused.
+- `SessionRoutes` lets each session choose its model, as `RoutePersistingRoutingChatClient` of .NET. A route cannot change to another
+  service while a service keeps the conversation. When only some of the services keep conversations by default, the option
+  `store` must be `false`: with one answer for all of them, some conversations would be lost. .NET checks neither.
+- `AgentClient` makes a model client of an agent, as `AsIChatClient` of .NET. An answer that has no text for a reader of a stream still sends
+  an update with the id of the conversation.
 
 **Tools**
 

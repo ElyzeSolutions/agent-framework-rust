@@ -57,6 +57,15 @@ impl ToolLoop {
         &self.client
     }
 
+    /// The same loop around another client.
+    #[must_use]
+    pub fn with_client(&self, client: Arc<dyn ChatClient>) -> Self {
+        Self {
+            client,
+            config: Arc::clone(&self.config),
+        }
+    }
+
     /// The settings.
     #[must_use]
     pub fn config(&self) -> &LoopConfig {

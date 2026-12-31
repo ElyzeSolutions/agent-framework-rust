@@ -80,8 +80,15 @@ pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> 
         let mut show = Show::new(&turn.agent, is_streamed, W::ask);
         show.steps = work.shows_steps;
         let (workflow, talk) = (work.agent.workflow().clone(), work.talk.take());
-        work.run(&turn, talk.as_ref(), &mut show, &out).await?;
-        let turn = turn.finish(show.finish()?);
+        let played = work.run(&turn, talk.as_ref(), &mut show, &out).await;
+        let answer = match played.and_then(|()| show.finish()) {
+            Ok(answer) => answer,
+            Err(error) => {
+                providers.run_failed(turn, &error).await;
+                return Err(error);
+            }
+        };
+        let turn = turn.finish(answer);
         after(&providers, &turn).await?;
         if let Some(talk) = talk {
             talk.end(&workflow)?;

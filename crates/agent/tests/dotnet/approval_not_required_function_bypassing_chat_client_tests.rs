@@ -1,14 +1,14 @@
 //! A person is asked only about the calls that need it. The others wait in the session.
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::{AgentResponseUpdate, Content, UsageDetails};
-use agent_framework_core::{AgentExt as _, Session, Tool};
+use agent_framework_core::types::{AgentResponseUpdate, Content, Message, Role, UsageDetails};
+use agent_framework_core::{AgentExt as _, Session, Tool, keys};
 use agent_framework_testkit::{
     FakeClient, Reply, answer, broken_pair, in_time, reloaded, results, say, tool, update,
 };
 use futures_util::StreamExt as _;
 
-use crate::support::{call, decide, last, play, questions};
+use crate::support::{call, decide, last, left_in, play, questions, waiting};
 
 fn plain() -> Tool {
     tool("plainTool", &[], |_| "plain".to_owned())
@@ -156,4 +156,89 @@ async fn get_response_async_stored_request_tool_no_longer_available_rejects_inst
     let ids: Vec<_> = results.iter().map(|(id, _)| *id).collect();
     assert_eq!(ids, ["call1", "call2"]);
     assert!(results[0].1.contains("Error"), "{results:?}");
+}
+
+async fn passes_a_text_on(is_streamed: bool) {
+    let client = FakeClient::new([say("Hello")]);
+    let agent = agent(&client, &[plain(), gated()]);
+    let session = Session::new();
+    let answer = play(agent.run("go").session(&session), is_streamed).await;
+    let answer = answer.unwrap();
+    assert_eq!(answer.messages.len(), 1);
+    assert_eq!(answer.text(), "Hello");
+    assert_eq!(left_in(&session), [""; 0]);
+}
+
+#[tokio::test]
+async fn get_response_async_no_approval_content_passes_through_unchanged_async() {
+    passes_a_text_on(false).await;
+}
+
+#[tokio::test]
+async fn get_streaming_response_async_no_approval_content_passes_through_unchanged_async() {
+    passes_a_text_on(true).await;
+}
+
+/// The agent hides a call and with it perhaps a whole message. A message that was empty before stays.
+#[tokio::test]
+async fn get_response_async_pre_existing_empty_message_is_preserved_async() {
+    let mut reply = say("Hello");
+    let empty = Message::new(Role::ASSISTANT, Vec::<Content>::new());
+    reply.messages.insert(0, empty);
+    let client = FakeClient::new([reply]);
+    let agent = agent(&client, &[plain(), gated()]);
+    let run = agent.run("go").session(&Session::new());
+    let answer = play(run, false).await.unwrap();
+    assert_eq!(answer.messages.len(), 2);
+    assert_eq!(answer.messages[0].contents, []);
+    assert_eq!(answer.messages[1].text(), "Hello");
+}
+
+#[tokio::test]
+async fn get_response_async_passes_usage_through_unchanged_async() {
+    let usage = UsageDetails::new()
+        .with(UsageDetails::INPUT, 11)
+        .with(UsageDetails::OUTPUT, 7)
+        .with(UsageDetails::TOTAL, 18);
+    let mut reply = say("Hello");
+    reply.usage_details = Some(usage.clone());
+    let client = FakeClient::new([reply]);
+    let agent = agent(&client, &[plain(), gated()]);
+    let run = agent.run("go").session(&Session::new());
+    let answer = play(run, false).await.unwrap();
+    assert_eq!(answer.usage_details, Some(usage));
+}
+
+/// A person answers one of two questions. The hidden call and the other question still wait.
+#[tokio::test]
+async fn remove_settled_auto_approvals_removes_only_settled_calls() {
+    let (plain, gated) = (plain(), gated());
+    let mut batch = both();
+    batch.push(call("call3", "gatedTool"));
+    let client = FakeClient::new([answer(batch), say("done")]);
+    let agent = agent(&client, &[plain.clone(), gated.clone()]);
+    let session = Session::new();
+    let paused = play(agent.run("go").session(&session), false).await;
+    let mut first = decide(&paused.unwrap(), true);
+    let second = Message::new(Role::USER, vec![first.contents.pop().unwrap()]);
+    let waits = play(agent.run(first).session(&session), false).await;
+    assert_eq!(client.calls(), 1);
+    assert_eq!(questions(&waits.unwrap()).len(), 1);
+    assert_eq!(left_in(&session), [keys::APPROVALS]);
+    let done = play(agent.run(second).session(&session), false).await;
+    assert_eq!(done.unwrap().text(), "done");
+    assert_eq!((plain.call_count(), gated.call_count()), (1, 2));
+}
+
+/// As in Python, an empty record stays. It names no call.
+#[tokio::test]
+async fn remove_settled_auto_approvals_all_settled_removes_state() {
+    let client = FakeClient::new([answer(both()), say("done")]);
+    let agent = agent(&client, &[plain(), gated()]);
+    let session = Session::new();
+    let paused = play(agent.run("go").session(&session), false).await;
+    assert!(waiting(&session).contains("call1"));
+    let run = agent.run(decide(&paused.unwrap(), true)).session(&session);
+    play(run, false).await.unwrap();
+    assert!(!waiting(&session).contains("call"));
 }

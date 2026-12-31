@@ -122,6 +122,18 @@ impl ContextProvider for FilteredProvider {
         })
     }
 
+    /// It sees the same input as after a good run.
+    fn run_failed<'a>(&'a self, turn: &'a FinishedTurn, error: &'a Error) -> BoxFuture<'a, ()> {
+        let Some(choose) = &self.saved_input else {
+            return self.next.run_failed(turn, error);
+        };
+        Box::pin(async move {
+            let mut seen = turn.clone();
+            seen.input = choose(turn);
+            self.next.run_failed(&seen, error).await;
+        })
+    }
+
     fn once_per_turn(&self) -> bool {
         self.next.once_per_turn()
     }

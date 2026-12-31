@@ -7,7 +7,7 @@ use agent_framework_core::{
     Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, MiddlewareSet,
     RunRequest, Session, ToolCall, Turn, from_fn,
 };
-use agent_framework_testkit::{in_time, saved_history};
+use agent_framework_testkit::{Ears, in_time, saved_history};
 use agent_framework_workflows::{
     AgentExecutor, CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage,
     RunCheckpoints, RunValues, ShowSteps, Workflow, WorkflowAgent, WorkflowBuilder, WorkflowEvent,
@@ -340,4 +340,15 @@ async fn a_reader_can_ask_for_the_steps() {
             assert!(answer.raw.get::<WorkflowEvent>().is_none());
         }
     }
+}
+
+#[tokio::test]
+async fn a_provider_hears_of_a_failed_run() {
+    let ears = Ears::default();
+    let agent = asking().as_agent().provider(ears.clone()).build().unwrap();
+    let session = Session::new();
+    run(&agent, "first", &session).await.unwrap();
+    run(&agent, "yes, please", &session).await.unwrap_err();
+    let expected = ["first: good", "yes, please: AgentInvalidResponse"];
+    assert_eq!(ears.lines(), expected);
 }

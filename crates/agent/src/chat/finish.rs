@@ -2,7 +2,9 @@
 
 use std::sync::{Arc, OnceLock};
 
-use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, Raw, Result, Role};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, Error, Message, Raw, Result, Role,
+};
 use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, StopToken, StreamWatch, Turn};
 use agent_framework_engine::{
     HeldAnswer, LoopAnswer, LoopStream, SaveGate, StoppedRun, is_stopped_by_person, run_saved,
@@ -162,18 +164,27 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for SaveAtEnd {
         Box::pin(async move {
             match (end, save) {
                 (Ok(answer), Some(save)) => save.after_run(answer, for_history).await,
-                (end @ Err(_), Some(save)) if is_stopped_by_person(&save.stop) => {
-                    save.after_stop().await;
-                    end
+                (Err(error), Some(save)) => {
+                    save.after_error(&error).await;
+                    Err(error)
                 }
-                // After an error nothing is saved, so the caller can send the same input again. The session is free now.
-                (end, _) => end,
+                (end, None) => end,
             }
         })
     }
 }
 
 impl Save {
+    /// Keeps what a person stopped. After another error nothing is saved, so the caller can send the same input again. The session is free
+    /// after it.
+    async fn after_error(self, error: &Error) {
+        if is_stopped_by_person(&self.stop) {
+            self.after_stop(error).await;
+        } else {
+            self.providers.run_failed(self.turn, error).await;
+        }
+    }
+
     /// Runs the providers and saves the history.
     async fn after_run(
         self,

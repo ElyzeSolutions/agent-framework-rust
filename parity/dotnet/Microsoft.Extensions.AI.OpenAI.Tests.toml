@@ -134,149 +134,6 @@ new = [
 "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::WebSearchTool_NonStreaming" = "openai/tests/openai/test_openai_chat_client.py::test_parse_response_from_openai_with_web_search_call"
 
 [[skip]]
-reason = "Vector stores and embeddings are not in version 1."
-tests = [
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::AsIEmbeddingGenerator_InvalidArgs_Throws",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::AsIEmbeddingGenerator_OpenAIClient_ProducesExpectedMetadata",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_MissingUsage_Ignored",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::EmbeddingGenerationOptions_NullUsage_Ignored",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetEmbeddingsAsync_ExpectedRequestResponse",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetService_EmbeddingClient_SuccessfullyReturnsUnderlyingClient",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::GetService_OpenAIClient_SuccessfullyReturnsUnderlyingClient",
-  "OpenAIEmbeddingGeneratorTests.cs::OpenAIEmbeddingGeneratorTests::RequestHeaders_UserAgent_ContainsMEAI",
-]
-
-[[skip]]
-reason = "The client for files on the model service is not in version 1."
-tests = [
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::CodeInterpreter_ProducesDownloadableOutputs",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::CodeInterpreter_Upload_ProcessedByCodeInterpreter",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Container_Upload_Download_Delete_Roundtrip",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Delete_NonExistent_ReturnsFalse",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Download_AsDataContent_Extension",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::GetFileInfo_NonExistent_ReturnsNull",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::GetFileInfo_ReturnsMetadata",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_DataContent_Extension",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_DownloadTo_Extension",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_Download_Delete_Roundtrip",
-  "OpenAIHostedFileClientIntegrationTests.cs::OpenAIHostedFileClientIntegrationTests::Upload_ListFiles_VerifyPresent",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_ContainerClient_NullThrows",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_ContainerClient_ProducesExpectedMetadata",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIClient_NullThrows",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIClient_ProducesExpectedMetadata",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIFileClient_NullThrows",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::AsIHostedFileClient_OpenAIFileClient_ProducesExpectedMetadata",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::DefaultScope_IsUsedWhenNoScopeInOptions",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_NotFound_ReturnsFalse",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_NullFileId_Throws",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_Success_ReturnsTrue",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WhitespaceFileId_Throws",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_NotFound_ReturnsFalse",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithScope_Success_ReturnsTrue",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Delete_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_NullFileId_Throws",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_ReturnsStreamWithMediaTypeAndFileName",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_StreamWriteThrowsNotSupportedException",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WhitespaceFileId_Throws",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WithScope_UsesContainerApi",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Download_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_NotFound_ReturnsNull",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_NullFileId_Throws",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_ReturnsCorrectHostedFile",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WhitespaceFileId_Throws",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithScope_NotFound_ReturnsNull",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithScope_ReturnsContainerFileInfo",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetFileInfo_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ContainerOnlyClient_ReturnsNullForOpenAIFileClient",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_FileOnlyClient_ReturnsNullForContainerClient",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_NullServiceType_Throws",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsContainerClient",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsMetadata",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsNullForUnknownType",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsOpenAIFileClient",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_ReturnsSelfForIHostedFileClient",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::GetService_WithNonNullKey_ReturnsNull",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_ReturnsAllFiles",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithLimit_ReturnsLimitedCount",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithPurposeFilter",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithScope_ReturnsContainerFiles",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::ListFiles_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_DefaultPurpose_SendsUserData",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_ExplicitPurposeFineTune_SendsFineTune",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_NullContent_ThrowsArgumentNullException",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_DoesNotDisposeCallerStream",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_OnFileOnlyClient_ThrowsInvalidOperation",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_RawRepresentationFactory_IsInvoked",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithScope_UsesContainerApi",
-  "OpenAIHostedFileClientTests.cs::OpenAIHostedFileClientTests::Upload_WithoutScope_OnContainerOnlyClient_ThrowsInvalidOperation",
-]
-
-[[skip]]
-reason = "Clients for image generation are not in version 1."
-tests = [
-  "OpenAIImageGeneratorTests.cs::OpenAIImageGeneratorTests::AsIImageGenerator_InvalidArgs_Throws",
-  "OpenAIImageGeneratorTests.cs::OpenAIImageGeneratorTests::AsIImageGenerator_OpenAIClient_ProducesExpectedMetadata",
-  "OpenAIImageGeneratorTests.cs::OpenAIImageGeneratorTests::GetService_ReturnsExpectedServices",
-]
-
-[[skip]]
-reason = "Clients for spoken conversations are not in version 1."
-tests = [
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::ConnectAsync_CancelledToken_Throws",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::DisposeAsync_CanBeCalledMultipleTimes",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::GetService_NullServiceType_Throws",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::GetService_ReturnsExpectedServices",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::Options_InitiallyNull",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SendAsync_CancelledToken_ThrowsOperationCanceledException",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SendAsync_NotConnected_ThrowsInvalidOperationException",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SendAsync_NullMessage_Throws",
-  "OpenAIRealtimeClientSessionTests.cs::OpenAIRealtimeClientSessionTests::SessionUpdateMessage_NullOptions_Throws",
-  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::CreateSessionAsync_Cancelled_Throws",
-  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::Ctor_InvalidArgs_Throws",
-  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::Dispose_CanBeCalledMultipleTimes",
-  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::GetService_NullServiceType_Throws",
-  "OpenAIRealtimeClientTests.cs::OpenAIRealtimeClientTests::GetService_ReturnsExpectedServices",
-]
-
-[[skip]]
-reason = "Clients for speech are not in version 1."
-tests = [
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::AsISpeechToTextClient_AudioClient_ProducesExpectedMetadata",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::AsISpeechToTextClient_InvalidArgs_Throws",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetService_AudioClient_SuccessfullyReturnsUnderlyingClient",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_BasicRequestResponse",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_BasicTranslateRequestResponse",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_Cancelled_Throws",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_DetectsAudioFormatFromMagicBytes",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_SegmentUpdates_SurfaceTimingMetadata",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetStreamingTextAsync_StreamPositionNotAtZero_SkipsDetectionAndDefaultsToMp3",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_BasicRequestResponse",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_Cancelled_Throws",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_DetectsAudioFormatFromMagicBytes",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_StreamPositionNotAtZero_SkipsDetectionAndDefaultsToMp3",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_Transcription_StronglyTypedOptions_AllSent",
-  "OpenAISpeechToTextClientTests.cs::OpenAISpeechToTextClientTests::GetTextAsync_Translation_StronglyTypedOptions_AllSent",
-  "OpenAITextToSpeechClientIntegrationTests.cs::OpenAITextToSpeechClientIntegrationTests::GetStreamingAudioAsync_StreamingModel_ReturnsMultipleUpdatesWithUsage",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::AsITextToSpeechClient_AudioClient_ProducesExpectedMetadata",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::AsITextToSpeechClient_InvalidArgs_Throws",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_AudioFormat_SetsFormatAndMediaType",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_Cancelled_Throws",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_CustomVoice_SetsVoice",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_DefaultVoice_BasicRequestResponse",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_SpeedMapping_SetsSpeedRatio",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetAudioAsync_StronglyTypedOptions_AllSent",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetService_AudioClient_SuccessfullyReturnsUnderlyingClient",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetStreamingAudioAsync_Cancelled_Throws",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetStreamingAudioAsync_FallsBackToNonStreaming",
-  "OpenAITextToSpeechClientTests.cs::OpenAITextToSpeechClientTests::GetStreamingAudioAsync_StreamingModel_YieldsMultipleChunksAndUsage",
-]
-
-[[skip]]
 reason = "C# only: null checks of arguments, and the lookup of an inner object by its type."
 tests = [
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::AsIChatClient_InvalidArgs_Throws",
@@ -367,44 +224,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python has no connector ids for hosted MCP tools. A caller can pass the tool as a JSON object with `connector_id` and `authorization`."
-tests = [
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_WithCaseInsensitiveBearerToken_ExtractsToken",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::RemoteMCP_Connector",
-]
-
-[[skip]]
-reason = "Python has no builder for tool search, deferred loading and tool namespaces. It sends a tool that is given as a JSON object unchanged."
-tests = [
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_McpToolNamespaceGrouping_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_MixedDeferredAndNonDeferredFunctions_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_MultipleNamespaces_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceAllDeferred_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceDescriptionAloneDoesNotWrap_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceDescription_FirstNonEmptyWins_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceGrouping_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceWithDescription_FirstWins_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceWithDescription_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NonDeferrableToolStaysTopLevel_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_SameNamespaceMerged_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_SearchableFunctionsDeferred_NonStreaming",
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_ToolClaimedByFirstNamespace_NonStreaming",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_DeferLoadingOnNonDeferrableTool_Throws",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_NamespaceWithDescription_RoundTrips",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_OnlyToolSearchNoFunctions_Throws",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_TwoNamespacesWithDescriptions_RoundTrips",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_WithDeferredFunctions",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_WithNonDeferredFunctionsOnly_Throws",
-  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::RemoteMCP_DeferLoadingTools",
-]
-
-[[skip]]
-reason = "Python does not support the apply-patch tool. It leaves such items out of the answer."
-tests = [
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ApplyPatchTool_NonStreaming",
-]
-
-[[skip]]
 reason = "Python behaves differently: a tool result with only text is sent as one text, and several texts are joined with a line break. .NET sends a list of text parts."
 tests = [
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolCallResult_SingleTextContent_SerializesCorrectly",
@@ -456,12 +275,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python does not write the tags `openai.api.type` and `openai.response.service_tier` to its traces."
-tests = [
-  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::OpenAIApiTypeTag_SetToResponses",
-]
-
-[[skip]]
 reason = "The test asks the live OpenAI service and checks what the model says. The request and the reading of the answer have offline tests in this list or in Python."
 tests = [
   "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::GetResponseAsync_BackgroundResponses",
@@ -496,12 +309,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "The Realtime API (live voice) is not in version 1."
-tests = [
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIConversationFunctionTool_ProducesValidInstance",
-]
-
-[[skip]]
 reason = "C# only: null checks of arguments."
 tests = [
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsIChatClient_InvalidArgs_Throws",
@@ -527,12 +334,6 @@ tests = [
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIChatClient_ReturnsStableInstance",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIResponseClient_ReturnsInstance",
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_ReachableThroughDecoratorChain",
-]
-
-[[skip]]
-reason = "Embeddings are not in version 1."
-tests = [
-  "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_OpenAIEmbeddingGenerator_ReturnsInstance",
 ]
 
 [[skip]]
@@ -571,14 +372,6 @@ tests = [
 reason = "In Python the list of vector stores is a required argument of the file search builder. In .NET it can be left out, and the test checks that it is then empty. The limit in the same test has its own test, which is in the list `new`."
 tests = [
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedFileSearchTool_ProducesValidFileSearchTool",
-]
-
-[[skip]]
-reason = "Python has no builder argument for this (ranking options and filters of file search, mask of an image, tool search). A caller writes the tool as JSON, and Python tests show that such a tool goes out unchanged."
-tests = [
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedFileSearchToolWithAdditionalProperties_ProducesValidFileSearchTool",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedImageGenerationToolWithInputImageMask_ProducesValidImageGenerationTool",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedToolSearchTool_ProducesValidToolSearchTool",
 ]
 
 [[skip]]
@@ -630,86 +423,9 @@ tests = [
 ]
 
 [[skip]]
-reason = "This reads the OpenAI input of a user back into messages. The Python client reads only the output of the model. In Python a separate hosting package reads such input (and refuses an image without an address), and that package is not in version 1."
-tests = [
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_InputImageWithNoProperties_ProducesAIContentWithRawRepresentation",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_InputImageWithRelativeUri_ProducesAIContentWithRawRepresentation",
-]
-
-[[skip]]
 reason = "Python behaves differently: it keeps the search action of the service unchanged, with `query` and `queries` as they came. .NET makes one list of queries from them."
 tests = [
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_FallsBackToDeprecatedQueryWhenNoQueriesArray",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_NullQueriesWhenNeitherFieldPresent",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_QueriesArrayPreferredOverDeprecatedQuery",
-]
-
-[[skip]]
-reason = "This writes an answer of the framework as an OpenAI answer object, for a program that offers an OpenAI interface itself. In Python this is in a separate hosting package (`hosting-responses`), and that package is not in version 1."
-tests = [
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithBasicChatResponse_CreatesValidOpenAIResponse",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithBothModelIds_PrefersChatResponseModelId",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithChatOptions_IncludesOptionsInResponse",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithDefaultValues_UsesExpectedDefaults",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithEmptyMessages_CreatesResponseWithEmptyOutputItems",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithMultipleMessages_ConvertsAllMessages",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithOptionsButNoModelId_UsesOptionsModelId",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithRawRepresentation_ReturnsOriginal",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithSystemAndUserMessages_ConvertsCorrectly",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponse_WithToolMessages_ConvertsCorrectly",
-]
-
-[[skip]]
-reason = "The Chat Completions API of OpenAI is not in version 1. The client uses the Responses API, and its .NET tests are a separate list."
-tests = [
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_AssistantMessage",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_DeveloperMessage",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_MultipleMessages",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_SystemMessage",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_ToolMessage",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsChatMessages_PreservesRole_UserMessage",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AsIChatClient_OpenAIClient_ProducesExpectedMetadata",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::AssistantMessageWithBothToolsAndContent_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::BasicRequestResponse_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::BasicRequestResponse_Streaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_DoNotOverwrite_NotNullPropertiesInRawRepresentation_Streaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_Overwrite_NullPropertiesInRawRepresentation_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_Overwrite_NullPropertiesInRawRepresentation_Streaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ChatOptions_StrictRespected",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::DataContentMessage_Image_AdditionalProperty_ChatImageDetailLevel_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::DataContentMessage_Image_AdditionalProperty_InvalidDetail_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::DataContentMessage_Image_AdditionalProperty_StringDetail_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::FunctionCallContent_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::FunctionCallContent_Streaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::HostedWebSearchTool_MapsToWebSearchOptions_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::MultipleMessages_NonStreaming",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::OpenAIApiTypeTag_SetToChatCompletions",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ReasoningContent_NonStreaming_SurfacedAsTextReasoningContent",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ReasoningContent_Streaming_SurfacedAsTextReasoningContent",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::ReasoningOptions_Effort_ProducesExpectedJson",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::StreamingResponse_ModelId_IgnoresEmptyChunks",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::Streaming_NullDeltaContentFilterChunk_ContinuesToUsage",
-  "OpenAIChatClientTests.cs::OpenAIChatClientTests::StronglyTypedOptions_AllSent",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_FromOpenAIChatMessages_ProducesExpectedOutput",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponse_ConvertsOpenAIChatCompletion",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatResponse_ConvertsOpenAIStreamingChatCompletionUpdates",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithComplexFunctionCallArguments_SerializesCorrectly",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithDifferentFinishReasons_MapsCorrectly",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithDifferentRoles_MapsCorrectly",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithEmptyData_HandlesGracefully",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatCompletion_WithMultipleContents_ProducesValidInstance",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatMessages_ProducesExpectedOutput",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatResponseFormat_HandlesVariousFormats",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIChatTool_ProducesValidInstance",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithDifferentFinishReasons_MapsCorrectly",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithDifferentRoles_MapsCorrectly",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithEmptyCollection_ReturnsEmptySequence",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithFunctionCallContent_CreatesUpdateWithToolCalls",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMixedContent_IncludesAllContent",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMultipleFunctionCalls_CreatesCorrectIndexes",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithMultipleUpdates_ProcessesAllCorrectly",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithRawRepresentation_ReturnsOriginal",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithTextContent_CreatesValidUpdate",
-  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIStreamingChatCompletionUpdatesAsync_WithUsageContent_CreatesUpdateWithUsage",
 ]

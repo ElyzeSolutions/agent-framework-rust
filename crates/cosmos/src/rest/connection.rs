@@ -124,6 +124,11 @@ impl Connection {
         }
     }
 
+    /// Forgets the tokens of a container that is gone. The service cannot fulfil them for a new one with the same name.
+    pub(super) fn forget_tokens(&self, container: &str) {
+        self.tokens().remove(container);
+    }
+
     /// The session tokens for a request to one part, or to a part that only the service knows.
     pub(super) fn tokens_for(&self, container: &str, part: Option<&str>) -> Option<HeaderValue> {
         let all = self.tokens();

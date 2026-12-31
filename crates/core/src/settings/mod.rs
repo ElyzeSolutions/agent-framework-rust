@@ -66,14 +66,16 @@ impl Settings {
     /// Reads a file with lines like `NAME=value`. It wins over the environment.
     ///
     /// A value can have quotes, and then more than one line. `${NAME}` and `${NAME:-default}` stand for another value of the file or of
-    /// the environment, so call [`with_environment`](Self::with_environment) before this method.
+    /// the environment, so call [`with_environment`](Self::with_environment) before this method. The file is UTF-8, or UTF-16 when it
+    /// starts with a byte order mark.
     ///
     /// # Errors
     ///
     /// The file cannot be read.
     pub fn with_env_file(mut self, path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref();
-        let text = std::fs::read_to_string(path).map_err(|error| {
+        let text = std::fs::read(path).and_then(file::decode);
+        let text = text.map_err(|error| {
             let text = format!("The file '{}' cannot be read.", path.display());
             Error::new(ErrorKind::SettingNotFound, text).with_source(error)
         })?;

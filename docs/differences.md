@@ -530,6 +530,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - The token comes from the program: a text, a function that gives it for each request, or a `SignIn` of the program. Python signs the
   person in with the library MSAL one time, and an agent that lives longer than the token stops working. There is no such library of
   Microsoft for Rust. The order is the same: first a saved sign-in, then the person.
+- A saved sign-in counts only when there is no doubt: it is the only one, or the only one with the name of `username`. Else the person must
+  sign in. Python takes the first one, also when it is another person.
+- One answer can have 32 MiB and 50,000 activities. `StreamLimits` changes both. Python reads without an end.
 - The right that a sign-in asks for belongs to the chosen cloud. Python asks for the public cloud also when the agent is in another
   one.
 - A line of an answer can have 2 MiB. Python gives the number 1 MiB to its HTTP library, and this library stops at two times the number.
@@ -559,6 +562,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A stop, a dropped stream and an error end the program and the commands in its group. In Python the program can live on for a time.
 - After a run that stopped in the middle, a program of the caller starts again with the same conversation. In Python the next run reads
   the rest of the old answer.
+- With a program of the caller, the model and the permission mode of a run end with this run. The next one has the ones of the settings
+  again, and without a mode in the settings it has `default`. In Python the next run keeps them, also when it is for another person.
 - The tools of a run count, and Python ignores them. A tool with a name that has other signs than letters, numbers, `_` and `-` is an
   error, because the name stands in a list of rules.
 - `session_id` and `continue_conversation` are not there: the session of the framework says which conversation goes on.
@@ -577,6 +582,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   one.
 - Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
   and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
+  A yes is for one call: when Copilot calls the tool without a question or with other arguments, the tool asks the function again, also after
+  an answer "for the session". In Python the tool runs then.
 - When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
 - An approval request has an id of its own, because Copilot can use its ids again. An answer is for this one question. For a tool of the
   framework it allows one call with the same id, the same tool and the same arguments. When Copilot does not tell the id of the call, the
@@ -717,6 +724,89 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+
+## Vector stores
+
+- An error of a service has its code, not its words, because the words can repeat values of a record. A program can read them in the
+  cause of the error.
+- A store takes a client or a connection of the program and never closes it. The last user of a connection closes it.
+- A batch that fails in the middle says how many records are written.
+- Results are complete before the program gets the first one.
+- A definition, an option or a name that the service would refuse is an error before a request.
+
+## Qdrant
+
+- The keys are whole numbers with a sign, so the biggest key is smaller than in Python.
+- Only the HTTP interface is used. There is no store in a local folder.
+- Fields with a time or a UUID can have an index, and a list has the index of its items.
+- A list in the order of the keys is possible. Each other order is an error.
+
+## Azure AI Search
+
+- The program chooses the version of the API. A feature of a preview needs a version of a preview, and the check comes before a request.
+- The parts of an index have the names of the REST interface.
+- A threshold for a search has a kind and a value.
+- **Context from an index.** The identity of a person goes with a search in an index too, not only with a knowledge base. A knowledge
+  source with a hostile name is an error. Empty texts are left out. Runs that start together make a knowledge base one time.
+
+## Azure Cosmos DB as a vector store
+
+- A data field without an index is not in the index of the container. A filter or an order needs an indexed field.
+- A filter on a time, a duration, a decimal, bytes or a UUID is an error. Python answers that nothing fits.
+- A row without a score is left out, and a wrong score is an error.
+- A container that is not there is an error, a record that is not there is not.
+- The service keeps whole numbers only up to 2^53, and a `VectorHistory` stores the time in nanoseconds. So it cannot use this store: it
+  is an error at the start or at the first save, and nothing is stored. In Python it is the same. Use `CosmosHistory`.
+
+## MongoDB
+
+- The key of the type `ObjectId` is a text of 24 letters in the records, so each record type can have it.
+- `ends_with` means the real end of a text. In Python it also fits before a line break at the end.
+- A time keeps milliseconds and needs a zone.
+- A filter with an object is an error, because the server compares the order of the names too.
+- All indexes of a collection are made first, and then the store waits for them.
+- One write or deletion is tried again after a lost connection or a new primary server.
+- `null` for an option is the same as no option.
+
+## Azure DocumentDB
+
+- The same rules as for MongoDB: one more try after a lost connection, times with milliseconds, no objects in a filter.
+- The connection always uses TLS. A connection string that switches it off is an error.
+- A test of a list does not mix the list and its items. In Python a list with a null in it is null, and `contains` does not find it.
+- A list can have an order. In Python it is an error. Without an order it has the order of the keys, so that the pages fit together.
+- A key of another type in the collection is an error of the answer.
+
+## Redis
+
+**All parts**
+
+- A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
+
+**History**
+
+- A session always has an id. The list `<prefix>:default` of old Python versions has no use.
+- An entry that is no message is left out with a warning, as in .NET. In Python it stops the load.
+- After a lost answer the save first looks if the messages are there. So no message is there two times.
+- `max_loaded` and `count` come from .NET.
+
+**Vector store**
+
+- The values of a filter go next to the query as parameters. Python writes them into the query, and there texts such as `tea.` or `it's`
+  find nothing.
+- A filter with a text that the index cannot hold finds nothing. In Python it is an error.
+- Dates, times, durations, decimals and UUIDs can be stored, but not indexed.
+- A field without a type is JSON. In Python it is a text.
+- To delete a collection that is not there is no error.
+
+**Memory**
+
+- The words of a question are cut at the same signs as in the index, so `green-tea` is found as `green` and `tea`.
+- The program cannot add its own filter in the language of the server.
+- All messages of a run are stored in one step, or none.
+- An index that fits is used as it is. After an error the next run looks at the index again, so a deleted index comes back.
+- An empty name for the application, the agent or the user is an error. `overwrite_index` works one time.
 
 ## Telemetry
 

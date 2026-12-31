@@ -1,4 +1,24 @@
 [[exclude]]
+reason = "A connection in Rust closes when the last store that uses it goes away. Nobody has to say who owns it."
+tests = ["qdrant/tests/qdrant/test_collection.py::test_client_ownership"]
+
+[[exclude]]
+reason = "A store over a transport of the program takes no address and no key, so there is nothing to ignore."
+tests = ["qdrant/tests/qdrant/test_collection.py::test_api_key_ignored_with_supplied_client"]
+
+[[exclude]]
+reason = "The Python library has a small Qdrant inside of the process. This crate talks only to a server."
+tests = ["qdrant/tests/qdrant/test_collection.py::test_local_filters_rejected_even_on_empty_collection"]
+
+[[exclude]]
+reason = "The compiler checks that a collection has a definition."
+tests = ["qdrant/tests/qdrant/test_collection.py::test_invalid_collection_arguments_do_not_create_client"]
+
+[[exclude]]
+reason = "A value of a record in Rust is JSON, which has lists and no tuples. A tuple in a type becomes a list."
+tests = ["qdrant/tests/qdrant/test_collection.py::test_dictionary_tuple_payloads"]
+
+[[exclude]]
 reason = "A read by key has no parameter to leave records out, so the compiler refuses this call."
 tests = ["duckdb/tests/duckdb/test_collection.py::test_key_retrieval_rejects_skip"]
 

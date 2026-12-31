@@ -1,0 +1,35 @@
+[[exclude]]
+reason = "A connection has one constructor for a key and one for a token, so there is no third kind of credential to pass on."
+tests = ["azure-ai-search/tests/test_aisearch_context_provider.py::TestInitCredentialResolution::test_azure_key_credential_passed_through"]
+
+[[exclude]]
+reason = "The two modes are two types, and the compiler checks which options a mode has and the type of the credential."
+tests = [
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestInitAgenticValidation::test_knowledge_source_params_in_semantic_mode_raises",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestInitAgenticValidation::test_invalid_query_source_credential_raises_before_client_construction",
+]
+
+[[exclude]]
+reason = "The test looks at the arguments of an SDK client. The Rust provider has no SDK; the other tests of the class check the version in the requests."
+tests = ["azure-ai-search/tests/test_aisearch_context_provider.py::TestClientConstruction::test_common_client_kwargs_has_no_api_version"]
+
+[[exclude]]
+reason = "A connection in Rust closes when the last provider that uses it goes away, so there is nothing to enter, to close or to use again."
+tests = [
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestAsyncContextManager::test_aenter_returns_self",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestAsyncContextManager::test_closes_retrieval_client",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestAsyncContextManager::test_no_retrieval_client_no_error",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestEnsureKnowledgeBase::test_close_then_existing_kb_reuse_clears_source_params",
+]
+
+[[exclude]]
+reason = "A provider that is built always has its connection, its index and its model, so a run cannot miss them. The builder checks them."
+tests = [
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestAutoDiscoverVectorField::test_no_index_name_warns",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestAutoDiscoverVectorField::test_creates_index_client_if_none",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestSemanticSearch::test_no_search_client_raises",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestEnsureKnowledgeBase::test_missing_index_client_raises",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestEnsureKnowledgeBase::test_missing_aoai_url_raises",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestEnsureKnowledgeBase::test_missing_deployment_name_raises",
+  "azure-ai-search/tests/test_aisearch_context_provider.py::TestAgenticSearch::test_no_retrieval_client_raises",
+]

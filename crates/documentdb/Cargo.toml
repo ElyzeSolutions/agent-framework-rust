@@ -1,0 +1,33 @@
+[package]
+name = "agent-framework-rust-documentdb"
+description = "Azure DocumentDB as a vector store for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_documentdb"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+# The protocol is the one of MongoDB, so the driver and the forms of the documents are the same.
+agent-framework-rust-mongodb.workspace = true
+agent-framework-rust-types.workspace = true
+agent-framework-rust-vectors.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+# The fake server of the crate for MongoDB uses these.
+mongodb.workspace = true
+regex.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

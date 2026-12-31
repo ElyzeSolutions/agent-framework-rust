@@ -16,11 +16,14 @@ use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::questions::{Asker, Run};
 use crate::result::{
-    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of, limit_text,
-    prompt_text, take_host_properties, tool_contents,
+    Budget, FailedResult, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, label_of,
+    limit_text, prompt_text, take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
-use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
+use crate::{
+    Approval, Completion, CompletionRequest, McpError, RemoteKind, RemoteTool, arguments,
+    questions, tasks,
+};
 
 /// What a person must know about the error of [`may_need_old_task`].
 const OLD_TASK: &str = " (A server with protocol 2025-11-25 answers so when the tool runs only as a task of that protocol. This client \
@@ -50,7 +53,7 @@ impl Called {
         {
             keep(key, value);
         }
-        contents(settings, &result)
+        contents(settings, result)
     }
 
     pub(crate) fn into_json(self) -> JsonMap {
@@ -59,20 +62,21 @@ impl Called {
 
     /// The contents for a program that calls the tool itself.
     pub(crate) fn into_plain_contents(self, settings: &Settings) -> Result<Vec<Content>> {
-        contents(settings, &self.0)
+        contents(settings, self.0)
     }
 }
 
-fn contents(settings: &Settings, result: &JsonMap) -> Result<Vec<Content>> {
+fn contents(settings: &Settings, result: JsonMap) -> Result<Vec<Content>> {
     let mut contents = match &settings.parse_result {
-        Some(parse) => without_marks(parse(result)?),
-        None => tool_contents(result, settings.result_content),
+        Some(parse) => without_marks(parse(&result)?),
+        None => tool_contents(&result, settings.result_content),
     };
     if let Some(limit) = settings.max_result_chars {
         limit_text(&mut contents, limit.get());
     }
-    if is_failure(result) {
-        return Err(Error::new(ErrorKind::ToolExecution, joined_text(&contents)));
+    if is_failure(&result) {
+        let error = Error::new(ErrorKind::ToolExecution, joined_text(&contents));
+        return Err(error.with_detail(FailedResult::new(result)));
     }
     Ok(contents)
 }
@@ -119,7 +123,8 @@ impl Core {
             ));
         }
         let span = self.trace.span("tools/call", Subject::Tool(name));
-        let call = async {
+        // In a box, so that the future of the program stays small.
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             let mut known = None;
             if let Some(listed) = listed {
@@ -150,7 +155,7 @@ impl Core {
                     .map_err(|cause| self.failed("tool", name, cause))?;
             }
             Ok(result)
-        };
+        });
         let result = self.traced(values, &span, call).await?;
         if is_failure(&result) {
             let text = joined_text(&tool_contents(&result, self.settings.result_content));
@@ -211,7 +216,7 @@ impl Core {
             ));
         }
         let span = self.trace.span("prompts/get", Subject::Prompt(name));
-        let call = async {
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             let rules = &self.settings.arguments;
             let mut known = None;
@@ -230,7 +235,7 @@ impl Core {
             });
             self.send_twice(&connection, &request, "prompt", name, Run::new(values))
                 .await
-        };
+        });
         let result = self.traced(values, &span, call).await?;
         let text = match &self.settings.parse_prompt {
             Some(parse) => parse(&result),
@@ -263,6 +268,20 @@ impl Core {
         self.send(&request, "resource", uri, values).await
     }
 
+    /// Asks for values of an argument.
+    pub(crate) async fn complete(
+        self: &Arc<Self>,
+        request: &CompletionRequest,
+        values: &Values,
+    ) -> Result<Completion> {
+        let argument = request.argument.as_str();
+        let request = McpRequest::Complete(request.clone());
+        let result = self
+            .send(&request, "completion of", argument, values)
+            .await?;
+        Ok(Completion::read(result))
+    }
+
     /// Sends a request that is no call of a tool or a prompt. The words are for errors.
     pub(crate) async fn send(
         self: &Arc<Self>,
@@ -273,11 +292,11 @@ impl Core {
     ) -> Result<JsonMap> {
         // The name is not in the span: an address can have an id of a customer.
         let span = self.trace.span(request.method(), Subject::Nothing);
-        let call = async {
+        let call = Box::pin(async {
             let connection = self.connection(values).await?;
             self.send_twice(&connection, request, noun, name, Run::new(values))
                 .await
-        };
+        });
         self.traced(values, &span, call).await
     }
 

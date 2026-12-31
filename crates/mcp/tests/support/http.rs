@@ -164,7 +164,12 @@ async fn read(stream: &mut BufReader<TcpStream>) -> Option<Request> {
     let length = request.header("content-length").unwrap_or("0");
     let mut body = vec![0; length.parse().ok()?];
     stream.read_exact(&mut body).await.ok()?;
-    request.body = serde_json::from_slice(&body).unwrap_or_default();
+    request.body = match serde_json::from_slice(&body) {
+        Ok(body) => body,
+        Err(_) if body.is_empty() => Value::Null,
+        // For example a form.
+        Err(_) => String::from_utf8_lossy(&body).into(),
+    };
     Some(request)
 }
 

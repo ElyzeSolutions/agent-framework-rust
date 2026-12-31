@@ -778,6 +778,50 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A streamed answer is joined before it is scored. Python scores only its last part.
 - `WorkflowEvaluation::new_for_each_run` keeps the questions apart. In Python a question can see the conversations of the ones before it.
 
+## Orchestrations
+
+**All teams**
+
+- A team gives the answers of the other agents to an agent as texts, with the name of who said it. Calls of tools, their results and
+  thoughts stay with the agent that made them. In Python, a Magentic team sends them to everybody.
+- A builder makes each manager with a function, so two workflows of one builder never share its state. In Python they can.
+- The builder refuses a wrong setting when it builds, and not in each setter.
+- .NET turns the answers of other agents into messages of a user, and shows the answers of all participants as progress. Python does
+  neither, and so does Rust.
+
+**Concurrent**
+
+- The usual aggregator writes the name of the agent on an answer that has none.
+- One participant alone is allowed.
+
+**Group chat**
+
+- The usual limit is 40 rounds, as in .NET. Python has no limit of its own: the chat ends with the error of the workflow after 100
+  steps. `max_rounds(None)` takes the limit away.
+- The count of the rounds and the order of a round robin begin again with each new input. Python goes on with the old count, so a chat
+  that has reached its limit never works again.
+- An agent hears what was said after its last turn, also when a later input begins. In Python it misses the end of the chat.
+- Only the answer of the participant with the turn moves the chat on. Other messages are kept for all.
+- After an error of its service, the agent that manages the chat gets the same input again. Only a wrong answer gets the text about
+  the mistake. Python sends that text in both cases, and the input is lost.
+- `"true"` and `"false"` as texts are accepted in the decision of a manager.
+- An agent that manages a team cannot ask a person or the host. It is an error, because nobody could answer it.
+- .NET ends the chat when a manager chooses the same agent two times. Python does not, and so does Rust.
+
+**Magentic**
+
+- The usual limit is 50 rounds. Python has none of its own, and ends with the error of the workflow after 100 steps.
+- Three failed looks at the progress in a row end the run with the error of the manager. Python makes a new plan again and again.
+- The answer about the progress must have all its fields. Python reads a missing one as an empty text. When the task is done, the next
+  speaker and its instruction are not necessary.
+- A new message while the team works, or while a person looks at the plan, is ignored with a warning. Python starts a second plan and
+  mixes both tasks.
+- An answer of a participant without the turn is kept, but it does not give the turn to a second one.
+- Places in a prompt are filled in one pass. Text of a person with braces stays as it is. A brace in a prompt needs no second one.
+- The signal to begin again goes only to participants with a handler for it.
+- The calls of the manager for the facts and for the plan give back only text to it, without its thoughts.
+- .NET asks a person about the plan by default. Python does not, and so does Rust.
+
 ## Microsoft Foundry
 
 **Connection**

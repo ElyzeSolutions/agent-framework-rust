@@ -1,0 +1,11 @@
+//! The numbers of this crate in the usage token, see [`agent_framework_transport::usage`].
+
+/// The chat client.
+pub(crate) const CHAT_CLIENT: u8 = 48;
+
+/// Only these hosts, and the hosts below them, get the usage token.
+pub(crate) const HOSTS: [&str; 3] = [
+    "inference.ai.azure.com",
+    "openai.azure.com",
+    "services.ai.azure.com",
+];

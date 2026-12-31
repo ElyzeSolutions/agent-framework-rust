@@ -1,0 +1,39 @@
+[package]
+name = "agent-framework-rust-foundry"
+description = "Models, agents and services of Microsoft Foundry for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_foundry"
+
+[features]
+default = ["reqwest"]
+# Make a project with the ready transport, from its address and a credential.
+reqwest = ["agent-framework-rust-transport/reqwest", "agent-framework-rust-openai/reqwest"]
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# Requests at the same time wait for one new token.
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-testkit.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

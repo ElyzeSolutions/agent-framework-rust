@@ -1,0 +1,21 @@
+//! Tests that the Python version does not have.
+#![cfg(test)]
+#![expect(
+    clippy::needless_pass_by_value,
+    reason = "helpers take the result of `json!`, and a reference at each call says nothing"
+)]
+
+#[path = "../../../openai/tests/common/answers.rs"]
+#[expect(dead_code, reason = "the tests of the crate openai use more of it")]
+mod answers;
+mod connection;
+mod consent;
+#[path = "../common/foundry.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
+mod foundry;
+mod reasoning;
+#[path = "../../../openai/tests/common/requests.rs"]
+#[expect(dead_code, reason = "the tests of the crate openai use more of it")]
+mod requests;
+mod tokens;
+mod tools;

@@ -12,6 +12,8 @@ mod late_messages_kept;
 mod later_turns;
 mod limits;
 mod middleware;
+mod observer_stops;
+mod options;
 mod progress;
 mod question;
 mod recovery;

@@ -41,8 +41,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "test-util", "time"] }
 # Sends requests to the router without a port.
 tower = { version = "0.5", default-features = false, features = ["util"] }

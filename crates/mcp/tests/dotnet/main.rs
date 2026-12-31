@@ -22,4 +22,5 @@ mod list_agent_tools_with_tasks_tests;
 mod mcp_cache_tests;
 mod mcp_skill_frontmatter_parser_tests;
 mod mcp_task_options_tests;
+mod origin_pinning_handler_tests;
 mod task_aware_mcp_client_ai_function_tests;

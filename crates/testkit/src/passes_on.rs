@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_core::types::AgentResponse;
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HistorySetup, OwnState, Owner,
-    RunRequest, Tool,
+    RunRequest, StateId, Tool,
 };
 
 use crate::tool;
@@ -26,6 +26,7 @@ impl OwnState for Kept {
 /// An agent with an own answer to each question.
 struct Known {
     info: AgentInfo,
+    state_ids: Vec<StateId>,
     is_yes: bool,
 }
 
@@ -56,6 +57,10 @@ impl Agent for Known {
 
     fn history_keys(&self) -> Vec<String> {
         vec!["inner_history".to_owned()]
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.state_ids.clone()
     }
 
     fn keeps_state(&self) -> bool {
@@ -101,8 +106,10 @@ pub fn check_passes_on<A: Agent + 'static>(wrap: impl Fn(Arc<dyn Agent>) -> A) {
             name: Some("Inner".into()),
             description: Some("The inner agent".into()),
         };
+        let state_ids: Vec<_> = is_yes.then(StateId::new).into_iter().collect();
         let agent = wrap(Arc::new(Known {
             info: info.clone(),
+            state_ids: state_ids.clone(),
             is_yes,
         }));
         assert_eq!(agent.info(), &info, "info");
@@ -120,6 +127,8 @@ pub fn check_passes_on<A: Agent + 'static>(wrap: impl Fn(Arc<dyn Agent>) -> A) {
                 "{function}: {keys:?}"
             );
         }
+        let known = agent.state_ids();
+        assert!(state_ids.iter().all(|id| known.contains(id)), "state_ids");
         assert_eq!(agent.keeps_state(), is_yes, "keeps_state");
         assert_eq!(agent.runs_middleware(), is_yes, "runs_middleware");
         let owners = agent.own_state().map(|state| state.owners().len());

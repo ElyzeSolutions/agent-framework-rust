@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use agent_framework_types::Result;
 
-use super::{Agent, RunRequest};
+use super::{Agent, RunRequest, StateId};
 use crate::BoxFuture;
 
 /// What an agent keeps outside of the session of its caller.
@@ -35,7 +35,10 @@ pub trait OwnState: Send + Sync {
 /// The first one who claims it is the owner, for as long as the thing lives. "Nobody" is an owner of its own: a host that knows no
 /// people does not get what belongs to one of them, and the other way round.
 #[derive(Clone, Default)]
-pub struct Owner(Arc<OnceLock<Option<String>>>);
+pub struct Owner {
+    name: Arc<OnceLock<Option<String>>>,
+    state: StateId,
+}
 
 /// Two claims at the same time must not get one half each.
 static CLAIMS: Mutex<()> = Mutex::new(());
@@ -51,14 +54,20 @@ impl Owner {
     #[must_use]
     pub fn claim(all: &[Self], owner: Option<&str>) -> bool {
         let _alone = CLAIMS.lock().unwrap_or_else(PoisonError::into_inner);
-        let is_free = |one: &Self| one.0.get().is_none_or(|known| known.as_deref() == owner);
+        let is_free = |one: &Self| one.name.get().is_none_or(|known| known.as_deref() == owner);
         if !all.iter().all(is_free) {
             return false;
         }
         for one in all {
-            one.0.get_or_init(|| owner.map(str::to_owned));
+            one.name.get_or_init(|| owner.map(str::to_owned));
         }
         true
+    }
+
+    /// The name of the memory that belongs to the owner. Copies of the mark have the same one, whoever the owner is.
+    #[must_use]
+    pub fn state_id(&self) -> StateId {
+        self.state.clone()
     }
 }
 
@@ -66,7 +75,7 @@ impl Owner {
 impl fmt::Debug for Owner {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Owner")
-            .field("is_claimed", &self.0.get().is_some())
+            .field("is_claimed", &self.name.get().is_some())
             .finish()
     }
 }

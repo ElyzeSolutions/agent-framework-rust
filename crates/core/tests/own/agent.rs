@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message};
+use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, JsonMap, Message};
 use agent_framework_core::{
-    Agent, AgentExt, AgentInfo, AgentStream, ChatOptions, Delivery, ResponseStream, RunRequest,
-    Session, Turn,
+    Agent, AgentExt, AgentInfo, AgentStream, BoxFuture, ChatOptions, Delivery, ResponseStream,
+    RunRequest, Session, StateId, Tool, ToolBody, ToolContext, ToolError, Turn,
 };
 use futures_util::StreamExt as _;
 use serde_json::json;
@@ -45,6 +45,88 @@ async fn await_gives_the_answer_and_stream_gives_the_parts() {
         first.text(),
         format!("One+Two in , {:?}", Delivery::Streamed)
     );
+}
+
+/// Remembers something itself, and can hold tools.
+struct Keeper(AgentInfo, Vec<Tool>, Vec<StateId>);
+
+impl Agent for Keeper {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        self.1.clone()
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        ResponseStream::generate(|_| async { Ok(AgentResponse::default()) })
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let tools = self.1.iter().flat_map(Tool::state_ids);
+        self.2.iter().cloned().chain(tools).collect()
+    }
+}
+
+/// A tool that starts an agent.
+struct Starts(Arc<dyn Agent>);
+
+impl ToolBody for Starts {
+    fn call(&self, _: JsonMap, _: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+
+    fn agent(&self) -> Option<&Arc<dyn Agent>> {
+        Some(&self.0)
+    }
+}
+
+/// Holds tools, and says nothing about a memory.
+struct Holder(AgentInfo, Vec<Tool>);
+
+impl Agent for Holder {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn tools(&self) -> Vec<Tool> {
+        self.1.clone()
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        ResponseStream::generate(|_| async { Ok(AgentResponse::default()) })
+    }
+}
+
+fn asks(agent: impl Agent + 'static) -> Tool {
+    let schema = json!({"type": "object"});
+    Tool::from_body("ask", "Asks an agent.", schema, Starts(Arc::new(agent)))
+}
+
+#[test]
+fn an_agent_names_the_memories_of_the_agents_behind_its_tools() {
+    let (first, second) = (StateId::new(), StateId::new());
+    let inner = Keeper(AgentInfo::default(), Vec::new(), vec![second.clone()]);
+    let middle = Keeper(AgentInfo::default(), vec![asks(inner)], vec![first.clone()]);
+    // A changed copy of the tool still starts the same agent.
+    let tool = asks(middle).parse_result(|value| value);
+    let outer = Holder(AgentInfo::default(), vec![tool]);
+    assert_eq!(outer.state_ids(), [first, second]);
+    assert!(outer.keeps_state());
+
+    let harmless = Holder(AgentInfo::default(), vec![asks(Parrot::default())]);
+    assert!(!harmless.keeps_state());
+}
+
+#[test]
+fn a_memory_goes_to_one_request_only() {
+    let (one, other) = (StateId::new(), StateId::new());
+    assert_ne!(one, other);
+    // The same memory in two places of one request.
+    assert!(StateId::take_all(&[one.clone(), one.clone()]));
+    assert!(!StateId::take_all(&[one, other.clone()]));
+    assert!(!other.take());
 }
 
 #[test]

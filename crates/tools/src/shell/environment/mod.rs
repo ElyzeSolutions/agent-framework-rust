@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, Result as AgentResult};
-use agent_framework_core::{BoxFuture, ContextProvider, Turn};
+use agent_framework_core::{BoxFuture, ContextProvider, StateId, Turn};
 
 use super::{ShellError, ShellExecutor, ShellResult};
 
@@ -268,6 +268,10 @@ impl fmt::Debug for ShellEnvironmentProvider {
 impl ContextProvider for ShellEnvironmentProvider {
     fn id(&self) -> &str {
         &self.id
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        self.executor.state_ids()
     }
 
     fn before_run<'a>(&'a self, turn: &'a mut Turn) -> BoxFuture<'a, AgentResult<()>> {

@@ -7,7 +7,7 @@ use std::future::ready;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Content, JsonMap, Message, Result, Role, shown_arguments};
-use agent_framework_core::{Tool, ToolContext, ToolError, ToolRunner};
+use agent_framework_core::{StateId, Tool, ToolContext, ToolError, ToolRunner};
 use agent_framework_workflows::{DataType, WorkflowData};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -248,6 +248,11 @@ fn outcome(result: Result<serde_json::Value, ToolError>) -> Result<Outcome> {
 }
 
 impl Action for CallTool {
+    fn tool_state(&self) -> Vec<StateId> {
+        let tools = self.name.choices(&self.tools);
+        tools.into_iter().flat_map(Tool::state_ids).collect()
+    }
+
     async fn run(&self, call: &mut Call) -> Result<Option<Step>> {
         let name = self.name.text(&call.state)?;
         if name.is_empty() {

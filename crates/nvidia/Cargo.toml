@@ -29,8 +29,8 @@ http.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-vectors.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-vectors = { path = "../vectors" }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

@@ -4,7 +4,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{IntoTools, Session, Tool};
+use agent_framework_core::{IntoTools, Session, StateId, Tool};
 use agent_framework_program::{ChildLauncher, Launcher};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
@@ -126,6 +126,8 @@ pub(crate) struct Shared {
     pub(crate) setup: Setup,
     /// One run at a time.
     pub(crate) state: Mutex<State>,
+    /// Names the one conversation.
+    pub(crate) conversation: StateId,
 }
 
 #[derive(Default)]
@@ -145,6 +147,7 @@ impl ClaudeClient {
         Self(Arc::new(Shared {
             setup,
             state: Mutex::default(),
+            conversation: StateId::new(),
         }))
     }
 

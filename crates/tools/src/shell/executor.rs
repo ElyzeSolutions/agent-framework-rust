@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Content, Error, JsonMap};
-use agent_framework_core::{BoxFuture, Tool, ToolBody, ToolContext, ToolEffect, ToolError};
+use agent_framework_core::{
+    BoxFuture, StateId, Tool, ToolBody, ToolContext, ToolEffect, ToolError,
+};
 use serde_json::json;
 
 use super::policy::{ShellDecision, ShellPolicy, ShellRequest};
@@ -31,6 +33,12 @@ pub trait ShellExecutor: Send + Sync {
         command: &'a str,
         timeout: Option<Duration>,
     ) -> BoxFuture<'a, Result<ShellResult, ShellError>>;
+
+    /// The memories of the executor, see [`Agent::state_ids`](agent_framework_core::Agent::state_ids). A shell that goes on with the next
+    /// command has one: its folder and its variables. So it is for one conversation, and a server refuses to share it.
+    fn state_ids(&self) -> Vec<StateId> {
+        Vec::new()
+    }
 
     /// The language of the shell. Without an own answer it is the usual one of the system of this program.
     fn family(&self) -> ShellFamily {
@@ -150,6 +158,10 @@ pub fn shell_function(
 struct Body(Arc<dyn ShellExecutor>);
 
 impl ToolBody for Body {
+    fn state_ids(&self) -> Vec<StateId> {
+        self.0.state_ids()
+    }
+
     fn call(
         &self,
         arguments: JsonMap,

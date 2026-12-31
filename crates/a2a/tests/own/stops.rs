@@ -1,12 +1,16 @@
 //! Runs that end early.
 
-use agent_framework_a2a::server::{AgentExecutor as _, ExecutorContext};
+use agent_framework_a2a::protocol::TaskState;
+use agent_framework_a2a::server::{
+    AgentExecutor as _, ExecutorContext, InMemoryTaskStore, TaskStore,
+};
 use agent_framework_a2a::{A2AExecutor, A2AServer, Answers};
 use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::fake_agent::{Act, FakeAgent};
-use crate::site::{Site, text, with};
+use crate::remote::task;
+use crate::site::{Site, by_header, text, with};
 
 fn server(agent: &FakeAgent, answers: Answers) -> A2AServer {
     let executor = A2AExecutor::builder(agent.clone()).build().unwrap();
@@ -99,5 +103,37 @@ async fn a_cancel_stops_all_runs_of_its_task() {
         .unwrap();
     agent.until_waiting(1).await;
     drop(runs);
+    agent.until_waiting(0).await;
+}
+
+/// The stores of the program can have the same id for two callers.
+#[tokio::test]
+async fn a_cancel_does_not_stop_the_run_of_another_caller() {
+    let agent = FakeAgent::new(Act::Wait);
+    let executor = A2AExecutor::builder(agent.clone()).build().unwrap();
+    let mut stores = std::collections::HashMap::new();
+    for caller in ["ana", "ben"] {
+        let store = InMemoryTaskStore::new();
+        let task = task("same", "ctx", TaskState::InputRequired);
+        store.create(task).await.unwrap();
+        stores.insert(caller, std::sync::Arc::new(store));
+    }
+    let server = A2AServer::builder(executor)
+        .isolate_by(by_header)
+        .task_store_for(move |caller| {
+            let store = std::sync::Arc::clone(&stores[caller.unwrap()]);
+            store as std::sync::Arc<dyn TaskStore>
+        });
+    let site = Site::of(&server.build()).await;
+    let params = with(text("Work"), "/message/taskId", json!("same"));
+    let params = with(params, "/configuration", json!({"returnImmediately": true}));
+    site.result("ana", "SendMessage", &params).await;
+    agent.until_waiting(1).await;
+    let id = json!({"id": "same"});
+    let canceled = site.result("ben", "CancelTask", &id).await;
+    assert_eq!(canceled["status"]["state"], "TASK_STATE_CANCELED");
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    agent.until_waiting(1).await;
+    site.result("ana", "CancelTask", &id).await;
     agent.until_waiting(0).await;
 }

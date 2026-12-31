@@ -22,7 +22,7 @@ impl OwnState for Workflow {
             if let Some(inner) = executor.workflow() {
                 owners.extend(inner.owners());
             }
-            if let Some(inner) = executor.agent().and_then(|agent| agent.own_state()) {
+            for inner in executor.agents().filter_map(|agent| agent.own_state()) {
                 owners.extend(inner.owners());
             }
         }
@@ -30,14 +30,7 @@ impl OwnState for Workflow {
     }
 
     fn agents(&self) -> Vec<Arc<dyn Agent>> {
-        let mut agents = Vec::new();
-        for executor in self.graph().executors() {
-            agents.extend(executor.agent().map(Arc::clone));
-            if let Some(inner) = executor.workflow() {
-                agents.extend(inner.agents());
-            }
-        }
-        agents
+        Self::agents(self).into_iter().cloned().collect()
     }
 
     fn cancel(

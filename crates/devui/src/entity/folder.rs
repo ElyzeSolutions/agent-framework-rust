@@ -28,6 +28,22 @@ pub trait EntityLoader: Send + Sync {
     ///
     /// The file cannot be read, or it has a mistake.
     fn load<'a>(&'a self, file: &'a Path) -> BoxFuture<'a, Result<Entity>>;
+
+    /// The names of the variables that the clients of the program read, for example the one with the key of a model. After a
+    /// deployment the developer reads that the app needs them.
+    fn settings(&self) -> Vec<String> {
+        Vec::new()
+    }
+}
+
+/// The file `.env` for the definitions of a folder: the one in it, or else the one of the folder above.
+pub(crate) fn env_file(folder: &Path) -> Option<PathBuf> {
+    let nearest = [Some(folder), folder.parent()];
+    let mut files = nearest
+        .into_iter()
+        .flatten()
+        .map(|folder| folder.join(".env"));
+    files.find(|file| file.is_file())
 }
 
 /// An entity that somebody can load.

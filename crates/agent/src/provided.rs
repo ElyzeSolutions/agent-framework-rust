@@ -8,7 +8,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState,
-    RunRequest, StreamWatch, Tool, Turn,
+    RunRequest, StateId, StreamWatch, Tool, Turn,
 };
 
 use crate::providers::with_additions;
@@ -94,6 +94,7 @@ impl Agent for ProvidedAgent {
         self.next.own_state()
     }
 
+    /// The providers around the agent are no histories, see [`ProvidedAgent::new`]. So this is all.
     fn setup(&self) -> Option<AgentSetup> {
         self.next.setup()
     }
@@ -102,8 +103,14 @@ impl Agent for ProvidedAgent {
         self.next.runs_middleware()
     }
 
+    fn state_ids(&self) -> Vec<StateId> {
+        let mut all = self.next.state_ids();
+        all.extend(self.providers.state_ids());
+        all
+    }
+
     fn keeps_state(&self) -> bool {
-        self.next.keeps_state()
+        self.next.keeps_state() || !self.providers.state_ids().is_empty()
     }
 
     fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {

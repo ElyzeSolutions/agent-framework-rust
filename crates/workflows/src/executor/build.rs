@@ -1,10 +1,9 @@
 //! Makes an executor out of functions.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, BoxFuture, Owner, Session};
+use agent_framework_core::{Agent, BoxFuture, Owner, Session, StateId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
@@ -52,10 +51,12 @@ impl ExecutorBuilder {
                 nested: None,
                 forget: Vec::new(),
                 agent: None,
+                held_agents: Vec::new(),
+                held_state: Vec::new(),
                 session: None,
                 owner: Owner::new(),
                 lock: Mutex::new(()),
-                is_reserved: AtomicBool::new(false),
+                state: StateId::new(),
             },
             error,
         }
@@ -78,6 +79,21 @@ impl ExecutorBuilder {
     /// Says that the executor runs this agent.
     pub(crate) fn agent(mut self, agent: Arc<dyn Agent>) -> Self {
         self.inner.agent = Some(agent);
+        self
+    }
+
+    /// Names agents that the handlers start. The executor for an agent does it by itself.
+    ///
+    /// Nobody can see into a handler. A server asks the executors which agents keep something themselves, so that two people never share
+    /// it, and an outer agent asks for the keys that a screen must not write.
+    pub fn holds_agents(mut self, agents: impl IntoIterator<Item = Arc<dyn Agent>>) -> Self {
+        self.inner.held_agents.extend(agents);
+        self
+    }
+
+    /// Names memories that the handlers use, for example the ones behind a [`Tool`](agent_framework_core::Tool::state_ids).
+    pub fn holds_state(mut self, memories: impl IntoIterator<Item = StateId>) -> Self {
+        self.inner.held_state.extend(memories);
         self
     }
 

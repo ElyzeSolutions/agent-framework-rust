@@ -20,11 +20,12 @@ mod run;
 mod show;
 mod talk;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest, StateId};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -90,8 +91,39 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         run::start(self.clone(), request)
     }
 
+    /// With the ones of the agents inside: a workflow can give its session to them, and a host cannot see them.
+    fn provider_keys(&self) -> Vec<String> {
+        let own = self.0.providers.iter().map(|one| one.id().to_owned());
+        self.with_inner(own, |agent| agent.provider_keys())
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        let own = self.0.providers.histories();
+        let own = own.map(|history| history.store.id().to_owned());
+        self.with_inner(own, |agent| agent.history_keys())
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let mut all = self.0.workflow.state_ids();
+        all.extend(self.0.providers.state_ids());
+        all
+    }
+
     fn own_state(&self) -> Option<&dyn OwnState> {
         Some(self.workflow())
+    }
+}
+
+impl<W: Hosted> WorkflowAgent<W> {
+    /// The own keys and the ones of the agents inside, each one time.
+    fn with_inner(
+        &self,
+        own: impl Iterator<Item = String>,
+        keys: impl Fn(&dyn Agent) -> Vec<String>,
+    ) -> Vec<String> {
+        let inner = self.0.workflow.agents().into_iter();
+        let all: BTreeSet<_> = own.chain(inner.flat_map(|agent| keys(&*agent))).collect();
+        all.into_iter().collect()
     }
 }
 

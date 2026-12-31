@@ -3,6 +3,7 @@
 mod error;
 mod layer;
 mod lifecycle;
+mod served;
 
 use std::fmt;
 use std::net::Ipv4Addr;
@@ -28,6 +29,7 @@ use crate::config::wrong;
 use crate::shutdown::{Shutdown, Step};
 use crate::{HostConfig, LiveConfig, RequestContext};
 use lifecycle::Hooks;
+use served::Served;
 
 /// A protocol of the service, for example the one of Responses. It adds its routes and its work at the end to a server.
 pub trait Protocol {
@@ -64,6 +66,7 @@ pub struct FoundryServer {
     is_ready: Arc<dyn Fn() -> bool + Send + Sync>,
     hooks: Hooks,
     shutdown: Shutdown,
+    served: Served,
 }
 
 impl fmt::Debug for FoundryServer {
@@ -93,6 +96,7 @@ impl FoundryServer {
             is_ready: Arc::new(|| true),
             hooks: Hooks::default(),
             shutdown: Shutdown::default(),
+            served: Served::default(),
         }
     }
 

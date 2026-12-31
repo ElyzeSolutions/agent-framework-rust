@@ -1,5 +1,6 @@
 //! Sessions in files.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::fs;
 use std::io::{self, ErrorKind as IoKind};
@@ -16,6 +17,9 @@ use crate::files::{MoveFile, SystemMove, exclusively, failed, replace_file, safe
 
 /// The longest id of a key, in letters.
 const LONGEST_ID: usize = 128;
+
+/// The start of the name of a file with owners.
+const OWNED: &str = "~owned-";
 
 /// Keeps each session in one JSON file.
 ///
@@ -73,7 +77,7 @@ impl FileSessionStore {
             safe_name(id, "~session-")
         } else {
             // This text is never a safe name, so the prefix keeps it apart from the keys without an owner.
-            safe_name(&serde_json::to_string(&(id, key.owners()))?, "~owned-")
+            safe_name(&serde_json::to_string(&(id, key.owners()))?, OWNED)
         };
         Ok(self.folder.join(format!("{name}.json")))
     }
@@ -176,11 +180,20 @@ fn put_aside(path: &Path, bytes: &[u8], mover: &dyn MoveFile) -> io::Result<Opti
     // The name does not grow with the id: Windows can refuse long paths.
     let new = path.with_file_name(format!(".{}.corrupt", uuid::Uuid::new_v4().simple()));
     mover.move_file(path, &new)?;
-    // Safe in a log: `path` and `new` are files of the program, and their names come from the id of the session.
+    // Safe in a log: `named` leaves out a name with an owner in it, and the name of `new` is random.
     tracing::warn!(
         "Session snapshot {} was corrupt; moved it aside to {} so the session can be created again.",
-        path.display(),
+        named(path).display(),
         new.display()
     );
     Ok(Some(new))
+}
+
+/// The path of a snapshot for a log line. The name of a file with owners is Base32, so everybody could read who they are.
+fn named(path: &Path) -> Cow<'_, Path> {
+    let name = path.file_name().map(|name| name.to_string_lossy());
+    if name.is_some_and(|name| name.starts_with(OWNED)) {
+        return path.with_file_name(format!("{OWNED}<hidden>")).into();
+    }
+    path.into()
 }

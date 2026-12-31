@@ -107,7 +107,7 @@ async fn test_a2ui_agent_preserves_provider_state_authority_boundary() {
     let (agent, seen) = special();
     let agent = AgUiAgent::with_options(
         agent,
-        AgUiOptions::new().shared_snapshots(Arc::<MemorySnapshots>::clone(&store)),
+        AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store)),
     );
     let mut input = user_in("thread", "Hello");
     input["state"] = json!({"provider_session": "client-injected"});

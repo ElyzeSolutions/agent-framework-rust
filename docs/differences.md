@@ -1494,6 +1494,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
 - A session in memory has at most 32 MiB, and a program can change it. The run that makes it larger ends well. The next one gets an error
   that says that the conversation is too long. In Python it grows without end.
+- All sessions in memory have at most 1 GiB together, and a program can change it. Above it, the owner with the most bytes loses the session
+  that was not used for the longest time. A session with a run stays. In Python they grow without end.
 - All that a server keeps in memory has one limit for all owners. A busy owner loses the own old values, and not the ones of others.
 
 **Connections and errors**
@@ -1589,7 +1591,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   that makes a new one for each request. Here this is allowed, because nothing is shared.
 - A workflow of a server needs a name, because its checkpoints belong to the name.
 - Only the newest checkpoint of a conversation stays.
-- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again.
+- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again,
+  as in Python: this is a known limit, because the record of the started tools is in the session of the agent, and a checkpoint has it only
+  at the end of a round. A possible correction has two steps: `workflows` gives out the record of each agent and puts it back after the
+  restore, and `WorkflowState` saves it beside the checkpoint, whose format Python and .NET share.
 - An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
 - `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
 - Messages in a list are texts in the result of the tool. Python writes their JSON.
@@ -1638,6 +1643,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An output with the answer of an agent is shown as its text. Python shows the object.
 - An agent that gives its answer only at the end, without parts, is shown too. Python shows nothing.
 - The schema for a form has each part at its place. Python sends a `$ref` for an enum, and the screen does not follow it.
+- The error of an executor that failed is a text. Python sends an object, and the screen shows it as `[object Object]`.
 - The start page says `"runtime": "rust"`.
 
 **Conversations and checkpoints**
@@ -1655,6 +1661,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Deployment**
 
 - The container is built for a Rust program. A `Dockerfile` of the developer stays as it is. Python writes over it.
+- The image has no `.env` (also not `.env.*`), no keys and no `.git`: the build gets a copy of the folder without them. The answer names
+  the variables that the app needs, without their values. Python copies all files of the folder into the image.
 - A deployment stops when the page that shows it is closed.
 - Names and addresses go to `az` as arguments. No shell reads them.
 
@@ -1853,6 +1861,26 @@ framework, so a .NET program cannot read it.
   reads for the caller of now, and refuses another person.
 - A prompt of a toolbox runs with the sign-in of the person who uses it. A tool of another person does not run at all.
 
+**The Foundry server**
+
+- One server can have several protocols, as in .NET, and all of them serve one agent. Python has one protocol for each server. Two hosts
+  with different agents are refused when the server is built. .NET compares the objects. Here two agents are the same when they have the
+  same id, and a function that makes the agent for a request needs the id with `with_id`.
+- The same protocol a second time is an error. In .NET the second one with the same agent changes nothing.
+- A host for agents refuses a workflow also when another agent is around it. .NET runs it and says with its readiness that the state is
+  not safe.
+
+**What the Foundry hosts keep**
+
+- The names in the state store are the ones of Python, so Python and Rust hosts can share a project. .NET has other names: it hashes the
+  keys, adds the identity of the agent, and still reads its older names. A .NET host does not find the sessions of this one.
+- A stored session that is empty or damaged is an error, as in Python. .NET starts a new session, and the person loses the conversation
+  without a word.
+- A conversation of a workflow has one last state. .NET keeps an index, and one conversation can have several ends.
+- A state of a workflow that another container has changed or deleted during the cleanup is a line for `debug` and no warning.
+- `bind_hosted_user` writes the user into a new session and refuses the session for another user later. It comes from .NET. The error has
+  no name of a user.
+
 **The hosts for the Invocations protocol**
 
 - A host in the service needs its state store. Without one it does not start.
@@ -1943,6 +1971,8 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
+- `CosmosJournal` (crate `agent-framework-rust-cosmos`, feature `journal`) is the journal for workers on more than one machine. The notes
+  about one turn have at most 2 MB there. A turn with more fails with a clear error.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
   the same time by default.
 

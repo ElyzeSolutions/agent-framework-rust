@@ -19,15 +19,15 @@ pub(super) fn read(session: Option<&Session>, messages: Vec<Message>) -> Result<
 }
 
 /// The list for the loop, after the providers worked. What a failed run left stands before the input, and it goes to the input of the
-/// turn too, because a history has to save it.
+/// turn too, because a history has to save it. The number says how many messages of the input it is.
 pub(super) fn conversation(
     providers: &Providers,
     turn: &mut Turn,
     start: &mut RunInput,
-) -> MessageList {
+) -> (MessageList, usize) {
     let mut list = providers.transcript(turn).for_call();
     if start.left.is_empty() {
-        return list;
+        return (list, 0);
     }
     let is_history = |id: &str| providers.histories().any(|known| known.store.id() == id);
     let loaded = turn.context().iter().filter(|(id, _)| is_history(id));
@@ -36,6 +36,7 @@ pub(super) fn conversation(
     let entries = list.entries_mut();
     let place = entries.len().saturating_sub(turn.input.len());
     entries.splice(place..place, start.entries_left());
+    let left = start.left.len();
     turn.input.splice(0..0, std::mem::take(&mut start.left));
-    list
+    (list, left)
 }

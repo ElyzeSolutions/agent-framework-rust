@@ -53,6 +53,11 @@ impl Run {
             ..
         } = decision;
         self.keep_waited(saved_input, known_results(&units));
+        // A service that keeps the conversation has the calls already.
+        let has_calls = self.service_conversation().is_some();
+        let calls = std::mem::take(&mut rewrite.missing_calls);
+        let calls = if has_calls { Vec::new() } else { calls };
+        self.kept.recall(calls.iter().flatten());
         let places: Vec<usize> = units.iter().map(|unit| unit.place.0).collect();
         let plan = match self.sort_deferred(&units) {
             Ok(sorted) => self.plan(units, sorted),
@@ -67,11 +72,6 @@ impl Run {
         }
         self.budget.tool_calls = self.budget.tool_calls.saturating_add(done.count_ran());
         let mut outcome = Outcome::of(done, plan.owners, places.len());
-        // A service that keeps the conversation has the calls already.
-        let mut calls = std::mem::take(&mut rewrite.missing_calls);
-        if self.service_conversation().is_some() {
-            calls.clear();
-        }
         let mut calls = calls.into_iter();
         let by_unit = std::mem::take(&mut outcome.by_unit).into_iter();
         let by_unit = by_unit.map(|results| {

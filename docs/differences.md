@@ -542,6 +542,15 @@ This file lists what this version does in another way on purpose.
   turn. Finished results, and a note for each tool that was stopped, wait in the session. The next run sends them, and the same
   question again is not doubled. In Python the history has the half text or nothing, depending on the moment.
 - When no tool had started, the session has nothing of this run, also not the question.
+- A run that asks a person or the host something is different: a reader often goes away as soon as it sees the question. The session
+  has the whole conversation then, and the next run saves it. In Python and in .NET the history loses the question of the person, and
+  the model gets the result of the approved call without its call, which a service refuses.
+- An approved call that no message of the conversation has comes back from the record of the session, for example when a history forgot
+  it. The model and the history get it before its result.
+- A host that sends its result a second time, for example after a broken connection, changes nothing. In Python the model gets two
+  results for one call. A program that sends the whole conversation itself decides this itself.
+- `run.typed::<T>()` asks for an answer in the form of a Rust type and reads it, as `RunAsync<T>` in .NET. It reads the text of the
+  answer.
 - `ChatAgentBuilder::save_stopped_runs`, or the value `SaveStoppedRuns` for one run, keeps the question and the half answer. Python does
   not have it. It is off, unless the program asks for it. .NET has it as `PersistPartialMessagesOnCancellation`, and the mark on the
   messages has the same name. These points differ from .NET:

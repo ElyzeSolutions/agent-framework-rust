@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::transcript::{Entry, MessageList, Origin, Transcript};
 use agent_framework_core::types::{
-    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Result, Role,
+    ChatResponse, ChatResponseUpdate, Error, ErrorKind, Message, Raw, Result, Role,
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, keys,
@@ -275,12 +275,13 @@ impl Saver {
         }
         call.response = response.clone();
         call.response.response_id = None;
-        if let Err(error) = Shared::save(&self.shared, call).await {
-            return Err(if self.service_keeps {
-                error.with_detail(AcceptedAnswer(response))
-            } else {
-                error
-            });
+        match Shared::save(&self.shared, call).await {
+            Ok(true) => {}
+            Ok(false) => response.raw.append(Raw::new(HeldBack)),
+            Err(error) if self.service_keeps => {
+                return Err(error.with_detail(AcceptedAnswer(response)));
+            }
+            Err(error) => return Err(error),
         }
         if !self.service_keeps {
             // The history has the request and the answer, so the loop sends only what comes after them.
@@ -329,10 +330,11 @@ impl Shared {
         history.splice(place..place, context);
     }
 
-    async fn save(shared: &Arc<Self>, call: SavedCall) -> Result<()> {
+    /// `false`: the save waits behind the gate.
+    async fn save(shared: &Arc<Self>, call: SavedCall) -> Result<bool> {
         shared.keep_start(&call);
         let Some(gate) = &shared.gate else {
-            return shared.save_now(&call).await;
+            return shared.save_now(&call).await.map(|()| true);
         };
         let is_saved = Arc::new(AtomicBool::new(false));
         let messages = call.input.iter().chain(&call.response.messages);
@@ -342,12 +344,14 @@ impl Shared {
         };
         let shared = Arc::clone(shared);
         shared.progress().waiting.push(waiting);
+        let done = Arc::clone(&is_saved);
         gate.save(async move {
             shared.save_now(&call).await?;
-            is_saved.store(true, Ordering::Release);
+            done.store(true, Ordering::Release);
             Ok(())
         })
-        .await
+        .await?;
+        Ok(is_saved.load(Ordering::Acquire))
     }
 
     /// Saves in all histories, and then marks the results as saved. A result that one history does not have stays in the record.
@@ -392,6 +396,9 @@ impl Shared {
         self.progress.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
+
+/// On an answer whose save waits behind the gate. When the reader leaves now, no history has the question.
+pub(super) struct HeldBack;
 
 /// The service took the request and gave a complete answer, and then a save failed. So the conversation of the service goes on from
 /// this answer, and the results of the request are not open any more.

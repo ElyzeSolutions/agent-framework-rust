@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use agent_framework_core::Session;
 use agent_framework_core::transcript::{Origin, Transcript};
-use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result};
+use agent_framework_core::types::{ChatResponse, Content, Error, Message, Result, Role};
 
 use super::digest::RequestKeys;
 use super::each_call::AcceptedAnswer;
@@ -33,6 +33,9 @@ pub(crate) struct Kept {
     waited: Vec<Message>,
     /// Results that waited with it, in one message.
     waited_results: Option<Message>,
+    /// Calls that a person or the host answered now, and that no message of the conversation has. The reader left at the question, or
+    /// a history forgot them. A result without its call is an error for each service, so they are a part of the input.
+    recalled: Option<Message>,
     /// The answer whose calls run next. Without it, the calls are of an earlier run, and a history or the service has them.
     answer: Option<Vec<Message>>,
     /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
@@ -90,6 +93,16 @@ impl Kept {
         self.waited = messages;
     }
 
+    /// The calls come from the record of the session, not from the conversation.
+    pub(crate) fn recall<'a>(&mut self, calls: impl Iterator<Item = &'a Content>) {
+        let calls: Vec<Content> = calls.map(Content::detached).collect();
+        self.recalled = (!calls.is_empty()).then(|| Message::new(Role::ASSISTANT, calls));
+    }
+
+    pub(crate) fn take_recalled(&mut self) -> Option<Message> {
+        self.recalled.take()
+    }
+
     /// The results in the input, also the ones that waited.
     pub(super) fn results(&self) -> impl Iterator<Item = &Content> {
         let contents = self.messages().flat_map(|message| &message.contents);
@@ -98,7 +111,8 @@ impl Kept {
 
     pub(super) fn messages(&self) -> impl Iterator<Item = &Message> {
         let input = self.input.iter().map(|message| &**message);
-        self.waited.iter().chain(&self.waited_results).chain(input)
+        let waited = self.waited.iter().chain(&self.waited_results);
+        self.recalled.iter().chain(waited).chain(input)
     }
 
     fn input(&self) -> Input {

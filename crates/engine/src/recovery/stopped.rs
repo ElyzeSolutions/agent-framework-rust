@@ -1,7 +1,8 @@
 //! What stays of a run that a person stopped, or whose reader went away.
 //!
 //! Without a wish of the program, such a run leaves only the results of its tools. With a [`StoppedRun`], the session also gets the
-//! question and the part of the answer that was there. The entry is the one of a failed run, so the next run finds it, sends it and
+//! question and the part of the answer that was there. A run that asked a person something keeps both in any case: the reader often goes
+//! away at the question, and the decision comes in the next run. The entry is the one of a failed run, so the next run finds it, sends it and
 //! saves it. It is written without `await`: a reader that drops the stream loses nothing.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
@@ -12,6 +13,7 @@ use agent_framework_core::types::{
 use agent_framework_core::{RunLease, Session, StopToken, keys};
 use serde_json::Value;
 
+use super::each_call::HeldBack;
 use super::{LOCAL_HISTORY_CONVERSATION, cut, open_batch, settlement, taken};
 use crate::batch::result::{self, NoResult};
 use crate::contents::{is_result, open_calls};
@@ -31,6 +33,8 @@ pub struct StoppedRun(Arc<Shared>);
 struct Shared {
     author: Option<Arc<str>>,
     has_no_answer: bool,
+    /// Only a run that asked somebody something stays.
+    is_for_questions: bool,
     stop: StopToken,
     state: Mutex<State>,
 }
@@ -76,6 +80,25 @@ impl StoppedRun {
             stop,
             ..Shared::default()
         }))
+    }
+
+    /// Keeps a run only when it waits for a person or for the host.
+    #[must_use]
+    pub fn if_waiting(self) -> Self {
+        let shared = &*self.0;
+        Self(Arc::new(Shared {
+            author: shared.author.clone(),
+            has_no_answer: shared.has_no_answer,
+            is_for_questions: true,
+            stop: shared.stop.clone(),
+            state: Mutex::default(),
+        }))
+    }
+
+    /// False when it keeps only a run that waits.
+    #[must_use]
+    pub fn keeps_each_end(&self) -> bool {
+        !self.0.is_for_questions
     }
 
     /// The run ended before it could ask the model. Answers of a person and results of the caller are not kept: the session still
@@ -315,6 +338,9 @@ impl Unfinished {
     pub(crate) fn see(&mut self, update: &ChatResponseUpdate) {
         self.is_at_service |=
             update.continuation_token.is_some() || is_of_service(update.conversation_id.as_deref());
+        if !self.run.keeps_each_end() {
+            return;
+        }
         match &mut self.made {
             Made::Part(updates) => updates.push(update.clone()),
             made => *made = Made::Part(vec![update.clone()]),
@@ -326,9 +352,9 @@ impl Unfinished {
         self.is_at_service = response.continuation_token.is_some()
             || is_of_service(response.conversation_id.as_deref());
         if response.conversation_id.as_deref() == Some(LOCAL_HISTORY_CONVERSATION) {
-            self.is_input_saved = true;
+            self.is_input_saved = response.raw.get::<HeldBack>().is_none();
             self.made = Made::Saved(open_calls(&response.messages));
-        } else {
+        } else if self.run.keeps_each_end() {
             self.made = Made::Whole {
                 messages: response.messages.clone(),
                 is_waiting: false,
@@ -338,13 +364,19 @@ impl Unfinished {
 
     /// The calls of the answer wait for a person or for the caller.
     pub(crate) fn see_waiting(&mut self, response: &ChatResponse) {
-        self.made = if matches!(self.made, Made::Saved(_)) {
-            Made::Saved(Vec::new())
+        // With a result, the record of the session has the batch already.
+        let messages = response.messages.iter();
+        let mut contents = messages.flat_map(|message| &message.contents);
+        let is_known =
+            self.is_input_saved || contents.any(|content| content.as_function_result().is_some());
+        let messages = if is_known {
+            Vec::new()
         } else {
-            Made::Whole {
-                messages: response.messages.clone(),
-                is_waiting: true,
-            }
+            response.messages.clone()
+        };
+        self.made = Made::Whole {
+            messages,
+            is_waiting: true,
         };
     }
 
@@ -355,7 +387,14 @@ impl Unfinished {
 
     /// The run ends too early.
     fn note(&mut self, input: impl Iterator<Item = Message>, mut messages: Vec<Message>) {
-        if self.is_at_service {
+        let is_waiting = matches!(
+            self.made,
+            Made::Whole {
+                is_waiting: true,
+                ..
+            }
+        );
+        if self.is_at_service || !(is_waiting || self.run.keeps_each_end()) {
             return;
         }
         let has_late = !messages.is_empty();

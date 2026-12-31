@@ -84,17 +84,21 @@ impl FromIterator<String> for Counted {
     }
 }
 
-/// The results in these messages as texts. Two results are the same one when all their JSON is equal, also after a store wrote one.
+/// The results in these messages as texts. Two results are the same one when all their JSON is equal, also after a store wrote one. The
+/// framework id does not count: the host sends its result without it, and the history gets it with the id of its call.
 pub(super) fn results_of<'a>(
     messages: impl IntoIterator<Item = &'a Message>,
 ) -> impl Iterator<Item = String> {
     let contents = messages.into_iter().flat_map(|message| &message.contents);
     let results = contents.filter(|content| content.as_function_result().is_some());
     results.map(|result| {
-        serde_json::to_value(result).map_or_else(
-            |_| format!("{result:?}"),
-            |value| spaced_json(&value, Letters::Unicode, true),
-        )
+        let Ok(mut value) = serde_json::to_value(result) else {
+            return format!("{result:?}");
+        };
+        if let Value::Object(fields) = &mut value {
+            fields.remove("id");
+        }
+        spaced_json(&value, Letters::Unicode, true)
     })
 }
 

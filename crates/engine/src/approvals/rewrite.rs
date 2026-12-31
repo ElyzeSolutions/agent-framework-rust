@@ -229,7 +229,7 @@ fn missing_calls(units: &[Unit], found: &Correlation<'_>) -> Vec<Vec<Content>> {
 }
 
 /// The conversation as a model may see it: no request that a person answered, no open call of a batch that
-/// waits, no call of an earlier run that never got a result, and each call once.
+/// waits, no call of an earlier run that never got a result, and each call and its result once.
 pub(crate) fn clean(conversation: &mut Transcript) {
     let entries = conversation.entries();
     let is_about_approval = |content: &Content| {
@@ -241,7 +241,7 @@ pub(crate) fn clean(conversation: &mut Transcript) {
         .filter_map(|call| call.id.as_deref())
         .any(|id| !ids.insert(id));
     let has_approval = || parts(entries).any(|(_, _, content)| is_about_approval(content));
-    if !has_copy && !has_approval() && !has_left_call(entries) {
+    if !has_copy && !has_approval() && !has_wrong_count(entries) {
         return;
     }
     let found = correlate(entries.iter().map(|entry| &*entry.message));
@@ -256,6 +256,7 @@ pub(crate) fn clean(conversation: &mut Transcript) {
         rewrite
             .drops
             .extend(copies.filter(|copy| end.is_none_or(|end| *copy < end)));
+        rewrite.drops.extend(repeated_results(call, entries));
         let is_answered =
             call.is_closed || (call.kind == Kind::Hosted && !call.responses.is_empty());
         if is_left(call, entries) {
@@ -303,18 +304,29 @@ pub(crate) fn clean(conversation: &mut Transcript) {
     rewrite.apply(conversation);
 }
 
-/// A quick look: a history has more calls than results for one `call_id`.
-fn has_left_call(entries: &[Entry]) -> bool {
-    let mut open: HashMap<&str, isize> = HashMap::new();
+/// A quick look: for one `call_id`, a history has more calls than there are results, or there are more results than calls. Without
+/// any call, the service has the calls.
+fn has_wrong_count(entries: &[Entry]) -> bool {
+    #[derive(Default)]
+    struct Count {
+        calls: usize,
+        old_calls: usize,
+        results: usize,
+    }
+    let mut counts: HashMap<&str, Count> = HashMap::new();
     for (_, entry, content) in parts(entries) {
         if let Some(call) = content.as_function_call() {
-            let is_old = matches!(entry.origin, Origin::History(_));
-            *open.entry(&call.call_id).or_default() += isize::from(is_old);
+            let count = counts.entry(&call.call_id).or_default();
+            count.calls += 1;
+            count.old_calls += usize::from(matches!(entry.origin, Origin::History(_)));
         } else if let Some(result) = content.as_function_result() {
-            *open.entry(&result.call_id).or_default() -= 1;
+            counts.entry(&result.call_id).or_default().results += 1;
         }
     }
-    open.values().any(|open| *open > 0)
+    let mut counts = counts.values();
+    counts.any(|count| {
+        count.old_calls > count.results || (count.calls > 0 && count.results > count.calls)
+    })
 }
 
 /// A call of an earlier run without a result: the person or the host wrote something else. A history that saves each model call has
@@ -327,6 +339,24 @@ fn is_left(call: &Occurrence<'_>, entries: &[Entry]) -> bool {
     };
     let is_open = !call.is_closed && !call.is_hosted && !call.calls.is_empty();
     is_open && call.requests.is_empty() && call.calls.iter().all(is_old)
+}
+
+/// A caller can send its result again, for example after a broken connection. A service refuses a second one, so the one of the history
+/// counts. Messages that the caller keeps itself stay as they are.
+fn repeated_results<'a>(call: &'a Occurrence<'_>, entries: &[Entry]) -> &'a [Place] {
+    let Some((first, copies)) = call.results.split_first() else {
+        return &[];
+    };
+    let entry = entries.get(first.0);
+    let is_old = entry.is_some_and(|entry| matches!(entry.origin, Origin::History(_)));
+    // A provider that uses its ids again can have a new call behind the result.
+    let has_new_call = call.calls.iter().any(|call| call > first);
+    let is_same_message = copies.iter().any(|copy| copy.0 == first.0);
+    if is_old && !has_new_call && !is_same_message {
+        copies
+    } else {
+        &[]
+    }
 }
 
 /// The request goes. When the conversation has no copy of the call, the call takes the place of the first request.

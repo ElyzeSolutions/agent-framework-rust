@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Secret};
 use agent_framework_transport::{
-    HttpTransport, Transport, TransportErrorKind, TransportRequest, TransportResponse, encoded,
+    Transport, TransportErrorKind, TransportRequest, TransportResponse, encoded, open,
 };
 use bytes::Bytes;
 use http::{HeaderValue, Method, StatusCode, header};
@@ -94,11 +94,10 @@ impl TelegramBot {
         let below = |folder: &str| {
             let address = format!("{SERVICE}{folder}/bot{}", token.expose());
             // The cause is left out: it can show the address.
-            let transport = HttpTransport::new(&address).map_err(|_| {
+            open(&address, Some(SILENCE)).map_err(|_| {
                 let text = "The HTTP client for Telegram did not start.";
                 Error::new(ErrorKind::Integration, text)
-            })?;
-            Ok::<_, Error>(Arc::new(transport.with_silence(SILENCE)))
+            })
         };
         Ok(Self::with_transports(id, below("")?, below("/file")?))
     }

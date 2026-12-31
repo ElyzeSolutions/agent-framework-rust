@@ -12,7 +12,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, StateId};
+use agent_framework_core::{Agent, Owner, StateId};
 use serde_json::json;
 use tokio::sync::Mutex;
 use tracing::Span;
@@ -72,6 +72,9 @@ struct Inner {
     agent: Option<Arc<dyn Agent>>,
     held_agents: Vec<Arc<dyn Agent>>,
     held_state: Vec<StateId>,
+    session: Option<build::FindSession>,
+    /// To whom the conversation of the agent belongs.
+    owner: Owner,
     lock: Mutex<()>,
     /// Names what the executor remembers between its runs.
     state: StateId,
@@ -201,7 +204,17 @@ impl Executor {
         all.extend_from_slice(&self.0.held_state);
         all.extend(self.agents().flat_map(|agent| agent.state_ids()));
         all.extend(self.workflow().map_or_default(Workflow::state_ids));
+        // Two executors can have one session, and it has the whole conversation.
+        let session = self.0.session.as_ref();
+        all.extend(session.map(|find| find().owner().state_id()));
         all
+    }
+
+    /// The marks of what an agent executor keeps: its own memory, and its session, which others can have too.
+    pub(crate) fn owners(&self) -> Vec<Owner> {
+        let session = self.0.session.as_ref().map(|find| find().owner().clone());
+        let own = self.0.agent.is_some().then(|| self.0.owner.clone());
+        own.into_iter().chain(session).collect()
     }
 
     /// Asks the executor about an answer to one of its requests, see [`ExecutorBuilder::check_answers`].

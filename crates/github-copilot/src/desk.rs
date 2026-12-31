@@ -1,5 +1,6 @@
 //! Decides about the questions and the tools of one run.
 
+use std::collections::BTreeSet;
 use std::panic::AssertUnwindSafe;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -111,13 +112,10 @@ impl Desk {
         self.state().running > 0
     }
 
-    /// The arguments that the program sets in this call of a tool of the framework.
-    pub(crate) fn forced(&self, call: &FunctionCall) -> impl Iterator<Item = &str> {
-        let tool = self.own(&call.name).filter(|_| !call.hosted);
-        let forced = tool
-            .into_iter()
-            .flat_map(|tool| &tool.spec().forced_arguments);
-        forced.map(String::as_str)
+    /// The arguments that the program sets in a call of the tool of the framework with this name.
+    pub(crate) fn forced(&self, name: &str) -> BTreeSet<String> {
+        let tool = self.own(name);
+        tool.map_or_default(|tool| tool.spec().forced_arguments.clone())
     }
 
     fn own(&self, name: &str) -> Option<&Tool> {
@@ -180,6 +178,7 @@ impl Desk {
         let question = question_about(name, id, arguments);
         let asked = PermissionQuestion {
             session_id: session,
+            forced_arguments: self.forced(name),
             request_id: RequestId::new(format!("af-copilot-approval::{}", Uuid::new_v4())),
             data: PermissionRequestData {
                 kind: Some(PermissionRequestKind::CustomTool),
@@ -237,7 +236,9 @@ impl Desk {
             return PermissionResult::approve_once();
         }
         if let Some(callback) = &self.permissions {
+            let tool = tool_of(&question).map(|(name, _)| name);
             let asked = PermissionQuestion {
+                forced_arguments: tool.map_or_default(|name| self.forced(name)),
                 session_id: session,
                 request_id: id,
                 data,

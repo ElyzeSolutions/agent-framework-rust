@@ -222,7 +222,8 @@ impl ResponseEvents {
     pub(super) fn finish_with(&mut self, end: Result<Ending>) -> Vec<ResponseEvent> {
         let (name, answer) = end.unwrap_or_else(|error| {
             self.log(&error);
-            ("response.failed", self.failed())
+            let told = error.downcast_ref::<HostError>();
+            ("response.failed", self.failed(told))
         });
         self.answer.clone_from(&answer);
         let events = &mut self.writer.events;
@@ -260,7 +261,7 @@ impl ResponseEvents {
         Ok((name, answer))
     }
 
-    fn failed(&mut self) -> JsonMap {
+    fn failed(&mut self, told: Option<&HostError>) -> JsonMap {
         self.writer.end("incomplete");
         let output = self.writer.items().to_vec();
         let mut answer = self.head.payload("failed", self.model(), output);
@@ -268,6 +269,7 @@ impl ResponseEvents {
             .entry("metadata")
             .or_insert_with(|| Value::Object(JsonMap::new()));
         let reason = self.writer.reason.as_deref();
+        let reason = reason.or(told.map(|error| &*error.message));
         let reason = reason.unwrap_or(HostError::INTERNAL);
         let error = json!({"code": "server_error", "message": reason});
         answer.insert("error".to_owned(), error);

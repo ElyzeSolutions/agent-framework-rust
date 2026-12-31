@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-mistral"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "mistral", "embeddings"]
+categories = ["artificial-intelligence", "api-bindings"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_mistral"
@@ -30,6 +35,7 @@ uuid.workspace = true
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
 agent-framework-rust-engine.workspace = true
+agent-framework-rust-hosting-openai.workspace = true
 agent-framework-rust-testkit.workspace = true
 bytes.workspace = true
 futures-util.workspace = true

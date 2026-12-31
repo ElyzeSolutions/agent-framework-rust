@@ -48,7 +48,7 @@ async fn test_http_request_yaml_shared_handler_does_not_replay_cookies() {
     let cookie = [("Set-Cookie", "session=first; Path=/; HttpOnly")];
     let site = Site::start(move |_| Some(Reply::new(200, &cookie, "ok"))).await;
     let handler = Arc::new(DefaultHttpRequestHandler::to([&site.url]).unwrap());
-    let factory = WorkflowFactory::new().shared_http_request_handler(handler);
+    let factory = WorkflowFactory::new().http_request_handler(handler);
     for caller in ["caller-a", "caller-b"] {
         let yaml = format!(
             "

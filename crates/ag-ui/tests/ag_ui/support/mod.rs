@@ -9,11 +9,14 @@ mod messages;
 mod provider;
 mod resume;
 mod run;
+pub mod scopes;
 mod site;
 mod snapshots;
 mod stream;
 mod talk;
+pub mod travel;
 mod values;
+pub mod workflow;
 
 pub use agent_framework_ag_ui::{
     HOST_PAYLOAD, HOST_PAYLOAD_OMITTED, MCP_HOST_PAYLOAD, MCP_RESULT, MODEL_CONTENT,

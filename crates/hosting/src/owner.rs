@@ -34,6 +34,10 @@ impl Owner {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    pub(crate) fn into_text(self) -> Arc<str> {
+        self.0
+    }
 }
 
 impl fmt::Debug for Owner {

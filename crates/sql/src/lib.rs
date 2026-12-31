@@ -49,3 +49,8 @@ pub mod macros {
     pub use agent_framework_vectors::Definition;
     pub use agent_framework_vectors::store::{RawCollection, VectorStore};
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

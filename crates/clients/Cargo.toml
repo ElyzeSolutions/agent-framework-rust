@@ -1,0 +1,31 @@
+[package]
+name = "agent-framework-rust-clients"
+description = "Layers around a model client of Agent Framework for Rust: a cache of answers, routing, fail-over, images and a selection of tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_clients"
+
+[dependencies]
+agent-framework-rust-compaction.workspace = true
+agent-framework-rust-core = { workspace = true, default-features = false }
+agent-framework-rust-media.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The key of the cache. A cache can be a shared service, so a key must not hold the text of a person.
+sha2.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

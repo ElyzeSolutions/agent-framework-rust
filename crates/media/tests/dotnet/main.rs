@@ -1,0 +1,45 @@
+//! Tests of Microsoft.Extensions.AI for the clients of images, speech and files.
+#![cfg(test)]
+
+mod configure_options_image_generator_tests;
+mod configure_options_speech_to_text_client_tests;
+mod configure_options_text_to_speech_client_tests;
+mod data_content_tests;
+mod delegating_hosted_file_client_tests;
+mod delegating_image_generator_tests;
+mod delegating_speech_to_text_client_tests;
+mod delegating_text_to_speech_client_tests;
+mod hosted_file_client_builder_tests;
+mod hosted_file_client_extensions_tests;
+mod hosted_file_client_options_tests;
+mod hosted_file_content_tests;
+mod hosted_file_download_stream_tests;
+mod image_generation_options_tests;
+mod image_generation_response_tests;
+mod image_generator_builder_tests;
+mod image_generator_extensions_tests;
+mod image_generator_tests;
+mod logging_hosted_file_client_tests;
+mod logging_image_generator_tests;
+mod logging_realtime_client_tests;
+mod logging_speech_to_text_client_tests;
+mod logging_text_to_speech_client_tests;
+mod realtime_audio_format_tests;
+mod realtime_client_builder_tests;
+mod realtime_client_message_tests;
+mod realtime_conversation_item_tests;
+mod realtime_server_message_tests;
+mod realtime_session_options_tests;
+mod speech_to_text_client_tests;
+mod speech_to_text_options_tests;
+mod speech_to_text_response_tests;
+mod speech_to_text_response_update_extensions_tests;
+mod speech_to_text_response_update_kind_tests;
+mod speech_to_text_response_update_tests;
+mod support;
+mod text_to_speech_client_tests;
+mod text_to_speech_options_tests;
+mod text_to_speech_response_tests;
+mod text_to_speech_response_update_extensions_tests;
+mod text_to_speech_response_update_kind_tests;
+mod text_to_speech_response_update_tests;

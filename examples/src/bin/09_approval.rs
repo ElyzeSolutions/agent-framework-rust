@@ -29,7 +29,7 @@ async fn add_event(client: Arc<dyn ChatClient>, decide: impl Fn(&str) -> bool) -
         "Add an event to the calendar.",
         async |event: Event| format!("Added '{}' on {}", event.name, event.date),
     );
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .instructions("You are a helpful calendar assistant.")
         .tools(add_to_calendar.needs_approval())
         .build()?;

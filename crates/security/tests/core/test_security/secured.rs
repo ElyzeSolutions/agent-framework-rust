@@ -38,7 +38,7 @@ impl Talk {
         let secure = Arc::new(secure);
         let builder = ChatAgent::builder(client.clone());
         Self {
-            builder: builder.shared_provider(Arc::clone(&secure) as _),
+            builder: builder.provider(Arc::clone(&secure)),
             client,
             secure,
             session: Session::new(),
@@ -108,7 +108,7 @@ pub fn label_in(secure: &SecureAgent, session: &Session) -> Label {
 /// Gives messages to a run that calls no tool. The answer is the label of the conversation.
 pub async fn replay(secure: &Arc<SecureAgent>, session: &Session, input: Vec<Message>) -> Label {
     let agent = ChatAgent::builder(FakeClient::new([say("ok")]));
-    let agent = agent.shared_provider(Arc::clone(secure) as _);
+    let agent = agent.provider(Arc::clone(secure));
     let agent = agent.build().unwrap();
     in_time(agent.run(input).session(session)).await.unwrap();
     label_in(secure, session)

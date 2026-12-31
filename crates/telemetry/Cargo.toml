@@ -7,17 +7,29 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-telemetry"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "telemetry", "tracing"]
+categories = ["artificial-intelligence", "development-tools::profiling"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_telemetry"
 
+[features]
+default = ["media"]
+# Traces of the clients for images, speech, files and live sessions.
+media = ["dep:agent-framework-rust-media"]
+
 [dependencies]
 agent-framework-rust-core.workspace = true
+agent-framework-rust-media = { workspace = true, optional = true }
 futures-util.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+bytes.workspace = true
 agent-framework-rust-testkit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

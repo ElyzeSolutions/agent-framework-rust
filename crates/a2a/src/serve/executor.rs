@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use a2a::{A2AError, Message as WireMessage, StreamResponse, TaskState};
 use a2a_server::{AgentExecutor, ExecutorContext};
 use agent_framework_core::telemetry::log_text;
-use agent_framework_core::{Agent, ChatOptions, StopToken, Values};
+use agent_framework_core::{Agent, ChatOptions, StopToken, Values, share};
 use futures_util::StreamExt as _;
 use futures_util::stream::{self, BoxStream};
 use tokio::sync::mpsc;
@@ -60,7 +60,7 @@ pub(super) struct Settings {
 impl A2AExecutor {
     /// Starts the settings of an executor for this agent.
     pub fn builder(agent: impl Agent + 'static) -> A2AExecutorBuilder {
-        A2AExecutorBuilder::new(Arc::new(agent))
+        A2AExecutorBuilder::new(share(agent, |it| it))
     }
 
     pub(super) fn new(settings: Settings) -> Self {

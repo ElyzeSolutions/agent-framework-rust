@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-tools"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "shell", "tools"]
+categories = ["artificial-intelligence", "command-line-interface"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_tools"
@@ -30,7 +35,9 @@ uuid.workspace = true
 rustix = { version = "1", features = ["fs", "process"] }
 
 [dev-dependencies]
+agent-framework-rust-agent.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-security.workspace = true
 agent-framework-rust-testkit.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

@@ -121,7 +121,7 @@ fn test_to_prompt_agent_falls_back_to_client_model() {
 #[test]
 fn test_to_prompt_agent_works_with_raw_foundry_chat_client() {
     let client = std::sync::Arc::new(foundry("gpt-4o"));
-    let agent = ChatAgent::builder_with(client);
+    let agent = ChatAgent::builder(client);
     assert_eq!(definition(agent).model(), Some("gpt-4o"));
 }
 

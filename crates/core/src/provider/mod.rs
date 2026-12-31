@@ -5,7 +5,7 @@ mod stored;
 mod turn;
 
 use agent_framework_transcript::MessageList;
-use agent_framework_types::Result;
+use agent_framework_types::{Error, Result};
 
 pub use history::{
     Checkpoint, History, HistoryBudget, HistoryStore, LoadedHistory, MessageFilter, SaveContext,
@@ -48,6 +48,17 @@ pub trait ContextProvider: Send + Sync {
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
         let _ = turn;
         Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// Runs after a run that failed or that somebody stopped, in the reverse order of the list. Nothing is saved then, and the caller can
+    /// send the same input again. So this is for a note, or for the end of something that `before_run` opened.
+    ///
+    /// The answer in `turn` is empty. What the run had made is a detail of the error, see [`PartialRun`](crate::PartialRun). It does not
+    /// run when a provider itself refused the run, when a reader drops the stream, and when the agent kept the answer of a stopped run:
+    /// then `after_run` gets it. The caller gets the error after all providers are ready.
+    fn run_failed<'a>(&'a self, turn: &'a FinishedTurn, error: &'a Error) -> BoxFuture<'a, ()> {
+        let _ = (turn, error);
+        Box::pin(std::future::ready(()))
     }
 
     /// `true`: when a loop runs the agent several times for one request of a person, `after_run` comes only at the end.

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, BoxFuture, StateId};
+use agent_framework_core::{Agent, BoxFuture, Owner, Session, StateId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
@@ -17,6 +17,8 @@ pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxErr
 pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
 pub(super) type Cancel =
     Box<dyn Fn(RequestInfo, Context<Any, Any>) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
+
+pub(super) type FindSession = Box<dyn Fn() -> Session + Send + Sync>;
 
 pub(super) type Forget = Box<dyn Fn() + Send + Sync>;
 
@@ -51,6 +53,8 @@ impl ExecutorBuilder {
                 agent: None,
                 held_agents: Vec::new(),
                 held_state: Vec::new(),
+                session: None,
+                owner: Owner::new(),
                 lock: Mutex::new(()),
                 state: StateId::new(),
             },
@@ -90,6 +94,12 @@ impl ExecutorBuilder {
     /// Names memories that the handlers use, for example the ones behind a [`Tool`](agent_framework_core::Tool::state_ids).
     pub fn holds_state(mut self, memories: impl IntoIterator<Item = StateId>) -> Self {
         self.inner.held_state.extend(memories);
+        self
+    }
+
+    /// Says how to find the session in which the agent works now.
+    pub(crate) fn session(mut self, find: impl Fn() -> Session + Send + Sync + 'static) -> Self {
+        self.inner.session = Some(Box::new(find));
         self
     }
 

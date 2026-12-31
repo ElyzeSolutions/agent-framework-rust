@@ -10,11 +10,13 @@ mod error;
 mod exposed;
 mod function;
 mod json;
+mod limits;
 mod list;
 mod output;
 mod parts;
 mod problem;
 mod properties;
+mod question;
 mod saved;
 mod schema;
 mod source;
@@ -39,6 +41,7 @@ pub use exposed::{ExposedTools, RecordTools};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
 pub use properties::ResultProperties;
+pub use question::ApprovalQuestion;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
@@ -114,6 +117,8 @@ pub struct ToolSpec {
     pub kind: Option<String>,
     /// Beside others, or alone.
     pub execution: Execution,
+    /// A call also runs while another call of the same answer waits for the host, see [`Tool::immediate`].
+    pub is_immediate: bool,
     /// The call counts for the limit of tool calls of a run.
     pub counts: bool,
     /// The most calls in the life of the tool.

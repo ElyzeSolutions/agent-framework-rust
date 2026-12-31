@@ -297,7 +297,10 @@ fn cancelled(reason: &StopReason) -> Error {
 }
 
 /// Waits for the future or for the stop, whichever comes first. The future runs at least to its first wait.
-async fn or_stopped<T>(future: impl Future<Output = Result<T>>, stop: &StopToken) -> Result<T> {
+pub(crate) async fn or_stopped<T>(
+    future: impl Future<Output = Result<T>>,
+    stop: &StopToken,
+) -> Result<T> {
     let mut future = std::pin::pin!(future);
     let mut wait = stop.wait();
     std::future::poll_fn(|context| {

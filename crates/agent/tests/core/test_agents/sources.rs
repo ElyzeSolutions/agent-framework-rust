@@ -179,7 +179,7 @@ async fn test_concurrent_agent_runs_reprepare_mcp_after_lazy_connect() {
     let agent = || {
         let builder = ChatAgent::builder(client.clone());
         builder
-            .shared_tool_source(Arc::<ForEach>::clone(&server))
+            .tool_source(Arc::<ForEach>::clone(&server))
             .build()
             .unwrap()
     };

@@ -75,6 +75,8 @@ pub(crate) struct ArgumentRules {
     pub(crate) forwarded: BTreeSet<String>,
     /// Values that only the program gives.
     pub(crate) forced: BTreeSet<String>,
+    /// The forced values that are the same for each call.
+    pub(crate) fixed: JsonMap,
 }
 
 impl ArgumentRules {
@@ -107,13 +109,19 @@ impl ArgumentRules {
         }
         let given = arguments.into_iter();
         result.extend(given.filter(|(argument, _)| is_allowed(argument)));
-        for argument in self.forced.iter().filter(|argument| *argument != META) {
+        for argument in self.forced_names() {
             if is_declared(argument) || is_extra(argument) {
-                let value = forced_value(name, argument, values)?;
-                result.insert(argument.clone(), value.clone());
+                let value = self.forced_value(name, argument, values)?;
+                result.insert(argument.to_owned(), value.clone());
             }
         }
         Ok(result)
+    }
+
+    /// The names of the values that only the program gives to a tool. Never the one of the field for the protocol itself.
+    pub(crate) fn forced_names(&self) -> impl Iterator<Item = &str> {
+        let names = self.forced.iter().map(String::as_str);
+        names.filter(|name| *name != META)
     }
 
     /// The names of the arguments that only the program gives to this tool or prompt.
@@ -144,7 +152,7 @@ impl ArgumentRules {
         for argument in &self.forced {
             let is_declared = prompt.is_some_and(|prompt| prompt.declares(argument));
             if is_declared || arguments.contains_key(argument) {
-                let value = match forced_value(name, argument, values)? {
+                let value = match self.forced_value(name, argument, values)? {
                     Value::String(text) => text.clone(),
                     other => other.to_string(),
                 };
@@ -153,16 +161,21 @@ impl ArgumentRules {
         }
         Ok(arguments)
     }
-}
 
-/// Without a value nothing is sent: the one of the model must not count, and the server could take a missing one as "all".
-fn forced_value<'a>(name: &str, argument: &str, values: &'a Values) -> Result<&'a Value> {
-    let value = values.json(argument).filter(|value| !value.is_null());
-    value.ok_or_else(|| {
-        wrong(format!(
-            "'{name}' of the MCP server needs the argument '{argument}' from the program, and this run has no value for it."
-        ))
-    })
+    /// Without a value nothing is sent: the one of the model must not count, and the server could take a missing one as "all".
+    fn forced_value<'a>(
+        &'a self,
+        name: &str,
+        argument: &str,
+        values: &'a Values,
+    ) -> Result<&'a Value> {
+        let value = self.fixed.get(argument).or_else(|| values.json(argument));
+        value.filter(|value| !value.is_null()).ok_or_else(|| {
+            wrong(format!(
+                "'{name}' of the MCP server needs the argument '{argument}' from the program, and this run has no value for it."
+            ))
+        })
+    }
 }
 
 /// Gives the trace context of now as keys and texts, for example `traceparent`. The program connects its tracing library here.

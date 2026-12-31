@@ -57,3 +57,8 @@ pub use workflow::{
     TurnAction, TurnRequest, WorkflowConflict, WorkflowEvents, WorkflowSource, WorkflowStates,
     WorkflowTurn, public_output,
 };
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

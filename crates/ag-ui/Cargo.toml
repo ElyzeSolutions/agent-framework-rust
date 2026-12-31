@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-ag-ui"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "ag-ui", "protocol"]
+categories = ["artificial-intelligence", "web-programming"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_ag_ui"
@@ -17,11 +22,14 @@ default = ["reqwest"]
 axum = ["dep:axum"]
 # The client gets the ready transport from an address.
 reqwest = ["agent-framework-rust-transport/reqwest"]
+# A workflow for a screen.
+workflows = ["dep:agent-framework-rust-workflows"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+agent-framework-rust-workflows = { workspace = true, optional = true }
 axum = { version = "0.8", default-features = false, optional = true }
 base64.workspace = true
 bytes.workspace = true
@@ -37,10 +45,11 @@ uuid.workspace = true
 
 [dev-dependencies]
 # Turns the feature on for the tests of this crate, so a run of the whole workspace has them too.
-agent-framework-rust-ag-ui = { path = ".", features = ["axum"] }
+agent-framework-rust-ag-ui = { path = ".", features = ["axum", "workflows"] }
 agent-framework-rust-agent.workspace = true
+agent-framework-rust-harness.workspace = true
+agent-framework-rust-orchestrations.workspace = true
 agent-framework-rust-testkit.workspace = true
-# A workflow as an agent behind a screen.
 agent-framework-rust-workflows.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
@@ -48,3 +57,6 @@ tower-service = "0.3"
 
 [lints]
 workspace = true
+
+[package.metadata.docs.rs]
+all-features = true

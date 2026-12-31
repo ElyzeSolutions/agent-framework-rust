@@ -8,7 +8,7 @@ use agent_framework_core::{
     Agent, AgentExt as _, AgentInfo, AgentStream, BoxFuture, ContextProvider, History,
     MiddlewareSet, RunRequest, Session, ToolCall, Turn, from_fn,
 };
-use agent_framework_testkit::{FakeClient, in_time, saved_history};
+use agent_framework_testkit::{Ears, FakeClient, in_time, saved_history};
 use agent_framework_workflows::{
     AgentExecutor, CheckpointStorage as _, Context, Executor, FunctionWorkflow,
     InMemoryCheckpointStorage, RunCheckpoints, RunContext, RunValues, ShowSteps, Workflow,
@@ -398,4 +398,15 @@ fn an_agent_of_a_workflow_names_the_keys_of_all_providers() {
         assert!(keys.contains(&key.to_owned()), "{keys:?}");
     }
     assert_eq!(agent.history_keys(), ["inner notes", "notes"]);
+}
+
+#[tokio::test]
+async fn a_provider_hears_of_a_failed_run() {
+    let ears = Ears::default();
+    let agent = asking().as_agent().provider(ears.clone()).build().unwrap();
+    let session = Session::new();
+    run(&agent, "first", &session).await.unwrap();
+    run(&agent, "yes, please", &session).await.unwrap_err();
+    let expected = ["first: good", "yes, please: AgentInvalidResponse"];
+    assert_eq!(ears.lines(), expected);
 }

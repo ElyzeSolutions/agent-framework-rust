@@ -151,7 +151,7 @@ impl Transport for Both {
 type Seen = (String, Vec<(String, Value)>, Option<Value>);
 
 async fn run_agent(client: Arc<dyn ChatClient>, prompt: &str, stream: bool) -> Result<Seen, Error> {
-    let agent = ChatAgent::builder_with(client).tool_loop(|config| config.is_enabled = false);
+    let agent = ChatAgent::builder(client).tool_loop(|config| config.is_enabled = false);
     let agent = agent.build()?;
     let session = Session::new();
     session.set_service_id(Some(format!("previous-{prompt}").into()));

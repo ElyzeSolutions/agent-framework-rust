@@ -2,6 +2,7 @@
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{StopToken, Values};
+use agent_framework_telemetry::TelemetryConversation;
 
 /// Facts about one request that never come from the client.
 ///
@@ -88,4 +89,14 @@ pub struct RunFacts {
     pub context: Vec<JsonMap>,
     /// The state at the start of the run.
     pub state: JsonMap,
+}
+
+/// The values for the agent. The spans of the run get the id of the thread when the client gave one: another id changes with each run.
+pub(crate) fn run_values(values: Values, facts: RunFacts, has_thread_id: bool) -> Values {
+    let thread_id = facts.thread_id.clone();
+    let values = values.with(facts);
+    if !has_thread_id || values.get::<TelemetryConversation>().is_some() {
+        return values;
+    }
+    values.with(TelemetryConversation::new(thread_id))
 }

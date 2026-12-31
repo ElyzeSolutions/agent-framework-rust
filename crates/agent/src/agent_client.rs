@@ -8,7 +8,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     Agent, AgentStream, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery,
-    RunRequest, Session, StateId, Tool,
+    RunRequest, Session, Tool,
 };
 use agent_framework_engine::LOCAL_HISTORY_CONVERSATION;
 use futures_util::StreamExt as _;
@@ -138,7 +138,7 @@ impl AgentClient {
     fn bind(mut self, session: Session, id: String) -> Self {
         self.info.stores_by_default = true;
         // All requests go into one conversation, so who uses the client shares it.
-        self.info.state_ids.push(StateId::new());
+        self.info.state_ids.push(session.owner().state_id());
         self.bound = Some(Bound { session, id });
         self
     }

@@ -5,6 +5,7 @@
 //! - `run`: one run. `answers` reads the answers of the caller to open requests.
 //! - `show`: what the caller sees of the events of the workflow. `output` reads one output.
 //! - `request`: a request of the workflow as a function call.
+//! - `owner`: to whom the conversations in a workflow belong.
 //! - `talk`: which messages of the session are new for the workflow.
 //! - `merge`: joins updates of several agents that ran at the same time.
 
@@ -13,6 +14,7 @@ mod build;
 mod host;
 mod merge;
 mod output;
+mod owner;
 mod request;
 mod run;
 mod show;
@@ -23,7 +25,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, StateId};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest, StateId};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -106,6 +108,10 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         all.extend(self.0.providers.state_ids());
         all
     }
+
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        Some(self.workflow())
+    }
 }
 
 impl<W: Hosted> WorkflowAgent<W> {
@@ -116,7 +122,7 @@ impl<W: Hosted> WorkflowAgent<W> {
         keys: impl Fn(&dyn Agent) -> Vec<String>,
     ) -> Vec<String> {
         let inner = self.0.workflow.agents().into_iter();
-        let all: BTreeSet<_> = own.chain(inner.flat_map(|agent| keys(&**agent))).collect();
+        let all: BTreeSet<_> = own.chain(inner.flat_map(|agent| keys(&*agent))).collect();
         all.into_iter().collect()
     }
 }

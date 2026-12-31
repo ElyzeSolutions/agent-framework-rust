@@ -159,14 +159,19 @@ pub(crate) fn call_of(question: &Value, is_own: impl FnOnce(&str) -> bool) -> Fu
 
 /// The tool that a question is about, when Copilot does not run it itself.
 pub(crate) fn tool_of(question: &Value) -> Option<(&str, JsonMap)> {
-    let arguments = match text(question, "kind")? {
-        "custom-tool" => question.get("args"),
-        // This question comes from a hook before the tool.
-        "hook" => question.get("toolArgs"),
-        _ => return None,
-    };
+    let arguments = question.get(arguments_field(question)?);
     let arguments = arguments.and_then(Value::as_object).cloned();
     Some((text(question, "toolName")?, arguments.unwrap_or_default()))
+}
+
+/// Where the arguments of a tool are in a question. `None`: the question is about something that Copilot does itself.
+pub(crate) fn arguments_field(question: &Value) -> Option<&'static str> {
+    match text(question, "kind")? {
+        "custom-tool" => Some("args"),
+        // This question comes from a hook before the tool.
+        "hook" => Some("toolArgs"),
+        _ => None,
+    }
 }
 
 /// The question about a call of a tool of the framework, as Copilot writes it. [`tool_of`] reads it.

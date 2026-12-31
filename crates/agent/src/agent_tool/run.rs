@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::OnUpdate;
 use super::state::SharedState;
-use crate::{OwnKeys, RunEnd};
+use crate::{CurrentSession, OwnKeys, RunEnd};
 
 /// The code of the tool.
 pub(super) struct Delegate {
@@ -140,6 +140,7 @@ pub fn child_values(outer: &Values) -> Values {
     typed.remove::<OwnKeys>();
     typed.remove::<AgentInfo>();
     typed.remove::<RunEnd>();
+    typed.remove::<CurrentSession>();
     values
 }
 

@@ -6,7 +6,7 @@ mod save;
 use std::sync::Arc;
 
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
-use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{
     ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, StateId, Turn,
     keys,
@@ -69,7 +69,7 @@ impl Providers {
     /// - A provider has the id `in_memory` and is no history that saves the questions and the answers. The session keeps its messages
     ///   under this id when nobody else keeps them.
     pub fn new(providers: Vec<Arc<dyn ContextProvider>>) -> Result<Self> {
-        let mut ids: Vec<_> = providers.iter().map(|provider| provider.id()).collect();
+        let mut ids: Vec<_> = providers.iter().map(ContextProvider::id).collect();
         ids.sort_unstable();
         let refuse = |text| Err(Error::new(ErrorKind::InvalidValue, text));
         if ids.first().is_some_and(|id| id.is_empty()) {
@@ -97,7 +97,7 @@ impl Providers {
 
     /// The histories in order.
     pub fn histories(&self) -> impl DoubleEndedIterator<Item = &History> {
-        self.0.iter().filter_map(|provider| provider.as_history())
+        self.0.iter().filter_map(ContextProvider::as_history)
     }
 
     /// The memories of the agents that the providers can start, see [`Agent::state_ids`](agent_framework_core::Agent::state_ids).
@@ -125,6 +125,16 @@ impl Providers {
             providers.0.insert(0, Arc::new(history));
         }
         providers
+    }
+
+    /// These providers with another history in the place of the ones that load messages.
+    pub(crate) fn with_run_history(&self, history: History) -> Result<Self> {
+        let loads = |one: &Arc<dyn ContextProvider>| one.as_history().is_some_and(|own| own.load);
+        let place = self.0.iter().position(loads).unwrap_or_default();
+        let mut providers = self.clone().without_loading().0;
+        // Nothing before the first one of them went away.
+        providers.insert(place, Arc::new(history));
+        Self::new(providers)
     }
 
     /// These providers without the histories that load messages.
@@ -216,6 +226,18 @@ impl Providers {
             }
         }
         Ok(())
+    }
+
+    /// Tells all providers that the run failed, in the reverse order. Nothing is saved. See
+    /// [`ContextProvider::run_failed`].
+    pub async fn run_failed(&self, turn: Turn, error: &Error) {
+        if self.is_empty() {
+            return;
+        }
+        let turn = turn.finish(AgentResponse::default());
+        for provider in self.iter().rev() {
+            provider.run_failed(&turn, error).await;
+        }
     }
 
     /// The same as [`after_run`](Self::after_run) for a run that no store has yet, when a middleware can hold the saves back. Behind a

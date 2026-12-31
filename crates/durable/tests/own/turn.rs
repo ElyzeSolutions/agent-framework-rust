@@ -7,6 +7,7 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::Tool;
 use agent_framework_core::types::{AgentResponse, ChatResponse, Content, FunctionCall, JsonMap};
 use agent_framework_durable::durabletask::EntityId;
+use agent_framework_durable::journal::{JournalStore, TurnKey};
 use agent_framework_durable::worker::{EntityCall, EntityHandler, EntityReply, StateWrite};
 use agent_framework_durable::{DurableAgent, Journal, MemoryJournal};
 use agent_framework_testkit::{
@@ -42,6 +43,33 @@ fn turn() -> EntityCall {
 fn text(reply: EntityReply) -> String {
     let answer: AgentResponse = serde_json::from_value(reply.result.unwrap()).unwrap();
     answer.text()
+}
+
+/// The request of a dead turn never comes again, so nobody asks for its notes.
+#[tokio::test]
+async fn old_notes_of_other_conversations_go_away_with_a_turn() {
+    let client = FakeClient::new([say("one"), say("two")]);
+    let clock = ManualClock::new();
+    let store = Arc::new(MemoryJournal::new());
+    let journal = Journal::new(Arc::clone(&store) as _).with_clock(Arc::new(clock.clone()));
+    let lost = TurnKey::new("@dafx-agent@other", "lost");
+    journal.claim(&lost).await.unwrap();
+    let agent = ChatAgent::builder(client).name("agent").build().unwrap();
+    let agent = DurableAgent::new(Arc::new(agent))
+        .unwrap()
+        .with_journal(journal)
+        .with_clock(Arc::new(clock.clone()));
+    in_time(agent.call(turn())).await.unwrap();
+    tokio::task::yield_now().await;
+    assert!(store.read(&lost).await.unwrap().is_some());
+    clock.advance(Duration::from_hours(25));
+    in_time(agent.call(turn())).await.unwrap();
+    in_time(async {
+        while store.read(&lost).await.unwrap().is_some() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await;
 }
 
 #[tokio::test]

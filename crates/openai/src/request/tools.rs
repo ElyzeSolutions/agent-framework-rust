@@ -210,7 +210,7 @@ pub(crate) fn local_shell(tools: &[Tool]) -> Option<&str> {
 }
 
 /// The field `tool_choice`.
-pub(super) fn choice(choice: &ToolChoice) -> Result<Value> {
+pub(crate) fn choice(choice: &ToolChoice) -> Result<Value> {
     choice.validate()?;
     let function = |name: &String| Value::from(Item::new("function").with("name", name.as_str()));
     let mode = match choice.mode {

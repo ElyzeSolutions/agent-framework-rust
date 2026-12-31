@@ -6,7 +6,7 @@ use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Error, ErrorKind, Result};
 use agent_framework_core::{
-    Agent, AgentStream, BoxFuture, RunRequest, Session, StateId, StopToken, StreamWatch,
+    Agent, AgentStream, BoxFuture, RunRequest, Session, StateId, StopToken, StreamWatch, share,
 };
 use tokio::sync::OnceCell;
 
@@ -64,12 +64,7 @@ impl AgentState {
     ///
     /// The name of the agent is a part of the keys of its sessions. Without a name it is the id, which can be new in each process.
     pub fn new(agent: impl Agent + 'static) -> Self {
-        Self::from_shared(Arc::new(agent))
-    }
-
-    /// The same as [`new`](Self::new), for an agent that others use too.
-    #[must_use]
-    pub fn from_shared(agent: Arc<dyn Agent>) -> Self {
+        let agent: Arc<dyn Agent> = share(agent, |it| it);
         let info = agent.info();
         let has_name = info.name.is_some();
         let name = info.name.as_ref().unwrap_or(&info.id);

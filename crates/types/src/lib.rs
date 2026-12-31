@@ -29,7 +29,7 @@ pub use content::{
     FunctionResult, HostedFile, HostedVectorStore, ImageGenerationCall, ImageGenerationResult,
     McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent,
     SET_BY_THE_PROGRAM, SafetyCheck, SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult,
-    TextContent, ToolOutput, UsageContent, without_additional_properties,
+    TextContent, ToolOutput, UsageContent, shown_arguments, without_additional_properties,
 };
 pub use data_uri::DataUri;
 pub use error::{Error, ErrorKind, Result};
@@ -51,3 +51,8 @@ pub use service_facts::ServiceFacts;
 pub use shown::ShownUri;
 pub use update::{AgentResponseUpdate, ChatResponseUpdate};
 pub use usage::UsageDetails;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

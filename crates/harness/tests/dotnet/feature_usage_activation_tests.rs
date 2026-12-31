@@ -5,9 +5,13 @@ use std::sync::Arc;
 use agent_framework_agent::{MemorySessionStore, SessionHistory};
 use agent_framework_compaction::CompactionProvider;
 use agent_framework_core::telemetry::FreshProcess;
-use agent_framework_core::{Agent as _, ContextProvider, HistoryStore, RunRequest, Session, Turn};
+use agent_framework_core::{
+    Agent as _, ContextProvider, HistoryStore, RunRequest, Session, Tool, Turn,
+};
 use agent_framework_harness::files::MemoryFileStore;
-use agent_framework_harness::{FileAccessProvider, HarnessBuilder, ModeProvider, TodoProvider};
+use agent_framework_harness::{
+    FileAccessProvider, HarnessBuilder, ModeProvider, TodoProvider, ToolApproval,
+};
 use agent_framework_skills::{
     FileSkillsSource, InMemorySkillsSource, InlineSkill, SkillFrontmatter, SkillsProvider,
     SkillsSource, SkillsSourceContext,
@@ -116,4 +120,15 @@ async fn streaming_execution_is_cold_and_activates_harness_and_delegated_chat_cl
     assert_eq!(process.token(), None);
     stream.finish().await.unwrap();
     assert_eq!(process.token(), Some(format!("v1.{USED:x}")));
+}
+
+/// The agent, the history of its session and the tool approval, and no other part of the harness.
+#[tokio::test]
+async fn tool_approval_agent_execution_activates_only_tool_approval_async() {
+    let used: u128 = 1 << 0 | 1 << 4 | 1 << 12;
+    let process = FreshProcess::start();
+    let talk = Talk::new(Vec::<Tool>::new(), ToolApproval::new());
+    assert_eq!(process.token(), None);
+    talk.says("done").goes("hello").await;
+    assert_eq!(process.token(), Some(format!("v1.{used:x}")));
 }

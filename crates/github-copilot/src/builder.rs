@@ -6,10 +6,10 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::types::{Error, ErrorKind, FunctionCall, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{
-    AgentContext, AgentInfo, ContextProvider, Environment, IntoTools, Middleware, Settings, Tool,
-    join_tools,
+    AgentContext, AgentInfo, ApprovalQuestion, ContextProvider, Environment, IntoTools, Middleware,
+    Settings, Tool, join_tools, share,
 };
 use agent_framework_program::Launcher;
 use copilot_sdk::{Client, SystemMessageConfig};
@@ -76,7 +76,7 @@ impl GitHubCopilotAgentBuilder {
 
     /// Adds a context provider. Its messages and instructions go before the input.
     pub fn context_provider(mut self, provider: impl ContextProvider + 'static) -> Self {
-        self.providers.push(Arc::new(provider));
+        self.providers.push(share(provider, |it| it));
         self
     }
 
@@ -112,7 +112,7 @@ impl GitHubCopilotAgentBuilder {
     /// A run cannot change it. When the function fails, the call is refused.
     pub fn on_function_approval<F, B>(mut self, decide: F) -> Self
     where
-        F: Fn(FunctionCall) -> B + Send + Sync + 'static,
+        F: Fn(ApprovalQuestion) -> B + Send + Sync + 'static,
         B: Future<Output = Result<bool>> + Send + 'static,
     {
         self.approve = Some(Arc::new(move |call| Box::pin(decide(call))));

@@ -7,8 +7,8 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, RunRequest, StateId,
-    StreamWatch, Tool, Turn,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatOptions, ContextProvider, OwnState, RunRequest,
+    StateId, StreamWatch, Tool, Turn,
 };
 
 use crate::providers::with_additions;
@@ -88,6 +88,10 @@ impl Agent for ProvidedAgent {
     fn provider_keys(&self) -> Vec<String> {
         let own = self.providers.iter().map(|one| one.id().to_owned());
         self.next.provider_keys().into_iter().chain(own).collect()
+    }
+
+    fn own_state(&self) -> Option<&dyn OwnState> {
+        self.next.own_state()
     }
 
     fn runs_middleware(&self) -> bool {
@@ -171,7 +175,7 @@ fn without_decisions(message: &Message) -> Option<Message> {
     (!message.contents.is_empty()).then_some(message)
 }
 
-/// Tells the providers about a good run. A run that failed or stopped tells them nothing, so the caller can send its input again.
+/// Tells the providers how the run ended.
 struct AfterRun {
     providers: Providers,
     turn: Option<Turn>,
@@ -180,9 +184,15 @@ struct AfterRun {
 impl StreamWatch<AgentResponseUpdate, AgentResponse> for AfterRun {
     fn end(&mut self, end: Result<AgentResponse>) -> BoxFuture<'_, Result<AgentResponse>> {
         Box::pin(async move {
-            let answer = end?;
             let Some(turn) = self.turn.take() else {
-                return Ok(answer);
+                return end;
+            };
+            let answer = match end {
+                Ok(answer) => answer,
+                Err(error) => {
+                    self.providers.run_failed(turn, &error).await;
+                    return Err(error);
+                }
             };
             let turn = turn.finish(answer);
             let nothing = || Ok(());

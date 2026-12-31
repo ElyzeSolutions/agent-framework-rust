@@ -1,3 +1,6 @@
+mod failed_runs;
+mod history_of_a_run;
+
 use agent_framework_agent::{ChatAgent, SessionHistory};
 use agent_framework_core::types::{
     AgentResponseUpdate, ChatResponseUpdate, Content, Message, Role,

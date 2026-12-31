@@ -5,12 +5,12 @@ use agent_framework_durable::durabletask::wire::history_event::EventType;
 use agent_framework_durable::durabletask::wire::orchestrator_action::OrchestratorActionType;
 use agent_framework_durable::durabletask::wire::send_entity_message_action::EntityMessageType;
 use agent_framework_durable::durabletask::wire::{
-    EntityOperationCalledEvent, EntityOperationCompletedEvent, ExecutionStartedEvent, HistoryEvent,
-    OrchestrationInstance, OrchestratorEntityParameters, OrchestratorRequest, OrchestratorResponse,
-    OrchestratorStartedEvent,
+    EntityOperationCalledEvent, EventRaisedEvent, EventSentEvent, ExecutionStartedEvent,
+    HistoryEvent, OrchestrationInstance, OrchestratorEntityParameters, OrchestratorRequest,
+    OrchestratorResponse, OrchestratorStartedEvent,
 };
 use prost_types::{Duration, Timestamp};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::host::{answer, call};
 
@@ -54,13 +54,20 @@ impl Replay {
         asked: EntityOperationCalledEvent,
         result: &Value,
     ) -> OrchestratorResponse {
-        let done = EntityOperationCompletedEvent {
-            request_id: asked.request_id.clone(),
-            output: Some(result.to_string()),
+        // The host writes the messages in the older form, see `tests/own/recorded`.
+        let message = json!({"op": asked.operation, "input": asked.input, "id": asked.request_id});
+        let sent = EventSentEvent {
+            instance_id: asked.target_instance_id.unwrap(),
+            name: "op".to_owned(),
+            input: Some(message.to_string()),
+        };
+        let raised = EventRaisedEvent {
+            name: asked.request_id,
+            input: Some(json!({"result": result.to_string()}).to_string()),
         };
         self.go_on(vec![
-            (id, EventType::EntityOperationCalled(asked)),
-            (-1, EventType::EntityOperationCompleted(done)),
+            (id, EventType::EventSent(sent)),
+            (-1, EventType::EventRaised(raised)),
         ])
         .await
     }

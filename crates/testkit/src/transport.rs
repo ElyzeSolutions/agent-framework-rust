@@ -4,11 +4,13 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_transport::{
-    Body, BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest,
+    Body, BoxFuture, SocketAnswer, Transport, TransportError, TransportErrorKind, TransportRequest,
     TransportResponse,
 };
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use serde_json::Value;
+
+use crate::FakeSocket;
 
 /// What the fake service does with one request.
 #[derive(Clone)]
@@ -17,6 +19,8 @@ pub enum HttpReply {
     Answer(StatusCode, HeaderMap, String),
     /// Gives no answer.
     Fail(TransportErrorKind),
+    /// Opens a web socket.
+    Socket(FakeSocket),
     /// Is silent. Only a drop ends the request.
     Silent,
     /// Looks at the request first.
@@ -133,6 +137,24 @@ impl Transport for FakeTransport {
                 HttpReply::Answer(status, headers, body) => {
                     Ok(TransportResponse::new(status, headers, Body::full(body)))
                 }
+                HttpReply::Fail(kind) => Err(TransportError::new(kind, "the fake service fails")),
+                HttpReply::Silent | HttpReply::Socket(_) | HttpReply::Decide(_) => {
+                    std::future::pending().await
+                }
+            }
+        })
+    }
+
+    fn connect(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<SocketAnswer, TransportError>> {
+        Box::pin(async move {
+            match self.take(&request) {
+                HttpReply::Socket(socket) => Ok(SocketAnswer::Open(socket.open())),
+                HttpReply::Answer(status, headers, body) => Ok(SocketAnswer::Refused(
+                    TransportResponse::new(status, headers, Body::full(body)),
+                )),
                 HttpReply::Fail(kind) => Err(TransportError::new(kind, "the fake service fails")),
                 HttpReply::Silent | HttpReply::Decide(_) => std::future::pending().await,
             }

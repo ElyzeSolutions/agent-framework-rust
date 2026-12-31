@@ -201,16 +201,16 @@ impl ConversationsServer {
         item.ok_or_else(|| unknown_item(id, item_id))
     }
 
-    /// Deletes an item from the list. The agent can still know it: its session has the messages of older runs.
+    /// Deletes an item from the list, and gives the conversation. The agent can still know it: its session has the messages of older runs.
     ///
     /// # Errors
     ///
     /// The owner has no such conversation or item, or the store failed.
     pub async fn delete_item(&self, owner: &Owner, id: &str, item_id: &str) -> HostResult<Value> {
-        self.get_known(owner, id).await?;
+        let conversation = self.get_known(owner, id).await?;
         let is_gone = self.store.delete_item(owner, id, item_id).await;
         if is_gone.map_err(|error| HostError::from_run(&error))? {
-            Ok(deleted("conversation.item.deleted", item_id))
+            Ok(show(&conversation))
         } else {
             Err(unknown_item(id, item_id))
         }

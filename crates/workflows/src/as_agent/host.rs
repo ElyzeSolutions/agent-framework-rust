@@ -3,7 +3,7 @@
 use agent_framework_core::types::{
     Arguments, Content, ContentKind, Error, ErrorKind, FunctionCall, JsonMap, Message, Result,
 };
-use agent_framework_core::{Agent, StateId, Tool, Values};
+use agent_framework_core::{Agent, OwnState, StateId, Tool, Values};
 use serde_json::Value;
 use tracing::debug;
 use uuid::Uuid;
@@ -26,7 +26,7 @@ pub struct Given {
 }
 
 /// A workflow that can be an agent. Only this crate has them.
-pub trait Hosted: Runs {
+pub trait Hosted: Runs + OwnState {
     /// The id of an agent with this name, when the program gives none.
     fn agent_id(name: &str) -> String;
 
@@ -57,11 +57,6 @@ pub trait Hosted: Runs {
 
     /// The memories that a run uses. There is always one: the workflow has its state and the open requests.
     fn state_ids(&self) -> Vec<StateId>;
-
-    /// The agents inside. Nobody can see into a function.
-    fn agents(&self) -> Vec<&Arc<dyn Agent>> {
-        Vec::new()
-    }
 
     /// The state that all executors share and that a checkpoint has.
     fn shared_state(&self) -> Option<&State> {
@@ -134,10 +129,6 @@ impl Hosted for Workflow {
 
     fn state_ids(&self) -> Vec<StateId> {
         Self::state_ids(self)
-    }
-
-    fn agents(&self) -> Vec<&Arc<dyn Agent>> {
-        Self::agents(self)
     }
 
     fn shared_state(&self) -> Option<&State> {

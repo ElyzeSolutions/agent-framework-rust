@@ -240,6 +240,17 @@ impl ApprovalStore {
         self.open().get(id).ok().cloned()
     }
 
+    /// Keeps the result of a call beside an approved one. The model asked for both together, so the same yes shows both again.
+    /// Nothing happens when the approved call has no result.
+    pub fn add_result(&self, id: ApprovalId, result: Content) {
+        let mut book = self.open();
+        let approval = book.get_mut(id).ok();
+        let approval = approval.filter(|it| it.status == ApprovalStatus::Settled);
+        if let Some(outcome) = approval.and_then(|it| it.outcome.as_mut()) {
+            outcome.results.push(result);
+        }
+    }
+
     /// The question with this id in a thread. An open one wins over one that is over.
     #[must_use]
     pub fn find(&self, thread: &ApprovalThread, id: &str) -> Option<Approval> {

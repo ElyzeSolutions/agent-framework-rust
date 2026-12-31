@@ -22,6 +22,7 @@ mod strict;
 mod tools;
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions};
@@ -42,7 +43,7 @@ use item::{Item, not_empty};
 /// The body of a request before it is written.
 ///
 /// It is written as one JSON object with `fields`, `tools` and `input`.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 #[non_exhaustive]
 pub struct RequestBody {
     /// All fields besides the two lists.
@@ -51,6 +52,18 @@ pub struct RequestBody {
     pub tools: Vec<RawJson>,
     /// The messages and the items between them.
     pub input: Vec<Value>,
+}
+
+/// The body can hold data of people, so only names and sizes are shown.
+impl fmt::Debug for RequestBody {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let fields: Vec<_> = self.fields.keys().collect();
+        f.debug_struct("RequestBody")
+            .field("fields", &fields)
+            .field("tools", &self.tools)
+            .field("input", &self.input.len())
+            .finish()
+    }
 }
 
 impl RequestBody {

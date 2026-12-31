@@ -18,14 +18,8 @@ async fn show(agent: ChatAgent) -> Result<()> {
 - `ui`: the web files of the screen, made by Microsoft. On by default.
 - `declarative`: agents and workflows from YAML files. On by default.
 - `cli`: the program `devui`, which shows the definitions of a folder: `cargo install agent-framework-rust-devui`. On by default.
-
-## Features
-
-- `cli`: the program `devui`. On by default.
-- `declarative`: agents and workflows from YAML files. On by default.
 - `http`: the ready way to another screen, to a dashboard and to the service of OpenAI, with TLS. On by default. Without it the program
   brings a transport for each one.
-- `ui`: the files of the screen. On by default.
 
 ## Crates of others
 

@@ -21,10 +21,6 @@ async fn ask(client: impl ChatClient + 'static) -> Result<String> {
 
 ## Features
 
-- `mcp`: the ready handler for the action `InvokeMcpTool`. On by default.
-
-## Features
-
 - `http`: the ready clients for HTTP requests and for MCP servers behind an address, with TLS. On by default. Without it the program brings
   its own.
 - `mcp`: `DefaultMcpToolHandler`, for the action `InvokeMcpTool`. On by default.

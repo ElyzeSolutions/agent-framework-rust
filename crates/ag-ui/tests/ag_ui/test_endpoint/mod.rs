@@ -5,5 +5,6 @@ mod approvals;
 mod basics;
 mod continuation;
 mod detached;
+mod stored_answers;
 mod threads;
 mod transport;

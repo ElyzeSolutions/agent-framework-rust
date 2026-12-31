@@ -4,14 +4,18 @@ mod answers;
 mod batches;
 mod blocked;
 mod forged;
+mod hosted;
 mod legacy;
 mod policy;
 mod reused_ids;
+mod stored;
 
-use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, NewApproval};
+use agent_framework_ag_ui::{
+    AgUiAgent, AgUiOptions, ApprovalId, ApprovalOwner, NewApproval, SnapshotStore,
+};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::Tool;
-use agent_framework_testkit::FakeClient;
+use agent_framework_testkit::{FakeClient, Reply};
 
 use crate::support::*;
 
@@ -39,8 +43,19 @@ async fn weather() -> Weather {
 }
 
 async fn weather_with(open: impl FnOnce(Changing) -> Talk) -> Weather {
+    weather_then(says("Done."), open).await
+}
+
+/// The same with a store. After the answer, the model says this.
+async fn weather_in(store: impl SnapshotStore + 'static, next: Reply) -> Weather {
+    let options = AgUiOptions::new().snapshots(store);
+    let open = |agent| Talk::scoped(AgUiAgent::with_options(agent, options), "thread-weather");
+    weather_then(next, open).await
+}
+
+async fn weather_then(next: Reply, open: impl FnOnce(Changing) -> Talk) -> Weather {
     let ran = Ran::new();
-    let client = FakeClient::new([reply(&[json!([weather_call()])]), says("Done.")]);
+    let client = FakeClient::new([reply(&[json!([weather_call()])]), next]);
     let agent = Changing::new(chat_agent(&client, weather_tool(&ran)));
     let talk = open(agent.clone());
     let questions = talk.ask("What is the weather?").await;
@@ -63,11 +78,9 @@ fn without_calls(client: &FakeClient, tools: Vec<Tool>) -> ChatAgent {
 }
 
 /// The server asked this before. `(id of the question, id of the call, tool, arguments)`
-fn asked(agent: &AgUiAgent, thread: &str, question: (&str, &str, &str, &str)) -> ApprovalSeen {
+fn asked(agent: &AgUiAgent, thread: &str, question: (&str, &str, &str, &str)) -> ApprovalId {
     let (id, call_id, name, arguments) = question;
     let place = at(&format!("{SCOPE}/{thread}"));
     let question = NewApproval::new(ApprovalOwner::Local, place, id, call_id, name, arguments);
     agent.approvals().ask(question).expect("a question").id
 }
-
-type ApprovalSeen = agent_framework_ag_ui::ApprovalId;

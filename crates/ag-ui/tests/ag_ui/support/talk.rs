@@ -2,15 +2,15 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiOptions, Endpoint, EventSource, MemorySnapshots};
+use agent_framework_ag_ui::{Endpoint, EventSource};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, Tool, ToolError};
-use agent_framework_testkit::{FakeClient, tool};
+use agent_framework_testkit::tool;
 use serde_json::{Value, json};
 
 use super::endpoint::{ask_endpoint, endpoint, open_to};
 use super::flow::{each, of_type};
-use super::run::{call, screen_with, user};
+use super::run::{call, user};
 use super::stream::interrupts_in;
 use super::values::{items, joined};
 
@@ -34,12 +34,6 @@ impl Talk {
         Self { endpoint, thread }
     }
 
-    /// With a real agent and a store.
-    pub fn kept(client: &FakeClient, tools: Vec<Tool>, thread: &'static str) -> Self {
-        let options = AgUiOptions::new().snapshots(MemorySnapshots::new());
-        Self::scoped(screen_with(client, tools, options), thread)
-    }
-
     /// The events of a request with these fields.
     pub async fn send(&self, fields: &Value) -> Value {
         let input = joined(&[json!({"threadId": self.thread}), fields.clone()]);
@@ -53,6 +47,11 @@ impl Talk {
     /// The events of a run that must ask. Gives its questions.
     pub async fn ask(&self, text: &str) -> Value {
         interrupts_in(&self.say(text).await)
+    }
+
+    /// The stored conversation.
+    pub async fn look(&self) -> Value {
+        self.send(&json!({"messages": []})).await
     }
 
     /// Answers questions, and says nothing else.

@@ -11,9 +11,14 @@ repository.workspace = true
 [lib]
 name = "agent_framework_workflows"
 
+[features]
+# Scores the agents and the output of a workflow.
+evaluation = ["dep:agent-framework-rust-evaluation"]
+
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-evaluation = { workspace = true, optional = true }
 agent-framework-rust-telemetry.workspace = true
 futures-util.workspace = true
 serde = { workspace = true, features = ["rc"] }
@@ -25,7 +30,10 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-evaluation.workspace = true
 agent-framework-rust-testkit.workspace = true
+# The tests always need the feature.
+agent-framework-rust-workflows = { path = ".", features = ["evaluation"] }
 regex.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

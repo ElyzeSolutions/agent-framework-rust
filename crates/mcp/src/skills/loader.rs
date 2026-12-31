@@ -16,6 +16,7 @@ use super::index::Entry;
 use super::read_if_there;
 use super::reason::Reason;
 use crate::McpServer;
+use crate::result::label_of;
 
 const SKILL_FILE: &str = "SKILL.md";
 
@@ -30,7 +31,7 @@ pub(super) struct Limits {
     pub(super) unpacked_bytes: usize,
 }
 
-/// Loads the archive of an entry. `None`: the entry is wrong, and the log says why.
+/// Loads the archive of an entry, with its security label. `None`: the entry is wrong, and the log says why.
 ///
 /// A server that does not answer is an error, not a missing skill. Else a cache would lose the skill for a short failure.
 pub(super) async fn load(
@@ -38,7 +39,7 @@ pub(super) async fn load(
     limits: &Limits,
     entry: &Entry,
     values: &Values,
-) -> Result<Option<FileSkill>> {
+) -> Result<Option<(FileSkill, Option<Value>)>> {
     let (Some(name), Some(url)) = (&entry.name, &entry.url) else {
         debug!("Skipping an archive of an MCP server: it has no name or no address");
         return Ok(None);
@@ -57,7 +58,7 @@ pub(super) async fn load(
         // Safe in a log: `reason` has the words of the server only when the switch for private data is on.
         warn!("Skipping skill '{name}': {reason}");
     }
-    Ok(skill.ok())
+    Ok(skill.ok().map(|skill| (skill, label_of(&result))))
 }
 
 fn build(

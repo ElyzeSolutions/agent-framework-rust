@@ -1,8 +1,11 @@
 //! A fake of the service, for the whole way from a store to the bytes of a request.
 
 pub mod logs;
+mod query;
 mod service;
 mod sql;
+#[cfg(feature = "vectors")]
+pub mod vectors;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -50,7 +53,7 @@ impl Seen {
         let all = self.body.as_array().unwrap().iter();
         let same = all.filter(|operation| operation["operationType"] == name);
         same.map(|operation| match name {
-            "Create" | "Replace" => operation["resourceBody"].clone(),
+            "Create" | "Replace" | "Upsert" => operation["resourceBody"].clone(),
             _ => operation["id"].clone(),
         })
         .collect()
@@ -65,6 +68,8 @@ impl Seen {
 pub enum Trouble {
     /// The service does nothing and answers with this status and these headers.
     Status(u16, Vec<(&'static str, &'static str)>),
+    /// The service does nothing and gives this good answer.
+    Answer(Value),
     /// The service does nothing, and the connection breaks.
     LostRequest,
     /// The service does the work, and the connection breaks.
@@ -93,6 +98,7 @@ impl Fake {
             page: usize::MAX,
             etag: 0,
             is_strict: true,
+            charge: "3.5".into(),
         })))
     }
 
@@ -102,6 +108,16 @@ impl Fake {
 
     pub fn client(&self) -> Arc<dyn CosmosClient> {
         Arc::new(RestClient::over(self.clone()))
+    }
+
+    /// Another program creates this database.
+    pub fn add_database(&self, name: &str) {
+        self.lock().databases.push(name.into());
+    }
+
+    /// Another program creates a container with this description.
+    pub fn add_table(&self, name: &str, spec: Value) {
+        self.lock().tables.insert(name.into(), Table::new(spec));
     }
 
     /// A container that exists already.
@@ -140,6 +156,16 @@ impl Fake {
     /// The service gives at most so many documents in one answer.
     pub fn set_page(&self, page: usize) {
         self.lock().page = page;
+    }
+
+    /// What each query costs, as the service writes it.
+    pub fn set_charge(&self, charge: &str) {
+        self.lock().charge = charge.into();
+    }
+
+    /// Changes the description of a container past the store.
+    pub fn change_spec(&self, name: &str, change: impl FnOnce(&mut Value)) {
+        change(&mut self.lock().tables.get_mut(name).unwrap().spec);
     }
 
     /// The service does not look at the condition of a read in a batch.
@@ -255,6 +281,7 @@ impl Transport for Fake {
                     });
                     (status, headers.collect(), json!({ "message": "fake" }))
                 }
+                Some(Trouble::Answer(body)) => (200, HeaderMap::new(), body),
                 Some(Trouble::LostRequest) => return broken(TransportErrorKind::Interrupted),
                 Some(Trouble::NoConnection) => return broken(TransportErrorKind::Connect),
                 Some(Trouble::Silence) => std::future::pending().await,

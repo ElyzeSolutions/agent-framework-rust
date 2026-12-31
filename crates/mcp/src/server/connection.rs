@@ -29,6 +29,8 @@ pub(crate) struct Open {
 }
 
 pub(crate) struct Connection {
+    /// The person of the connection, when the credentials name one.
+    pub(crate) principal: Option<String>,
     pub(crate) headers: SharedHeaders,
     /// The lock is held while a link opens. So several calls open only one.
     pub(crate) open: tokio::sync::Mutex<Option<Arc<Open>>>,
@@ -53,8 +55,9 @@ struct Work {
 }
 
 impl Connection {
-    pub(crate) fn new(headers: SharedHeaders) -> Self {
+    pub(crate) fn new(principal: Option<String>, headers: SharedHeaders) -> Self {
         Self {
+            principal,
             headers,
             open: tokio::sync::Mutex::new(None),
             closing: Mutex::default(),
@@ -72,6 +75,12 @@ impl Connection {
 
     pub(crate) fn set_catalog(&self, catalog: Catalog) {
         *self.catalog.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(catalog);
+    }
+
+    /// Says that a list can be old. The next use loads it again.
+    pub(crate) fn distrust(&self, kind: RemoteKind) {
+        let mut catalog = self.catalog.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::make_mut(&mut catalog).set_generation(kind, None);
     }
 
     fn work(&self) -> MutexGuard<'_, Work> {
@@ -207,6 +216,28 @@ pub(crate) struct Host {
     pub(crate) server: String,
     /// The program closed the link. What the server says about its lists does not count any more.
     pub(crate) is_over: AtomicBool,
+    pub(crate) lines: LineLimit,
+}
+
+/// The most lines of a server in the log of this program in one minute.
+const MAX_LINES: u32 = 600;
+
+/// Counts the lines of a server. A server can write without being asked, and it must not fill the log.
+#[derive(Default)]
+pub(crate) struct LineLimit(Mutex<Option<(Instant, u32)>>);
+
+impl LineLimit {
+    /// The number of this line in its minute, from 1.
+    fn next(&self) -> u32 {
+        let now = Instant::now();
+        let mut minute = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let (start, count) = minute
+            .filter(|(start, _)| now.duration_since(*start) < Duration::from_mins(1))
+            .unwrap_or((now, 0));
+        let count = count.saturating_add(1);
+        *minute = Some((start, count));
+        count
+    }
 }
 
 impl McpHost for Host {
@@ -236,6 +267,17 @@ impl Host {
     /// Writes a line of the server into the log of this program. The server can repeat what it got, so the values of the headers are
     /// taken out.
     fn log(&self, level: &str, data: &serde_json::Value) {
+        let count = self.lines.next();
+        if count > MAX_LINES {
+            if count == MAX_LINES + 1 {
+                let server = self.server.as_str();
+                tracing::warn!(
+                    server,
+                    "an MCP server writes too many lines, the next ones of this minute are left out"
+                );
+            }
+            return;
+        }
         let text = data
             .as_str()
             .map_or_else(|| data.to_string(), str::to_owned);
@@ -257,11 +299,19 @@ impl Host {
     }
 }
 
-/// The text with a mark in place of each value of a header, and of the token after `Bearer`.
+/// The text with a mark in place of each part of a header, for example of the token after `Bearer` and of each value of a cookie.
 fn without_values(text: &str, headers: &http::HeaderMap) -> String {
     let values = headers.values().filter_map(|value| value.to_str().ok());
-    let parts = values.map(|value| value.rsplit(' ').next().unwrap_or(value));
-    // A short value, for example `1`, is no secret, and to take it out would spoil the text.
-    let secrets = parts.filter(|part| part.len() >= 6);
+    let words = values.flat_map(|value| value.split([' ', '\t', ';', ',', '"']));
+    let parts = words.flat_map(|word| {
+        let value = word.split_once('=').map(|(_, value)| value);
+        [Some(word), value].into_iter().flatten()
+    });
+    // A short value, for example `1`, is no secret, and to take it out would spoil the text. The same is true for the name of a scheme.
+    let is_secret = |part: &&str| part.len() >= 6 && !part.eq_ignore_ascii_case("bearer");
+    let mut secrets: Vec<&str> = parts.filter(is_secret).collect();
+    // A long one can have a short one in it, and must not stay as a rest.
+    secrets.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
+    let secrets = secrets.into_iter();
     secrets.fold(text.to_owned(), |text, secret| text.replace(secret, "***"))
 }

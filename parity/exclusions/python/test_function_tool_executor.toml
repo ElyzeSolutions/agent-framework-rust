@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "The test reads the fields of a small Python class right after it set them."
+tests = [
+  "declarative/tests/test_function_tool_executor.py::TestToolInvocationResult::test_success_result",
+  "declarative/tests/test_function_tool_executor.py::TestToolInvocationResult::test_error_result",
+  "declarative/tests/test_function_tool_executor.py::TestToolInvocationResult::test_rejected_result",
+]
+
+[[exclude]]
+reason = "A Python function can return an object that is no JSON. The result of a Rust tool is always JSON or content."
+tests = [
+  "declarative/tests/test_function_tool_executor.py::TestFormatMessagesSerialization::test_non_serializable_result_uses_str_fallback",
+  "declarative/tests/test_function_tool_executor.py::TestFormatMessagesSerialization::test_format_messages_directly_with_non_serializable",
+]
+
+[[exclude]]
+reason = "Python can also find a function in the state of the run. In Rust a tool comes only from the factory, so data can never add one."
+tests = [
+  "declarative/tests/test_function_tool_executor.py::TestApprovalFlow::test_state_registered_tool_approval_is_honored",
+  "declarative/tests/test_function_tool_executor.py::TestStateRegistryLookup::test_tool_found_in_state_registry",
+  "declarative/tests/test_function_tool_executor.py::TestStateRegistryLookup::test_tool_not_found_in_state_registry_key_error",
+]

@@ -10,13 +10,13 @@ use serde_json::{Value, json};
 use crate::fake_agent::{Act, FakeAgent};
 use crate::site::{Site, by_header, text, with};
 
-struct Place {
+pub struct Place {
     agent: FakeAgent,
-    site: Site,
+    pub site: Site,
     store: Arc<InMemoryTaskStore>,
 }
 
-async fn place(act: Act, answers: Answers) -> Place {
+pub async fn place(act: Act, answers: Answers) -> Place {
     let agent = FakeAgent::new(act);
     let sessions = Arc::new(MemorySessionStore::new());
     let executor = A2AExecutor::builder(agent.clone()).sessions(sessions);
@@ -30,7 +30,7 @@ async fn place(act: Act, answers: Answers) -> Place {
     Place { agent, site, store }
 }
 
-fn saying() -> Act {
+pub fn saying() -> Act {
     use agent_framework_core::types::{AgentResponse, Content};
     let message = crate::fake_agent::assistant(vec![Content::text("Hi")]);
     Act::Say(Box::new(AgentResponse::new(vec![message])))

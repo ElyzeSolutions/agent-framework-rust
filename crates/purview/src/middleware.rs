@@ -175,7 +175,7 @@ impl Middleware<ChatContext> for PurviewChatPolicyMiddleware {
     ) -> MiddlewareFuture<'a, ChatContext> {
         Box::pin(async move {
             let guard = &self.0;
-            let telemetry = Telemetry::of(&context.request.values).clone();
+            let telemetry = Telemetry::of(&context.request.call.values).clone();
             let before = context.request.options.conversation_id.clone();
             let messages: Vec<_> = context.request.messages.visible().collect();
             let verdict = guard.check(

@@ -22,6 +22,8 @@ pub struct CallHeaders {
     ///
     /// Without it the headers are the identity: a new token opens a new connection.
     pub principal: Option<String>,
+    /// Separates the connections of one person, for example the id of a request that the server ties to its connection.
+    pub scope: Option<String>,
     /// The headers.
     pub headers: HeaderMap,
 }
@@ -32,6 +34,7 @@ impl CallHeaders {
     pub const fn new(headers: HeaderMap) -> Self {
         Self {
             principal: None,
+            scope: None,
             headers,
         }
     }
@@ -42,12 +45,20 @@ impl CallHeaders {
         self.principal = Some(principal.into());
         self
     }
+
+    /// Gives this part of the work of the person a connection of its own. With a scope, new headers keep the connection.
+    #[must_use]
+    pub fn within(mut self, scope: impl Into<String>) -> Self {
+        self.scope = Some(scope.into());
+        self
+    }
 }
 
 impl fmt::Debug for CallHeaders {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CallHeaders")
             .field("has_principal", &self.principal.is_some())
+            .field("has_scope", &self.scope.is_some())
             .field("headers", &self.headers.keys().collect::<Vec<_>>())
             .finish()
     }
@@ -58,15 +69,21 @@ impl fmt::Debug for CallHeaders {
 pub(crate) enum Identity {
     /// A server without credentials.
     Shared,
-    Principal(String),
+    Person {
+        principal: Option<String>,
+        scope: Option<String>,
+    },
     /// Names in small letters and values, sorted.
     Headers(Vec<(String, Vec<u8>)>),
 }
 
 impl Identity {
     pub(crate) fn of(call: &CallHeaders) -> Self {
-        if let Some(principal) = &call.principal {
-            return Self::Principal(principal.clone());
+        if call.principal.is_some() || call.scope.is_some() {
+            return Self::Person {
+                principal: call.principal.clone(),
+                scope: call.scope.clone(),
+            };
         }
         let entries = call.headers.iter();
         let mut entries: Vec<_> = entries

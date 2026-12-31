@@ -61,7 +61,11 @@ async fn the_log_has_no_message() {
     context.metadata = crate::remote::metadata(json!({"key": "My secret"}));
     events(&executor, context).await;
     let lines = logs.lines();
-    assert!(lines.iter().any(|(_, line)| line.contains("error=Agent")));
+    assert!(
+        lines
+            .iter()
+            .any(|(_, line)| line.split_whitespace().any(|word| word == "Agent"))
+    );
     let private = ["secret", "The model is away"];
     assert!(
         lines

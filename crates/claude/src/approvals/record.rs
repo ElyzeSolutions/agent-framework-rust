@@ -7,16 +7,20 @@ use agent_framework_core::types::{
 use agent_framework_core::{Session, keys};
 use agent_framework_engine::pending_approvals;
 use serde_json::Value;
+use uuid::Uuid;
 
 use crate::tools::{full_name, own_name};
 
 const PENDING: &str = "pending_approval_requests";
-/// The server of a call that Claude Code runs itself. It is also the mark of our requests: another agent can use the same session.
+/// The server of a call that Claude Code runs itself. It is also the mark of our requests, with the id of the conversation: another
+/// agent can use the same session.
 const CLAUDE_CODE: &str = "claude_code";
 
 /// The call that waited, and what the person said.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Decision {
+    /// The id that Claude Code uses for the call. Another call can have it later, so it alone says nothing.
+    pub(crate) call_id: String,
     /// The name that Claude Code uses.
     pub(crate) name: String,
     pub(crate) input: JsonMap,
@@ -37,7 +41,8 @@ pub(crate) struct Answers {
 ///
 /// # Errors
 ///
-/// The input has only answers, and none of them belongs to a request that waits. Then nothing changes.
+/// The input has only answers, and none of them belongs to a request that waits, or two answers contradict each other. Then nothing
+/// changes.
 pub(crate) fn take_answers(input: Vec<Message>, session: Option<&Session>) -> Result<Answers> {
     let mut messages = Vec::with_capacity(input.len());
     let mut responses = Vec::new();
@@ -59,13 +64,21 @@ pub(crate) fn take_answers(input: Vec<Message>, session: Option<&Session>) -> Re
     let waiting = match session {
         // The caller has no session, so nothing can wait for this answer.
         None => None,
-        Some(session) => pending_approvals(session)?.into_values().find(is_ours),
+        Some(session) => {
+            let conversation = mark(session);
+            let mut all = pending_approvals(session)?.into_values();
+            all.find(|request| {
+                request.additional_properties.get(CLAUDE_CODE) == Some(&conversation)
+            })
+        }
     };
     let call = waiting.as_ref().and_then(waiting_call);
-    let approved = call.as_ref().and_then(|(id, _)| approval(&responses, id));
-    let refused = responses
-        .len()
-        .saturating_sub(usize::from(approved.is_some()));
+    let approved = match &call {
+        Some((id, _)) => approval(&responses, id)?,
+        None => None,
+    };
+    let is_ours = |id: &str| call.as_ref().is_some_and(|(known, _)| known == id);
+    let refused = responses.iter().filter(|one| !is_ours(&one.id)).count();
     if refused > 0 {
         // Safe in a log: `refused` is a number.
         tracing::warn!(
@@ -81,6 +94,7 @@ pub(crate) fn take_answers(input: Vec<Message>, session: Option<&Session>) -> Re
         clear(session)?;
     }
     let decision = call.map(|(_, call)| Decision {
+        call_id: call.call_id.clone(),
         name: if call.hosted {
             call.name.clone()
         } else {
@@ -92,8 +106,9 @@ pub(crate) fn take_answers(input: Vec<Message>, session: Option<&Session>) -> Re
     Ok(Answers { messages, decision })
 }
 
-fn is_ours(request: &Content) -> bool {
-    request.additional_properties.contains_key(CLAUDE_CODE)
+/// The conversation of a request. A session that goes on with another one does not take the answers of this one.
+fn mark(session: &Session) -> Value {
+    session.service_id().unwrap_or(Value::Bool(true))
 }
 
 fn waiting_call(request: &Content) -> Option<(String, FunctionCall)> {
@@ -102,47 +117,53 @@ fn waiting_call(request: &Content) -> Option<(String, FunctionCall)> {
     Some((request.id.clone(), call.clone()))
 }
 
-/// The first answer with the id counts.
-fn approval(responses: &[ApprovalResponse], id: &str) -> Option<bool> {
-    let mut responses = responses.iter();
-    responses
-        .find(|response| response.id == id)
-        .map(|response| response.approved)
+/// What the person said about the request with this id.
+fn approval(responses: &[ApprovalResponse], id: &str) -> Result<Option<bool>> {
+    let mut responses = responses.iter().filter(|response| response.id == id);
+    let approved = responses.next().map(|response| response.approved);
+    if responses.any(|response| Some(response.approved) != approved) {
+        let text = "Two answers to the same approval request contradict each other.";
+        return Err(Error::new(ErrorKind::AgentInvalidRequest, text));
+    }
+    Ok(approved)
 }
 
 /// The question for the person about a call that Claude Code laid aside.
-pub(crate) fn request(id: &str, name: &str, input: JsonMap) -> Content {
+///
+/// It has an id of its own. Claude Code can use the id of a call again, and then an old answer would allow the new call.
+pub(crate) fn request(session: &Session, call_id: &str, name: &str, input: JsonMap) -> Content {
     let own = own_name(name);
-    let mut call = FunctionCall::new(id, own.unwrap_or(name), input);
-    call.id = Some(id.to_owned());
+    let id = Uuid::new_v4().to_string();
+    let mut call = FunctionCall::new(call_id, own.unwrap_or(name), input);
+    call.id = Some(id.clone());
     if own.is_none() {
         call.hosted = true;
         call.server_name = Some(CLAUDE_CODE.to_owned());
     }
     let mut request = Content::approval_request(id, call);
-    let mark = (CLAUDE_CODE.to_owned(), true.into());
+    let mark = (CLAUDE_CODE.to_owned(), mark(session));
     request.additional_properties.extend([mark]);
     request
 }
 
-/// Keeps the request until the answer.
+/// Keeps the request until the answer. Only one call of Claude Code can wait.
 pub(crate) fn keep(session: &Session, request: &Content) -> Result<()> {
     let request = serde_json::to_value(request).map_err(Error::other)?;
-    change(session, |pending| pending.push(request))
+    change(session, |pending| {
+        pending.retain(|known| !is_ours(known));
+        pending.push(request);
+    })
 }
 
 fn clear(session: &Session) -> Result<()> {
     change(session, |pending| {
-        let mark = |request: &Value| {
-            Some(
-                request
-                    .get("additional_properties")?
-                    .get(CLAUDE_CODE)?
-                    .is_boolean(),
-            )
-        };
-        pending.retain(|request| mark(request).is_none());
+        pending.retain(|request| !is_ours(request));
     })
+}
+
+fn is_ours(request: &Value) -> bool {
+    let properties = request.get("additional_properties");
+    properties.is_some_and(|all| all.get(CLAUDE_CODE).is_some())
 }
 
 /// Changes the list of requests. An empty list, and then an empty record, is not there.

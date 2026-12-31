@@ -33,6 +33,10 @@ const PLAIN: &AsciiSet = &NON_ALPHANUMERIC
 pub struct StreamLimits {
     /// The most bytes of one line. The service sends each activity as one line, with all data of its connectors.
     pub line: usize,
+    /// The most bytes of one answer, with everything around its activities.
+    pub answer: usize,
+    /// The most activities of one answer. The answer keeps each of them, also a small one.
+    pub activities: usize,
     /// The longest silence between two parts of an answer. Without it the limit of the transport counts.
     pub silence: Option<Duration>,
 }
@@ -40,12 +44,18 @@ pub struct StreamLimits {
 impl StreamLimits {
     /// The most bytes of one line when nobody chose a number: 2 MiB, as in the Python version.
     pub const DEFAULT_LINE: usize = 2 * 1024 * 1024;
+    /// The most bytes of one answer when nobody chose a number: 32 MiB.
+    pub const DEFAULT_ANSWER: usize = 32 * 1024 * 1024;
+    /// The most activities of one answer when nobody chose a number. In a stream, some letters can be one activity.
+    pub const DEFAULT_ACTIVITIES: usize = 50_000;
 }
 
 impl Default for StreamLimits {
     fn default() -> Self {
         Self {
             line: Self::DEFAULT_LINE,
+            answer: Self::DEFAULT_ANSWER,
+            activities: Self::DEFAULT_ACTIVITIES,
             silence: None,
         }
     }
@@ -127,7 +137,7 @@ impl CopilotClient {
         }
         Ok(Activities {
             body: Some(answer.body),
-            events: EventReader::new(self.limits.line),
+            events: EventReader::new(self.limits),
             failed: None,
         })
     }

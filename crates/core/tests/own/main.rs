@@ -4,6 +4,7 @@
 mod agent;
 mod compaction;
 mod confirm;
+mod detached;
 mod events;
 mod exposed_tools;
 mod facts;

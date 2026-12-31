@@ -43,6 +43,7 @@ const FACTS: &[&str] = &[
     "status",
     "type",
     // Which one it is, in words of the program.
+    "agent",
     "analyzer",
     "container",
     "evaluator",
@@ -51,6 +52,7 @@ const FACTS: &[&str] = &[
     "ids",
     "name",
     "names",
+    "provider",
     "server",
     "store",
     "strategy",
@@ -59,6 +61,7 @@ const FACTS: &[&str] = &[
     "workflow",
     // How many, how long and where.
     "after",
+    "attempt",
     "before",
     "bytes",
     "calls",
@@ -77,6 +80,7 @@ const FACTS: &[&str] = &[
     "port",
     "questions",
     "rejected",
+    "round",
     "seconds",
     "size",
     "tokens",

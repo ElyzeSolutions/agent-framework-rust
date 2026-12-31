@@ -13,8 +13,8 @@ use serde_json::Value;
 use super::LOCAL_HISTORY_CONVERSATION;
 use super::settlement::Input;
 use crate::approvals::Held;
-use crate::contents::is_hosted_approval;
-use crate::model::Ask;
+use crate::contents::{is_hosted_approval, is_result};
+use crate::model::{Answer, Ask};
 use crate::run::Run;
 
 impl Run {
@@ -48,9 +48,14 @@ impl Run {
             .send_settlement(messages, self.settlement_options())
             .await
         {
-            Ok(response) => {
+            Ok(Answer { response, ended }) => {
                 self.close_record(true);
                 self.follow_service(&response);
+                if self.end_call(ended).await.is_err() {
+                    tracing::warn!(
+                        "A run that has another error already has an error at the end of its settlement too."
+                    );
+                }
             }
             Err(error) if self.keep_accepted(&error) => {
                 tracing::warn!(
@@ -70,7 +75,8 @@ impl Run {
 
     /// A tool ended the run, or a person must give a consent. The service gets the results before the caller gets the answer.
     ///
-    /// It sends nothing while another call of the batch waits. `input` is the input of the run when no model call has carried it.
+    /// It sends nothing while another call of the batch waits. `input` is the input of the run when no model call has carried it. The
+    /// first messages of the answer are from the service: `given` says how many. The service has the results in them already.
     ///
     /// # Errors
     ///
@@ -78,6 +84,7 @@ impl Run {
     pub(crate) async fn settle_end(
         &mut self,
         response: &mut ChatResponse,
+        given: usize,
         held: &Held,
         input: Option<Vec<Message>>,
         is_ended: bool,
@@ -88,13 +95,14 @@ impl Run {
             return Ok(None);
         };
         let contents = || {
-            response
-                .messages
-                .iter()
-                .flat_map(|message| &message.contents)
+            let messages = response.messages.iter().enumerate();
+            messages.flat_map(|(number, message)| {
+                let contents = message.contents.iter();
+                contents.filter(move |content| number >= given || !is_result(content))
+            })
         };
-        let is_result = |content: &&Content| content.as_function_result().is_some();
-        let results: Vec<Content> = contents().filter(is_result).cloned().collect();
+        let is_own = |content: &&Content| content.as_function_result().is_some();
+        let results: Vec<Content> = contents().filter(is_own).cloned().collect();
         let has_consent = contents().any(is_consent);
         if has_waiting(contents()) {
             let contents: Vec<_> = contents().cloned().collect();
@@ -113,8 +121,11 @@ impl Run {
         messages.retain(|message| !message.contents.is_empty());
         let mut options = self.settlement_options();
         options.conversation_id = Some(id);
-        let settled = match self.send_settlement(messages, options).await {
-            Ok(settled) => settled,
+        let Answer {
+            response: settled,
+            ended,
+        } = match self.send_settlement(messages, options).await {
+            Ok(answer) => answer,
             Err(error) => {
                 self.keep_answer(response);
                 if !self.keep_accepted(&error) {
@@ -125,7 +136,9 @@ impl Run {
             }
         };
         self.close_record(true);
-        if let Err(error) = self.take_settlement(&settled, response) {
+        let taken = self.take_settlement(&settled, response);
+        let verdict = self.end_call(ended).await;
+        if let Err(error) = taken.and(verdict) {
             self.keep_answer(response);
             return Err(error);
         }
@@ -204,7 +217,7 @@ impl Run {
         &mut self,
         messages: Vec<Message>,
         options: ChatOptions,
-    ) -> Result<ChatResponse> {
+    ) -> Result<Answer> {
         self.call_model(Ask {
             purpose: CallPurpose::Settlement,
             messages: messages.into(),

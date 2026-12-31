@@ -22,6 +22,7 @@ impl Core {
         let Ok(runtime) = tokio::runtime::Handle::try_current() else {
             return;
         };
+        self.distrust(connection, &[kind]);
         let core = Arc::clone(self);
         // The pool must see that nobody uses the connection.
         let place = Arc::downgrade(connection);

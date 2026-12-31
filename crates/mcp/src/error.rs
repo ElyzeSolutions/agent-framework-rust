@@ -33,6 +33,9 @@ pub enum McpError {
     /// The server did not answer in time.
     #[error("the MCP server did not answer within {} seconds", .0.as_secs_f64())]
     TimedOut(Duration),
+    /// A long call did not end in [`TaskOptions::max_time`](crate::TaskOptions::max_time). The server got a request to cancel it.
+    #[error("the long call did not end within {} seconds and was cancelled", .0.as_secs_f64())]
+    TaskTimedOut(Duration),
     /// The server does not accept the credentials. The person must sign in again.
     #[error("the MCP server needs a new sign-in")]
     SignInNeeded {
@@ -103,6 +106,7 @@ impl McpError {
             Self::Lost => "connection_lost",
             Self::Rpc { .. } => "rpc_error",
             Self::TimedOut(_) => "timeout",
+            Self::TaskTimedOut(_) => "task_timeout",
             Self::SignInNeeded { .. } => "sign_in_needed",
             Self::Forbidden { .. } => "forbidden",
             Self::Http { .. } => "http_error",

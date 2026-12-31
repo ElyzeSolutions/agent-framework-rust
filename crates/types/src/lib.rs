@@ -36,7 +36,7 @@ pub use error::{Error, ErrorKind, Result};
 pub use join::{
     AgentResponseJoiner, ChatResponseJoiner, CumulativeUsageProjector, prepend_instructions,
 };
-pub use json_text::{Letters, spaced_json};
+pub use json_text::{Letters, canonical_json, spaced_json};
 pub use media_type::{
     detect_media_type, detect_media_type_of_base64, detect_media_type_of_data_uri,
 };

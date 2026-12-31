@@ -9,7 +9,7 @@ mod kit;
 
 use std::sync::Arc;
 
-use agent_framework_core::types::ErrorKind;
+use agent_framework_core::types::{ErrorKind, JsonMap};
 use agent_framework_mcp::{McpError, McpSkillCatalog, McpSkillsSource};
 use agent_framework_skills::{Skill, SkillsSource, SkillsSourceContext};
 use agent_framework_testkit::sensitive_values;
@@ -171,7 +171,9 @@ async fn the_log_hides_the_words_of_a_server_about_a_wrong_archive() {
         ("SKILL.md", index::ARCHIVE_SKILL_MD.as_bytes()),
         (&format!("../{private}.md"), b"x"),
     ]);
-    let wrong_type = index::archive_server_with(&index::archive_entry(), b"xx", private);
+    let mut entry = index::archive_entry();
+    entry["url"] = "skill://a.bin".into();
+    let wrong_type = index::archive_server_with(&entry, b"xx", private);
     for (fake, words) in [
         (index::archive_server(&archive), "attempts to escape"),
         (wrong_type, "unsupported archive media type"),
@@ -189,5 +191,68 @@ async fn the_log_hides_the_words_of_a_server_about_a_wrong_archive() {
             assert_eq!(line.contains(private), is_sensitive, "{line}");
             assert_eq!(line.contains("<hidden>"), !is_sensitive, "{line}");
         }
+    }
+}
+
+#[tokio::test]
+async fn all_pages_of_a_skill_list_together_have_the_limit_of_one_answer() {
+    for (pages, is_good) in [(2, true), (9, false)] {
+        let shop = Shop::new(list([])).on("skills/list", move |params| {
+            let page = params["cursor"]
+                .as_str()
+                .map_or(0, |at| at.parse().unwrap());
+            let root = format!("skill://shop-{page}/unit-converter/");
+            let mut skill = entry_with(&root, "x");
+            skill["frontmatter"]["more"] = "x".repeat(1000).into();
+            let mut answer = list([skill]);
+            if page + 1 < pages {
+                answer["nextCursor"] = (page + 1).to_string().into();
+            }
+            Ok(answer)
+        });
+        let limit = std::num::NonZeroUsize::new(6000).unwrap();
+        let builder = shop.fake.builder().max_response_bytes(limit);
+        let catalog = McpSkillCatalog::new(builder.build().unwrap());
+        let skills = catalog.skills(&SkillsSourceContext::default()).await;
+        if is_good {
+            assert_eq!(skills.unwrap().len(), pages);
+        } else {
+            let expected = McpError::TooLarge { limit: 6000 };
+            assert_eq!(skills.err().unwrap().downcast_ref(), Some(&expected));
+            assert!(shop.lists() < pages);
+        }
+    }
+}
+
+/// The limit of a skill counts the bytes of its files. What a server writes beside them must not pass it.
+#[tokio::test]
+async fn a_file_does_not_keep_a_huge_text_beside_its_bytes() {
+    for (bytes, is_kept) in [(100, true), (1_000_000, false)] {
+        let meta = JsonMap::from_iter([("note".to_owned(), "x".repeat(bytes).into())]);
+        let media_type = if is_kept {
+            "image/png".to_owned()
+        } else {
+            "x".repeat(bytes)
+        };
+        let shop = Shop::with(kit::dynamic()).reads(move |_| {
+            let mut answer = kit::blob(&kit::ICON_BYTES, &media_type);
+            answer["contents"][0]["_meta"] = meta.clone().into();
+            Ok(answer)
+        });
+        let skill = shop.skill().await;
+        let contents = kit::document(&skill, "assets/icon.bin")
+            .await
+            .unwrap()
+            .unwrap();
+        let (found, media_type) = kit::data(&contents);
+        assert_eq!(found, kit::ICON_BYTES);
+        let expected = if is_kept {
+            "image/png"
+        } else {
+            "application/octet-stream"
+        };
+        assert_eq!(media_type, expected);
+        let has_meta = contents[0].additional_properties.contains_key("_meta");
+        assert_eq!(has_meta, is_kept);
     }
 }

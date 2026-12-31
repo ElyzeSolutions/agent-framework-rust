@@ -6,12 +6,12 @@ use std::sync::atomic::{AtomicBool, AtomicU64};
 use std::time::Duration;
 
 use agent_framework_core::Tool;
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, Error, JsonMap, Result};
 use http::HeaderMap;
 
 use super::given::GivenLink;
 use super::pool::Pool;
-use super::settings::Settings;
+use super::settings::{Settings, ToolsFor};
 use super::{Core, McpServer, OnDemand};
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
@@ -19,7 +19,8 @@ use crate::link::{McpConnector, McpLink};
 use crate::sdk::{ConfigureHttp, HttpConnector, ProcessConnector};
 use crate::trace::Trace;
 use crate::{
-    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerCommand, TaskOptions,
+    Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
+    ServerGuard, TaskOptions,
 };
 
 enum Source {
@@ -169,6 +170,17 @@ impl McpServerBuilder {
         self
     }
 
+    /// The JSON values of the program that a tool gets when it declares an argument with the same name. The default is none, and a
+    /// second call adds names.
+    ///
+    /// The server chooses the names in its schema. So never give the name of a value that is not for this server, for example of a
+    /// token for another one. The model sees the argument too, and what it gives comes before the value of the program.
+    pub fn forward_values<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
+        let names = names.into_iter().map(Into::into);
+        self.settings.forwarded_values.extend(names);
+        self
+    }
+
     /// Lets the server ask for messages of a model.
     pub fn sampling(mut self, sampling: Sampling) -> Self {
         self.settings.sampling = Some(sampling);
@@ -216,6 +228,36 @@ impl McpServerBuilder {
         adapt: impl Fn(&RemoteTool, Tool) -> Tool + Send + Sync + 'static,
     ) -> Self {
         self.settings.adapt = Some(Arc::new(adapt));
+        self
+    }
+
+    /// Looks at each tool and each answer before the model gets them, for example to give them security labels.
+    pub fn guard(mut self, guard: Arc<dyn ServerGuard>) -> Self {
+        self.settings.guard = Some(guard);
+        self
+    }
+
+    /// Gives an error of the program in place of one of the server, for example when its text has a link that no log may have.
+    /// `None` keeps the usual error.
+    ///
+    /// When a tool of a run fails with an error of the kind [`UserInputRequired`](agent_framework_core::types::ErrorKind) that has a
+    /// `Vec<Content>` as its detail, the run asks the person with these contents.
+    pub fn explain_errors(
+        mut self,
+        explain: impl Fn(&McpError) -> Option<Error> + Send + Sync + 'static,
+    ) -> Self {
+        self.settings.explain = Some(Arc::new(explain));
+        self
+    }
+
+    /// Refuses a call of a tool that the server listed for another person, see [`CallHeaders::principal`](crate::CallHeaders). The
+    /// default is no: then the tool works with the sign-in of the person who calls it.
+    pub const fn bind_tools_to_person(mut self, bind: bool) -> Self {
+        self.settings.tools_for = if bind {
+            ToolsFor::OnePerson
+        } else {
+            ToolsFor::Everybody
+        };
         self
     }
 

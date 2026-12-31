@@ -31,6 +31,7 @@ use serde_json::Value;
 
 use crate::run::Run;
 
+pub(crate) use digest::Counted;
 pub use digest::RequestKeys;
 pub use each_call::{CallHistory, NamedMessages, SaveEachCall, SavedCall};
 pub use gate::{HeldSaves, SaveGate};

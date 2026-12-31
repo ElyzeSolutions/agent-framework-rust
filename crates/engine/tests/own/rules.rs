@@ -76,3 +76,40 @@ async fn the_messages_of_the_caller_never_change() {
     let count = answer.conversation.entries().len();
     assert_eq!(count, 3, "the last answer is not a part of the input");
 }
+
+#[tokio::test]
+async fn a_result_closes_the_call_that_its_id_names() {
+    let (first, second) = (gives("first", "one"), gives("second", "two"));
+    let mut a = call("shared", "first");
+    let mut b = call("shared", "second");
+    a.as_function_call_mut().unwrap().id = Some("a".into());
+    b.as_function_call_mut().unwrap().id = Some("b".into());
+    let mut done = Content::function_result("shared", "two");
+    done.as_function_result_mut().unwrap().id = Some("b".into());
+    let client = FakeClient::new([answer(vec![a, b, done]), say("done")]);
+    Play::new(&client, options(&[first.clone(), second.clone()]))
+        .whole()
+        .await
+        .unwrap();
+    assert_eq!((first.call_count(), second.call_count()), (1, 0));
+}
+
+#[tokio::test]
+async fn two_complete_calls_under_one_provider_id_are_two_calls() {
+    use agent_framework_testkit::update;
+
+    let part = update(vec![Content::function_call("same", "work", "{}")]);
+    let client = FakeClient::new([vec![part.clone(), part]]).then(say("done"));
+    let work = gives("work", "ok");
+    let played = Play::new(&client, options(std::slice::from_ref(&work)))
+        .stream()
+        .await;
+    let ids: Vec<_> = played
+        .contents()
+        .filter_map(Content::as_function_call)
+        .map(|call| call.id.clone())
+        .collect();
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1], "tool runs: {}", work.call_count());
+    assert_eq!(work.call_count(), 2);
+}

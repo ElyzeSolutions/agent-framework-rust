@@ -1180,6 +1180,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
 - A new message without values clears the values of the run before.
 - The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
+- An answer is always the word of the agent. An agent on another machine can write a message with the role of the system or of a user. In
+  Python the other agents get it with this role.
 
 **A workflow as an agent**
 
@@ -1191,6 +1193,11 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When the first executor does not take text, a text that is JSON is read as its type.
 - An output `null` gives no message.
 - Middleware for one run is refused, because no single agent gets it.
+- A workflow can say who remembers the conversation of a session (`WorkflowBuilder::conversation`). In Python each run gets the whole
+  history, and the agents also remember it themselves, so from the second question on they see a message several times and the input
+  grows twice. A workflow of the program does the same here, until it says something else. The ready teams never do it, see
+  **All teams**.
+- In a stream, the reader gets the answer of an agent that sends no updates. In Python the reader sees nothing of it.
 
 **Workflow functions**
 
@@ -1356,6 +1363,14 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   A sequential team passes the whole conversation on, as in Python.
 - What a person answers counts as messages of a user. In Python the answer can come with the role of the system or of an agent, also from
   another machine.
+- A team that works as an agent with a session shows each message to each agent one time. In Python the agents see the old messages again
+  with each question.
+  - A group chat, a Magentic team and a team with handoffs keep the conversation themselves, and get only the messages that they do not
+    have. A new process has none, so it gets the whole history one time. A checkpoint knows how far it goes.
+  - A sequential and a concurrent team get the whole history each time, and their agents forget the question before. So the first agent
+    also knows the last answer of the team. The agents do not remember their own calls of tools from an earlier question. .NET keeps them,
+    but there the first agent does not know the last answer.
+  - Another session starts with a clean team. In Python it goes on with the conversation of the session before it.
 - A builder makes each manager with a function, so two workflows of one builder never share its state. In Python they can.
 - The builder refuses a wrong setting when it builds, and not in each setter.
 - .NET turns the answers of other agents into messages of a user, and shows the answers of all participants as progress. Python does
@@ -1364,6 +1379,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Concurrent**
 
 - The usual aggregator writes the name of the agent on an answer that has none.
+- A participant that says nothing has no part in the joined answer. Python then takes the last answer of an agent in the input.
 - One participant alone is allowed.
 
 **Group chat**

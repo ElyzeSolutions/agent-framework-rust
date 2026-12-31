@@ -17,6 +17,7 @@ mod problem;
 mod properties;
 mod saved;
 mod schema;
+mod source;
 mod spec;
 
 use std::fmt;
@@ -31,16 +32,17 @@ pub use compare::same_arguments;
 pub use context::ToolContext;
 pub use describe::{DescriptionFormat, ParameterFormat, describe_parameters};
 pub use error::{ArgumentError, ToolError};
-pub use exposed::ExposedTools;
+pub use exposed::{ExposedTools, RecordTools};
 pub use list::{IntoTools, LiveTools, join_tools};
 pub use output::{IntoToolOutput, Json};
 pub use properties::ResultProperties;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
+pub use source::ToolSource;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
-use crate::BoxFuture;
+use crate::{Agent, BoxFuture};
 
 /// The code of a tool. Most tools are async functions, see [`Tool::new`]. Implement the trait for a tool with a type of its own.
 pub trait ToolBody: Send + Sync {
@@ -69,6 +71,11 @@ pub trait ToolBody: Send + Sync {
     ) -> BoxFuture<'_, Result<Value, ToolError>> {
         let call = self.call(arguments, context);
         Box::pin(async move { Ok(output::contents_as_value(&call.await?)) })
+    }
+
+    /// The agent that does the work, when the tool is one.
+    fn agent(&self) -> Option<&Arc<dyn Agent>> {
+        None
     }
 }
 
@@ -172,6 +179,15 @@ impl Tool {
     #[must_use]
     pub fn runner(&self) -> &ToolRunner {
         &self.0.runner
+    }
+
+    /// The agent that does the work, when the tool is one. A changed copy of the tool still names it.
+    #[must_use]
+    pub fn agent(&self) -> Option<&Arc<dyn Agent>> {
+        match &self.0.runner {
+            ToolRunner::Local(body) => body.agent(),
+            ToolRunner::Host | ToolRunner::Service(_) => None,
+        }
     }
 
     /// True when both are the same tool. Two tools with equal facts are two tools.

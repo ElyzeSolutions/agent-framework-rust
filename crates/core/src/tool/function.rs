@@ -10,7 +10,7 @@ use serde_json::Value;
 use super::convert::Converter;
 use super::problem::find_problem;
 use super::{ArgumentError, IntoToolOutput, ToolBody, ToolContext, ToolError, ToolSpec};
-use crate::BoxFuture;
+use crate::{Agent, BoxFuture};
 
 /// An async function. `A` is the type of its arguments.
 pub(super) struct Function<A, F> {
@@ -130,6 +130,10 @@ where
         context: ToolContext,
     ) -> BoxFuture<'_, Result<Value, ToolError>> {
         self.body.call_raw(arguments, context)
+    }
+
+    fn agent(&self) -> Option<&Arc<dyn Agent>> {
+        self.body.agent()
     }
 }
 

@@ -1,0 +1,55 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # anthropic: `max_tokens` from the default options of an agent is in the body of its request. Python tests only an option of one call.
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithExplicitMaxTokens_UsesProvidedValueAsync",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithExplicitMaxTokens_UsesProvidedValueAsync",
+  # tracing: a whole run marks the Anthropic bit of the feature mask (55 in .NET). This needs the mask of used features.
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::NonStreamingExecution_MarksAnthropicFeatureUsageAsync",
+  # tracing: a stream that nobody reads sends no request and marks nothing. The first read sends exactly one request and marks the Anthropic bit.
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::StreamingExecution_IsColdAndMarksAnthropicFeatureUsageAsync",
+]
+
+[[skip]]
+reason = "C# only: a check for null arguments. In Rust an argument cannot be null."
+tests = [
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithNullClient_ThrowsArgumentNullException",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithNullOptions_ThrowsArgumentNullException",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithNullClient_ThrowsArgumentNullException",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithNullOptions_ThrowsArgumentNullException",
+]
+
+[[skip]]
+reason = "C# only: .NET makes the chat client inside a helper function, so it needs a factory argument to wrap this client, and the test finds the wrapper by its type at run time. In Python and Rust the program gives the finished client, wrapped or not, to the agent."
+tests = [
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithClientFactory_AppliesFactoryCorrectly",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithClientFactoryUsingAsBuilder_AppliesFactoryCorrectly",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithOptionsAndClientFactory_AppliesFactoryCorrectly",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithoutClientFactory_WorksNormally",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithNullClientFactory_WorksNormally",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithClientFactory_AppliesFactoryCorrectly",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithClientFactoryUsingAsBuilder_AppliesFactoryCorrectly",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithOptionsAndClientFactory_AppliesFactoryCorrectly",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithoutClientFactory_WorksNormally",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithNullClientFactory_WorksNormally",
+]
+
+[[skip]]
+reason = "C# only: a helper function makes an agent from an Anthropic client, and the test reads back the name, the instructions and the tools that it passed on. In Python and Rust there is no such helper: the program gives them to the agent itself, and the tests of the agent cover this."
+tests = [
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithTools_AssignsToolsCorrectly",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithToolsAndInstructions_AssignsBothCorrectly",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithEmptyTools_DoesNotAssignTools",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithNullInstructions_DoesNotSetInstructions",
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::CreateAIAgent_WithWhitespaceInstructions_DoesNotSetInstructions",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithTools_AssignsToolsCorrectly",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithToolsAndInstructions_AssignsBothCorrectly",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithEmptyTools_DoesNotAssignTools",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithNullInstructions_DoesNotSetInstructions",
+  "Extensions/AnthropicClientExtensionsTests.cs::AnthropicClientExtensionsTests::CreateAIAgent_WithWhitespaceInstructions_DoesNotSetInstructions",
+]
+
+[[skip]]
+reason = "C# only: the test reads by reflection which public methods have the attribute `Experimental`."
+tests = [
+  "Extensions/AnthropicBetaServiceExtensionsTests.cs::AnthropicBetaServiceExtensionsTests::PublicSurface_OnlyBetaExtensionsAreExperimental",
+]

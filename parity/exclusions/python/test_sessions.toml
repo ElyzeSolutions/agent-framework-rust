@@ -62,12 +62,6 @@ tests = [
 ]
 
 [[exclude]]
-reason = "Each session in Rust has an id, so no file is for a missing one."
-tests = [
-  "core/tests/core/test_sessions.py::TestFileHistoryProvider::test_none_session_id_uses_default_jsonl_file",
-]
-
-[[exclude]]
 reason = "Python writes the name of a class into the message. Rust identifies a provider by its id only."
 tests = [
   "core/tests/core/test_sessions.py::TestSessionContext::test_extend_messages_origin_session_ids_with_provider_object",

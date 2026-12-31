@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::{ForRun, HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{ForRun, HistoryMode, Providers, RunEnd, SessionHistory};
 use agent_framework_core::transcript::Origin;
 use agent_framework_core::types::ErrorKind;
-use agent_framework_core::{ContextProvider, Session, keys};
+use agent_framework_core::{ContextProvider, History, Session, keys};
 
-use crate::support::{Log, Noting, history, providers, run, turn};
+use crate::support::{Log, Noting, history, providers, run, texts, turn};
 
 const AT_END: HistoryMode = HistoryMode::AtEnd;
 
@@ -136,19 +136,52 @@ fn the_session_keeps_the_messages_when_nobody_else_does() {
     assert_eq!(ids(&audit, alone), [keys::HISTORY, "audit"]);
 }
 
-#[test]
-fn a_session_is_saved_one_time_when_a_write_only_history_has_its_key() {
+#[tokio::test]
+async fn a_session_is_saved_one_time_when_a_write_only_history_has_its_key() {
     let log = Log::default();
-    let own = providers(vec![Arc::new(history(keys::HISTORY, &log).write_only())]);
-    let all = own.for_run(ForRun {
-        has_session: true,
-        ..ForRun::default()
-    });
-    let rights = all
-        .histories()
-        .map(|one| (one.load, one.save_input, one.save_answers));
-    let rights: Vec<_> = rights.collect();
-    assert_eq!(rights, [(true, false, false), (false, true, true)]);
+    let in_session = History::new(SessionHistory::new()).write_only();
+    // This one has the key, and keeps the messages in another place.
+    let elsewhere = history(keys::HISTORY, &log).write_only();
+    for own in [in_session, elsewhere] {
+        let own = providers(vec![Arc::new(own)]).for_run(ForRun {
+            has_session: true,
+            ..ForRun::default()
+        });
+        let session = Session::new();
+        for input in ["one", "two"] {
+            run(&own, &session, input, AT_END, RunEnd::Run)
+                .await
+                .unwrap();
+        }
+        let loaded = own.load_histories(&session).await.unwrap();
+        assert_eq!(loaded.len(), 1);
+        let expected = ["one", "answer", "two", "answer"];
+        assert_eq!(texts(&loaded[0].1), expected);
+    }
+}
+
+#[test]
+fn the_key_of_the_session_is_for_a_whole_history() {
+    let new = |provider: Arc<dyn ContextProvider>| Providers::new(vec![provider]);
+    let part = |load, save_input, save_answers| {
+        let mut history = History::new(SessionHistory::new());
+        history.load = load;
+        history.save_input = save_input;
+        history.save_answers = save_answers;
+        Arc::new(history)
+    };
+    assert!(new(part(false, true, true)).is_ok());
+    assert!(new(part(true, false, true)).is_ok());
+    let refused: [Arc<dyn ContextProvider>; 3] = [
+        part(false, false, true),
+        part(false, true, false),
+        Arc::new(Noting::new(keys::HISTORY, &Log::default())),
+    ];
+    for provider in refused {
+        let error = new(provider).err().unwrap();
+        assert_eq!(error.kind(), ErrorKind::InvalidValue);
+        assert!(error.to_string().contains("in_memory"), "{error}");
+    }
 }
 
 #[tokio::test]

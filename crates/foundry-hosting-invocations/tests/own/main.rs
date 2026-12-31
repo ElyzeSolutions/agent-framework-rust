@@ -8,6 +8,7 @@ mod ends;
 mod once;
 mod people;
 mod routes;
+mod workflows;
 
 use std::sync::Arc;
 

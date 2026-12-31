@@ -134,4 +134,6 @@ features! {
     NVIDIA = 89, "nvidia";
     /// The client of Cohere sent a request.
     COHERE = 90, "cohere";
+    /// A host for the A2A protocol in Microsoft Foundry was made.
+    FOUNDRY_HOSTING_A2A = 91, "foundry_hosting.a2a";
 }

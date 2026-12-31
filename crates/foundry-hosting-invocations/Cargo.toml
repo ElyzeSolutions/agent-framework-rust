@@ -24,6 +24,7 @@ agent-framework-rust-engine.workspace = true
 agent-framework-rust-foundry = { path = "../foundry", version = "0.1.0", default-features = false, features = ["toolbox"] }
 agent-framework-rust-foundry-hosting = { path = "../foundry-hosting", version = "0.1.0", default-features = false }
 agent-framework-rust-hosting = { workspace = true, features = ["axum"] }
+agent-framework-rust-workflows.workspace = true
 # The server. The crate `foundry-hosting` uses the same version.
 axum = { version = "0.8", default-features = false, features = ["query"] }
 futures-util.workspace = true
@@ -37,7 +38,6 @@ uuid.workspace = true
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt-multi-thread", "test-util", "time"] }
 # Sends requests to the router without a port.
 tower = { version = "0.5", default-features = false, features = ["util"] }

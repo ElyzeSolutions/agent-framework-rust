@@ -4,6 +4,7 @@ use std::fmt::{self, Write as _};
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
+use agent_framework_foundry::toolbox::HostedRequest;
 use agent_framework_foundry_hosting::{
     ErrorSource, HostConfig, InvalidHostedRequest, RequestContext, RequestScope,
 };
@@ -63,6 +64,18 @@ impl InvocationRequest {
             InvalidHostedRequest::new(text).into()
         })
     }
+}
+
+/// Tells a toolbox for whom a run is. All of it comes from the headers of the service.
+pub(crate) fn asker(context: &RequestContext) -> HostedRequest {
+    let mut asker = HostedRequest::new();
+    if let Some(user) = &context.user_id {
+        asker = asker.user(user.to_string());
+    }
+    if let Some(call) = &context.call_id {
+        asker = asker.call(call.as_str());
+    }
+    asker
 }
 
 /// An id that is safe in a header and in a log.

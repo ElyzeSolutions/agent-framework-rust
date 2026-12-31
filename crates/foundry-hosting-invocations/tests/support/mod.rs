@@ -1,19 +1,14 @@
 //! A caller, and a store that a test can break.
 #![expect(dead_code, reason = "each test target uses another part")]
 
+pub(crate) mod flows;
+pub(crate) mod sessions;
+pub(crate) mod states;
 pub(crate) mod tools;
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
-use agent_framework_agent::{SessionKey, SessionStore};
-use agent_framework_core::types::{Error, Result};
-use agent_framework_core::{BoxFuture, Session};
-use agent_framework_foundry_hosting::{
-    FoundryServer, HostConfig, RequestContext, RequestScope, SessionStores,
-};
-use agent_framework_foundry_hosting_invocations::InvocationsHost;
+use agent_framework_foundry_hosting::{FoundryServer, HostConfig, Protocol};
 use agent_framework_testkit::in_time;
 use axum::Router;
 use axum::body::{Body, BodyDataStream};
@@ -22,6 +17,8 @@ use futures_util::StreamExt as _;
 use http::{HeaderMap, HeaderValue, Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt as _;
+
+pub(crate) use sessions::{Sessions, until};
 
 pub(crate) type Event = (String, Value);
 
@@ -52,7 +49,7 @@ pub(crate) struct Caller {
 
 impl Caller {
     /// Uses the session `session`.
-    pub(crate) fn new(host: InvocationsHost, config: HostConfig) -> Self {
+    pub(crate) fn new(host: impl Protocol, config: HostConfig) -> Self {
         let server = FoundryServer::from(config).with(host).unwrap();
         Self {
             router: server.into_router(),
@@ -61,12 +58,12 @@ impl Caller {
         }
     }
 
-    pub(crate) fn local(host: InvocationsHost) -> Self {
+    pub(crate) fn local(host: impl Protocol) -> Self {
         Self::new(host, local())
     }
 
     /// A caller in the service. The settings do not know the session.
-    pub(crate) fn hosted(host: InvocationsHost) -> Self {
+    pub(crate) fn hosted(host: impl Protocol) -> Self {
         Self::new(host, hosted("")).as_user("user-1", "call-1")
     }
 
@@ -207,6 +204,46 @@ impl Reply {
         self.json()["response"].as_str().unwrap().to_owned()
     }
 
+    /// The frames of a workflow, in both forms.
+    pub(crate) fn frames(&self) -> Vec<Value> {
+        assert_eq!(self.status, StatusCode::OK, "{self:?}");
+        if !self.is_stream() {
+            return self.json()["output"].as_array().unwrap().clone();
+        }
+        let mut events = self.events();
+        assert_eq!(events.pop().unwrap().0, "done", "{self:?}");
+        let frame = |(name, frame): Event| {
+            assert_eq!(frame["type"], *name);
+            frame
+        };
+        events.into_iter().map(frame).collect()
+    }
+
+    /// The outputs of a workflow.
+    pub(crate) fn outputs(&self) -> Vec<Value> {
+        let frames = self.frames().into_iter();
+        let outputs = frames.filter(|frame| frame["type"] == "output");
+        outputs.map(|frame| frame["data"].clone()).collect()
+    }
+
+    /// The questions of a workflow.
+    pub(crate) fn questions(&self) -> Vec<Value> {
+        let frames = self.frames().into_iter();
+        frames
+            .filter(|frame| frame["type"] == "request_info")
+            .collect()
+    }
+
+    /// A failure after no other event. A stream has the status 200, and its event has the other one.
+    pub(crate) fn assert_only(&self, status: u64, code: &str) -> String {
+        if self.is_stream() {
+            assert_eq!(self.events().len(), 1, "{self:?}");
+        }
+        let (found, name, text) = self.failure();
+        assert_eq!((found, &*name), (status, code), "{self:?}");
+        text
+    }
+
     /// What the agent asks from the caller.
     pub(crate) fn requests(&self) -> Vec<Value> {
         if self.is_stream() {
@@ -283,133 +320,5 @@ impl Reader {
     pub(crate) async fn next(&mut self) -> Option<String> {
         let part = in_time(self.0.next()).await?;
         Some(String::from_utf8(part.unwrap().to_vec()).unwrap())
-    }
-}
-
-/// Waits until something is true.
-pub(crate) async fn until(is_true: impl Fn() -> bool) {
-    in_time(async {
-        while !is_true() {
-            tokio::time::sleep(Duration::from_millis(2)).await;
-        }
-    })
-    .await;
-}
-
-/// Sessions of a program in the memory. A save can break, and it can wait. A clone is the same store.
-#[derive(Clone, Default)]
-pub(crate) struct Sessions(Arc<Inner>);
-
-#[derive(Default)]
-struct Inner {
-    items: Mutex<BTreeMap<String, Value>>,
-    saved: Mutex<Vec<(String, Value)>>,
-    loads: Mutex<Vec<String>>,
-    contexts: Mutex<Vec<RequestContext>>,
-    faults: Mutex<Faults>,
-}
-
-#[derive(Default)]
-struct Faults {
-    load: Option<Error>,
-    save: Option<Error>,
-    is_held: bool,
-}
-
-impl Sessions {
-    pub(crate) fn put(&self, id: &str, session: &Session) {
-        let value = serde_json::to_value(session).unwrap();
-        self.0.items.lock().unwrap().insert(id.to_owned(), value);
-    }
-
-    pub(crate) fn get(&self, id: &str) -> Option<Session> {
-        let value = self.0.items.lock().unwrap().get(id).cloned()?;
-        Some(serde_json::from_value(value).unwrap())
-    }
-
-    /// A value in the state of a saved session.
-    pub(crate) fn state(&self, id: &str, name: &str) -> Option<Value> {
-        self.get(id)?.get(name).unwrap()
-    }
-
-    pub(crate) fn fail_load(&self, error: Error) {
-        self.0.faults.lock().unwrap().load = Some(error);
-    }
-
-    pub(crate) fn fail_save(&self, error: Option<Error>) {
-        self.0.faults.lock().unwrap().save = error;
-    }
-
-    /// Saves wait until somebody calls it with `false`.
-    pub(crate) fn hold(&self, is_held: bool) {
-        self.0.faults.lock().unwrap().is_held = is_held;
-    }
-
-    /// The ids and the sessions of all calls of a save, also of the ones that failed or wait.
-    pub(crate) fn saved(&self) -> Vec<(String, Value)> {
-        self.0.saved.lock().unwrap().clone()
-    }
-
-    pub(crate) fn loads(&self) -> Vec<String> {
-        self.0.loads.lock().unwrap().clone()
-    }
-
-    /// Who asked for the store, one time for each turn.
-    pub(crate) fn contexts(&self) -> Vec<RequestContext> {
-        self.0.contexts.lock().unwrap().clone()
-    }
-}
-
-impl SessionStores for Sessions {
-    fn for_request(
-        &self,
-        _: Option<&RequestScope>,
-        context: &RequestContext,
-    ) -> Arc<dyn SessionStore> {
-        self.0.contexts.lock().unwrap().push(context.clone());
-        Arc::new(self.clone())
-    }
-}
-
-/// The id, and in the service also the owners.
-fn name(key: &SessionKey) -> String {
-    let owners = key.owners().iter().map(|(name, id)| format!("{name}={id}"));
-    let parts: Vec<String> = owners.chain([key.session_id().to_owned()]).collect();
-    parts.join("|")
-}
-
-impl SessionStore for Sessions {
-    fn load<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Option<Session>>> {
-        Box::pin(async move {
-            self.0.loads.lock().unwrap().push(name(key));
-            match self.0.faults.lock().unwrap().load.clone() {
-                Some(error) => Err(error),
-                None => Ok(self.get(&name(key))),
-            }
-        })
-    }
-
-    fn save<'a>(&'a self, key: &'a SessionKey, session: &'a Session) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            let value = serde_json::to_value(session)?;
-            self.0
-                .saved
-                .lock()
-                .unwrap()
-                .push((name(key), value.clone()));
-            until(|| !self.0.faults.lock().unwrap().is_held).await;
-            if let Some(error) = self.0.faults.lock().unwrap().save.clone() {
-                return Err(error);
-            }
-            self.0.items.lock().unwrap().insert(name(key), value);
-            Ok(())
-        })
-    }
-
-    fn delete<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            self.0.items.lock().unwrap().remove(&name(key));
-            Ok(())
-        })
     }
 }

@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use super::CompletionDialect;
 use super::parts::part;
+use super::unknown;
 use crate::request::calls::{arguments, json_text};
 use crate::request::item::{Item, fact, is_set};
 use crate::request::parts::{BREAKPOINT, with_breakpoint};
@@ -155,7 +156,7 @@ impl<'a> Turn<'a> {
         match &content.kind {
             // They are for the framework and not for the model.
             ContentKind::ApprovalRequest(_) | ContentKind::ApprovalResponse(_) => {}
-            ContentKind::FunctionCall(call) => self.add_call(call, is_assistant),
+            ContentKind::FunctionCall(call) => self.add_call(function(call), is_assistant),
             ContentKind::FunctionResult(result) => {
                 // A result is always a message of a tool, also when it came in a message of somebody else.
                 let result = json!({
@@ -173,6 +174,11 @@ impl<'a> Turn<'a> {
                 self.refusal.get_or_insert_default().push_str(&body.text);
             }
             kind => {
+                // Only the model calls a tool.
+                if let Some(call) = unknown::saved(content).filter(|_| is_assistant) {
+                    self.add_call(call.clone().into(), is_assistant);
+                    return Ok(());
+                }
                 let Some(part) = part(&self.message.role, content)? else {
                     return Ok(());
                 };
@@ -190,12 +196,7 @@ impl<'a> Turn<'a> {
         Ok(())
     }
 
-    fn add_call(&mut self, call: &FunctionCall, is_assistant: bool) {
-        let call = json!({
-            "id": call.call_id,
-            "type": "function",
-            "function": {"name": call.name, "arguments": arguments(call.arguments.as_ref())},
-        });
+    fn add_call(&mut self, call: Value, is_assistant: bool) {
         if let Some(last) = self.out.last_mut() {
             if let Some(Value::Array(calls)) = last.get_mut("tool_calls") {
                 calls.push(call);
@@ -261,6 +262,14 @@ impl<'a> Turn<'a> {
         }
         out
     }
+}
+
+fn function(call: &FunctionCall) -> Value {
+    json!({
+        "id": call.call_id,
+        "type": "function",
+        "function": {"name": call.name, "arguments": arguments(call.arguments.as_ref())},
+    })
 }
 
 /// Adds a message of the model to an earlier one. Lists become longer, and each other field keeps its first value.

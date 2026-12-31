@@ -167,7 +167,7 @@ fn unknown(item: &Arc<Value>) -> Option<Content> {
 }
 
 /// The name of the type for a content. A saved content must never look like one that the framework knows.
-pub(super) fn unknown_name(kind: &str) -> String {
+pub(crate) fn unknown_name(kind: &str) -> String {
     let read = serde_json::from_value::<Content>(json!({"type": kind}));
     match read {
         _ if kind.is_empty() => "openai_item".to_owned(),

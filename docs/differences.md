@@ -191,6 +191,8 @@ This file lists what this version does in another way on purpose.
 - A file of the service goes out by its id. Python leaves it out.
 - A continuation token and a conversation without any message for the model are errors before something is sent.
 - The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
+- A strict schema with an object that is open on purpose is an error before something is sent, as in the Responses client. The service
+  refuses such a schema.
 
 **Answers**
 
@@ -202,6 +204,9 @@ This file lists what this version does in another way on purpose.
 - An error in a body with a status of success is an error.
 - A whole answer with one choice has the id of the answer as the id of its message. Python has it only in a stream.
 - `logprobs` and `system_fingerprint` are absent when the service sends none. In Python they are there as null.
+- A call of a tool that is no function (for example `custom`) is a content of an unknown type, with the call in `openai.tool_call`. In a
+  stream it comes one time, when it is complete. The next request sends it back, so the program can answer it with a result. Python drops
+  the call, and the answer looks empty.
 
 **Only in this version**
 
@@ -350,3 +355,55 @@ This file lists what this version does in another way on purpose.
 - `{"type": "text"}` as a response format asks for a text. Python sends it as a schema.
 - `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
+
+## Agent, session and stream
+
+`versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.
+
+**Answers and updates**
+
+- An answer and its updates always name their agent, as in .NET. Python names it only in a few cases.
+- A run always has an answer. When middleware ends the run without one, the answer is empty. Python gives `None`.
+- Each update says which part of the answer it belongs to, and names the model that wrote it. A token to continue a stream also has the
+  number of the last event, so a reader can go on after a broken connection.
+- The last update with the record of the tools has the schema that the program wrote. In Python the client changes that schema.
+- When the loop writes the text at its limit, the finish reason is `tool_calls` in both modes. In Python a stream says `stop`.
+- An update without properties, an answer without token counts and a session entry without data write no empty object.
+- The list of the tools of a remote server stays in the answer, in the history and in the next request. Python leaves it out.
+
+**Tools**
+
+- When a tool has reached its limit of calls or of failures, the model reads this reason. In Python it reads only "Function failed", and
+  can call the tool again.
+- An argument that the schema does not name is refused only when the schema of the program says so. In Python the first request to the
+  service changes the schema, and the same call is refused from then on.
+- When middleware stops the run while a tool works, the result says that nobody knows whether the tool had an effect. Python says that
+  the tool was stopped before it had a result.
+- The keys of a schema are sorted at all levels. Python puts `additionalProperties` behind them.
+
+**A caller that goes away, and failed runs**
+
+- A run that its caller left saves no history: no half text, and no call without a result, which the service would refuse in each later
+  turn. Finished results, and a note for each tool that was stopped, wait in the session. The next run sends them, and the same
+  question again is not doubled. In Python the history has the half text or nothing, depending on the moment.
+- When no tool had started, the session has nothing of this run, also not the question. A program that wants to keep the half text has to
+  save it itself.
+- What a failed run left goes to the service as history does: without the item ids of the older answer.
+
+**History**
+
+- The history has each message as it was when it was saved. Python keeps the same object in memory, so a later change also changes the
+  history: the text of agent middleware, the name of the author, or an approval request. With a store outside of the process, Python
+  does not have these changes either.
+- A message that the person writes during a run is in the answer and in the history, at the place where the model got it. Python shows the
+  answer to a question that is not in the history.
+- The counters of a run wait in the session also when a batch has an approval and a call of the host. Python loses them.
+
+**Compaction**
+
+- The answer and the history have only what the model and the tools said. The marks, the ids and the short texts of compaction stay inside
+  of the framework. In Python they are visible without a stream, but not with one.
+- A summary replaces its messages for good. In Python they come back when the summary also has the message of the person, and the next
+  summary costs one more request.
+- `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
+  can be larger than the window.

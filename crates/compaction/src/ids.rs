@@ -20,6 +20,7 @@ pub(crate) fn ensure_ids(list: &mut MessageList) {
     let known = list.entries().iter();
     let mut taken: HashSet<String> = known
         .filter_map(|entry| entry.message.message_id.clone())
+        .chain(list.removed_ids().map(str::to_owned))
         .collect();
     let mut next = list.len();
     let mut changes = Vec::new();

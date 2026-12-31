@@ -50,8 +50,12 @@ enum Part<'a> {
 #[derive(Default)]
 struct Open<'a> {
     calls: HashMap<CallKey<'a>, Vec<usize>>,
+    /// The requests that wait for a person, for each identity.
     requests: HashMap<&'a str, Vec<usize>>,
-    answered: HashSet<&'a str>,
+    /// The identity of the request with this id. An answer can have only the id.
+    identities: HashMap<&'a str, &'a str>,
+    /// The latest request for each call that no other content has. The result of such a call belongs to the request.
+    asked: HashMap<CallKey<'a>, usize>,
 }
 
 impl Links {
@@ -90,12 +94,14 @@ impl<'a> Open<'a> {
     fn take(&mut self, part: Part<'a>, at: usize) -> (Option<usize>, Option<(usize, LinkKind)>) {
         match part {
             Part::Call(key) => {
+                self.asked.remove(&key);
                 self.calls.entry(key).or_default().push(at);
                 (None, None)
             }
             Part::Result(key) => {
                 let Some(open) = self.calls.get_mut(&key) else {
-                    return (None, None);
+                    let asked = self.asked.remove(&key);
+                    return (asked, asked.map(|request| (request, LinkKind::Local)));
                 };
                 let first = open.first().copied();
                 let only = first.filter(|_| open.len() == 1);
@@ -112,23 +118,29 @@ impl<'a> Open<'a> {
             Part::Request(request) => {
                 if let Some(identity) = approval_identity(request) {
                     self.requests.entry(identity).or_default().push(at);
+                    self.identities
+                        .extend(approval_id(request).map(|id| (id, identity)));
                 }
                 // The call stays open: its result comes later.
-                let open = called_function(request)
-                    .and_then(|id| self.calls.get(&("function_call", "", id)));
+                let key = called_function(request).map(|id| ("function_call", "", id));
+                let open = key.and_then(|key| self.calls.get(&key));
+                if open.is_none() {
+                    self.asked.extend(local_call(request).map(|key| (key, at)));
+                }
                 let first = open.and_then(|open| open.first().copied());
                 let only = first.filter(|_| open.is_some_and(|open| open.len() == 1));
                 (first, only.map(|call| (call, LinkKind::Local)))
             }
             Part::Response(response) => {
-                let Some(identity) = approval_identity(response) else {
-                    return (None, None);
-                };
-                let Some(requests) = self.requests.get(identity) else {
-                    return (None, None);
-                };
-                // Somebody answers a request one time only.
-                let latest = requests.last().filter(|_| self.answered.insert(identity));
+                // An answer counts one time, and for the latest request. Another round with the same id has a new request.
+                let requests = approval_identity(response)
+                    .and_then(|identity| self.requests.remove(identity))
+                    .or_else(|| {
+                        let identity = self.identities.get(approval_id(response)?)?;
+                        self.requests.remove(identity)
+                    })
+                    .unwrap_or_default();
+                let latest = requests.last();
                 (
                     requests.first().copied(),
                     latest.map(|request| (*request, LinkKind::Approval)),
@@ -248,6 +260,27 @@ fn approval_identity(content: &Content) -> Option<&str> {
         .find(|identity| !identity.is_empty())
 }
 
+/// The own id of a request or of an answer.
+fn approval_id(content: &Content) -> Option<&str> {
+    let id = match &content.kind {
+        ContentKind::ApprovalRequest(request) => &request.id,
+        ContentKind::ApprovalResponse(response) => &response.id,
+        _ => return None,
+    };
+    (!id.is_empty()).then_some(id)
+}
+
+/// The function that a request asks about, when it runs here.
+fn local_call(request: &Content) -> Option<CallKey<'_>> {
+    let call = &*request.as_approval_request()?.function_call;
+    match &call.kind {
+        ContentKind::FunctionCall(function) if !function.hosted && !call.is_informational() => {
+            call_key(call)
+        }
+        _ => None,
+    }
+}
+
 /// The id of the call that a request asks about.
 fn called_function(request: &Content) -> Option<&str> {
     let call = &request.as_approval_request()?.function_call;
@@ -282,33 +315,50 @@ pub(crate) fn is_text_result(message: &Message) -> bool {
 pub(crate) fn has_open_call<'a>(messages: impl Iterator<Item = &'a Message>) -> bool {
     let mut calls: HashMap<CallKey<'_>, usize> = HashMap::new();
     let mut requests = HashSet::new();
+    let mut identities = HashMap::new();
+    // Calls that only a request has.
+    let mut asked = HashSet::new();
     for message in messages {
         if is_text_result(message) {
             calls.clear();
+            asked.clear();
         }
         for content in &message.contents {
             match &content.kind {
                 ContentKind::ApprovalRequest(_) => {
-                    requests.extend(approval_identity(content));
+                    let identity = approval_identity(content);
+                    requests.extend(identity);
+                    identities.extend(approval_id(content).zip(identity));
+                    if let Some(key) = local_call(content).filter(|key| !calls.contains_key(key)) {
+                        asked.insert(key);
+                    }
                 }
                 ContentKind::ApprovalResponse(_) => {
-                    requests.remove(&approval_identity(content).unwrap_or_default());
+                    let known = approval_identity(content).filter(|id| requests.contains(id));
+                    let named = || identities.get(approval_id(content)?).copied();
+                    if let Some(identity) = known.or_else(named) {
+                        requests.remove(identity);
+                    }
                 }
                 ContentKind::FunctionCall(_) | ContentKind::ComputerCall(_)
                     if !content.is_informational() =>
                 {
                     if let Some(key) = call_key(content) {
+                        asked.remove(&key);
                         *calls.entry(key).or_default() += 1;
                     }
                 }
                 _ => {
-                    let call = result_key(content).and_then(|key| calls.get_mut(&key));
-                    if let Some(open) = call {
+                    let Some(key) = result_key(content) else {
+                        continue;
+                    };
+                    asked.remove(&key);
+                    if let Some(open) = calls.get_mut(&key) {
                         *open = open.saturating_sub(1);
                     }
                 }
             }
         }
     }
-    !requests.is_empty() || calls.values().any(|open| *open > 0)
+    !requests.is_empty() || !asked.is_empty() || calls.values().any(|open| *open > 0)
 }

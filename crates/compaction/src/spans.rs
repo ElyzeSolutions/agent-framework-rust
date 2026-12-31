@@ -188,7 +188,7 @@ fn has_reasoning(message: &Message) -> bool {
     message.contents.iter().any(is_reasoning)
 }
 
-fn is_only_reasoning(message: &Message) -> bool {
+pub(crate) fn is_only_reasoning(message: &Message) -> bool {
     message.role == Role::ASSISTANT
         && !message.contents.is_empty()
         && message.contents.iter().all(is_reasoning)

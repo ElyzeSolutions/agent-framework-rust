@@ -32,6 +32,7 @@ mod spans;
 mod strategy;
 mod summary_text;
 mod token_text;
+mod whole;
 
 pub use annotate::{annotate, annotate_from, extend, visible_tokens};
 pub use apply::{Outcome, Phase, apply_compaction, apply_compaction_with};

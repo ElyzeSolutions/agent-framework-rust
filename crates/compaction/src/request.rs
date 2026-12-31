@@ -12,9 +12,10 @@ use agent_framework_core::{
 };
 use serde_json::Value;
 
-use crate::annotate::{annotate, visible_tokens};
+use crate::annotate::visible_tokens;
 use crate::apply::{Phase, apply_compaction_with};
 use crate::scope::Scope;
+use crate::whole::annotate_whole;
 
 /// The id that means "the program keeps the history here".
 const LOCAL_HISTORY: &str = "agent_framework_local_history_persistence";
@@ -36,7 +37,8 @@ impl RequestTokens {
     /// All parts together.
     #[must_use]
     pub fn total(&self) -> u64 {
-        self.messages + self.instructions + self.tools + self.answer_format
+        let parts = [self.instructions, self.tools, self.answer_format];
+        parts.into_iter().fold(self.messages, u64::saturating_add)
     }
 }
 
@@ -90,9 +92,10 @@ impl RequestCounter {
     /// Counts the request. The messages keep their counts, and the run learns them.
     pub fn count(&self, request: &mut ChatRequest) -> RequestTokens {
         let mut scope = Scope::open(&mut request.messages);
-        annotate(scope.list(), Some(self.tokenizer.as_ref()));
+        annotate_whole(scope.list(), Some(self.tokenizer.as_ref()));
         let visible = u64::try_from(scope.list().visible().count()).unwrap_or(u64::MAX);
-        let messages = visible_tokens(scope.list()) + visible.saturating_mul(self.per_item);
+        let messages =
+            visible_tokens(scope.list()).saturating_add(visible.saturating_mul(self.per_item));
         scope.close();
         let options = &request.options;
         RequestTokens {
@@ -133,7 +136,9 @@ impl RequestCounter {
             let mut context = CompactionContext::new(request.call.clone());
             context.token_limit = Some(limit);
             // The tokens per message count here too, because a strategy does not know them.
-            context.fixed_tokens = tokens.total() - visible_tokens(&request.messages);
+            context.fixed_tokens = tokens
+                .total()
+                .saturating_sub(visible_tokens(&request.messages));
             if apply_compaction_with(&mut request.messages, &compaction, Phase::InRun, &context)
                 .await?
                 .changed

@@ -6,6 +6,7 @@ use agent_framework_core::transcript::{Change, Entry, MessageList};
 
 use crate::ids::ensure_ids;
 use crate::reconcile::{decisions, undo};
+use crate::whole::show_pinned;
 
 /// Holds the list while a strategy works on it.
 ///
@@ -83,20 +84,6 @@ fn summary_id(change: &Change) -> Option<&str> {
     match change {
         Change::Summary { message, .. } => message.message_id.as_deref(),
         _ => None,
-    }
-}
-
-/// Shows each pinned message and its group, also when a strategy does not know pins.
-fn show_pinned(entries: &mut [Entry]) {
-    let group = |entry: &Entry| entry.marks.group.as_ref().map(|group| group.id.clone());
-    let pinned = entries.iter().filter(|entry| entry.marks.pinned);
-    let groups: HashSet<_> = pinned.filter_map(group).collect();
-    for entry in entries.iter_mut().filter(|entry| entry.is_excluded()) {
-        if entry.marks.pinned
-            || (!groups.is_empty() && group(entry).is_some_and(|id| groups.contains(&id)))
-        {
-            undo(&mut entry.marks, None);
-        }
     }
 }
 

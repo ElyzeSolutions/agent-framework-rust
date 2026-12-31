@@ -61,7 +61,10 @@ impl<'a> View<'a> {
             places.entry(id(entry)).or_default().push(place);
         }
         let old: HashMap<_, _> = before.iter().map(|entry| (id(entry), entry)).collect();
-        let is_new = |entry: &Entry| !old.contains_key(id(entry)) || recorded.contains(id(entry));
+        // The id of a message of the run says nothing here: a strategy can give its summary an id that exists.
+        let foreign = before.iter().filter(|entry| !is_rooted(entry));
+        let foreign: HashSet<_> = foreign.map(id).collect();
+        let is_new = |entry: &Entry| !foreign.contains(id(entry)) || recorded.contains(id(entry));
         let (mut candidates, mut loose) = (Vec::new(), Vec::new());
         for (place, entry) in after.iter().enumerate() {
             if is_rooted(entry) || !is_new(entry) {
@@ -303,10 +306,10 @@ impl<'a> View<'a> {
         let Some(id) = link(&marks).map(str::to_owned) else {
             return marks;
         };
-        let place = self
-            .places
-            .get(id.as_str())
-            .and_then(|places| places.first());
+        // When two messages have the id, nobody knows which one is the summary.
+        let place = self.places.get(id.as_str());
+        let place = place.filter(|places| places.len() == 1);
+        let place = place.and_then(|places| places.first());
         let candidate = place.and_then(|place| self.by_place.get(place));
         let is_known = place
             .and_then(|place| self.after.get(*place))

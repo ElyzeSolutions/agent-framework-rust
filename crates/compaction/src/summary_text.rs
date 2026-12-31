@@ -62,7 +62,11 @@ fn part(content: &Content) -> Option<String> {
             )
         }
         ContentKind::ComputerCall(call) => {
-            let actions = value_text(&Value::Array(call.actions.clone()));
+            let actions = if call.actions.is_empty() {
+                "no actions".to_owned()
+            } else {
+                value_text(&Value::Array(call.actions.clone()))
+            };
             format!("computer_tool_call: {actions}{}", call_id(&call.call_id))
         }
         ContentKind::ComputerResult(result) => {

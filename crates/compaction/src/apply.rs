@@ -1,11 +1,12 @@
 //! Runs a strategy on the list of one model call, or on a stored history.
 
-use agent_framework_core::transcript::MessageList;
+use agent_framework_core::transcript::{Entry, MessageList};
 use agent_framework_core::types::Result;
 use agent_framework_core::{Compaction, CompactionContext};
 
-use crate::annotate::{annotate, visible_tokens};
+use crate::annotate::visible_tokens;
 use crate::scope::Scope;
+use crate::whole::annotate_whole;
 
 /// When compaction runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -77,8 +78,9 @@ pub async fn apply_compaction_with(
     let tokenizer = compaction.tokenizer.clone().or_else(own);
     let tokenizer = tokenizer.as_deref();
     let mut scope = Scope::open(list);
-    if strategy.is_some() || tokenizer.is_some() {
-        annotate(scope.list(), tokenizer);
+    let has_hidden = scope.list().entries().iter().any(Entry::is_excluded);
+    if strategy.is_some() || tokenizer.is_some() || has_hidden {
+        annotate_whole(scope.list(), tokenizer);
     }
     let size = |list: &MessageList| {
         (
@@ -90,9 +92,8 @@ pub async fn apply_compaction_with(
     let mut changed = false;
     if let Some(strategy) = strategy {
         changed = strategy.compact_with(scope.list(), context).await?;
-        if changed {
-            annotate(scope.list(), tokenizer);
-        }
+        // Also when it says that nothing changed: the numbers must be those of the request.
+        annotate_whole(scope.list(), tokenizer);
     }
     let (messages_after, tokens_after) = size(scope.list());
     let rejected = scope.close();

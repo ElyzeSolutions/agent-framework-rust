@@ -23,7 +23,7 @@ pub struct Groups<'a> {
     visible_messages: usize,
     visible_tokens: u64,
     summaries: Vec<(usize, Entry)>,
-    /// The ids of all messages. It is made with the first summary.
+    /// The ids of all messages, also of those that middleware took out. It is made with the first summary.
     message_ids: Option<TakenIds>,
     is_changed: bool,
 }
@@ -53,7 +53,7 @@ impl<'a> Groups<'a> {
         annotate(list, tokenizer);
         let mut groups: Vec<Group> = Vec::new();
         let mut by_id: HashMap<&str, usize> = HashMap::new();
-        let (mut visible_messages, mut visible_tokens) = (0, 0);
+        let (mut visible_messages, mut visible_tokens) = (0, 0_u64);
         let mut turns = Turns::default();
         for (place, entry) in list.entries().iter().enumerate() {
             let Some(mark) = &entry.marks.group else {
@@ -77,7 +77,8 @@ impl<'a> Groups<'a> {
             if !entry.is_excluded() {
                 group.visible += 1;
                 visible_messages += 1;
-                visible_tokens += mark.token_count.unwrap_or_default();
+                visible_tokens =
+                    visible_tokens.saturating_add(mark.token_count.unwrap_or_default());
             }
         }
         Self {
@@ -278,6 +279,7 @@ impl<'a> Groups<'a> {
             let entries = list.entries().iter();
             entries
                 .filter_map(|entry| entry.message.message_id.clone())
+                .chain(list.removed_ids().map(str::to_owned))
                 .collect()
         });
         let id = ids.take(summary.message_id.clone().unwrap_or_default());

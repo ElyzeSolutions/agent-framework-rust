@@ -42,7 +42,8 @@ const TOO_MANY_FAILURES: u32 = 3;
 /// the main one: a bad summary can bring instructions into the conversation.
 ///
 /// A program can also ask for the summary beside the run, with [`prepare`](CompactionStrategy::prepare). It starts at half of the
-/// threshold, so the summary is ready when a request needs it.
+/// threshold, so the summary is ready when a request needs it. The old messages must have ids, as after each run with
+/// compaction.
 ///
 /// When the client fails, nothing changes and the run goes on. The third failure in a row is an error in the log.
 pub struct SummarizationStrategy {
@@ -282,9 +283,30 @@ impl CompactionStrategy for SummarizationStrategy {
         _: &'a CompactionContext,
     ) -> BoxFuture<'a, Result<Option<PreparedCompaction>>> {
         Box::pin(async move {
-            // The ids are the same ones that the run gives to these messages later.
+            let ids = messages.entries().iter();
+            let ids: HashSet<String> = ids
+                .filter_map(|entry| entry.message.message_id.clone())
+                .filter(|id| !id.is_empty())
+                .collect();
             let mut scope = Scope::open(&mut messages);
             let groups = Groups::of(scope.list(), Some(self.tokenizer.as_ref()));
+            // A message without an id can get another one from the run, when the list of a request is longer. Then the summary
+            // would hide a message that it does not cover.
+            let old = self.old_groups(&groups, self.threshold / 2);
+            let old = old.iter().filter_map(|index| groups.get(*index));
+            let mut old = old.flat_map(|group| group.messages());
+            if old.any(|message| {
+                message
+                    .message_id
+                    .as_ref()
+                    .is_none_or(|id| !ids.contains(id))
+            }) {
+                tracing::warn!(
+                    "Skipping the preparation of a summary: an old message has no id. Each run with compaction gives ids to its \
+                     messages."
+                );
+                return Ok(None);
+            }
             let Some((old, summary)) = self.write(&groups, self.threshold / 2).await? else {
                 return Ok(None);
             };

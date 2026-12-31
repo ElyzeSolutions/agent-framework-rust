@@ -9,7 +9,7 @@ use super::{Pins, SharedTokenizer, group_strategy, older_tool_groups};
 use crate::groups::{GroupRef, Groups};
 use crate::links::is_text_result;
 use crate::reason;
-use crate::result_text::{contents_text, output_text, value_text};
+use crate::result_text::{NO_RESULT, contents_text, items_text, output_text, value_text};
 
 const PREFIX: &str = "[Tool results: ";
 const SUFFIX: &str = "]";
@@ -96,20 +96,22 @@ fn results(group: &GroupRef<'_>) -> Vec<String> {
 }
 
 fn result(content: &Content) -> Option<(&str, String)> {
+    let none = || NO_RESULT.to_owned();
     Some(match &content.kind {
         ContentKind::FunctionResult(result) => {
             let text = result.result.as_ref().map(value_text);
-            (&result.call_id, text.unwrap_or_default())
+            let items = || result.items.as_deref().map(items_text);
+            (&result.call_id, text.or_else(items).unwrap_or_else(none))
         }
         ContentKind::McpResult(result) => {
             let text = result.output.as_ref().map(output_text);
-            (&result.call_id, text.unwrap_or_default())
+            (&result.call_id, text.unwrap_or_else(none))
         }
         ContentKind::SearchResult(result) => {
             let text = match (&result.result, &result.items) {
                 (Some(result), _) if *result != Value::Null => value_text(result),
                 (_, Some(items)) => contents_text(items),
-                _ => String::new(),
+                _ => none(),
             };
             (&result.call_id, text)
         }

@@ -8,7 +8,7 @@ use agent_framework_core::types::Message;
 
 use crate::ids::{TakenIds, ensure_ids};
 use crate::links::Links;
-use crate::spans::{Piece, group_id, pieces};
+use crate::spans::{Piece, group_id, is_only_reasoning, pieces};
 use crate::token_text::token_text;
 
 /// Gives each message its group, and with a tokenizer its count.
@@ -55,7 +55,7 @@ pub fn annotate_from(list: &mut MessageList, from: usize, tokenizer: Option<&dyn
         .map(|entry| entry.message.as_ref())
         .collect();
     let links = Links::of(&messages);
-    let start = safe_start(list.entries(), &links, from);
+    let start = safe_start(list.entries(), &messages, &links, from);
     let pieces = pieces(&messages, &links, start);
     let ids = group_ids(
         &messages,
@@ -69,7 +69,7 @@ pub fn annotate_from(list: &mut MessageList, from: usize, tokenizer: Option<&dyn
 }
 
 /// Moves the start back until no group and no pair is cut.
-fn safe_start(entries: &[Entry], links: &Links, from: usize) -> usize {
+fn safe_start(entries: &[Entry], messages: &[&Message], links: &Links, from: usize) -> usize {
     // For each place the first message that any later message needs.
     let mut needed = links.reach.clone();
     let mut least = usize::MAX;
@@ -77,12 +77,17 @@ fn safe_start(entries: &[Entry], links: &Links, from: usize) -> usize {
         least = least.min(*reach);
         *reach = least;
     }
+    // Reasoning before the start can belong to a call that came now.
+    let is_thought = |place: usize| {
+        let message = messages.get(place);
+        message.is_some_and(|message| is_only_reasoning(message))
+    };
+    let earlier = |start: usize| {
+        let needed = needed.get(start).copied().filter(|needed| *needed < start);
+        needed.or_else(|| start.checked_sub(1).filter(|before| is_thought(*before)))
+    };
     let mut start = start_of_group(entries, from.saturating_sub(1));
-    while let Some(earlier) = needed
-        .get(start)
-        .copied()
-        .filter(|earlier| *earlier < start)
-    {
+    while let Some(earlier) = earlier(start) {
         start = start_of_group(entries, earlier);
     }
     start
@@ -126,13 +131,14 @@ fn write_groups(entries: &mut [Entry], pieces: &[Piece], ids: &[String], start: 
     let last_index = before
         .filter_map(|entry| Some(entry.marks.group.as_ref()?.index))
         .max();
-    let mut next_index = last_index.map_or(0, |index| index + 1);
+    let mut next_index = last_index.map_or(0, |index| index.saturating_add(1));
     let mut indexes = HashMap::new();
     let mut visible = HashSet::new();
     for (piece, id) in pieces.iter().zip(ids) {
         let index = *indexes.entry(piece.root).or_insert_with(|| {
-            next_index += 1;
-            next_index - 1
+            let index = next_index;
+            next_index = next_index.saturating_add(1);
+            index
         });
         for entry in entries.get_mut(piece.first..piece.end).unwrap_or_default() {
             let group = entry
@@ -172,5 +178,5 @@ pub fn visible_tokens(list: &MessageList) -> u64 {
     let visible = list.entries().iter().filter(|entry| !entry.is_excluded());
     visible
         .filter_map(|entry| entry.marks.group.as_ref()?.token_count)
-        .sum()
+        .fold(0, u64::saturating_add)
 }

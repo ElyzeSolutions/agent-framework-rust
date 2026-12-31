@@ -919,3 +919,83 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `extra_parameters` cannot contain `input`.
 - Headers are not saved with the settings, because they can hold a secret. Python saves them.
 - Pictures go to `CohereEmbeddingClient::foundry()`.
+
+## Agents and workflows from YAML
+
+**What a definition can reach**
+
+- A definition names a client, an agent, a tool, a file or a value of the environment. It gets only what the program registered or allowed
+  under this name. Nothing falls back to the whole environment of the process.
+- `file:` of an agent works with a text of the program (`agent_file`), or with a folder that the program allows (`agent_folder`). A path
+  or a link that leaves the folder is an error. Python reads each path relative to the workflow file.
+- The program names the servers for HTTP and MCP actions (`to`), or allows all of them by name (`to_any_server`). Python reaches each
+  server that a definition names. The addresses of redirects count, too: the own HTTP client follows none, and an MCP server can only
+  redirect to itself.
+- The headers `Host`, `Transfer-Encoding` and a wrong `Content-Length` of a definition are refused. An address that a parser would have
+  to repair is refused.
+- A document has at most 4 MiB, 64 levels and 100,000 values, a workflow 32 levels and 10,000 actions, a formula 10,000 characters and a limit of work.
+  A key that comes twice in YAML is an error. `12:30` stays a text.
+
+**Agents**
+
+- A provider that the program did not register is an error, also when there is a default client. A model without a provider goes to the
+  default client with its name.
+- An unknown field gives a warning. In Python it is an error of the class.
+- A connection with a key or an address that no registered provider reads is an error. An anonymous connection to an MCP server needs an
+  address.
+- `specify` for the approval of tools works from YAML. Numbers and booleans can be formulas.
+- A tool of the definition without `bindings` finds the function of the program by its own name. It keeps the description and the schema of
+  the program when the definition gives none.
+- `strict` of an output schema is not in the JSON schema of the model, and `examples` only when there are some.
+- `template` and `additionalInstructions` have no effect and give a warning.
+
+**Formulas**
+
+- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the samples and tests of Python and
+  .NET use. Each other function is an error with its name and its place, never a wrong value.
+- A name that nobody set is blank, also in the middle of a formula.
+- Numbers have 28 digits and are exact: `0.1 + 0.2` is `0.3`. They stay exact in a checkpoint.
+- The message functions give records with `role` and `text`.
+- A formula that cannot be read gives a warning at the build, and an error when an action gets there, as in Python.
+- A field of a text (`=Local.Text.Field`) is an error.
+- A formula with `: ` in it needs quotation marks in YAML, as in Python. .NET takes it without them.
+- Calls of functions in a text are formulas: `{Upper(Local.name)}`. Python leaves them as they are. `{1 + 1}` stays a text.
+- A list, a record or a boolean in a text is JSON. Python writes its own notation.
+
+**Workflows**
+
+- An unknown kind of action, a value type or an operation that does not exist, and a missing name, target, variable or index are errors
+  of the build, with the id of the action. Python finds some of them only when the action runs.
+- An action that nothing reaches is left out with a warning.
+- A branch without actions goes on after the condition. In Python the workflow stops there.
+- `Goto` can go to `If`, `ConditionGroup` and `Foreach`, too.
+- `Foreach` over a text or a record gives one item.
+- `SendActivity` also sends `0` and `false`.
+- `disabled: true` skips an action. `ClearAllVariables` clears the scope that it names. The checks, `skipQuestionMode` and `autoSend` of a
+  question work. `requireApproval` can be a formula. Python ignores these fields.
+- The forms of .NET work: `EditTable` with `changeType`, `EditTableV2`, records as value types, `Topic` for `Local`, kinds in any case,
+  `CancelWorkflow`, messages with typed parts, `conversationId` of a function.
+- `agent.version` has no effect and gives a warning.
+- An answer with an error content fails the action. Python goes on with an empty text.
+- When a tool of an agent waits for a person, the workflow asks the outside. Python drops the question.
+- A tool that the host runs, for example a browser, asks the outside for the result.
+- Function results and messages of an external answer reach the agent. Python passes on only the text.
+- The state does not get the field `Agent.error`: the run fails with the error.
+- A message that an action cannot read is an error. .NET leaves it out.
+- The order of the fields of a record in the state is sorted after a restart.
+
+**Warning: a workflow as an agent**
+
+- The variables stay between the runs of one workflow, as in Python, and all sessions see them. Make one workflow for each conversation.
+  .NET keeps the variables of each session apart.
+
+**HTTP and MCP actions**
+
+- Errors and `Debug` show an address without its password and without the values of its query.
+- The error of a request says the status and never the body. .NET shows a part of the body.
+- The shorter time of the client and of the action counts.
+- When the headers of an MCP call changed since the question, the workflow asks the person again. .NET uses the headers of the question.
+- `tools/list` gives the name, the description and both schemas of a tool. .NET also gives annotations.
+- One limit counts for a body and for an event of an MCP server, 16 MiB without a setting. .NET has 4 MiB for an event.
+- A dropped call ends its MCP session in the background.
+- The error of a tool of the program has no name of a class in front. The log has only the names of the action and of the tool.

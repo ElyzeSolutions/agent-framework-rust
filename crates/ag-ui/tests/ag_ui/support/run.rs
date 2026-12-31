@@ -5,10 +5,10 @@ use std::sync::{Arc, Mutex};
 use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, RunContext, RunInput};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{
-    AgentResponse, AgentResponseUpdate, ChatResponseUpdate, Error, ErrorKind, Raw,
+    AgentResponse, AgentResponseUpdate, ChatResponseUpdate, Error, ErrorKind, Raw, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, ChatRequest, IntoTools, RunRequest, Tool,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatRequest, Emitter, IntoTools, RunRequest, Tool,
 };
 use agent_framework_testkit::{FakeClient, Reply, in_time};
 use futures_util::StreamExt as _;
@@ -133,6 +133,56 @@ impl Agent for Stub {
     }
 }
 
+type Act = dyn Fn(RunRequest, Emitter<AgentResponseUpdate>) -> BoxFuture<'static, Result<()>>
+    + Send
+    + Sync;
+
+/// An agent that does what a test says. Its answer is all that it sent.
+pub struct Acting {
+    info: AgentInfo,
+    session_keys: Vec<String>,
+    act: Arc<Act>,
+}
+
+impl Acting {
+    pub fn new<F>(
+        act: impl Fn(RunRequest, Emitter<AgentResponseUpdate>) -> F + Send + Sync + 'static,
+    ) -> Self
+    where
+        F: Future<Output = Result<()>> + Send + 'static,
+    {
+        Self {
+            info: AgentInfo::default(),
+            session_keys: Vec::new(),
+            act: Arc::new(move |request, out| Box::pin(act(request, out))),
+        }
+    }
+
+    /// Declares keys of the session that belong to the model service.
+    pub fn session_keys(mut self, keys: &[&str]) -> Self {
+        self.session_keys = keys.iter().map(|key| (*key).to_owned()).collect();
+        self
+    }
+}
+
+impl Agent for Acting {
+    fn info(&self) -> &AgentInfo {
+        &self.info
+    }
+
+    fn session_keys(&self) -> Vec<String> {
+        self.session_keys.clone()
+    }
+
+    fn respond(&self, request: RunRequest) -> AgentStream {
+        let act = Arc::clone(&self.act);
+        AgentStream::generate(|out| async move {
+            act(request, out).await?;
+            Ok(AgentResponse::default())
+        })
+    }
+}
+
 /// An answer of the model in one update for each list of contents.
 pub fn reply(updates: &[Value]) -> Reply {
     let updates = updates.iter().map(|contents| match contents {
@@ -184,6 +234,11 @@ pub fn with_fields(fields: &[(&str, &str)]) -> AgUiOptions {
 
 pub fn run_input(value: &Value) -> RunInput {
     serde_json::from_value(value.clone()).expect("the input of a run")
+}
+
+/// The ids of the thread and the run that most tests use.
+pub fn in_run(thread: &str, run: &str, messages: &Value) -> Value {
+    json!({"thread_id": thread, "run_id": run, "messages": messages})
 }
 
 /// The events of a run that must not fail.

@@ -1,6 +1,7 @@
 //! Stores of conversations.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_ag_ui::{
     MemorySnapshots, SnapshotStore, ThreadKey, ThreadSession, ThreadSnapshot,
@@ -45,6 +46,54 @@ pub async fn open_thread(store: &Arc<MemorySnapshots>, scope: &str, thread: &str
     let store: Arc<dyn SnapshotStore> = Arc::<MemorySnapshots>::clone(store);
     let session = ThreadSession::open(Some(store), Some(scope), thread).await;
     session.expect("the thread must open")
+}
+
+type Seen = dyn Fn(&ThreadSnapshot) + Send + Sync;
+
+/// A store that shows each snapshot to a test before it keeps it, and counts them.
+#[derive(Clone)]
+pub struct SeenStore {
+    store: Arc<MemorySnapshots>,
+    saves: Arc<AtomicUsize>,
+    see: Arc<Seen>,
+}
+
+impl SeenStore {
+    pub fn new(see: impl Fn(&ThreadSnapshot) + Send + Sync + 'static) -> Self {
+        Self {
+            store: Arc::default(),
+            saves: Arc::default(),
+            see: Arc::new(see),
+        }
+    }
+
+    pub fn saves(&self) -> usize {
+        self.saves.load(Ordering::SeqCst)
+    }
+}
+
+impl SnapshotStore for SeenStore {
+    fn save<'a>(
+        &'a self,
+        key: &'a ThreadKey,
+        snapshot: ThreadSnapshot,
+    ) -> BoxFuture<'a, Result<()>> {
+        self.saves.fetch_add(1, Ordering::SeqCst);
+        (self.see)(&snapshot);
+        self.store.save(key, snapshot)
+    }
+
+    fn load<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<Option<ThreadSnapshot>>> {
+        self.store.load(key)
+    }
+
+    fn delete<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<bool>> {
+        self.store.delete(key)
+    }
+
+    fn clear<'a>(&'a self, scope: Option<&'a str>) -> BoxFuture<'a, Result<()>> {
+        self.store.clear(scope)
+    }
 }
 
 /// A store that reads nothing and cannot write.

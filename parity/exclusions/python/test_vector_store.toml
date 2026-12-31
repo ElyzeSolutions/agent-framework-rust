@@ -66,3 +66,22 @@ tests = ["mongodb/tests/mongodb/test_vector_store.py::test_default_typed_object_
 [[exclude]]
 reason = "A search asks for one record or more. The framework refuses zero before the store gets the search."
 tests = ["mongodb/tests/mongodb/test_vector_store.py::test_zero_top_search_validates_but_does_not_aggregate"]
+
+reason = "The driver of Python blocks its thread, so the store of Python has a worker thread and waits for it. The driver here is asynchronous and has no such thread. The tests of the shared crate show that a call that stops leaves no change in the database."
+tests = [
+    "sql-server/tests/sql_server/test_vector_store.py::test_cancelled_failing_operation_preserves_cancellation_until_worker_cleanup",
+    "sql-server/tests/sql_server/test_vector_store.py::test_cancelled_operation_and_close_wait_for_worker_cleanup",
+    "sql-server/tests/sql_server/test_vector_store.py::test_connection_and_all_operations_stay_on_one_worker",
+]
+
+[[exclude]]
+reason = "Python must say when the close of a connection fails after the changes are kept. Here the close is a drop and cannot fail, so a kept change is always a success."
+tests = ["sql-server/tests/sql_server/test_vector_store.py::test_committed_generated_key_is_distinguishable_from_failed_upsert"]
+
+[[exclude]]
+reason = "The store of Python takes no open connection, because its worker thread must own it. Here a program can give its own database, because the interface of the driver can be used from each thread."
+tests = ["sql-server/tests/sql_server/test_vector_store.py::test_public_api_has_no_borrowed_connection_or_factory"]
+
+[[exclude]]
+reason = "The limit is a duration here. It cannot be negative, a text or a flag, so the compiler refuses these values."
+tests = ["sql-server/tests/sql_server/test_vector_store.py::test_query_timeout_requires_non_negative_integer"]

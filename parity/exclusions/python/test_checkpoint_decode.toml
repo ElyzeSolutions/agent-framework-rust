@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python stores its own classes as pickled bytes. A checkpoint in Rust is only JSON, so there are no such bytes."
+tests = [
+    "core/tests/workflow/test_checkpoint_decode.py::test_decode_raises_on_malformed_base64",
+]

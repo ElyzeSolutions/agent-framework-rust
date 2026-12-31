@@ -5,36 +5,32 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_transport::{TransportError, TransportErrorKind};
+use agent_framework_transport::{ServiceError, TransportError, TransportErrorKind};
 use agent_framework_types::{Error, ErrorKind};
 
 /// The service did not do what it was asked.
 ///
-/// The text has no data of a person. What the service wrote is in [`service_message`](Self::service_message). A program finds this error
-/// in the [`Error`] of an operation with [`Error::downcast_ref`].
+/// The text has no data of a person. When the service answered, the source is a [`ServiceError`] with the status, the headers and the
+/// body. A program finds it in the [`Error`] of an operation with [`Error::downcast_ref`].
 #[derive(Clone)]
-pub struct ServiceError(Box<Inner>);
+pub struct CallError(Box<Inner>);
 
 #[derive(Clone)]
 struct Inner {
     kind: ErrorKind,
     message: String,
-    status: Option<u16>,
-    retry_after: Option<Duration>,
-    service_message: String,
+    answer: Option<ServiceError>,
     source: Option<Arc<dyn StdError + Send + Sync>>,
 }
 
-impl ServiceError {
+impl CallError {
     /// The text is the name of the service and what happened: `Qdrant did not delete the collection`.
     #[must_use]
     pub fn new(service: &str, what: &str) -> Self {
         Self(Box::new(Inner {
             kind: ErrorKind::Integration,
             message: format!("{service} {what}."),
-            status: None,
-            retry_after: None,
-            service_message: String::new(),
+            answer: None,
             source: None,
         }))
     }
@@ -48,10 +44,13 @@ impl ServiceError {
         error
     }
 
-    pub(super) fn of_status(service: &str, status: u16, service_message: String) -> Self {
-        let mut error = Self::new(service, &format!("answered with the status {status}"));
-        error.0.status = Some(status);
-        error.0.service_message = service_message;
+    pub(super) fn of_answer(service: &str, answer: ServiceError) -> Self {
+        let what = match answer.status {
+            Some(status) => format!("answered with the status {}", status.as_u16()),
+            None => "answered with an error".to_owned(),
+        };
+        let mut error = Self::new(service, &what);
+        error.0.answer = Some(answer);
         error
     }
 
@@ -80,55 +79,47 @@ impl ServiceError {
         self
     }
 
-    pub(super) fn with_retry_after(mut self, wait: Option<Duration>) -> Self {
-        self.0.retry_after = wait;
-        self
-    }
-
     /// The HTTP status, when the service answered.
     #[must_use]
     pub fn status(&self) -> Option<u16> {
-        self.0.status
+        Some(self.0.answer.as_ref()?.status?.as_u16())
     }
 
     /// How long the service wants the caller to wait.
     #[must_use]
     pub fn retry_after(&self) -> Option<Duration> {
-        self.0.retry_after
-    }
-
-    /// What the service wrote. It can hold data of your records.
-    #[must_use]
-    pub fn service_message(&self) -> &str {
-        &self.0.service_message
+        self.0.answer.as_ref()?.retry_after()
     }
 }
 
-impl fmt::Display for ServiceError {
+impl fmt::Display for CallError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0.message)
     }
 }
 
-/// Without what the service wrote.
-impl fmt::Debug for ServiceError {
+impl fmt::Debug for CallError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ServiceError")
+        f.debug_struct("CallError")
             .field("message", &self.0.message)
+            .field("status", &self.status())
             .field("source", &self.0.source)
             .finish_non_exhaustive()
     }
 }
 
-impl StdError for ServiceError {
+impl StdError for CallError {
     fn source(&self) -> Option<&(dyn StdError + 'static)> {
+        if let Some(answer) = &self.0.answer {
+            return Some(answer);
+        }
         let source = self.0.source.as_ref()?;
         Some(source.as_ref())
     }
 }
 
-impl From<ServiceError> for Error {
-    fn from(error: ServiceError) -> Self {
+impl From<CallError> for Error {
+    fn from(error: CallError) -> Self {
         Self::new(error.0.kind, error.to_string()).with_source(error)
     }
 }

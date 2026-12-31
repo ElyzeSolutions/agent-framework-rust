@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "The values of a filter are JSON numbers here. They have at most 64 bits, so a number like ten to the power of a thousand cannot be written."
+tests = ["sql-server/tests/sql_server/test_sql.py::test_out_of_range_numeric_filter_rejected"]

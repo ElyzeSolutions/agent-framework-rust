@@ -16,7 +16,6 @@ mod error;
 mod history;
 mod memory;
 mod rest;
-mod time;
 #[cfg(feature = "vectors")]
 mod vectors;
 
@@ -39,5 +38,4 @@ pub use rest::{
 #[cfg(feature = "vectors")]
 pub use vectors::{CosmosSettings, CosmosStore};
 
-/// The name of the framework in requests.
-const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
+use agent_framework_core::telemetry::PRODUCT;

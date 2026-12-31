@@ -3,10 +3,10 @@
 use std::borrow::Cow;
 
 use agent_framework_core::types::Result;
+use agent_framework_transport::encoded;
 use http::{HeaderMap, HeaderValue};
 use serde_json::Value;
 
-use super::wire::encoded;
 use crate::request::{MCP_BETA, RequestBody, wrong};
 use crate::response::Framing;
 

@@ -50,6 +50,12 @@ features! {
     ANTHROPIC = 57, "anthropic";
     /// A client of Amazon Bedrock sent a request.
     BEDROCK = 58, "bedrock";
+    /// A client of Gemini sent a request.
+    GEMINI = 59, "gemini";
+    /// A client of Mistral sent a request.
+    MISTRAL = 60, "mistral";
+    /// A client of Ollama sent a request.
+    OLLAMA = 61, "ollama";
     /// A provider that searches in Azure AI Search took part in a run.
     AZURE_AI_SEARCH = 65, "azure_ai_search";
     /// A store in Azure Cosmos DB was used.
@@ -60,6 +66,8 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// A shell tool ran a command.
+    TOOLS_SHELL = 79, "tools.shell";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
     /// The client of NVIDIA sent a request.

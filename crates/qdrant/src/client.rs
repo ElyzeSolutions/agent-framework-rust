@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use agent_framework_transport::{HttpTransport, Transport};
+use agent_framework_transport::{HttpTransport, Transport, secret_header};
 use agent_framework_types::{Error, ErrorKind, Result};
-use agent_framework_vectors::store::http::{Call, JsonService, ServiceError, escape};
-use http::{HeaderMap, HeaderValue, Method, Uri};
+use agent_framework_vectors::store::http::{Call, CallError, JsonService, escape};
+use http::{HeaderMap, Method, Uri};
 use serde_json::Value;
 
 use crate::{QdrantSettings, STORE};
@@ -28,12 +28,10 @@ impl Client {
             .ok_or_else(|| wrong("The address of the Qdrant server is not a URL."))?;
         let mut headers = HeaderMap::new();
         if let Some(key) = &settings.api_key {
-            let key = HeaderValue::from_str(key.expose());
-            let mut key = key.map_err(|error| {
+            let key = secret_header(key.expose()).map_err(|error| {
                 wrong("The key for Qdrant has a letter that a header cannot have.")
                     .with_source(error)
             })?;
-            key.set_sensitive(true);
             headers.insert("api-key", key);
         }
         let transport = HttpTransport::new(&address)
@@ -42,21 +40,21 @@ impl Client {
     }
 
     /// Sends a request and gives the part `result` of the answer.
-    pub(crate) async fn send(&self, call: Call) -> Result<Value, ServiceError> {
+    pub(crate) async fn send(&self, call: Call) -> Result<Value, CallError> {
         let mut body = self.0.send(call).await?.body;
         body.get_mut("result")
             .map(Value::take)
             .ok_or_else(|| invalid("has no result"))
     }
 
-    pub(crate) async fn exists(&self, collection: &str) -> Result<bool, ServiceError> {
+    pub(crate) async fn exists(&self, collection: &str) -> Result<bool, CallError> {
         let call = Call::new(Method::GET, format!("{}/exists", path(collection)));
         let answer = self.send(call).await?;
         let exists = answer.get("exists").and_then(Value::as_bool);
         exists.ok_or_else(|| invalid("does not say if the collection exists"))
     }
 
-    pub(crate) async fn names(&self) -> Result<Vec<String>, ServiceError> {
+    pub(crate) async fn names(&self) -> Result<Vec<String>, CallError> {
         let answer = self.send(Call::new(Method::GET, "collections")).await?;
         let name = |item: &Value| Some(item.get("name")?.as_str()?.to_owned());
         let names = answer.get("collections").and_then(Value::as_array);
@@ -82,8 +80,8 @@ impl Client {
     }
 }
 
-pub(crate) fn invalid(what: &str) -> ServiceError {
-    ServiceError::invalid(STORE, what)
+pub(crate) fn invalid(what: &str) -> CallError {
+    CallError::invalid(STORE, what)
 }
 
 /// Takes a part out of an answer. Null when it is not there.

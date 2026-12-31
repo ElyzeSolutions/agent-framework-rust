@@ -1,0 +1,248 @@
+//! Clients without a server, and what they would send.
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use agent_framework_core::types::{
+    ChatResponse, ChatResponseUpdate, Content, JsonMap, Message, Result, Role,
+};
+use agent_framework_core::{ChatClient, ChatOptions, ChatRequest, Delivery, Environment, Tool};
+use agent_framework_ollama::{OllamaChatClient, OllamaChatClientBuilder};
+use agent_framework_transport::{
+    Body, BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest,
+    TransportResponse,
+};
+use bytes::Bytes;
+use futures_util::StreamExt as _;
+use http::{HeaderMap, StatusCode};
+use serde_json::{Value, json};
+
+/// One answer of the server.
+pub enum Answer {
+    /// A body with a status.
+    Body(StatusCode, String),
+    /// Parts of a body, however they are cut. The error comes after them.
+    Parts(Vec<String>, Option<TransportErrorKind>),
+    /// No connection.
+    Lost(&'static str),
+}
+
+/// A server that writes down each request and gives the answers one after the other.
+#[derive(Clone, Default)]
+pub struct Server {
+    seen: Arc<Mutex<Vec<TransportRequest>>>,
+    answers: Arc<Mutex<VecDeque<Answer>>>,
+}
+
+impl Server {
+    pub fn new(answers: impl IntoIterator<Item = Answer>) -> Self {
+        Self {
+            seen: Arc::default(),
+            answers: Arc::new(Mutex::new(answers.into_iter().collect())),
+        }
+    }
+
+    /// A server with one whole answer.
+    pub fn whole(answer: Value) -> Self {
+        Self::new([whole_answer(answer)])
+    }
+
+    /// A server with one stream.
+    pub fn stream(lines: impl IntoIterator<Item = Value>) -> Self {
+        Self::new([stream_answer(lines)])
+    }
+
+    pub fn requests(&self) -> Vec<TransportRequest> {
+        self.seen.lock().unwrap().clone()
+    }
+
+    /// The only request.
+    pub fn request(&self) -> TransportRequest {
+        let [request] = <[_; 1]>::try_from(self.requests()).expect("one request");
+        request
+    }
+
+    /// The bodies of all requests.
+    pub fn bodies(&self) -> Vec<Value> {
+        let requests = self.requests();
+        let body = |request: &TransportRequest| serde_json::from_slice(&request.body).unwrap();
+        requests.iter().map(body).collect()
+    }
+}
+
+impl Transport for Server {
+    fn send(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        self.seen.lock().unwrap().push(request);
+        let next = self.answers.lock().unwrap().pop_front().expect("an answer");
+        let answer = |status, body| Ok(TransportResponse::new(status, HeaderMap::new(), body));
+        let answer = match next {
+            Answer::Body(status, text) => answer(status, Body::full(text)),
+            Answer::Parts(parts, error) => {
+                let error = error.map(|kind| Err(TransportError::new(kind, "the line broke")));
+                let parts = parts.into_iter().map(|part| Ok(Bytes::from(part)));
+                let parts: Vec<_> = parts.chain(error).collect();
+                answer(
+                    StatusCode::OK,
+                    Body::stream(futures_util::stream::iter(parts)),
+                )
+            }
+            Answer::Lost(text) => Err(TransportError::new(TransportErrorKind::Connect, text)),
+        };
+        Box::pin(async { answer })
+    }
+}
+
+pub fn whole_answer(answer: Value) -> Answer {
+    Answer::Body(StatusCode::OK, answer.to_string())
+}
+
+pub fn stream_answer(lines: impl IntoIterator<Item = Value>) -> Answer {
+    let lines = lines.into_iter().map(|line| format!("{line}\n"));
+    Answer::Parts(lines.collect(), None)
+}
+
+/// The variables of Python's tests.
+pub fn environment() -> Environment {
+    let host = Environment::empty().with("OLLAMA_HOST", "http://localhost:12345");
+    host.with("OLLAMA_MODEL", "test")
+}
+
+pub fn builder() -> OllamaChatClientBuilder {
+    OllamaChatClient::builder().environment(environment())
+}
+
+/// A client of this server with the model `test`.
+pub fn client_of(server: &Server) -> OllamaChatClient {
+    builder().transport(server.clone()).build().unwrap()
+}
+
+/// Runs a future to its end.
+pub fn run<F: Future>(future: F) -> F::Output {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .build();
+    let limited = async { tokio::time::timeout(Duration::from_secs(20), future).await };
+    runtime.unwrap().block_on(limited).expect("the test hangs")
+}
+
+/// Sends a request and reads the whole answer.
+pub fn send(client: &OllamaChatClient, request: ChatRequest) -> Result<ChatResponse> {
+    run(async { client.respond(request).finish().await })
+}
+
+/// Sends a request, and gives all updates and the end.
+pub fn updates(
+    client: &OllamaChatClient,
+    request: ChatRequest,
+) -> (Vec<ChatResponseUpdate>, Result<ChatResponse>) {
+    run(async {
+        let mut stream = client.respond(request);
+        let mut updates = Vec::new();
+        while let Some(Ok(update)) = stream.next().await {
+            updates.push(update);
+        }
+        (updates, stream.finish().await)
+    })
+}
+
+pub fn hello(options: ChatOptions) -> ChatRequest {
+    ChatRequest::new(vec![Message::user("hello world")], options)
+}
+
+/// The whole answer to `hello world`.
+pub fn ask(server: &Server, options: ChatOptions) -> Result<ChatResponse> {
+    send(
+        &client_of(server),
+        hello(options).with_delivery(Delivery::Whole),
+    )
+}
+
+/// The updates and the end, when the server sends these lines.
+pub fn stream_of(
+    lines: impl IntoIterator<Item = Value>,
+) -> (Vec<ChatResponseUpdate>, ChatResponse) {
+    let client = client_of(&Server::stream(lines));
+    let (updates, end) = updates(&client, hello(ChatOptions::default()));
+    (updates, end.unwrap())
+}
+
+/// The body for these messages and options, without sending it.
+pub fn prepare(messages: Vec<Message>, options: ChatOptions) -> Result<Value> {
+    let client = client_of(&Server::default());
+    client
+        .prepare(&ChatRequest::new(messages, options))
+        .map(Value::from)
+}
+
+/// The messages as the server gets them.
+pub fn messages(messages: Vec<Message>) -> Vec<Value> {
+    let body = prepare(messages, ChatOptions::default()).unwrap();
+    body["messages"].as_array().unwrap().clone()
+}
+
+/// The body for `hello world` with these options.
+pub fn body(options: ChatOptions) -> Result<Value> {
+    prepare(vec![Message::user("hello world")], options)
+}
+
+/// An answer or a line with these fields.
+pub fn answer(message: Value, more: Value) -> Value {
+    let mut answer = json!({"model": "test", "message": {"role": "assistant"}});
+    let fields = |value| match value {
+        Value::Object(fields) => fields,
+        other => panic!("{other} is not an object"),
+    };
+    let all = answer.as_object_mut().unwrap();
+    all.extend(fields(more));
+    all["message"]
+        .as_object_mut()
+        .unwrap()
+        .extend(fields(message));
+    answer
+}
+
+/// The usual answer of Python's tests.
+pub fn test_answer() -> Value {
+    let more =
+        json!({"eval_count": 1, "prompt_eval_count": 1, "created_at": "2024-01-01T00:00:00Z"});
+    answer(json!({"content": "test"}), more)
+}
+
+/// A call of the tool `hello_world`.
+pub fn call() -> Value {
+    json!({"tool_calls": [{"function": {"name": "hello_world", "arguments": {"arg1": "value1"}}}]})
+}
+
+pub fn hello_world() -> Tool {
+    let schema =
+        json!({"type": "object", "properties": {"arg1": {"type": "string"}}, "required": ["arg1"]});
+    Tool::with_schema("hello_world", "", schema, |_: JsonMap, _| async {
+        "Hello World"
+    })
+}
+
+pub fn with_tools(tools: Vec<Tool>) -> ChatOptions {
+    ChatOptions {
+        tools,
+        ..ChatOptions::default()
+    }
+}
+
+/// Options that Python takes as they are.
+pub fn open(extra: Value) -> ChatOptions {
+    match extra {
+        Value::Object(extra) => ChatOptions {
+            extra,
+            ..ChatOptions::default()
+        },
+        other => panic!("{other} is not an object"),
+    }
+}
+
+pub fn assistant(contents: Vec<Content>) -> Message {
+    Message::new(Role::ASSISTANT, contents)
+}

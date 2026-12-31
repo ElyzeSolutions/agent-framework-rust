@@ -1,3 +1,6 @@
 [[exclude]]
 reason = "Python has three more kinds of lists for a field. In Rust a field has one kind, as in JSON."
 tests = ["mongodb/tests/mongodb/test_filters.py::test_non_list_collection_fields_reject_filters"]
+
+reason = "The framework itself refuses a text that is no UUID in a filter on a field of UUIDs, for each store, before the store sees it."
+tests = ["oracle/tests/oracle/test_filters.py::test_malformed_uuid_filter_is_non_equal"]

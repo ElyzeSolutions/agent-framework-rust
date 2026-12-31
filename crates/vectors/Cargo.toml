@@ -15,14 +15,15 @@ name = "agent_framework_vectors"
 # The tests that each store runs. A store has it as a dev-dependency.
 conformance = ["dep:tokio"]
 # A client for a service that speaks JSON over HTTP. A store for such a service has it.
-http = ["dep:agent-framework-rust-transport", "dep:http", "dep:percent-encoding", "dep:tokio"]
+http = ["dep:http", "dep:percent-encoding", "dep:tokio"]
 # A service that lives in the test. A store has it as a dev-dependency.
 testing = ["http", "tokio/rt"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-transcript.workspace = true
-agent-framework-rust-transport = { workspace = true, optional = true }
+# Its texts for times.
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-types.workspace = true
 base64.workspace = true
 futures-core.workspace = true

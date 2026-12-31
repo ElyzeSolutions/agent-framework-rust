@@ -3,9 +3,9 @@
 use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_transport::{BearerToken, HttpTransport, Transport};
+use agent_framework_transport::{BearerToken, HttpTransport, Transport, secret_header};
 use agent_framework_types::{Error, ErrorKind, Result};
-use agent_framework_vectors::store::http::{Call, JsonService, Reply, ServiceError};
+use agent_framework_vectors::store::http::{Call, CallError, JsonService, Reply};
 use http::{HeaderMap, HeaderName, HeaderValue, Method};
 use serde_json::Value;
 
@@ -84,12 +84,10 @@ impl SearchConnection {
                 "Azure AI Search needs an API key or a token: set the key, or set AZURE_SEARCH_API_KEY.",
             )
         })?;
-        let key = HeaderValue::from_str(key.expose());
-        let mut key = key.map_err(|error| {
+        let key = secret_header(key.expose()).map_err(|error| {
             wrong("The key for Azure AI Search has a letter that a header cannot have.")
                 .with_source(error)
         })?;
-        key.set_sensitive(true);
         let headers = HeaderMap::from_iter([(HeaderName::from_static("api-key"), key)]);
         Ok(Self::over(transport.with_headers(headers)))
     }
@@ -143,14 +141,14 @@ impl SearchConnection {
             .try_for_each(|preview| self.version.require(*preview))
     }
 
-    pub(crate) async fn send(&self, call: Call) -> Result<Reply, ServiceError> {
+    pub(crate) async fn send(&self, call: Call) -> Result<Reply, CallError> {
         self.service
             .send(call.query("api-version", &self.version))
             .await
     }
 
     /// Reads a resource. `None`: it is not there.
-    pub(crate) async fn read(&self, path: String) -> Result<Option<Value>, ServiceError> {
+    pub(crate) async fn read(&self, path: String) -> Result<Option<Value>, CallError> {
         match self.send(Call::new(Method::GET, path)).await {
             Ok(reply) => Ok(Some(reply.body)),
             Err(error) if error.status() == Some(404) => Ok(None),
@@ -159,7 +157,7 @@ impl SearchConnection {
     }
 
     /// Makes a resource, or replaces it.
-    pub(crate) async fn put(&self, path: String, body: Value) -> Result<(), ServiceError> {
+    pub(crate) async fn put(&self, path: String, body: Value) -> Result<(), CallError> {
         // The service wants this header with each PUT.
         let prefer = HeaderValue::from_static("return=representation");
         let call = Call::new(Method::PUT, path).header(PREFER, prefer);
@@ -167,7 +165,7 @@ impl SearchConnection {
     }
 
     /// Deletes a resource. It is no error when it is not there.
-    pub(crate) async fn delete(&self, path: String) -> Result<(), ServiceError> {
+    pub(crate) async fn delete(&self, path: String) -> Result<(), CallError> {
         match self.send(Call::new(Method::DELETE, path)).await {
             Err(error) if error.status() != Some(404) => Err(error),
             _ => Ok(()),
@@ -192,18 +190,16 @@ impl SearchConnection {
                 "The credential of the person gave an empty authorization token.",
             ));
         }
-        let token = HeaderValue::from_str(&token);
-        let mut token = token.map_err(|error| {
+        let token = secret_header(&token).map_err(|error| {
             wrong("The token of the person has a letter that a header cannot have.")
                 .with_source(error)
         })?;
-        token.set_sensitive(true);
         Ok(call.header(IDENTITY, token))
     }
 }
 
-pub(crate) fn invalid(what: &str) -> ServiceError {
-    ServiceError::invalid(STORE, what)
+pub(crate) fn invalid(what: &str) -> CallError {
+    CallError::invalid(STORE, what)
 }
 
 /// The path of a named resource, such as `indexes('hotels')`. The name was checked with [`check_name`].

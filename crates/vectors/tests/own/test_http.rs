@@ -3,9 +3,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_transport::TransportErrorKind;
+use agent_framework_transport::{ServiceError, TransportErrorKind};
 use agent_framework_types::{Error, ErrorKind};
-use agent_framework_vectors::store::http::{Call, JsonService, ServiceError, escape};
+use agent_framework_vectors::store::http::{Call, JsonService, escape};
 use agent_framework_vectors::testing::{Answer, FakeService};
 use http::Method;
 use http::header::{AUTHORIZATION, HeaderValue};
@@ -50,12 +50,11 @@ async fn an_error_says_no_data_and_keeps_what_the_service_wrote() {
     let (_service, json) = over(vec![Answer::Text(400, "a secret".to_owned())]);
     let error = json.send(get()).await.err().unwrap();
     assert_eq!(error.status(), Some(400));
-    assert_eq!(error.service_message(), "a secret");
     let error = Error::from(error);
     assert_eq!(error.kind(), ErrorKind::Integration);
     assert!(!format!("{error} {error:?}").contains("a secret"));
     let cause = error.downcast_ref::<ServiceError>().unwrap();
-    assert_eq!(cause.service_message(), "a secret");
+    assert_eq!(cause.body.as_ref(), b"a secret");
 }
 
 #[tokio::test(start_paused = true)]

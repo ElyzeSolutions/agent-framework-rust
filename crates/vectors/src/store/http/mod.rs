@@ -9,19 +9,19 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_transport::{Transport, TransportRequest};
-use http::header::{ACCEPT, CONTENT_TYPE, RETRY_AFTER, USER_AGENT};
+use agent_framework_core::telemetry::PRODUCT;
+use agent_framework_transport::{ServiceError, Transport, TransportRequest};
+use http::header::{ACCEPT, CONTENT_TYPE, USER_AGENT};
 use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde_json::Value;
 
-pub use error::ServiceError;
+pub use error::CallError;
 
 /// A page of records with big vectors is long, but not longer than this.
 const LONGEST_ANSWER: usize = 256 * 1024 * 1024;
 /// The longest wait that a service can ask for.
 const LONGEST_WAIT: Duration = Duration::from_secs(30);
-const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
 /// The letters that never need an escape in an address.
 const PLAIN: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'-')
@@ -143,10 +143,10 @@ impl JsonService {
     /// # Errors
     ///
     /// There is no answer, the status is not good, or the body is not JSON.
-    pub async fn send(&self, call: Call) -> Result<Reply, ServiceError> {
+    pub async fn send(&self, call: Call) -> Result<Reply, CallError> {
         let body = match &call.body {
             Some(body) => serde_json::to_vec(body).map_err(|error| {
-                ServiceError::new(self.name, "cannot get this request").with_source(error)
+                CallError::new(self.name, "cannot get this request").with_source(error)
             })?,
             None => Vec::new(),
         };
@@ -166,7 +166,7 @@ impl JsonService {
             let error = match answer {
                 Ok(Ok(reply)) => return Ok(reply),
                 Ok(Err(error)) => error,
-                Err(_) => return Err(ServiceError::timed_out(self.name)),
+                Err(_) => return Err(CallError::timed_out(self.name)),
             };
             if tries >= self.retries || !matches!(error.status(), Some(429 | 503)) {
                 return Err(error);
@@ -178,24 +178,20 @@ impl JsonService {
         }
     }
 
-    async fn once(&self, request: TransportRequest) -> Result<Reply, ServiceError> {
-        let failed = |error| ServiceError::of_transport(self.name, error);
+    async fn once(&self, request: TransportRequest) -> Result<Reply, CallError> {
+        let failed = |error| CallError::of_transport(self.name, error);
         let answer = self.transport.send(request).await.map_err(failed)?;
         let (status, headers) = (answer.status, answer.headers);
         let bytes = answer.body.read(LONGEST_ANSWER).await.map_err(failed)?;
         if !status.is_success() {
-            let wait = headers.get(RETRY_AFTER).and_then(|wait| wait.to_str().ok());
-            let wait = wait.and_then(|wait| wait.trim().parse().ok());
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            return Err(ServiceError::of_status(self.name, status.as_u16(), text)
-                .with_retry_after(wait.map(Duration::from_secs)));
+            let answer = ServiceError::new(status, headers, bytes);
+            return Err(CallError::of_answer(self.name, answer));
         }
         let body = if bytes.is_empty() {
             Value::Null
         } else {
-            serde_json::from_slice(&bytes).map_err(|error| {
-                ServiceError::invalid(self.name, "is not JSON").with_source(error)
-            })?
+            serde_json::from_slice(&bytes)
+                .map_err(|error| CallError::invalid(self.name, "is not JSON").with_source(error))?
         };
         Ok(Reply {
             status,

@@ -20,6 +20,8 @@ vectors = ["dep:agent-framework-rust-vectors"]
 # Its rule finds the messages that a store has already.
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+# Its client makes the vectors for a search in the memory.
+agent-framework-rust-openai = { path = "../openai", version = "0.1.0", default-features = false }
 agent-framework-rust-transport.workspace = true
 agent-framework-rust-vectors = { workspace = true, optional = true }
 base64.workspace = true

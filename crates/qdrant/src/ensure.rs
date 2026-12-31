@@ -2,8 +2,9 @@
 
 use std::time::Duration;
 
+use agent_framework_transport::ServiceError;
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_vectors::store::http::{Call, ServiceError};
+use agent_framework_vectors::store::http::{Call, CallError};
 use agent_framework_vectors::{Definition, IndexKind};
 use http::Method;
 use serde_json::{Value, json};
@@ -65,9 +66,15 @@ async fn create(
 
 /// The description of the collection. The server says that a collection exists before its parts are ready, and only then a wait helps.
 async fn read(client: &Client, name: &str, made_by_other: bool) -> Result<Value> {
-    let is_not_ready = |error: &ServiceError| {
-        let text = error.service_message();
-        error.status() == Some(500) && text.contains("0 of 0 read operations failed")
+    let is_not_ready = |error: &CallError| {
+        let answer = std::error::Error::source(error);
+        let answer = answer.and_then(|cause| cause.downcast_ref::<ServiceError>());
+        let text = b"0 of 0 read operations failed";
+        error.status() == Some(500)
+            && answer.is_some_and(|answer| {
+                let mut parts = answer.body.windows(text.len());
+                parts.any(|part| part == text)
+            })
     };
     let mut tries = 0;
     loop {
@@ -112,7 +119,7 @@ async fn add_indexes(
 }
 
 /// The server can answer before the work is done. Then nobody knows if it works.
-pub(crate) fn check_written(result: &Value) -> Result<(), ServiceError> {
+pub(crate) fn check_written(result: &Value) -> Result<(), CallError> {
     match result.get("status").and_then(Value::as_str) {
         Some("completed") => Ok(()),
         status => Err(invalid(&format!(

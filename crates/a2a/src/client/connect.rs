@@ -8,17 +8,19 @@ use a2a_client::jsonrpc::JsonRpcTransportFactory;
 use a2a_client::middleware::CallInterceptor;
 use a2a_client::rest::RestTransportFactory;
 use a2a_client::{A2AClientFactory, TransportFactory};
+use agent_framework_core::Settings;
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use reqwest::header::HeaderMap;
 
 use super::Timeouts;
 use super::request::{Client, failed, without_keys};
 
-/// The name of the framework in requests.
-const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
-
 /// A client that keeps no cookies and follows no redirects: a cookie of one conversation must not reach another one, and a redirect
 /// could take the credentials to another host.
-pub(super) fn http_client(timeouts: Timeouts) -> Result<reqwest::Client> {
+///
+/// It names the framework in each request, when the settings allow it.
+pub(super) fn http_client(timeouts: Timeouts, settings: &Settings) -> Result<reqwest::Client> {
     let mut builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none());
     if let Some(limit) = timeouts.connect {
         builder = builder.connect_timeout(limit);
@@ -26,11 +28,9 @@ pub(super) fn http_client(timeouts: Timeouts) -> Result<reqwest::Client> {
     if let Some(limit) = timeouts.read {
         builder = builder.read_timeout(limit);
     }
-    let switch = std::env::var("AGENT_FRAMEWORK_USER_AGENT_DISABLED").unwrap_or_default();
-    if !matches!(switch.to_ascii_lowercase().as_str(), "true" | "1") {
-        builder = builder.user_agent(PRODUCT);
-    }
-    builder.build().map_err(|error| {
+    let mut headers = HeaderMap::new();
+    UserAgent::new(settings).name_client(&mut headers);
+    builder.default_headers(headers).build().map_err(|error| {
         let text = format!("The HTTP client cannot start: {error}");
         Error::new(ErrorKind::Agent, text).with_source(error)
     })

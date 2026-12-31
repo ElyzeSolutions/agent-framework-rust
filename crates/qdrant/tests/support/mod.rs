@@ -110,6 +110,7 @@ pub fn found_ids(found: &[SearchResult<JsonMap>]) -> Vec<Value> {
 /// The status of the service that is in the chain of causes.
 pub fn status(error: &Error) -> Option<u16> {
     error
-        .downcast_ref::<agent_framework_vectors::store::http::ServiceError>()?
-        .status()
+        .downcast_ref::<agent_framework_transport::ServiceError>()?
+        .status
+        .map(|status| status.as_u16())
 }

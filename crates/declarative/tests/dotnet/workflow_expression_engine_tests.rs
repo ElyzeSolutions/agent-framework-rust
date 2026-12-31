@@ -1,6 +1,6 @@
 //! The values of formulas in the fields of an action, and the limits of a formula.
 
-use agent_framework_declarative::{Formula, Record, WorkflowState};
+use agent_framework_declarative::{Formula, FormulaLimits, Record, WorkflowFactory, WorkflowState};
 use serde_json::{Value as Json, json};
 
 use crate::support::flow::{Flow, run};
@@ -145,4 +145,44 @@ async fn array_expression_get_value_for_formula() {
         ]},
     ]));
     assert_eq!(ran.await.outputs(), ["a", "b"]);
+}
+
+#[tokio::test]
+async fn value_expression_get_value_for_non_sensitive_error_still_throws() {
+    let set = json!({"kind": "SetVariable", "variable": "Local.Value", "value": "=1 / 0"});
+    let error = Flow::of(json!([set])).try_run(json!({})).await;
+    assert!(error.is_err());
+}
+
+/// The error of a workflow that shows this text and allows formulas of this length.
+async fn shown(text: &str, length: usize) -> Result<Vec<String>, String> {
+    let actions = json!([
+        {"kind": "SetVariable", "variable": "Local.StringValue", "value": "Hello World"},
+        {"kind": "SendActivity", "activity": text},
+    ]);
+    let factory = WorkflowFactory::new().formula_limits(FormulaLimits::default().length(length));
+    let flow = Flow::with(factory, json!({"actions": actions}));
+    let ran = flow.try_run(json!({})).await;
+    ran.map(|ran| ran.outputs())
+        .map_err(|error| error.to_string())
+}
+
+#[tokio::test]
+async fn template_format_for_expression_over_maximum_length_throws() {
+    let formula = "Max(1, 1, 1, 1, 1, 1)";
+    let text = format!("It is {{{formula}}}");
+    assert_eq!(shown(&text, formula.len()).await.unwrap(), ["It is 1"]);
+    let error = shown(&text, formula.len() - 1).await.unwrap_err();
+    assert!(error.contains("more than 20 characters"), "{error}");
+}
+
+/// The scope of a variable counts, too, also in a text without a formula.
+#[tokio::test]
+async fn validate_for_variable_reference_over_maximum_length_throws() {
+    let path = "Local.StringValue";
+    for text in [format!("={path}"), format!("{{{path}}}")] {
+        assert_eq!(shown(&text, path.len()).await.unwrap(), ["Hello World"]);
+        let error = shown(&text, "StringValue".len()).await.unwrap_err();
+        assert!(error.contains("more than 11 characters"), "{error}");
+    }
 }

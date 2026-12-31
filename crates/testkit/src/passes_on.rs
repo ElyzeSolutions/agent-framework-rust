@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::AgentResponse;
+use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HistorySetup, OwnState, Owner,
-    RunRequest, StateId, Tool,
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HistorySetup, HostNote, OwnState,
+    Owner, RunRequest, Session, StateId, Tool,
 };
 
 use crate::tool;
@@ -88,6 +88,10 @@ impl Agent for Known {
     fn service_keeps(&self, options: &ChatOptions) -> Option<bool> {
         options.store
     }
+
+    fn note(&self, _: &Session, _: HostNote<'_>) -> Result<()> {
+        Err(Error::new(ErrorKind::InvalidValue, "inner_note"))
+    }
 }
 
 /// Checks that an agent around another one says the same about itself as the inner one. It can add tools and keys of its own.
@@ -137,6 +141,10 @@ pub fn check_passes_on<A: Agent + 'static>(wrap: impl Fn(Arc<dyn Agent>) -> A) {
         let ids = histories.map(|all| all.into_iter().map(|one| one.id).collect::<Vec<_>>());
         let expected = is_yes.then(|| vec!["inner_history".to_owned()]);
         assert_eq!(ids, expected, "setup");
+        // The refusal of the inner agent shows that it heard the note.
+        let note = agent.note(&Session::new(), HostNote::Closed(&[]));
+        let refusal = note.err().map(|error| error.message().to_owned());
+        assert_eq!(refusal.as_deref(), Some("inner_note"), "note");
         for store in [None, Some(false), Some(true)] {
             let options = ChatOptions {
                 store,

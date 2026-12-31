@@ -92,7 +92,8 @@ impl Exchange {
             hosted = hosted.user(user.to_string());
         }
         if let Some(call) = &self.context.call_id {
-            hosted = hosted.call(call.as_str());
+            // Two answers for the same call can work at the same time, and the first one must not end the connection of the other one.
+            hosted = hosted.call(call.as_str()).run(&*self.id);
         }
         hosted
     }

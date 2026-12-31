@@ -4,12 +4,16 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_declarative::{
     DefaultHttpRequestHandler, HttpClient, HttpRequestHandler as _, HttpRequestInfo,
     HttpRequestResult,
 };
 use agent_framework_testkit::in_time;
+use agent_framework_transport::{Body, TransportError};
+use bytes::Bytes;
+use http::{Request, Response};
 
 use crate::support::http::{Parts, Web, answer, get, pairs, streamed};
 use crate::support::site::{Reply, Site};
@@ -345,4 +349,28 @@ async fn send_async_uses_canonical_request_uri_async() {
     let request = get("https://api.example.test/public/../admin/private");
     send(&web, request).await.unwrap();
     assert_eq!(web.target(), "/admin/private");
+}
+
+/// A client that answers after 101 seconds.
+struct Slow;
+
+impl HttpClient for Slow {
+    fn send(&self, _: Request<Bytes>) -> BoxFuture<'_, Result<Response<Body>, TransportError>> {
+        Box::pin(async {
+            tokio::time::sleep(Duration::from_secs(101)).await;
+            Ok(answer(200, &[], "late"))
+        })
+    }
+}
+
+/// The time of the request is the only limit. The clock of the test jumps, so this takes no time.
+#[tokio::test(start_paused = true)]
+async fn send_async_honors_timeout_longer_than_default_client_timeout_async() {
+    let handler = DefaultHttpRequestHandler::to_any_server().client(Slow);
+    for (seconds, body) in [(180, Some("late")), (100, None)] {
+        let mut request = get(URL);
+        request.timeout = Some(Duration::from_secs(seconds));
+        let got = handler.send(request).await;
+        assert_eq!(got.ok().map(|got| got.body).as_deref(), body);
+    }
 }

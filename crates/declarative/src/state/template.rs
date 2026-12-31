@@ -4,7 +4,7 @@ use std::borrow::Cow;
 
 use agent_framework_core::types::Result;
 
-use crate::formula::Formula;
+use crate::formula::{Formula, FormulaError, FormulaLimits};
 
 /// The longest function call in a text, in bytes. So the search for its end is short, also when a text has many braces.
 const LONGEST_CALL: usize = 1_000;
@@ -59,6 +59,26 @@ pub(crate) fn calls_in(template: &str) -> Vec<Formula> {
     });
     debug_assert!(read.is_ok(), "nothing in it fails");
     calls
+}
+
+/// Checks the size of all paths and calls in a text.
+///
+/// # Errors
+///
+/// The first one that is too large.
+pub(crate) fn check_template(template: &str, limits: FormulaLimits) -> Result<(), FormulaError> {
+    let mut wrong = None;
+    let read = fill(template, usize::MAX, |slot| {
+        if wrong.is_none() {
+            wrong = match slot {
+                Slot::Path(path) => limits.passed_by(path).map(FormulaError::too_long),
+                Slot::Call(call) => Formula::parse_within(call.text(), limits).err(),
+            };
+        }
+        Ok(Cow::Borrowed(""))
+    });
+    debug_assert!(read.is_ok(), "nothing in it fails");
+    wrong.map_or(Ok(()), Err)
 }
 
 /// The path of `path}...`, and the text after the brace.

@@ -23,6 +23,9 @@ mod completion_streams;
 mod completions;
 mod confirmed_calls;
 mod credentials;
+#[path = "../common/decisions.rs"]
+mod decisions;
+mod decisions_api;
 #[path = "../common/embeddings.rs"]
 mod embeddings;
 mod embeddings_api;
@@ -32,6 +35,7 @@ mod media;
 mod media_clients;
 mod offers;
 mod other_service;
+mod parallel_calls;
 mod prompt_cache;
 mod python_completions;
 mod python_requests;

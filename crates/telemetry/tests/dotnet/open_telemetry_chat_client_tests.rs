@@ -60,6 +60,7 @@ async fn expected_information_logged_async() {
     for (is_sensitive, is_streamed) in [(false, false), (false, true), (true, false), (true, true)]
     {
         let (recording, telemetry) = record(is_sensitive);
+        let stop = ["hello", "world", "say \"bye\""];
         let mut options = ChatOptions {
             model: Some("replacementmodel".to_owned()),
             instructions: Some("You are helpful.".into()),
@@ -69,7 +70,7 @@ async fn expected_information_logged_async() {
             top_p: Some(4.0),
             max_tokens: Some(123),
             seed: Some(42),
-            stop: Some(vec!["hello".to_owned(), "world".to_owned()]),
+            stop: Some(stop.map(str::to_owned).to_vec()),
             ..ChatOptions::default()
         };
         let extra = &mut options.additional_properties;
@@ -95,7 +96,8 @@ async fn expected_information_logged_async() {
         assert_eq!(get(names::TOP_K), "7");
         assert_eq!(get(names::MAX_TOKENS), "123");
         assert_eq!(get(names::SEED), "42");
-        assert_eq!(get(names::STOP_SEQUENCES), r#"["hello","world"]"#);
+        // .NET writes the two lists as lists since version 11.1. A span of `tracing` has no lists, so they are JSON.
+        assert_eq!(span.json(names::STOP_SEQUENCES), Some(json!(stop)));
         assert_eq!(span.get(names::STREAM).is_some(), is_streamed);
         assert_eq!(get(names::RESPONSE_ID), "id123");
         assert_eq!(get(names::FINISH_REASONS), r#"["stop"]"#);

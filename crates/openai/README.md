@@ -1,7 +1,7 @@
 # agent-framework-rust-openai
 
-The clients of the OpenAI APIs: Responses, Chat Completions and Embeddings, at OpenAI, at Azure OpenAI and at other services with the same
-APIs.
+The clients of the OpenAI APIs: Responses, Chat Completions, Embeddings and Decisions, at OpenAI, at Azure OpenAI and at other services
+with the same APIs.
 
 ```rust,no_run
 use agent_framework_core::types::{Message, Result};

@@ -1,9 +1,9 @@
 //! Output of the service.
 
-use agent_framework_core::types::{Content, ContentKind};
+use agent_framework_core::types::{Content, ContentKind, FinishReason};
 use serde_json::{Value, json};
 
-use crate::answers::{added, answer, context, done, read, stream};
+use crate::answers::{added, answer, context, done, read, stream, whole};
 
 /// The model must not say yes in the place of a person.
 fn is_no_decision(contents: &[Content]) {
@@ -47,4 +47,21 @@ fn as_chat_response_updates_async_mcp_tool_call_approval_response_item_without_c
     for message in &read.answer().messages {
         is_no_decision(&message.contents);
     }
+}
+
+#[test]
+fn as_chat_response_completed_response_without_function_call_uses_stop_finish_reason() {
+    assert_eq!(whole(json!([])).finish_reason, Some(FinishReason::STOP));
+}
+
+#[test]
+fn as_chat_response_completed_response_with_function_call_uses_tool_calls_finish_reason() {
+    let call = json!({
+        "type": "function_call",
+        "call_id": "call_1",
+        "name": "get_weather",
+        "arguments": "{\"city\":\"Paris\"}",
+    });
+    let reason = whole(json!([call])).finish_reason;
+    assert_eq!(reason, Some(FinishReason::TOOL_CALLS));
 }

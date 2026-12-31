@@ -261,7 +261,7 @@ pub(super) enum Stage {
     Ended,
 }
 
-fn read_usage(usage: &Value) -> Option<UsageDetails> {
+pub(crate) fn read_usage(usage: &Value) -> Option<UsageDetails> {
     let mut details = UsageDetails::new();
     let mut set = |names: &[&'static str], count: Option<i64>| {
         for name in names {

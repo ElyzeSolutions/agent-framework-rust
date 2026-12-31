@@ -11,7 +11,6 @@ use agent_framework_core::{
     BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Emitter, StopToken,
 };
 
-use super::owned::shared_info;
 use super::{Attempt, OrderedRouter, Router, RoutingContext};
 
 /// Asks its [`Router`] for another client when a client fails.
@@ -51,10 +50,10 @@ impl FailoverClient {
     ///
     /// # Errors
     ///
-    /// There is no client, or [`shared_info`] refuses the clients.
+    /// There is no client, or the clients cannot work as one: see [`ClientInfo::common`].
     pub fn ordered(clients: impl IntoIterator<Item = Arc<dyn ChatClient>>) -> Result<Self> {
         let router = OrderedRouter::new(clients)?;
-        let info = shared_info(router.clients())?;
+        let info = ClientInfo::common(router.clients().iter().map(ChatClient::info))?;
         Ok(Self::new(router, info))
     }
 

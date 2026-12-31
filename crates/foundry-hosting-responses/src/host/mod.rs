@@ -52,8 +52,8 @@ type Parse =
 /// }
 /// ```
 ///
-/// Each answer and each session belongs to the user and the sandbox that the service names. A conversation has one turn at a time, and
-/// a second request is refused at once. Without `background`, a caller that leaves stops its run.
+/// Each answer belongs to the user that the service names, and each session to the user and the sandbox. A conversation has one turn at a
+/// time, and a second request is refused at once. Without `background`, a caller that leaves stops its run.
 #[must_use = "a host does nothing before a server has it"]
 pub struct ResponsesHost {
     agent: AgentSource<ResponsesRequest>,

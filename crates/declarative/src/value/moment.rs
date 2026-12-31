@@ -1,6 +1,6 @@
 //! Dates, times and durations that a person writes, as texts of one form.
 //!
-//! A formula has no dates of its own, so a date is a text in the order of ISO 8601. Such texts compare in the right order.
+//! Outside of a formula a date is a text in the form of ISO 8601. A formula reads such a text as a date.
 
 use std::ops::RangeInclusive;
 

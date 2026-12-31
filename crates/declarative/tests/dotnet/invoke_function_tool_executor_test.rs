@@ -195,3 +195,28 @@ async fn invoke_function_tool_duplicate_approval_delivery_invokes_function_once_
     assert!(again.is_err());
     assert_eq!(called.lock().unwrap().len(), 1);
 }
+
+/// An empty field is the same as no field.
+#[tokio::test]
+async fn invoke_function_tool_execute_with_empty_conversation_id_async() {
+    let mut all = Vec::new();
+    for fields in [
+        json!({}),
+        json!({"conversationId": "", "requireApproval": null}),
+        json!({"conversationId": null, "requireApproval": ""}),
+    ] {
+        let (tool, called) = registered(false);
+        let mut ran = flow(&tool, fields).run(json!({})).await;
+        assert_eq!(*called.lock().unwrap(), [json!({"location": "Paris"})]);
+        assert_eq!(ran.get("Local.result"), &json!({"location": "Paris"}));
+        assert_eq!(
+            ran.get("System.conversations").as_object().unwrap().len(),
+            1
+        );
+        all.push(ran.state["Local"]["result"].take());
+    }
+    assert!(all.iter().all(|one| *one == all[0]));
+    let (tool, called) = registered(false);
+    flow(&tool, json!({"arguments": null})).run(json!({})).await;
+    assert_eq!(*called.lock().unwrap(), [json!({})]);
+}

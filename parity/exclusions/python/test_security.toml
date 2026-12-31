@@ -1,0 +1,134 @@
+[[exclude]]
+reason = "The test reads the marks for an experimental class while the program runs. Rust has no such marks."
+tests = [
+  "core/tests/test_security.py::TestSecurityFeatureStage::test_security_classes_are_marked_experimental",
+]
+
+[[exclude]]
+reason = "The Rust types refuse the wrong value when the program is compiled: a limit that is not zero, a function that gives a label, and a list for persons."
+tests = [
+  "core/tests/test_security.py::TestPolicyEnforcementMiddleware::test_max_pending_approvals_requires_positive_int",
+  "core/tests/test_security.py::TestSecureAgentConfig::test_max_pending_approvals_requires_positive_int",
+  "core/tests/test_security.py::TestSecureAgentConfig::test_message_labeler_requires_callable",
+  "core/tests/test_security.py::TestSecureAgentSessionIsolation::test_message_labeler_requires_content_label_result",
+  "core/tests/test_security.py::TestCheckConfidentialityAllowed::test_user_identity_accepts_sequence_and_mapping_implementations",
+  "core/tests/test_security.py::TestMCPIFCMetaLabels::test_apply_mcp_security_labels_rejects_invalid_server_ifc_policy",
+]
+
+[[exclude]]
+reason = "Python stops when the security provider is not the last one, because it does not see later messages. In Rust the provider reads the complete list after all providers, so each place is right. See `labeler::it_also_sees_a_provider_that_comes_later`."
+tests = [
+  "core/tests/test_security.py::TestSecureAgentSessionIsolation::test_message_labeler_requires_config_as_last_context_provider",
+]
+
+[[exclude]]
+reason = "Python marks messages that a transport sends again with a mark that a copy can lose. The Rust version compares hashes in the session, and there is no mark."
+tests = [
+  "core/tests/test_security.py::TestSecureAgentSessionIsolation::test_transport_replay_marker_survives_message_copy",
+]
+
+[[exclude]]
+reason = "A value cannot hold itself in Rust."
+tests = [
+  "core/tests/test_security.py::TestSecureAgentSessionIsolation::test_history_replay_cyclic_approval_fails_closed",
+]
+
+[[exclude]]
+reason = "The functions that read the state take the session as an argument, so a call without one does not compile."
+tests = [
+  "core/tests/test_security.py::TestSecureAgentSessionIsolation::test_provider_use_requires_session_for_state_accessors",
+]
+
+[[exclude]]
+reason = "A Rust text is always valid Unicode, so it cannot hold half of a character."
+tests = [
+  "core/tests/test_security.py::TestSecureAgentSessionIsolation::test_hidden_surrogate_round_trips_in_file_session_store",
+]
+
+[[exclude]]
+reason = "The test changes private parts of the Python policy, or lets them fail. In Rust no middleware gets the record of an approval, and writing it cannot fail apart from the label."
+tests = [
+  "core/tests/test_security.py::TestPolicyEnforcementMiddleware::test_callable_middleware_cannot_observe_approval_lifecycle",
+  "core/tests/test_security.py::TestPolicyEnforcementMiddleware::test_approval_on_violation_fail_closed_when_binding_record_fails",
+]
+
+[[exclude]]
+reason = "In Python the policy also works with facts that another middleware wrote. The Rust policy takes facts only from the tracker, and refuses a call without one. See `persons::an_approval_is_only_for_the_persons_that_it_showed`."
+tests = [
+  "core/tests/test_security.py::TestPolicyEnforcementMiddleware::test_approval_binds_computed_argument_principals_without_label_tracker",
+]
+
+[[exclude]]
+reason = "Python keeps the guidance in a cache of the class, and the tests look for changes in it. The Rust version makes it for each call."
+tests = [
+  "core/tests/test_security.py::TestLabelTrackingMiddleware::test_standing_guidance_immutable_across_invocations",
+  "core/tests/test_security.py::TestLabelTrackingMiddleware::test_standing_guidance_cache_does_not_leak_across_tools",
+]
+
+[[exclude]]
+reason = "Python also has one model and one list of tools for the whole process. In Rust each tracker has its own. See `test_quarantine_client_uses_its_own_security_config`."
+tests = [
+  "core/tests/test_security.py::TestGetSecurityTools::test_get_security_tools_from_module",
+  "core/tests/test_security.py::TestQuarantineClient::test_set_and_get_quarantine_client",
+  "core/tests/test_security.py::TestQuarantineClient::test_secure_agent_config_sets_quarantine_client",
+  "core/tests/test_security.py::TestQuarantineClient::test_secure_agent_config_without_quarantine_client",
+]
+
+[[exclude]]
+reason = "The test runs the parts of Python by hand: it calls a tool outside of the chain, or puts another state, tool or person in the place of the checked one. In Rust the checked call has these values, no middleware can write them, and one function opens the hidden contents one time."
+tests = [
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_direct_composition_waits_for_all_policies_before_validation",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_direct_composition_fails_before_allowed_hidden_execution",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_security_scope_substitution_after_policy_fails_closed",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_function_policy_mutation_after_security_fails_closed",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_destination_principal_mutation_after_security_fails_closed",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_child_task_cannot_reuse_parent_materialization",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_nested_same_task_invocation_cannot_reuse_parent_materialization",
+]
+
+[[exclude]]
+reason = "Arguments are JSON in Rust. They cannot hold an object of the program that somebody can change later, and JSON has no NaN."
+tests = [
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_opaque_runtime_authority_fails_closed_before_downstream_middleware",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_opaque_runtime_kwarg_fails_closed",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_security_rejects_opaque_mutable_validator_output",
+  "core/tests/test_security.py::TestVariableArgumentPolicy::test_security_snapshot_accepts_unchanged_nan",
+]
+
+[[exclude]]
+reason = "A validator in Python can change, sort or drop arguments. The Rust check of the schema changes nothing."
+tests = [
+  "core/tests/test_security.py::test_rewritten_arguments_degrade_when_validator_reorders_without_auto_prep",
+  "core/tests/test_security.py::test_rewritten_arguments_degrade_when_validator_filters_without_auto_prep",
+  "core/tests/test_security.py::test_rewritten_arguments_preserved_when_validator_does_not_mutate_without_auto_prep",
+  "core/tests/test_security.py::test_rewritten_arguments_fail_closed_when_keys_differ",
+]
+
+[[exclude]]
+reason = "The Python class makes its own connection from an address. In Rust the labels are a setting of a server that the program made, and the crate `mcp` tests its limits, headers and addresses."
+tests = [
+  "core/tests/test_security.py::TestSecureMCPToolProxyURLMode::test_forwards_discovery_limits",
+  "core/tests/test_security.py::TestSecureMCPToolProxyURLMode::test_static_headers_do_not_serialize_tool_calls",
+  "core/tests/test_security.py::TestSecureMCPToolProxyURLMode::test_headers_are_sent_only_to_the_configured_origin",
+  "core/tests/test_security.py::TestSecureMCPToolProxyURLMode::test_headers_require_an_absolute_http_origin",
+]
+
+[[exclude]]
+reason = "Python puts functions into a connected server and must take them out again. In Rust the labels are fixed when the server is made."
+tests = [
+  "core/tests/test_security.py::TestMCPIFCMetaLabels::test_secure_mcp_proxy_setup_failure_preserves_live_connection_binding",
+  "core/tests/test_security.py::TestMCPIFCMetaLabels::test_secure_mcp_proxy_refresh_failure_only_removes_new_binding",
+]
+
+[[exclude]]
+reason = "Python still accepts an old name and warns about it. The Rust version has no older version."
+tests = [
+  "core/tests/test_security.py::TestMCPIFCMetaLabels::test_apply_mcp_security_labels_deprecated_trust_alias",
+  "core/tests/test_security.py::TestMCPIFCMetaLabels::test_secure_mcp_proxy_deprecated_trust_alias",
+]
+
+[[exclude]]
+reason = "A tool of a server gives a list of contents in Rust, and never a bare text."
+tests = [
+  "core/tests/test_security.py::TestMCPIFCMetaLabels::test_wrap_mcp_function_str_result_passes_through",
+]

@@ -5,7 +5,10 @@ use std::time::SystemTime;
 use serde_json::Value;
 use tracing::Span;
 
-use super::{Amount, Metric, MetricAttributes};
+use super::{Amount, Metric, MetricAttributes, TraceContext};
+
+/// The target of an event that belongs to its span, for example `workflow.started`. All other events of the framework are log lines.
+pub const SPAN_EVENTS: &str = "agent_framework::span";
 
 /// One message of a conversation as an event of the baseline conventions.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,8 +41,8 @@ impl MessageEvent {
     }
 }
 
-/// Takes what `tracing` cannot carry: measurements, and events with an object. The crate `agent-framework-rust-telemetry` has one for
-/// `OpenTelemetry`.
+/// Takes what `tracing` cannot carry: measurements, and events with an object. The crate
+/// `agent-framework-rust-opentelemetry` has one for `OpenTelemetry`.
 ///
 /// The calls come from the task that does the work, inside the span that they belong to. So they must be quick, and must not panic.
 pub trait TelemetrySink: Send + Sync {
@@ -58,6 +61,24 @@ pub trait TelemetrySink: Send + Sync {
     fn is_recording(&self, span: &Span) -> bool {
         !span.is_disabled()
     }
+
+    /// Gives a span another name. The model of a request can be known only when the answer is there.
+    ///
+    /// The layer between `tracing` and `OpenTelemetry` does not read the field `otel.name` again after the span started, so a sink for
+    /// `OpenTelemetry` must change the name there.
+    fn rename(&self, span: &Span, name: &str) {
+        span.record("otel.name", name);
+    }
+
+    /// Where a span is in its trace, for a link from a later span. `None` when nobody keeps the span.
+    ///
+    /// `tracing` has no such numbers, so only a sink for `OpenTelemetry` knows them.
+    fn trace_context(&self, _span: &Span) -> Option<TraceContext> {
+        None
+    }
+
+    /// Links a new span to an earlier one. The place can come from a file, so a wrong one must do nothing.
+    fn link(&self, _span: &Span, _earlier: &TraceContext) {}
 }
 
 /// Used when the program has no sink: events go to `tracing`, and measurements go nowhere.

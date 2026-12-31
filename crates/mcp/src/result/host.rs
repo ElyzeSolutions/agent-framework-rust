@@ -60,7 +60,7 @@ pub(crate) fn take_host_properties(
     budget: &Budget,
 ) -> JsonMap {
     let mut properties = JsonMap::new();
-    if let Some(label) = security_label(result) {
+    if let Some(label) = label_of(result) {
         properties.insert(SECURITY_META.into(), label);
     }
     if let Some(meta) = result.get("_meta").and_then(Value::as_object) {
@@ -87,8 +87,8 @@ pub(crate) fn take_host_properties(
     properties
 }
 
-/// The label of the server. When it cannot be kept, the mark says so: a check must then refuse and not think that there is none.
-fn security_label(result: &JsonMap) -> Option<Value> {
+/// The security label of the server. When it cannot be kept, the mark says so: a check must then refuse and not think that there is none.
+pub(crate) fn label_of(result: &JsonMap) -> Option<Value> {
     let label = json!({ "ifc": result.get("_meta")?.get("ifc")? });
     if size_within(&label, MAX_LABEL_BYTES).is_some() {
         return Some(json!({ "retained": true, "meta": label }));

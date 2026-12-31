@@ -19,4 +19,5 @@ mod stream_end;
 mod tool;
 mod tool_arguments;
 mod tool_results;
+mod tool_span;
 mod tool_unions;

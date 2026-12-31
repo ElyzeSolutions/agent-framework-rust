@@ -2,6 +2,7 @@
 
 use agent_framework_core::Environment;
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings, IntoInputs};
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Content, ErrorKind, UsageDetails};
 use agent_framework_ollama::OllamaEmbeddingClient;
 use serde_json::{Value, json};
@@ -52,6 +53,7 @@ fn test_ollama_embedding_construction_missing_model_raises() {
 
 #[test]
 fn test_ollama_embedding_get_embeddings() {
+    let process = FreshProcess::start();
     let server = Server::whole(json!({
         "model": "nomic-embed-text",
         "embeddings": [[0.1, 0.2, 0.3], [0.4, 0.5, 0.6]],
@@ -65,7 +67,7 @@ fn test_ollama_embedding_get_embeddings() {
         Some(UsageDetails::new().with(UsageDetails::INPUT, 10))
     );
     assert_eq!(server.request().path, "api/embed");
-    assert!(crate::service::used(61));
+    assert_eq!(process.token().as_deref(), Some("v1.2000000000000000"));
     let expected = json!({"model": "nomic-embed-text", "input": ["hello", "world"]});
     assert_eq!(server.bodies(), [expected]);
 }

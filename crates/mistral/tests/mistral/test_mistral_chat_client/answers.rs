@@ -1,10 +1,11 @@
 use agent_framework_core::ChatOptions;
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{
     Arguments, ChatResponse, Content, FinishReason, JsonMap, Role, UsageDetails,
 };
 use serde_json::{Value, json};
 
-use crate::service::{Server, answer, ask, call, say, used, with};
+use crate::service::{Server, answer, ask, call, say, with};
 
 fn read(answer: Value) -> ChatResponse {
     ask(&Server::whole(answer), ChatOptions::default()).unwrap()
@@ -20,8 +21,9 @@ fn map(value: Value) -> JsonMap {
 
 #[test]
 fn test_get_response_marks_feature_used() {
+    let process = FreshProcess::start();
     ask(&Server::whole(say("ok")), ChatOptions::default()).unwrap();
-    assert!(used(60));
+    assert_eq!(process.token().as_deref(), Some("v1.1000000000000000"));
 }
 
 #[test]

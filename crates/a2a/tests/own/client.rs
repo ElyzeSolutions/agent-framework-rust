@@ -1,0 +1,213 @@
+//! The agent that calls another one.
+
+use std::sync::Arc;
+
+use agent_framework_a2a::protocol::*;
+use agent_framework_a2a::{A2AAgent, A2ASession, RequestMetadata};
+use agent_framework_core::types::{AgentResponse, Content, ErrorKind};
+use agent_framework_core::{
+    Agent as _, AgentContext, AgentStream, RunRequest, Session, StopToken, Values, from_fn,
+};
+use futures_util::StreamExt as _;
+use serde_json::json;
+
+use crate::http::{Reply, Server};
+use crate::remote::*;
+
+/// A middleware can look at the request, change the answer, or give one without a call.
+#[tokio::test]
+async fn a_middleware_stands_around_a_run() {
+    let remote = Remote::default();
+    let agent = remote.agent().await;
+    let request = |is_short: bool| {
+        let around = from_fn(move |context: &mut AgentContext, next| {
+            Box::pin(async move {
+                if is_short {
+                    let own = crate::fake_agent::assistant(vec![Content::text("From here")]);
+                    let answer = AgentResponse::new(vec![own]);
+                    context.reply = Some(AgentStream::from_response(answer));
+                    return Ok(());
+                }
+                next.run(context).await
+            })
+        });
+        let mut request = RunRequest::new("Hello");
+        request.middleware = request.middleware.with_agent(around);
+        request
+    };
+    let answer = whole(&agent, request(true)).await;
+    assert_eq!(answer.text(), "From here");
+    assert_eq!(remote.calls().len(), 0);
+    remote.add(says("m", "From there"));
+    let answer = whole(&agent, request(false)).await;
+    assert_eq!(answer.text(), "From there");
+}
+
+/// The values with a name and the metadata of the program go together. The program cannot write into the group by accident.
+#[tokio::test]
+async fn metadata_and_values_go_together() {
+    let remote = Remote::default();
+    let builder = remote.builder().forward_tool_values(["tenant"]);
+    let agent = builder.build().await.unwrap();
+    remote.add(says("m", "Done"));
+    let own = json!({"trace": "abc", "agent_framework": "mine"});
+    let own = RequestMetadata(serde_json::from_value(own).unwrap());
+    let request = RunRequest {
+        values: Values::new().with_json("tenant", "acme").with(own),
+        ..RunRequest::new("Hello")
+    };
+    whole(&agent, request).await;
+    let expected = json!({
+        "trace": "abc",
+        "agent_framework": {"function_invocation_kwargs": {"tenant": "acme"}},
+    });
+    assert_eq!(remote.request().metadata, metadata(expected));
+}
+
+/// A reader that stops in the middle can still go on with the task.
+#[tokio::test]
+async fn the_session_knows_the_task_before_the_reader_does() {
+    let remote = Remote::default();
+    let agent = remote.agent().await;
+    remote.add(chunk("task-1", "a", Part::text("Hel"), false));
+    remote.add(chunk("task-1", "a", Part::text("lo"), true));
+    let session = Session::new();
+    let mut stream = agent.respond(within(&session, "Hello"));
+    in_time(stream.next()).await.unwrap().unwrap();
+    drop(stream);
+    let state = A2ASession::of(&session);
+    assert_eq!(state.context_id.as_deref(), Some("ctx"));
+    assert_eq!(state.task_id.as_deref(), Some("task-1"));
+}
+
+/// An agent at an address that takes the connection and says nothing.
+async fn silent() -> (Arc<tokio::net::TcpListener>, A2AAgent) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let agent = A2AAgent::builder().url(url).build().await.unwrap();
+    (Arc::new(listener), agent)
+}
+
+#[tokio::test]
+async fn a_stop_ends_a_run_that_waits() {
+    let (listener, agent) = silent().await;
+    let stop = StopToken::new();
+    let request = RunRequest {
+        stop: stop.clone(),
+        ..RunRequest::new("Hello")
+    };
+    let run = tokio::spawn(async move { try_whole(&agent, request).await });
+    let connection = in_time(listener.accept()).await.unwrap();
+    stop.stop("enough");
+    let error = in_time(run).await.unwrap().unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Cancelled);
+    drop(connection);
+}
+
+/// The other agent can send a whole page as the text of an error.
+#[tokio::test]
+async fn a_long_error_is_cut() {
+    let server = Server::start(|got| {
+        let error = json!({"code": -32603, "message": "é".repeat(100_000)});
+        Reply::json(&json!({"jsonrpc": "2.0", "id": got.body["id"], "error": error}))
+    })
+    .await;
+    let agent = A2AAgent::builder().url(&server.url).build().await.unwrap();
+    let error = try_whole(&agent, RunRequest::new("Hello")).await;
+    let shown = error.unwrap_err().message().chars().count();
+    assert!((2000..2100).contains(&shown), "{shown}");
+}
+
+/// JSON that is too deep is an error of this answer only.
+#[tokio::test]
+async fn deep_json_does_not_break_the_program() {
+    let server = Server::start(|got| {
+        let deep = "[".repeat(100_000) + &"]".repeat(100_000);
+        let body = format!(
+            r#"{{"jsonrpc": "2.0", "id": {}, "result": {{"message": {{"messageId": "m",
+                "role": "ROLE_AGENT", "parts": [{{"data": {deep}}}]}}}}}}"#,
+            got.body["id"]
+        );
+        Reply(200, "content-type: application/json\r\n".to_owned(), body)
+    })
+    .await;
+    let agent = A2AAgent::builder().url(&server.url).build().await.unwrap();
+    try_whole(&agent, RunRequest::new("Hello"))
+        .await
+        .unwrap_err();
+}
+
+/// Errors go into logs, and the address of an agent can have a key.
+#[tokio::test]
+async fn an_error_shows_no_key_of_an_address() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let place = listener.local_addr().unwrap();
+    // It closes each connection without an answer.
+    tokio::spawn(async move { while listener.accept().await.is_ok() {} });
+    let url = format!("http://name:SECRET@{place}/agent?code=SECRET");
+    for binding in ["JSONRPC", "HTTP+JSON"] {
+        let builder = A2AAgent::builder().url(&url).bindings([binding]);
+        let agent = builder.build().await.unwrap();
+        let error = try_whole(&agent, RunRequest::new("Hello"))
+            .await
+            .unwrap_err();
+        let shown = format!("{error} {error:?}");
+        assert!(!shown.contains("SECRET"), "{shown}");
+        assert!(shown.contains(&place.to_string()), "{shown}");
+        assert!(error.downcast_ref::<A2AError>().is_some());
+    }
+    let found = A2AAgent::builder().discover(&url).build().await;
+    let shown = format!("{:?}", found.unwrap_err());
+    assert!(!shown.contains("SECRET"), "{shown}");
+}
+
+#[test]
+fn debug_of_the_metadata_shows_only_names() {
+    let metadata = json!({"token": "SECRET"});
+    let metadata = RequestMetadata(serde_json::from_value(metadata).unwrap());
+    let shown = format!("{metadata:?}");
+    assert!(
+        shown.contains("token") && !shown.contains("SECRET"),
+        "{shown}"
+    );
+}
+
+/// The agent refused the stream, so the message goes again, and only one time.
+#[tokio::test]
+async fn an_agent_that_does_not_stream_gets_the_message_again() {
+    let remote = Remote::default();
+    let agent = remote.agent().await;
+    remote.refuse_streams();
+    remote.add(says("m", "Whole"));
+    let (updates, answer) = streamed(&agent, RunRequest::new("Hello")).await;
+    assert_eq!((updates.len(), answer.text()), (1, "Whole".to_owned()));
+    assert_eq!(remote.calls(), ["stream", "send"]);
+}
+
+/// Two runs of one agent at the same time have nothing to do with each other.
+#[tokio::test]
+async fn two_runs_at_once_keep_their_sessions_apart() {
+    let server = Server::start(|got| {
+        let said = &got.body["params"]["message"]["parts"][0]["text"];
+        let said = said.as_str().unwrap();
+        let message = json!({
+            "messageId": said, "contextId": format!("context of {said}"), "role": "ROLE_AGENT",
+            "parts": [{"text": format!("answer to {said}")}],
+        });
+        Reply::json(
+            &json!({"jsonrpc": "2.0", "id": got.body["id"], "result": {"message": message}}),
+        )
+    })
+    .await;
+    let agent = A2AAgent::builder().url(&server.url).build().await.unwrap();
+    let (one, two) = (Session::new(), Session::new());
+    let (first, second) = tokio::join!(
+        whole(&agent, within(&one, "one")),
+        whole(&agent, within(&two, "two"))
+    );
+    for (name, session, answer) in [("one", one, first), ("two", two, second)] {
+        assert_eq!(answer.text(), format!("answer to {name}"));
+        let context = A2ASession::of(&session).context_id;
+        assert_eq!(context, Some(format!("context of {name}")));
+    }
+}

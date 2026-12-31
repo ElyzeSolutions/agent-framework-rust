@@ -6,8 +6,8 @@ mod settings;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::usage::FeatureMask;
 use agent_framework_transport::{Transport, TransportError, TransportRequest, TransportResponse};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 
@@ -29,9 +29,6 @@ const PATH: AsciiSet = NON_ALPHANUMERIC
     .remove(b'/')
     .remove(b'@')
     .remove(b':');
-
-/// The number of this client in the mask of used features. Python has the same.
-const FEATURE: u8 = 59;
 
 /// The connection of one client.
 pub(crate) struct Connection {
@@ -89,7 +86,7 @@ impl Connection {
         &self,
         request: TransportRequest,
     ) -> Result<TransportResponse, TransportError> {
-        FeatureMask::process().mark(FEATURE);
+        mark_feature_used(features::GEMINI);
         self.transport.send(request).await
     }
 

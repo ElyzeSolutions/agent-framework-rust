@@ -2,11 +2,10 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Secret, Settings};
-use agent_framework_transport::{
-    BearerToken, PRODUCT, PRODUCT_SWITCH, TransportError, name_product, secret_header,
-};
+use agent_framework_transport::{BearerToken, TransportError, secret_header};
 use http::{HeaderMap, HeaderName, HeaderValue};
 
 use super::builder::ConnectionOptions;
@@ -42,13 +41,13 @@ pub(super) fn find(options: &mut ConnectionOptions, settings: &Settings) -> Resu
         ));
     }
     let mut headers = std::mem::take(&mut options.headers);
-    let mut product = HeaderMap::new();
-    let switch = settings.with_prefix("").text(PRODUCT_SWITCH);
-    name_product(&mut product, switch.as_deref());
-    if !product.is_empty() {
-        name_product(&mut headers, None);
+    let agent = UserAgent::new(settings);
+    agent.name_client(&mut headers);
+    if let Some(product) = agent
+        .text()
+        .and_then(|text| HeaderValue::from_str(text).ok())
+    {
         let name = HeaderName::from_static("x-goog-api-client");
-        let product = HeaderValue::from_static(PRODUCT);
         headers.entry(name).or_insert(product);
     }
     let is_vertex = enterprise.or(vertexai).unwrap_or_default();

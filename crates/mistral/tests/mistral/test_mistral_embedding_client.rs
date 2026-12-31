@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings, IntoInputs};
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Content, ErrorKind, Result, UsageDetails};
 use agent_framework_core::{Environment, Secret};
 use agent_framework_mistral::{MistralEmbeddingClient, MistralEmbeddingClientBuilder};
@@ -14,7 +15,7 @@ use http::StatusCode;
 use http::header::AUTHORIZATION;
 use serde_json::{Value, json};
 
-use crate::service::{Answer, Server, run, used, whole_answer};
+use crate::service::{Answer, Server, run, whole_answer};
 
 fn builder() -> MistralEmbeddingClientBuilder {
     let builder = MistralEmbeddingClient::builder().environment(Environment::empty());
@@ -196,8 +197,9 @@ fn test_mistral_embedding_close_only_closes_owned_client() {
 
 #[test]
 fn test_mistral_embedding_marks_feature_used() {
+    let process = FreshProcess::start();
     get(&one(), ["hello"], &EmbeddingOptions::new());
-    assert!(used(60));
+    assert_eq!(process.token().as_deref(), Some("v1.1000000000000000"));
 }
 
 #[test]

@@ -33,7 +33,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-agent.workspace = true
-agent-framework-rust-core = { workspace = true, features = ["schema"] }
+agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
 agent-framework-rust-engine.workspace = true
 agent-framework-rust-vectors.workspace = true
 aws-lc-rs = "1.20"

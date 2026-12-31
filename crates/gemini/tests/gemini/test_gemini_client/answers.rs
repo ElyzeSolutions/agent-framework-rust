@@ -1,4 +1,5 @@
 use agent_framework_core::ChatOptions;
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{ErrorKind, FinishReason, UsageDetails};
 use agent_framework_transport::TransportErrorKind;
 use serde_json::{Value, json};
@@ -14,9 +15,10 @@ fn count(usage: Option<&UsageDetails>, name: &str) -> Option<i64> {
 
 #[test]
 fn test_get_response_returns_text() {
+    let process = FreshProcess::start();
     let answer = answer_to_hi(answer(json!([{"text": "Hello!"}])));
     assert_eq!(answer.messages[0].text(), "Hello!");
-    assert!(crate::service::used(59));
+    assert_eq!(process.token().as_deref(), Some("v1.800000000000000"));
 }
 
 fn refused(status: u16, message: &str) -> Service {

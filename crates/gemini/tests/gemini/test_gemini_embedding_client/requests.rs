@@ -1,4 +1,5 @@
 use agent_framework_core::embedding::EmbeddingOptions;
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Content, UsageDetails};
 use agent_framework_gemini::embedding::{TaskType, together};
 use serde_json::{Value, json};
@@ -213,6 +214,7 @@ fn test_other_embedding_models_are_rejected() {
 
 #[test]
 fn test_empty_input_avoids_sdk_and_feature_mark() {
+    let process = FreshProcess::start();
     let service = Service::default();
     let result = get(
         &injected(&service),
@@ -223,6 +225,7 @@ fn test_empty_input_avoids_sdk_and_feature_mark() {
     assert_eq!(result.items.len(), 0);
     assert_eq!(result.usage, None);
     assert_eq!(service.requests().len(), 0);
+    assert_eq!(process.token(), None);
 }
 
 #[test]

@@ -7,7 +7,6 @@ use agent_framework_core::types::{AgentResponse, Content, ContentKind, JsonMap, 
 use agent_framework_core::{
     Agent, AgentInfo, BoxFuture, RunRequest, Session, ToolBody, ToolContext, ToolError, Values,
 };
-use futures_util::StreamExt as _;
 use serde_json::Value;
 
 use super::OnUpdate;

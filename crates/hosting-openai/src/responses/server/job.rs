@@ -9,7 +9,6 @@ use agent_framework_core::{
     Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken, Values,
 };
 use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id, unless_stopped};
-use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

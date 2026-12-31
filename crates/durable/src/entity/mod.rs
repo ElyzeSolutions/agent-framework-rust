@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, BoxFuture, Clock, SystemClock, keys};
+use agent_framework_core::{Agent, BoxFuture, Clock, SystemClock, keys, share};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
@@ -125,7 +125,7 @@ impl DurableAgent {
     /// # Errors
     ///
     /// The agent has no name, or it remembers something itself, see [`named`](Self::named).
-    pub fn new(agent: Arc<dyn Agent>) -> Result<Self> {
+    pub fn new(agent: impl Agent + 'static) -> Result<Self> {
         let name = agent.info().name.as_deref().unwrap_or_default().to_owned();
         Self::named(name, agent)
     }
@@ -136,7 +136,7 @@ impl DurableAgent {
     ///
     /// The name is blank, or the agent remembers something itself, see [`Agent::state_ids`]: all its conversations would share it, and a
     /// restart would lose it.
-    pub fn named(name: impl Into<String>, agent: Arc<dyn Agent>) -> Result<Self> {
+    pub fn named(name: impl Into<String>, agent: impl Agent + 'static) -> Result<Self> {
         let name = name.into();
         if name.trim().is_empty() {
             return Err(invalid("A durable agent needs a name."));
@@ -148,7 +148,7 @@ impl DurableAgent {
             ));
         }
         Ok(Self(Arc::new(Settings {
-            agent,
+            agent: share(agent, |it| it),
             name,
             version: AddressVersion::default(),
             old_sessions: None,

@@ -4,14 +4,23 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_durable::backend::RunPhase;
-use agent_framework_durable::{AddressVersion, Backend, DurableAgent, DurableWorkflow, Tasks};
+use agent_framework_durable::names::child_instance_id;
+use agent_framework_durable::workflow::RoundEvent;
+use agent_framework_durable::{
+    AddressVersion, Backend, DurableAgent, DurableWorkflow, Scheduler, Tasks, Worker,
+    WorkflowClient,
+};
 use agent_framework_testkit::in_time;
 use agent_framework_workflows::{
-    AgentExecutorResponse, Context, Executor, SubWorkflow, WorkflowBuilder, WorkflowEvent,
+    AgentExecutorResponse, Context, DataValue, Executor, SubWorkflow, Workflow, WorkflowBuilder,
+    WorkflowEvent,
 };
+use futures_util::TryStreamExt as _;
 use tokio::sync::Notify;
 
-use crate::bench::{Notes, Shop, asker, model, node, pass, relay, single, sink};
+use crate::bench::{
+    Notes, Shop, asker, model, node, pass, question, relay, single, sink, tasks_of,
+};
 
 /// Takes the answer of an agent, and gives its text as an output.
 fn last(id: &str) -> Executor {
@@ -23,9 +32,9 @@ fn last(id: &str) -> Executor {
 }
 
 /// A step, an inner workflow that asks a person, an agent and an end.
-fn review(notes: &Notes) -> Shop {
-    let (notes, writer) = (notes.clone(), model(&["The letter is ready."]));
-    Shop::new("Review", move || {
+fn review(notes: &Notes) -> impl Fn() -> Workflow + Send + Sync + 'static {
+    let (notes, writer) = (notes.clone(), model(&["The letter is ready."; 4]));
+    move || {
         let notes = notes.clone();
         let run = move |text: String, ctx: Context<String>| {
             notes.add(text.clone());
@@ -40,7 +49,7 @@ fn review(notes: &Notes) -> Shop {
             .name("Review")
             .output_from([&end]);
         build.chain([&first, &ask, &writer, &end]).build().unwrap()
-    })
+    }
 }
 
 /// The workflow says the address of its agents. So one app can have it in both generations, also when its agents take old sessions.
@@ -68,7 +77,7 @@ fn an_agent_inside_a_workflow_has_only_the_address_of_the_workflow() {
 #[tokio::test]
 async fn a_run_waits_for_a_person_over_a_restart_and_does_no_finished_step_again() {
     let notes = Notes::default();
-    let shop = review(&notes);
+    let shop = Shop::new("Review", review(&notes));
     let run = shop.client.start("a letter").await.unwrap();
     let open = shop.question(&run).await;
     assert_eq!(open.data.get::<String>().as_deref(), Some("a letter"));
@@ -91,14 +100,16 @@ async fn a_run_waits_for_a_person_over_a_restart_and_does_no_finished_step_again
 
 #[tokio::test]
 async fn an_ended_run_takes_its_inner_run_with_it_and_other_runs_go_on() {
-    let shop = review(&Notes::default());
+    let shop = Shop::new("Review", review(&Notes::default()));
     let ended = shop.client.start("one").await.unwrap();
     let other = shop.client.start("two").await.unwrap();
     let (gone, open) = (shop.question(&ended).await, shop.question(&other).await);
     in_time(shop.client.terminate(&ended)).await.unwrap();
     let error = in_time(shop.client.outputs(&ended)).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Cancelled);
-    assert_eq!(shop.client.requests(&ended).await.unwrap().len(), 0);
+    let inner = child_instance_id(&ended, "ask", 0).unwrap();
+    let inner = shop.hub.run(&inner).await.unwrap().unwrap();
+    assert_eq!(inner.phase, RunPhase::Terminated);
     let late = shop.client.answer(&ended, &gone.request_id, "yes").await;
     assert_eq!(late.unwrap_err().kind(), ErrorKind::InvalidValue);
     let answer = shop.client.answer(&other, &open.request_id, "yes");
@@ -188,4 +199,53 @@ async fn a_failed_step_fails_the_run_and_says_why() {
     let state = shop.hub.run(&run).await.unwrap().unwrap();
     assert!(state.output.is_none());
     shop.close().await;
+}
+
+/// An executor keeps values between its runs. So two runs never share one, also when the program gives a clone.
+#[tokio::test]
+async fn a_workflow_that_the_steps_share_is_refused() {
+    let shared = single("shared", &sink("end"));
+    let shop = Shop::new("shared", move || shared.clone());
+    let run = shop.client.start("private").await.unwrap();
+    assert_eq!(shop.texts(&run).await, ["private"]);
+    let run = shop.client.start("another person").await.unwrap();
+    let error = in_time(shop.client.outputs(&run)).await.unwrap_err();
+    let text = error.to_string();
+    assert!(text.contains("must be new each time"), "{text}");
+    shop.close().await;
+}
+
+/// The same workflow on a real scheduler. The variable `DTS_EMULATOR_PORT` has the port of an emulator on this machine.
+#[tokio::test]
+#[ignore = "needs an emulator of the Durable Task Scheduler; set DTS_EMULATOR_PORT"]
+async fn a_workflow_works_on_the_emulator() {
+    let port = std::env::var("DTS_EMULATOR_PORT").unwrap().parse().unwrap();
+    let scheduler = Scheduler::emulator(port, "default").await.unwrap();
+    let notes = Notes::default();
+    let tasks = tasks_of(review(&notes));
+    let worker = Worker::default()
+        .start(&scheduler, Arc::clone(&tasks))
+        .unwrap();
+    let client = WorkflowClient::new(scheduler.clone(), "Review").unwrap();
+    let ended = client.start("another letter").await.unwrap();
+    question(&client, &ended).await;
+    in_time(client.terminate(&ended)).await.unwrap();
+    let error = in_time(client.outputs(&ended)).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Cancelled);
+
+    let run = client.start("a letter").await.unwrap();
+    let open = question(&client, &run).await;
+    in_time(worker.stop()).await.unwrap();
+    let worker = Worker::default().start(&scheduler, tasks).unwrap();
+    let answer = client.answer(&run, &open.request_id, "yes");
+    in_time(answer).await.unwrap();
+    let outputs = in_time(client.outputs(&run)).await.unwrap();
+    let texts = outputs.iter().filter_map(DataValue::get::<String>);
+    assert_eq!(texts.collect::<Vec<_>>(), ["The letter is ready."]);
+    assert_eq!(notes.all(), ["another letter", "a letter"]);
+    let events: Vec<RoundEvent> = in_time(client.stream(&run).try_collect()).await.unwrap();
+    let outputs = events.iter();
+    let outputs = outputs.filter(|one| matches!(one.event, WorkflowEvent::Output { .. }));
+    assert_eq!(outputs.count(), 1);
+    in_time(worker.stop()).await.unwrap();
 }

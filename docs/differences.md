@@ -114,7 +114,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   conversation of a team or comes from a definition. The same is true for a function as an agent. Python binds only agent executors, so
   another person could go on with the state of the first one.
 - An executor cannot send `RUN_STARTED` or `RUN_FINISHED`.
-- The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. Python keeps all.
+- The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. When
+  all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. Python keeps all.
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
   `WORKFLOW_RESUME_NOT_FOUND`.
@@ -193,6 +194,13 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A save can work although the run hears of an error, for example when the answer of the database gets lost. The next run then finds the
   calls of this run in the history by their framework ids, and does not save or send them a second time. Python has them two times, and a
   service refuses this conversation.
+- After a run, the session forgets the results of its tools when each history that the model reads has saved. A store that is only written
+  counts only when the model reads none. In Python the first history that saves the input is enough: when the save of an audit works and
+  the one of the history fails, the next run knows neither the question nor the results, and the tools can run again. Here the next run
+  brings them again, and an audit that had them already gets them a second time.
+- When one history has the questions and another one has the answers, and the save of the question fails, the next run has the question,
+  the call and its result one time each. Python looks for them only at the end of the histories, so the model gets the call and its
+  result two times when the answer is behind them.
 - When the caller sends the same message again after such an error, and the history has the complete run already, the message is a new
   question.
 - In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
@@ -246,6 +254,14 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A credential that cannot choose a tenant is an error when a check asks for one. In Python a function that gives a token, and some
   credentials, leave the tenant out without a word, so the token can be of another tenant. `OneTenant` names the tenant of such a
   credential.
+
+## Sign-in to Azure
+
+- Python programs give a client a credential of `azure-identity`. `AzureCredential` does the same work with the official library for Rust.
+- `AzureCredential::default_chain` knows an app with a secret, a workload identity, a managed identity, the Azure CLI and the Azure
+  Developer CLI. The chain of Python knows more, for example Visual Studio Code and PowerShell. The library for Rust does not have them.
+- An app with a certificate is an error with a reason. The other ways of the library work with `AzureCredential::from_library`.
+- `AZURE_TOKEN_CREDENTIALS` with a value that nobody knows is an error, and the chain does not start.
 
 ## Azure Content Understanding
 
@@ -411,6 +427,17 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   Python repeats it. A request that never went out is repeated one time, as in Python.
 - A redirect to another origin is an error. Python follows it without the headers of the person.
 - An ended sign-in is `McpError::SignInNeeded` in the causes of the error. A run without a sign-in sends nothing.
+- When a server refuses a token (HTTP status 401, or 403 with `insufficient_scope`), `Credentials::headers_after` can give a new one, and the
+  same request goes out again. The refusal names the missing rights. The headers must name the person (`CallHeaders::of`). Python leaves this
+  to the HTTP client of the program.
+- With the feature `oauth`, `oauth::SignIn` has the complete sign-in: it finds the authorization server, registers the program, shows the
+  page through the program and keeps the tokens in its store. Python gives a program the provider of the MCP SDK (`OAuthClientProvider`) for
+  its HTTP client. These rules are stricter than there:
+  - A server without `S256` in its metadata gets no sign-in, and no address is guessed when the metadata are missing.
+  - An address of a server in the internet must have `https` and no private number. The program can name the servers that it trusts.
+  - Each person has an own sign-in in the store. One refresh or page of a person is open at a time.
+  - A token that the server refuses is refreshed first. A page opens only when this does not help, or when a right is missing.
+  - A right that the server did not give is not asked for again.
 - A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
@@ -421,6 +448,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   its own call when the server asked in place of a result.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
+- The token of the person is taken out of the text of an error when a server repeats it there. Python gives the text to the model as it is.
 - The values of the headers are taken out of the log lines of a server. A line has a limit, and a server can write 600 lines in a minute.
 
 **Lists and results**
@@ -431,7 +459,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
 - The list of tools that the model loaded is in the session under a key of the framework (`_mcp.loaded.<server>`), so a screen cannot
   write it.
-- A tool that says that it failed gives only its text. Python also keeps the copy of the whole result for the program.
+- A tool that says that it failed gives its text, and the program finds the whole result as a detail of the error (`FailedResult`). The
+  detail is in no `Debug` text. In Python the error has it as `inner_exception`.
 - The copy of a result has what the server sent. The MCP SDK of Python adds the field `resultType`.
 - Each call asks the server for its progress (`progressToken`), because the MCP SDK of Rust does it always.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
@@ -1372,7 +1401,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **All parts**
 
 - A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
-- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command. When
+  the connection does not open, the words are in no place: that command has the password.
 - Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
 
 **History**
@@ -1470,6 +1500,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A wrong protocol, compression, time, address or certificate is an error at the start.
 - The extension of VS Code gets no headers. Python sends it the ones of the environment.
 - No request follows a redirect, so a header with a key stays with its service.
+- With HTTP, the log lines of the OpenTelemetry library have only the scheme, the host and the port of the address. The rest can hold a key.
 - The program can also give own certificates as texts (`otlp_certificate`, `otlp_identity`). The files of `OTEL_EXPORTER_OTLP_CERTIFICATE`,
   `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are read one time, at the start.
 - What the program says about headers and compression wins over the variables of the process, also when it says "none".
@@ -2254,6 +2285,32 @@ framework, so a .NET program cannot read it.
   that starts it can stop: another one finds the run again, sends the decision or a cancel, and reads the end. Python and .NET leave this
   orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
 - `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
+
+**Workflows**
+
+- A value travels as JSON with the name of its type. Nothing is pickled, no name of a class is loaded, and histories or results that a
+  Python program wrote are not read. A number that JSON cannot hold (`NaN`, infinity) is refused before it is saved.
+- An executor can run twice for one message, when a worker stops in the middle. The conditions and selections of edges run again at each
+  replay, so they must always give the same result and must not wait.
+- The program gives a function that builds the workflow, and each step gets a new one. A step refuses a workflow that another step had,
+  because an executor can keep values of another person. Python shares one workflow between all runs of a worker.
+- All names of a workflow are checked before the first one goes to the worker. Two workflows can share an inner workflow or two names of
+  one agent only when the settings of the agents are the same.
+- `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or
+  each call can give another one. An unknown run is an error for `outputs` and `stream`.
+- The rules for the id of a run count for each scheduler. Python checks them only for the Durable Task Scheduler.
+- The scheduler takes only events with a short and plain name. The answer to a request with another id, for example with a `/`, a space
+  or more than 100 characters, goes under a name made from the hash of the id. Python sends the id itself, and the scheduler refuses it.
+- Two requests with the same id in one run get different ids: the second one ends with `#2`.
+- The status has the open requests as a list, and events without the data of an executor. It has at most 512 KiB; older events go away, and
+  a reader that missed some gets a warning with their number. The outputs of the run are always complete.
+- The status is `running` as long as a step works, also when a question is open, and `waiting_for_human_input` after that.
+- An input that the first executor cannot take fails the run. A result of an inner workflow in a wrong form does, too.
+- An executor can read and write the shared state. It cannot save, drop, clear or replace the whole state, because the run does this after
+  each round. A value that it reads is a copy.
+- When an outer run fails, its waiting inner runs stay open until `terminate`.
+- An open question for a permission and the result of a tool without its call never go to a model.
+- There is no store for large values. The limit of the scheduler counts for each message, result and state.
 
 **Private data**
 

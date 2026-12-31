@@ -1,4 +1,4 @@
-use agent_framework_core::types::Message;
+use agent_framework::Message;
 use agent_framework_testkit::{FakeClient, in_time, say};
 
 use super::*;

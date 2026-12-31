@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use agent_framework_core::transcript::{Entry, MessageList, Origin};
 use agent_framework_core::types::{Message, Result, Role};
 use agent_framework_core::{Session, Turn};
-use agent_framework_engine::RunInput;
+use agent_framework_engine::{NamedMessages, RunInput};
 
 use crate::history::Stored;
 use crate::{Providers, new_messages};
@@ -57,6 +57,30 @@ fn with_shared_ids(messages: &[Message], others: &[Message]) -> Vec<Message> {
     messages
 }
 
+/// The messages without the answers that a history of answers has. The words of a person stay.
+fn without_answers_in(parts: &[Message], left: Vec<Message>) -> Vec<Message> {
+    if parts.is_empty() {
+        return left;
+    }
+    let stored = Stored::of(parts);
+    let is_made = |message: &Message| message.role != Role::USER;
+    let made: Vec<Message> = left.iter().filter(|one| is_made(one)).cloned().collect();
+    // The new ones are the last ones.
+    let new = new_messages(parts, stored.behind(&made)).len();
+    let mut known = made.len().saturating_sub(new);
+    let is_left = |message: &Message| {
+        if !is_made(message) {
+            return true;
+        }
+        let is_known = known > 0;
+        known = known.saturating_sub(1);
+        !(is_known || stored.has_calls(message))
+    };
+    let mut left = left;
+    left.retain(is_left);
+    left
+}
+
 /// A history can have a part of these messages, or all of them with the answer behind them: a save can work and say that it failed.
 /// It gives the number of messages that no history has.
 fn add_left(
@@ -66,18 +90,26 @@ fn add_left(
     start: &mut RunInput,
 ) -> Result<usize> {
     let is_history = |id: &str| providers.histories().any(|known| known.store.id() == id);
+    // A history that gets only the answers does not prove that the question before them is somewhere.
+    let has_answers_only = |id: &str| {
+        let mut histories = providers.histories();
+        histories.any(|known| known.store.id() == id && known.save_answers && !known.save_input)
+    };
     let loaded = turn.context().iter().filter(|(id, _)| is_history(id));
-    let loaded: Vec<Message> = loaded.flat_map(|(_, messages)| messages.clone()).collect();
-    let loaded = with_shared_ids(&loaded, &start.left);
+    let (parts, whole): (Vec<_>, Vec<_>) = loaded.partition(|(id, _)| has_answers_only(id));
+    let messages_of = |lists: Vec<&NamedMessages>| -> Vec<Message> {
+        let messages = lists.into_iter().flat_map(|(_, messages)| messages.clone());
+        with_shared_ids(&messages.collect::<Vec<_>>(), &start.left)
+    };
+    let (parts, loaded) = (messages_of(parts), messages_of(whole));
     let stored = Stored::of(&loaded);
     let is_stored = |message: &Message| stored.has_results(message);
     start.forget_stored(&turn.session, providers.waiting_input(), is_stored)?;
     let left = new_messages(&loaded, stored.behind(&start.left)).iter();
     let left = left.filter(|message| !stored.has_calls(message));
-    start.left = left.cloned().collect();
-    let has_answer = loaded
-        .last()
-        .is_some_and(|last| last.role == Role::ASSISTANT);
+    start.left = without_answers_in(&parts, left.cloned().collect());
+    let mut last = [loaded.last(), parts.last()].into_iter().flatten();
+    let has_answer = last.any(|last| last.role == Role::ASSISTANT);
     if start.left.is_empty() && turn.input.is_empty() && has_answer {
         // The history has the whole run, so the caller asks again.
         turn.input = std::mem::take(&mut start.again);

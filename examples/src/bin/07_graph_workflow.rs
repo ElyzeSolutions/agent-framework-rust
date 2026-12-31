@@ -2,8 +2,8 @@
 //!
 //! It needs no model.
 
-use agent_framework_core::types::Result;
-use agent_framework_workflows::{Context, Executor, Workflow, WorkflowBuilder};
+use agent_framework::Result;
+use agent_framework::workflows::{Context, Executor, Workflow, WorkflowBuilder};
 
 #[tokio::main]
 async fn main() -> Result<()> {

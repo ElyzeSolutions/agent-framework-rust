@@ -8,7 +8,6 @@ use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HostNote, OwnState, RunRequest,
     Session, StateId, StopToken, Tool,
 };
-use futures_util::StreamExt as _;
 
 use super::generate::{Surfaces, listed_tool};
 use super::history::{add_context, without_open_calls};

@@ -5,7 +5,6 @@ use std::sync::Arc;
 use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind, JsonMap};
 use agent_framework_core::{AgentExt, Session, StopToken, Tool, ToolContext, ToolError};
 use agent_framework_testkit::{in_time, tool};
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 

@@ -76,7 +76,7 @@ async fn a_dropped_tool_ends_jobs_in_the_background() {
 async fn a_closed_tool_ends_jobs_in_the_background() {
     let folder = tempdir().unwrap();
     let tool = tool(options(folder.path()));
-    let job = "(trap '' TERM; echo $(exec sh -c 'echo $PPID') > job; for i in $(seq 200); do sleep 0.1; done) &";
+    let job = "(trap '' TERM; echo $(exec sh -c 'echo $PPID') > job; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.1; done) &";
     tool.run(job, None).await.unwrap();
     let job = id_in(&folder.path().join("job")).await;
     tool.close().await.unwrap();
@@ -118,7 +118,7 @@ async fn a_shell_that_dies_during_a_command_is_noticed_at_once() {
 #[tokio::test]
 async fn a_dropped_start_ends_a_slow_shell() {
     let folder = tempdir().unwrap();
-    let slow = "echo $$ > slow; for i in $(seq 200); do sleep 0.1; done";
+    let slow = "echo $$ > slow; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.1; done";
     let slow = ["/bin/sh", "-c", slow].map(str::to_owned).to_vec();
     let tool = tool(LocalShellOptions {
         shell: Some(slow.into()),
@@ -225,7 +225,7 @@ async fn values_of_variables_are_not_in_the_debug_text() {
 async fn a_run_dropped_while_the_old_shell_ends_leaves_nothing() {
     let folder = tempdir().unwrap();
     let tool = tool(options(folder.path()));
-    let job = "(trap '' TERM; echo $(exec sh -c 'echo $PPID') > job; for i in $(seq 200); do sleep 0.1; done) \
+    let job = "(trap '' TERM; echo $(exec sh -c 'echo $PPID') > job; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.1; done) \
                > /dev/null 2>&1 & (sleep 0.2; kill -9 $$) > /dev/null 2>&1 & true";
     assert_eq!(tool.run(job, None).await.unwrap().exit_code, 0);
     let job = id_in(&folder.path().join("job")).await;

@@ -32,6 +32,12 @@ impl CallProgress {
         }
     }
 
+    /// The request is over. What the server says about it now is late: the next request of the call has a listener of its own.
+    pub(crate) fn end(&self) {
+        // No number is larger.
+        *self.done.lock().unwrap_or_else(PoisonError::into_inner) = Some(f64::INFINITY);
+    }
+
     /// Takes one notice. A smaller number than before is an old notice or a mistake of the server, and does not count.
     pub fn tell(&self, done: f64, total: Option<f64>, message: Option<&str>) {
         if !done.is_finite() {

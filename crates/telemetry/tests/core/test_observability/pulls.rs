@@ -4,7 +4,6 @@ use std::sync::{Arc, Mutex};
 
 use agent_framework_core::ResponseStream;
 use agent_framework_core::types::{Error, ErrorKind};
-use futures_util::StreamExt as _;
 
 type Numbers = ResponseStream<u8, Vec<u8>>;
 

@@ -7,7 +7,6 @@ use agent_framework_workflows::{
     CheckpointStorage as _, Context, Executor, InMemoryCheckpointStorage, RunState, SubWorkflow,
     Workflow, WorkflowBuilder, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 
 /// Gives its input as an output, sends it on, and ends the run for the text `stop`.
 fn guard(id: &str) -> Executor {

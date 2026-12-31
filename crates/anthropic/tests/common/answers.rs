@@ -3,7 +3,6 @@
 use agent_framework_anthropic::response::{AnswerContext, read_body, read_events};
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Error, Result};
 use agent_framework_transport::Body;
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use crate::requests::{events_text, message, run};

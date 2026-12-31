@@ -6,6 +6,8 @@ use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, Values};
 use http::HeaderMap;
 
+use crate::Refusal;
+
 /// Gives the headers for the requests of one person.
 ///
 /// It is asked before each call, with the values of the run. So the token lives in the values of the program, and never in a
@@ -13,6 +15,23 @@ use http::HeaderMap;
 pub trait Credentials: Send + Sync {
     /// The headers for this person. An error stops the call.
     fn headers<'a>(&'a self, values: &'a Values) -> BoxFuture<'a, Result<CallHeaders>>;
+
+    /// Asked when the server refused the headers of a request, for example because the token ended or needs more rights. With new headers
+    /// the request goes out one more time. `None`: there are no better ones, and the call ends with the error of the server.
+    ///
+    /// The new headers must have the same [person](CallHeaders::of) and [scope](CallHeaders::within) as before. Without one of the two nobody
+    /// is asked here: persons without an id share a connection, and one must not get the token of another. Keep the new token, so that
+    /// [`headers`](Self::headers) gives it from now on.
+    ///
+    /// Several requests of one person can fail at the same time. They wait for one answer. The time limits of the requests stand meanwhile,
+    /// so a person can sign in again. When all calls of the person ended, the future is dropped. An error is in the log only with its kind.
+    fn headers_after<'a>(
+        &'a self,
+        _values: &'a Values,
+        _refusal: &'a Refusal,
+    ) -> BoxFuture<'a, Result<Option<CallHeaders>>> {
+        Box::pin(std::future::ready(Ok(None)))
+    }
 }
 
 /// The headers of one person. `Debug` shows only their names.
@@ -78,6 +97,11 @@ pub(crate) enum Identity {
 }
 
 impl Identity {
+    /// True when the program says whose connection it is.
+    pub(crate) const fn is_named(&self) -> bool {
+        matches!(self, Self::Person { .. })
+    }
+
     pub(crate) fn of(call: &CallHeaders) -> Self {
         if call.principal.is_some() || call.scope.is_some() {
             return Self::Person {

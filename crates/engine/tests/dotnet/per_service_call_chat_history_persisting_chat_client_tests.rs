@@ -10,7 +10,6 @@ use agent_framework_engine::LOCAL_HISTORY_CONVERSATION;
 use agent_framework_testkit::{
     FakeClient, Logs, Reply, TestAgent, answer, describe, in_time, saved_history, say, tool, update,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 /// No input: the run only goes on with a token.

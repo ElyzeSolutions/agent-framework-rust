@@ -3,6 +3,7 @@
 mod blocks;
 mod budget;
 mod citations;
+mod failed;
 mod host;
 mod limit;
 mod prompt;
@@ -12,6 +13,7 @@ use serde_json::Value;
 
 pub(crate) use blocks::message_contents;
 pub(crate) use budget::Budget;
+pub use failed::FailedResult;
 pub use host::{HOST_PAYLOAD, SECURITY_META};
 pub(crate) use host::{label_of, size_within, take_host_properties};
 pub(crate) use limit::limit_text;

@@ -7,7 +7,6 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn, keys};
 use agent_framework_testkit::{FakeClient, in_time, say};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 /// A server that changes from Python to Rust must find its sessions again.

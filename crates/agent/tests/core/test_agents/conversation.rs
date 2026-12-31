@@ -6,7 +6,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{AgentExt, Session, Tool, keys};
 use agent_framework_testkit::{FakeClient, in_time, say, update};
-use futures_util::StreamExt;
 use serde_json::json;
 
 fn agent(client: &FakeClient) -> ChatAgent {

@@ -19,7 +19,7 @@ use redis::{
 use tokio::sync::Mutex;
 
 use crate::RedisSettings;
-use crate::error::{Failure, wrong};
+use crate::error::{Failure, not_opened, wrong};
 pub(crate) use own::Own;
 
 /// A connection opens in this time, or never. The driver has 1 second, which is short for TLS over a long way.
@@ -143,7 +143,7 @@ impl RedisConnection {
             .set_response_timeout(Some(self.0.limit));
         let client = Client::open(address)?;
         let connection = client.get_multiplexed_async_connection_with_config(&config);
-        Ok(connection.await?)
+        connection.await.map_err(not_opened)
     }
 
     /// The connection for all, with its number. `true`: it is new.

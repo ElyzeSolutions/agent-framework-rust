@@ -10,7 +10,6 @@ use agent_framework_core::{
     StopToken,
 };
 use agent_framework_engine::{is_stopped_by_person, run_until_stopped};
-use futures_util::StreamExt as _;
 
 use super::stopped::{LastTry, LeftBefore, Reader};
 use super::{ChatAgent, KeptQuestion, OwnKeys, setup};

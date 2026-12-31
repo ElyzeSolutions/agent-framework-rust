@@ -17,7 +17,6 @@ agent-framework-rust-hosting-openai = { workspace = true, features = ["axum", "w
 agent-framework-rust-testkit.workspace = true
 agent-framework-rust-workflows.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
-futures-util.workspace = true
 http.workspace = true
 rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
 serde.workspace = true

@@ -1,7 +1,6 @@
 //! Streams that show nothing before the answer is safe.
 
 use agent_framework_types::Result;
-use futures_util::StreamExt as _;
 
 use super::{Emitter, ResponseStream, cancelled, or_stopped};
 use crate::StopToken;

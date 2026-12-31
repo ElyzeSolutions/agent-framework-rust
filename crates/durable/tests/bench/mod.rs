@@ -35,7 +35,7 @@ use serde_json::{Value, json};
 pub use board::*;
 pub use family::Family;
 pub use parts::*;
-pub use shop::Shop;
+pub use shop::{Shop, question, tasks_of};
 
 /// An action that the scheduler must do now.
 #[derive(Debug, Clone, PartialEq)]

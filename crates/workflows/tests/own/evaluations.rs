@@ -4,10 +4,11 @@ use std::sync::atomic::Ordering;
 
 use agent_framework_core::StopToken;
 use agent_framework_core::types::{AgentResponseUpdate, ErrorKind, Message};
-use agent_framework_evaluation::{RunStatus, WorkflowEvaluation, overall_item};
+use agent_framework_evaluation::RunStatus;
+use agent_framework_workflows::evaluation::{WorkflowEvaluation, overall_item};
 use agent_framework_workflows::{Context, Executor, WorkflowBuilder, WorkflowEvent};
 
-use crate::common::{Recorder, Speaker, chain, completed, done, invoked, output};
+use crate::scored::{Recorder, Speaker, chain, completed, done, invoked, output};
 
 /// Has an output only for a loud question.
 fn picky() -> Executor {
@@ -68,13 +69,19 @@ async fn a_stop_ends_the_evaluation_before_the_next_run() {
     token.stop("enough");
     let workflow = chain(&[&agent]);
     let recorder = Recorder::default();
+    let made = std::sync::atomic::AtomicUsize::new(0);
     let evaluation = WorkflowEvaluation::new(&workflow, ["A"]).stop(&token);
     let error = evaluation
+        .new_for_each_run(|| {
+            made.fetch_add(1, Ordering::SeqCst);
+            Ok(chain(&[&agent]))
+        })
         .evaluator(recorder.clone())
         .run()
         .await
         .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Cancelled);
+    assert_eq!(made.load(Ordering::SeqCst), 0);
     assert_eq!(agent.runs.load(Ordering::SeqCst), 0);
     assert_eq!(recorder.runs().len(), 0);
 }

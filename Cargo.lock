@@ -430,7 +430,6 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-testkit",
- "agent-framework-rust-workflows",
  "futures-util",
  "serde_json",
  "tokio",
@@ -910,8 +909,10 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
+ "agent-framework-rust-evaluation",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
  "futures-util",
  "regex",
  "serde",

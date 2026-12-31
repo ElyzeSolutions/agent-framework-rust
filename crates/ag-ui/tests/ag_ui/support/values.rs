@@ -142,7 +142,7 @@ pub fn push(list: &mut Value, item: Value) {
 }
 
 /// The call must fail, and the message of the error has this text.
-pub fn raises<T>(result: agent_framework_core::types::Result<T>, part: &str) {
+pub fn raises<T, E: std::fmt::Display>(result: Result<T, E>, part: &str) {
     match result {
         Ok(_) => panic!("no error, but expected: {part}"),
         Err(error) => assert!(

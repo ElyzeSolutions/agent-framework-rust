@@ -1,0 +1,20 @@
+[[exclude]]
+reason = "The result of an inner workflow has one form in Rust. Python also reads the forms of its older versions."
+tests = [
+  "durabletask/tests/test_subworkflow_orchestration.py::TestUnpackSubworkflowResult::test_unpacks_result_envelope",
+  "durabletask/tests/test_subworkflow_orchestration.py::TestUnpackSubworkflowResult::test_bare_list_is_outputs_with_no_events",
+  "durabletask/tests/test_subworkflow_orchestration.py::TestUnpackSubworkflowResult::test_none_is_empty_outputs_and_events",
+  "durabletask/tests/test_subworkflow_orchestration.py::TestUnpackSubworkflowResult::test_scalar_is_single_output",
+]
+
+[[exclude]]
+reason = "Python carries its objects as pickle, with their class names. In Rust a value is JSON with the name of its type, so nothing loads code."
+tests = [
+  "durabletask/tests/test_subworkflow_orchestration.py::TestSubworkflowInputUnwrap::test_unwrap_detects_and_reconstructs_marker",
+]
+
+[[exclude]]
+reason = "The Python function gives a wrong address to a run that starts from it. In Rust such a run is refused, see `test_workflow_child_provenance`."
+tests = [
+  "durabletask/tests/test_subworkflow_orchestration.py::TestResolveWorkflowAddress::test_malformed_address_marker_falls_back_to_self",
+]

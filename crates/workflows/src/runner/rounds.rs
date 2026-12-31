@@ -7,7 +7,8 @@ use agent_framework_core::{BoxFuture, Emitter};
 use tracing::debug;
 
 use super::{Engine, RunnerContext, all};
-use crate::{WorkflowEvent, WorkflowMessage};
+use crate::board::Board;
+use crate::{RunState, WorkflowEvent, WorkflowMessage};
 
 impl Engine {
     /// Runs all rounds. `after_round` saves the checkpoint.
@@ -28,12 +29,16 @@ impl Engine {
             // Also a run that somebody drops in the middle of a round leaves no change.
             let undo = Undo(Some(context));
             let result = self.round(context, out).await;
+            let is_halted = context.board.take_halt();
             // The reader sees what happened before the failure.
             forward(context, out).await;
             result?;
             undo.keep();
             self.progress().iteration = round;
             context.state().commit();
+            if is_halted {
+                self.drop_work(&context.board)?;
+            }
             after_round().await;
             out.send(WorkflowEvent::SuperstepCompleted { iteration: round })
                 .await;
@@ -47,6 +52,19 @@ impl Engine {
                 self.max_iterations
             );
             return Err(Error::new(ErrorKind::WorkflowConvergence, text));
+        }
+        Ok(())
+    }
+
+    /// The run is over, so nothing of it may reach the next one, also not from the workflows inside.
+    fn drop_work(&self, board: &Board) -> Result<()> {
+        board.drop_work();
+        for edge in &self.edges {
+            edge.restore(None)?;
+        }
+        for inner in &self.inner {
+            inner.0.engine.progress().status = RunState::Idle;
+            inner.0.engine.drop_work(&inner.0.board)?;
         }
         Ok(())
     }

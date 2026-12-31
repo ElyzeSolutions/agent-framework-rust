@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "Pydantic models are Python classes. Own types with `serde` have the test `test_dataclass_start_reconstructs_from_dict`."
+tests = [
+  "durabletask/tests/test_workflow_input_coercion.py::TestCoerceInitialInput::test_pydantic_start_reconstructs_from_dict",
+]
+
+[[exclude]]
+reason = "A workflow without its first executor cannot be built in Rust."
+tests = [
+  "durabletask/tests/test_workflow_input_coercion.py::TestCoerceInitialInput::test_missing_start_executor_passes_through",
+]

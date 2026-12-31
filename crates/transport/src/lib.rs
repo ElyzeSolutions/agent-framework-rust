@@ -5,6 +5,7 @@
 //! for simple programs. Write your own when you need more; no change of the client is necessary.
 
 mod error;
+mod product;
 mod request;
 mod response;
 
@@ -12,6 +13,7 @@ mod response;
 mod reqwest_transport;
 
 pub use error::{TransportError, TransportErrorKind};
+pub use product::{PRODUCT_SWITCH, name_product};
 pub use request::{CallInfo, TransportRequest};
 pub use response::{Body, TransportResponse};
 

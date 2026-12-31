@@ -85,12 +85,22 @@ JSON text with `*`, or one of `nothing`, `a number`, `an object`, `an object wit
 ## Time and memory
 
 ```bash
-cargo run --release -p versus-rust -- speed 200     # needs uv
+cargo run --release -p versus-rust -- speed python            # Python and this framework, needs uv
+cargo run --release -p versus-rust -- speed python "2,000"    # only the lines with this text
+cargo run --release -p versus-rust -- speed growth            # how the time of a run grows with the length
 ```
 
-Python and this framework have the same conversation with 200 turns. In each turn the model calls a tool and then writes some
-sentences, and the history is in the session. Each framework has a process of its own. The seconds include the model server, the CPU
-seconds include the start of the program. Only Linux gives the CPU seconds and the memory.
+Each framework does the same work in a process of its own, with its normal OpenAI client. The model server is in the process that
+measures. It answers at once, and it is not the server of the scenarios: it records nothing.
+
+- **Processor time** is the time of all threads of the framework for one run, with its HTTP client. The model server is not in it.
+- **Time** is the time of one run, less the time that the server needs to make its answers.
+- **First text** is the time from the start of the run to the first text, less the time of the server.
+- **Most memory** is the most memory of the process at one time (`VmHWM`). Only Linux says it.
+- Runs to warm up do not count. Each work is done three times in turns, and the one with the lowest processor time counts.
+
+`rust/src/speed/plan.rs` has all plans, and both runners read the same plan. The measurement fails when the two frameworks send a
+different number of requests. Use a quiet machine.
 
 ## The scenario format
 

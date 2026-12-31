@@ -75,27 +75,38 @@ pub(super) async fn one_call(
 ) -> Option<Error> {
     let setup = &*scope.setup;
     let started = setup.config.clock.now();
+    let call = ids_of(&executable.call);
+    if let Err(error) = setup.keep_start(&call) {
+        return Some(error);
+    }
     let event = started_event(&executable.call);
     // The tool waits for the observer. Without a saved start, nobody knows after a crash that the tool ran.
     if let Err(error) = setup.observe(event).await {
         return Some(error);
     }
     track.is_open.store(true, Ordering::Release);
-    let id = executable
-        .call
-        .as_function_call()
-        .and_then(|call| call.id.clone());
+    let id = crate::contents::id_of(&call).map(str::to_owned);
     let (ended, status) = run_call(&scope, executable).await;
     let abort = match &ended.after {
         After::Abort(error) => Some(error.clone()),
         _ => None,
     };
-    setup.keep_result(&ended);
+    let kept = setup.keep_result(&call, &ended);
     track.end(ended);
     let duration = setup.config.clock.now().saturating_duration_since(started);
     let end = RunEvent::tool_ended(id.unwrap_or_default(), status, duration);
     let verdict = setup.observe(end).await;
-    abort.or(verdict.err())
+    abort.or(kept.err()).or(verdict.err())
+}
+
+/// The ids of a call. The tool gets the call itself.
+fn ids_of(call: &Content) -> Content {
+    let mut ids = Content::function_call("", "", "");
+    if let (Some(ids), Some(call)) = (ids.as_function_call_mut(), call.as_function_call()) {
+        ids.call_id.clone_from(&call.call_id);
+        ids.id.clone_from(&call.id);
+    }
+    ids
 }
 
 pub(super) fn started_event(call: &Content) -> RunEvent {

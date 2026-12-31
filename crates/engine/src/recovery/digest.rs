@@ -1,0 +1,112 @@
+//! Marks of an input, so that a later run knows the same input again without a second copy of it.
+
+use std::collections::HashMap;
+use std::fmt::Write as _;
+use std::sync::Arc;
+
+use agent_framework_core::types::{Content, ContentKind, Letters, Message, spaced_json};
+use serde_json::{Value, json};
+use sha2::{Digest as _, Sha256};
+
+/// Marks of the texts and files that a caller sent. [`RunInput`](super::RunInput) makes them.
+///
+/// A run that fails keeps them in its session. When the caller sends the same request again, the next run knows which parts of it the
+/// session has already.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RequestKeys(Option<Arc<[String]>>);
+
+impl RequestKeys {
+    /// The marks of these messages.
+    pub(super) fn of(messages: &[Message]) -> Self {
+        Self(Some(keys_of(messages).into()))
+    }
+
+    /// The marks, when somebody made them.
+    pub(super) fn get(&self) -> Option<Vec<String>> {
+        self.0.as_deref().map(<[String]>::to_vec)
+    }
+}
+
+/// The marks of all texts and files, in order. Two equal texts have two equal marks.
+pub(super) fn keys_of<'a>(messages: impl IntoIterator<Item = &'a Message>) -> Vec<String> {
+    let mut keys = Vec::new();
+    for message in messages {
+        let contents = message.contents.iter();
+        keys.extend(contents.filter_map(|content| key_of(message, content)));
+    }
+    keys
+}
+
+/// The mark of one part. Only a text or a file has one. The text under the hash is the one of the Python version.
+pub(super) fn key_of(message: &Message, content: &Content) -> Option<String> {
+    if !matches!(
+        content.kind,
+        ContentKind::Text(_) | ContentKind::Data(_) | ContentKind::Uri(_)
+    ) {
+        return None;
+    }
+    let mut fields = serde_json::to_value(content).ok()?;
+    if let Value::Object(fields) = &mut fields {
+        fields.remove("additional_properties");
+    }
+    let parts = json!([message.role, message.author_name, fields]);
+    let hash = Sha256::digest(spaced_json(&parts, Letters::Ascii, true));
+    let mut key = String::with_capacity(2 * hash.len());
+    for byte in hash {
+        // Writing to a text never fails.
+        let _ = write!(key, "{byte:02x}");
+    }
+    Some(key)
+}
+
+/// Counts equal things, so that each one serves one time.
+#[derive(Default)]
+pub(super) struct Counted(HashMap<String, usize>);
+
+impl Counted {
+    /// Takes one away. `false`: there is none left.
+    pub(super) fn take(&mut self, key: &str) -> bool {
+        let Some(left) = self.0.get_mut(key).filter(|left| **left > 0) else {
+            return false;
+        };
+        *left -= 1;
+        true
+    }
+}
+
+impl FromIterator<String> for Counted {
+    fn from_iter<I: IntoIterator<Item = String>>(keys: I) -> Self {
+        let mut counts = HashMap::new();
+        for key in keys {
+            *counts.entry(key).or_default() += 1;
+        }
+        Self(counts)
+    }
+}
+
+/// The results in these messages as texts. Two results are the same one when all their JSON is equal, also after a store wrote one.
+pub(super) fn results_of<'a>(
+    messages: impl IntoIterator<Item = &'a Message>,
+) -> impl Iterator<Item = String> {
+    let contents = messages.into_iter().flat_map(|message| &message.contents);
+    let results = contents.filter(|content| content.as_function_result().is_some());
+    results.map(|result| {
+        serde_json::to_value(result).map_or_else(
+            |_| format!("{result:?}"),
+            |value| spaced_json(&value, Letters::Unicode, true),
+        )
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The value comes from the Python version.
+    #[test]
+    fn the_mark_is_the_one_of_python() {
+        let message = Message::user("go");
+        let expected = "6c6d6f099863e8cdcc1e65788dec545442af97ffc99b46a62a26dba365c0d00e";
+        assert_eq!(keys_of([&message]), [expected]);
+    }
+}

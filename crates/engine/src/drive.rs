@@ -1,0 +1,163 @@
+//! The order of the steps of a run.
+
+use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Result};
+use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
+
+use crate::approvals::Start;
+use crate::batch::classify::classify;
+use crate::contents::open_calls;
+use crate::run::Run;
+use crate::{LoopAnswer, RunEnd};
+
+/// Where updates go.
+pub(crate) type Out = Emitter<ChatResponseUpdate>;
+
+/// Runs the loop. An error gets what the run had made.
+pub(crate) async fn drive(mut run: Run, out: Out) -> Result<LoopAnswer> {
+    let end = if run.setup.config.is_enabled {
+        rounds(&mut run, &out).await
+    } else {
+        one_call(&mut run, &out).await
+    };
+    let end = match end {
+        Ok(end) => {
+            run.end_budget();
+            run.announce_session().await.map(|()| end)
+        }
+        Err(error) => Err(error),
+    };
+    match end {
+        Ok(end) => Ok(run.finish(end)),
+        Err(error) => Err(run.fail(error)),
+    }
+}
+
+/// Without the loop, the caller gets the answer of the model as it is.
+async fn one_call(run: &mut Run, out: &Out) -> Result<RunEnd> {
+    let response = run.ask_once(out).await?;
+    run.accept_last(response);
+    Ok(RunEnd::Answered)
+}
+
+/// One round is: ask the model, run its calls, give the results back.
+async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
+    run.setup.check_stop()?;
+    // A limit that is reached already must also stop a call that a person approved.
+    run.check_limits();
+    if let Start::End(end) = run.resolve_input(out).await? {
+        return Ok(end);
+    }
+    if !run.has_no_tool_choice() {
+        run.check_limits();
+    }
+    run.arrange_input();
+    loop {
+        run.take_late_messages().await?;
+        let purpose = run.next_purpose();
+        let response = run.ask(purpose, out).await?;
+        run.announce_session().await?;
+        let calls = open_calls(&response.messages);
+        if calls.is_empty() || run.tools.snapshot().is_empty() {
+            match last_answer(run, purpose, response, !calls.is_empty()).await? {
+                Some(end) => return Ok(end),
+                None => continue,
+            }
+        }
+        if let Some(end) = run_calls(run, response, calls, out).await? {
+            return Ok(end);
+        }
+    }
+}
+
+/// Ends the run with an answer that has no work for the loop. `None`: a late message came, and the run goes on.
+async fn last_answer(
+    run: &mut Run,
+    purpose: CallPurpose,
+    response: ChatResponse,
+    has_open_calls: bool,
+) -> Result<Option<RunEnd>> {
+    let contents = response
+        .messages
+        .iter()
+        .flat_map(|message| &message.contents);
+    let is_waiting = has_open_calls || contents.clone().any(|content| content.user_input_request);
+    if is_waiting {
+        run.store_requests(&response)?;
+        run.accept_last(response);
+        return Ok(Some(RunEnd::Paused));
+    }
+    let limit: Option<FinalReason> = match purpose {
+        CallPurpose::Final(reason) => Some(reason),
+        _ => None,
+    };
+    if run.close_late_messages(limit.is_some()).await? {
+        run.accept(response);
+        return Ok(None);
+    }
+    run.accept_last(response);
+    Ok(Some(limit.map_or(RunEnd::Answered, RunEnd::Limited)))
+}
+
+/// Runs the calls of one answer. `None`: the results are in the conversation, and the model comes next.
+async fn run_calls(
+    run: &mut Run,
+    mut response: ChatResponse,
+    calls: Vec<Content>,
+    out: &Out,
+) -> Result<Option<RunEnd>> {
+    let batch = match classify(calls.clone(), run) {
+        Ok(batch) => batch,
+        Err(error) => return Err(run.abort_unknown(response, calls, error).await),
+    };
+    let done = run.execute(batch).await;
+    if let Some(error) = done.failure {
+        return Err(run.abort(response, done.calls, error).await);
+    }
+    run.budget.tool_calls = run.budget.tool_calls.saturating_add(done.count_ran());
+    let has_error = done.has_error();
+    let is_ended = done.is_ended();
+    let folded = crate::fold::fold(&mut response, done.into_groups());
+    run.record_batch(&response)?;
+    if folded.is_pause || is_ended || crate::fold::has_waiting_computer_call(&response) {
+        run.store_requests(&response)?;
+        let settled = run.settle_end(&mut response, None, is_ended).await?;
+        run.accept_last(response);
+        run.announce_session().await?;
+        for update in settled.into_iter().chain(folded.updates) {
+            run.show(update, out).await;
+        }
+        return Ok(Some(if folded.is_pause || !is_ended {
+            RunEnd::Paused
+        } else {
+            RunEnd::EndedByTool
+        }));
+    }
+    run.failed_batches = if has_error { run.failed_batches + 1 } else { 0 };
+    run.fresh_results = folded.results;
+    run.accept(response);
+    run.reset_required_choice();
+    // The session has the results before the reader sees them.
+    run.announce_session().await?;
+    for update in folded.updates {
+        run.show(update, out).await;
+    }
+    run.check_limits();
+    Ok(None)
+}
+
+impl Run {
+    /// Sends an update to the reader, when the run has updates.
+    pub(crate) async fn show(&self, update: ChatResponseUpdate, out: &Out) {
+        if self.setup.has_updates() {
+            out.send(update).await;
+        }
+    }
+
+    /// `required` is for the first answer only. The model must be able to answer with a text after it.
+    fn reset_required_choice(&mut self) {
+        let choice = self.options.tool_choice.as_ref();
+        if choice.is_some_and(|choice| choice.mode == ToolMode::Required) {
+            self.options.tool_choice = None;
+        }
+    }
+}

@@ -283,3 +283,38 @@ async fn a_cleanup_after_a_stop_of_the_program_does_not_hide_the_stop() {
         }
     }
 }
+
+#[tokio::test]
+async fn a_look_at_the_first_part_takes_nothing_from_the_reader() {
+    let steps = Arc::default();
+    let mut stream = numbers(&steps);
+    stream.ready().await.unwrap();
+    stream.ready().await.unwrap();
+    assert_eq!(steps.load(Ordering::SeqCst), 1, "only the first part ran");
+    assert_eq!(read_all(&mut stream).await, [1, 2, 3]);
+    assert_eq!(stream.finish().await.unwrap(), 6);
+
+    let mut stream = numbers(&steps);
+    stream.ready().await.unwrap();
+    let mut stream = stream.convert(|number| number * 10, |sum| sum * 10);
+    assert_eq!(read_all(&mut stream).await, [10, 20, 30]);
+    assert_eq!(stream.finish().await.unwrap(), 60);
+}
+
+#[tokio::test]
+async fn a_look_at_the_first_part_shows_a_refused_request() {
+    let mut stream = Numbers::from_error(Error::new(ErrorKind::ChatClient, "refused"));
+    assert!(stream.ready().await.is_err());
+    assert!(stream.finish().await.is_err());
+
+    // An answer without updates is complete after the look. It stays in the stream.
+    for is_converted in [false, true] {
+        let mut stream = Numbers::generate(|_| async { Ok(5) });
+        stream.ready().await.unwrap();
+        if is_converted {
+            stream = stream.convert(|number| number, |sum| sum + 1);
+        }
+        let expected = if is_converted { 6 } else { 5 };
+        assert_eq!(stream.finish().await.unwrap(), expected);
+    }
+}

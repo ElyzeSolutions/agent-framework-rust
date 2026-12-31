@@ -18,6 +18,14 @@ files = ["dep:rustix", "dep:saphyr-parser", "tokio/rt"]
 # Derive the schema of script arguments from a Rust type.
 schema = ["dep:schemars", "agent-framework-rust-core/schema"]
 
+[[test]]
+name = "core"
+required-features = ["files", "schema"]
+
+[[test]]
+name = "own"
+required-features = ["files", "schema"]
+
 [dependencies]
 agent-framework-rust-core = { workspace = true, default-features = false }
 saphyr-parser = { version = "0.5", optional = true }

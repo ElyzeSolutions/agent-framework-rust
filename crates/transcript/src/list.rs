@@ -14,6 +14,8 @@ use crate::{Entry, Marks, MessageKey, Origin};
 pub struct MessageList {
     entries: Vec<Entry>,
     changes: Vec<Change>,
+    /// The ids of messages that are in the run and not in this list any more.
+    removed_ids: Vec<String>,
 }
 
 /// A decision of compaction that goes back to the run.
@@ -25,6 +27,13 @@ pub enum Change {
         key: MessageKey,
         /// Its new marks.
         marks: Marks,
+    },
+    /// Compaction gave the message an id, or a note on one of its calls. The contents say the same as before.
+    Message {
+        /// The message.
+        key: MessageKey,
+        /// The message with the id or the note.
+        message: Arc<Message>,
     },
     /// A summary takes the place of messages of the run.
     Summary {
@@ -42,6 +51,7 @@ impl MessageList {
         Self {
             entries,
             changes: Vec::new(),
+            removed_ids: Vec::new(),
         }
     }
 
@@ -98,25 +108,47 @@ impl MessageList {
         if let Some(entry) = self.entries.get_mut(index) {
             entry.stands_for.extend(entry.key.take());
             entry.origin = Origin::ThisCall;
+            self.removed_ids.extend(entry.message.message_id.clone());
             entry.message = message.into();
+            // The group and the tokens belong to the old message. A hidden message stays hidden.
+            entry.marks.group = None;
         }
     }
 
     /// Changes the message at `index`, for this call only. The message of the run stays as it is.
     pub fn change(&mut self, index: usize, change: impl FnOnce(&mut Message)) {
         if let Some(entry) = self.entries.get_mut(index) {
+            let id = entry.message.message_id.clone();
             change(Arc::make_mut(&mut entry.message));
+            entry.is_changed = true;
+            self.removed_ids
+                .extend(id.filter(|id| entry.message.message_id.as_ref() != Some(id)));
+            if let Some(group) = &mut entry.marks.group {
+                group.token_count = None;
+            }
         }
     }
 
     /// Removes the entry at `index`, for this call only.
     pub fn remove(&mut self, index: usize) -> Option<Entry> {
-        (index < self.entries.len()).then(|| self.entries.remove(index))
+        let entry = (index < self.entries.len()).then(|| self.entries.remove(index))?;
+        self.removed_ids.extend(entry.message.message_id.clone());
+        Some(entry)
     }
 
     /// Removes all entries, for this call only.
     pub fn clear(&mut self) {
+        let ids = self
+            .entries
+            .iter()
+            .filter_map(|entry| entry.message.message_id.clone());
+        self.removed_ids.extend(ids);
         self.entries.clear();
+    }
+
+    /// The ids of messages that somebody took out of this list. The run still has these messages, so no other message may get such an id.
+    pub fn removed_ids(&self) -> impl Iterator<Item = &str> {
+        self.removed_ids.iter().map(String::as_str)
     }
 
     /// Writes down a decision of compaction for the run.

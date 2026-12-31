@@ -1,0 +1,102 @@
+//! The calls of one answer: sort them, run them, and make their results.
+
+pub(crate) mod classify;
+mod one_call;
+pub(crate) mod result;
+mod waves;
+
+use agent_framework_core::types::{Content, Error};
+
+/// What the loop does with one call of a batch.
+pub(crate) enum Step {
+    /// Runs the call.
+    Run(Executable),
+    /// Shows this part to the caller. The call does not run.
+    Show(Content),
+}
+
+/// A call that may run. Only [`classify`](classify::classify) and the approvals make one.
+pub(crate) struct Executable {
+    pub(crate) call: Content,
+    /// `None`: no tool has the name of the call.
+    pub(crate) tool: Option<agent_framework_core::Tool>,
+    /// A person approved exactly these arguments.
+    pub(crate) is_approved: bool,
+}
+
+/// How one call ended.
+pub(crate) struct Ended {
+    /// The result, or requests to a person.
+    pub(crate) contents: Vec<Content>,
+    pub(crate) after: After,
+    /// The call counts for the limit of tool calls.
+    pub(crate) counts: bool,
+}
+
+/// What the loop does after a call.
+pub(crate) enum After {
+    /// Goes on with the model.
+    Next,
+    /// Ends the run after this batch. The other calls run to their end.
+    End,
+    /// Stops the batch and the run now.
+    Abort(Error),
+}
+
+/// One call of a finished batch. `None`: the call has no end, because the batch stopped.
+pub(crate) struct Slot {
+    pub(crate) call: Content,
+    pub(crate) ended: Option<Ended>,
+    /// The tool started and nobody knows its end.
+    pub(crate) is_uncertain: bool,
+}
+
+impl Slot {
+    /// A call that has no end yet.
+    fn waiting(call: Content) -> Self {
+        Self {
+            call,
+            ended: None,
+            is_uncertain: false,
+        }
+    }
+}
+
+/// A finished batch, in the order of the model.
+pub(crate) struct Done {
+    pub(crate) calls: Vec<Slot>,
+    /// Why the batch stopped before its end.
+    pub(crate) failure: Option<Error>,
+}
+
+impl Done {
+    /// The calls that ran and count. A call that only waits does not count.
+    pub(crate) fn count_ran(&self) -> u32 {
+        let ran = self.ended().filter(|ended| ended.counts).count();
+        u32::try_from(ran).unwrap_or(u32::MAX)
+    }
+
+    /// True when a tool failed. Many errors in one batch are one failed batch.
+    pub(crate) fn has_error(&self) -> bool {
+        let mut contents = self.ended().flat_map(|ended| &ended.contents);
+        contents.any(|content| {
+            let result = content.as_function_result();
+            result.is_some_and(|result| result.exception.is_some())
+        })
+    }
+
+    /// True when a tool or a middleware ends the run.
+    pub(crate) fn is_ended(&self) -> bool {
+        self.ended().any(|ended| matches!(ended.after, After::End))
+    }
+
+    /// The parts of each call.
+    pub(crate) fn into_groups(self) -> Vec<Vec<Content>> {
+        let ended = self.calls.into_iter().filter_map(|slot| slot.ended);
+        ended.map(|ended| ended.contents).collect()
+    }
+
+    fn ended(&self) -> impl Iterator<Item = &Ended> {
+        self.calls.iter().filter_map(|slot| slot.ended.as_ref())
+    }
+}

@@ -73,6 +73,25 @@ new = [
   "OpenAIRequestPoliciesTests.cs::OpenAIRequestPoliciesTests::GetService_PerClientIsolation",
   # openai: a system message with two texts stays one item with the role `system` and two `input_text` parts, before the user message. (The .NET test uses Chat Completions. Python does the same for the Responses API, without a test.)
   "OpenAIChatClientTests.cs::OpenAIChatClientTests::MultiPartSystemMessage_NonStreaming",
+  # openai: a tool can be hidden (`defer_loading`) or in a group (`namespace`). In .NET the search tool lists such tools, in Rust each tool says it. Python has no such feature.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_SearchableFunctionsDeferred_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_MixedDeferredAndNonDeferredFunctions_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceGrouping_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceAllDeferred_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_MultipleNamespaces_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_SameNamespaceMerged_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_McpToolNamespaceGrouping_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NonDeferrableToolStaysTopLevel_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceWithDescription_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceDescriptionAloneDoesNotWrap_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceWithDescription_FirstWins_NonStreaming",
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_NamespaceDescription_FirstNonEmptyWins_NonStreaming",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedToolSearchTool_ProducesValidToolSearchTool",
+  # openai: a connector of the service in the place of a server address. Its token goes into the field `authorization`. Python knows no connectors.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::McpToolCall_WithCaseInsensitiveBearerToken_ExtractsToken",
+  # openai: the filters and the ranking options of a file search, and the mask of an image, are in the request. The Python builders do not have them.
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedFileSearchToolWithAdditionalProperties_ProducesValidFileSearchTool",
+  "OpenAIConversionTests.cs::OpenAIConversionTests::AsOpenAIResponseTool_WithHostedImageGenerationToolWithInputImageMask_ProducesValidImageGenerationTool",
 ]
 
 # The Python test with the same behavior.
@@ -428,4 +447,23 @@ tests = [
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_FallsBackToDeprecatedQueryWhenNoQueriesArray",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_NullQueriesWhenNeitherFieldPresent",
   "OpenAIConversionTests.cs::OpenAIConversionTests::AsChatMessages_WebSearchCallResponseItem_QueriesArrayPreferredOverDeprecatedQuery",
+]
+
+[[skip]]
+reason = "In .NET a search tool lists the tools of its namespace, so two of them can name the same tool. In Rust a tool names its own group, so it is never in two."
+tests = [
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::ToolSearchTool_ToolClaimedByFirstNamespace_NonStreaming",
+]
+
+[[skip]]
+reason = "The test asks the live OpenAI service to search for a hidden tool, to use a connector, or to refuse a wrong request. Offline tests in the list `new` check what these requests look like."
+tests = [
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::RemoteMCP_Connector",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::RemoteMCP_DeferLoadingTools",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_DeferLoadingOnNonDeferrableTool_Throws",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_NamespaceWithDescription_RoundTrips",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_OnlyToolSearchNoFunctions_Throws",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_TwoNamespacesWithDescriptions_RoundTrips",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_WithDeferredFunctions",
+  "OpenAIResponseClientIntegrationTests.cs::OpenAIResponseClientIntegrationTests::UseToolSearch_WithNonDeferredFunctionsOnly_Throws",
 ]

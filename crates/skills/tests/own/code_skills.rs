@@ -132,7 +132,7 @@ async fn wrong_arguments_stop_the_script_and_name_the_place() {
     for (arguments, path) in [
         (json!({}), "value"),
         (json!({"value": 1, "valeu": 2}), "*"),
-        (json!({"value": "5"}), "*"),
+        (json!({"value": "5"}), "value"),
         (Value::Null, "value"),
     ] {
         let output = script.run(&owner, arguments.clone(), ToolContext::default());

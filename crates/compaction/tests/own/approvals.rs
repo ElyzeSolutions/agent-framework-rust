@@ -1,0 +1,94 @@
+//! Requests of a tool for the approval of a person, and the answers.
+
+use agent_framework_compaction::{ToolResultCompactionStrategy, annotate, approval_pairs};
+use agent_framework_core::transcript::MessageList;
+use agent_framework_core::types::{Content, Message, Role};
+
+use crate::talk::{answer, calls, hidden};
+
+fn call(id: &str) -> Content {
+    Content::function_call(id, "look", "{}")
+}
+
+/// The model calls a tool, and the program asks for an approval in the same message.
+fn asks(id: &str) -> Message {
+    Message::new(
+        Role::ASSISTANT,
+        vec![call(id), Content::approval_request(id, call(id))],
+    )
+}
+
+fn approves(id: &str, call: Option<Content>) -> Message {
+    Message::new(Role::USER, vec![Content::approval_response(id, true, call)])
+}
+
+/// The place of the first message of each group, for each message.
+fn groups(messages: &[Message]) -> Vec<usize> {
+    let mut list = MessageList::from(messages.to_vec());
+    annotate(&mut list, None);
+    let ids: Vec<_> = list
+        .entries()
+        .iter()
+        .map(|entry| entry.marks.group.as_ref().unwrap().id.clone())
+        .collect();
+    ids.iter()
+        .map(|id| ids.iter().position(|other| other == id).unwrap())
+        .collect()
+}
+
+#[test]
+fn a_second_round_with_the_same_call_id_has_its_own_answer() {
+    let round = || {
+        let answered = approves("a", Some(call("a")));
+        [asks("a"), Message::user("wait"), answered, answer("a")]
+    };
+    let messages = [round(), round()].concat();
+    assert_eq!(approval_pairs(&messages), [(0, 2), (4, 6)]);
+    assert_eq!(groups(&messages), [0, 1, 0, 0, 4, 5, 4, 4]);
+    // One answer more belongs to nothing.
+    let more = [&messages[..], &[approves("a", Some(call("a")))]].concat();
+    assert_eq!(approval_pairs(&more), [(0, 2), (4, 6)]);
+}
+
+#[test]
+fn an_answer_without_the_call_finds_its_request() {
+    let request = Message::new(
+        Role::ASSISTANT,
+        vec![Content::approval_request("r", call("a"))],
+    );
+    let messages = [
+        calls(&["a"]),
+        request,
+        Message::user("wait"),
+        approves("r", None),
+        answer("a"),
+        Message::user("next"),
+    ];
+    assert_eq!(approval_pairs(&messages), [(1, 3)]);
+    assert_eq!(groups(&messages), [0, 0, 2, 0, 0, 5]);
+    // The person answered and the tool did its work. So the group is finished.
+    let mut list = MessageList::from(messages.to_vec());
+    assert!(ToolResultCompactionStrategy::new(0).compact_now(&mut list));
+    assert_eq!(hidden(list.entries()), [1, 2, 4, 5]);
+}
+
+#[test]
+fn a_call_that_only_the_request_has_is_open_until_its_result() {
+    let request = Content::approval_request("a", call("a"));
+    let mut messages = vec![
+        Message::new(Role::ASSISTANT, vec![call("b"), request]),
+        answer("b"),
+        Message::user("wait"),
+        approves("a", Some(call("a"))),
+    ];
+    let compacted = |messages: &[Message]| {
+        let mut list = MessageList::from(messages.to_vec());
+        ToolResultCompactionStrategy::new(0).compact_now(&mut list);
+        hidden(list.entries())
+    };
+    // The person said yes, and the tool did not start yet.
+    assert_eq!(compacted(&messages), [0; 0]);
+    messages.push(answer("a"));
+    assert_eq!(groups(&messages), [0, 0, 2, 0, 0]);
+    assert_eq!(compacted(&messages), [1, 2, 4, 5]);
+}

@@ -154,7 +154,8 @@ way to send requests and with ready routes. Without them (`default-features = fa
 
 `openai-realtime` adds live sessions with speech to `openai`.
 
-Three features compile or load a large library, so they have their own names: `duckdb-driver`, `foundry-local-sdk` and `monty-pool`.
+Four features compile or load a large library, so they have their own names: `duckdb-driver`, `foundry-local-sdk`, `hyperlight-wasm` and
+`monty-pool`.
 
 ## More
 

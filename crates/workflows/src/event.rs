@@ -175,6 +175,15 @@ pub enum WorkflowEvent {
     Request(RequestInfo),
 }
 
+/// What a name is reserved for, when an executor may not use it for an own event.
+pub(crate) fn reserved(name: &str) -> Option<&'static str> {
+    match name {
+        "started" | "status" | "failed" => Some("framework lifecycle notifications"),
+        "output" | "intermediate" => Some("`Context::output`"),
+        _ => None,
+    }
+}
+
 impl WorkflowEvent {
     /// The name of the kind of event, for example `executor_invoked`. An own event gives its own name.
     #[must_use]

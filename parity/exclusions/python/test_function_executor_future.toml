@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "Rust has no annotations that are read at run time, so there is no import that changes them."
+tests = [
+    "core/tests/workflow/test_function_executor_future.py::TestFunctionExecutorFutureAnnotations::test_executor_decorator_future_annotations",
+    "core/tests/workflow/test_function_executor_future.py::TestFunctionExecutorFutureAnnotations::test_executor_decorator_future_annotations_complex",
+    "core/tests/workflow/test_function_executor_future.py::TestFunctionExecutorFutureAnnotations::test_handler_unresolvable_annotation_raises",
+]

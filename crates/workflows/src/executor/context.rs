@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::scope::Scope;
+use crate::event::reserved;
 use crate::{Carries, DataType, DataTypes, DataValue, EventOrigin, WorkflowData, WorkflowEvent};
 
 /// The door of a handler to the workflow.
@@ -75,10 +76,20 @@ impl<S, Y> Context<S, Y> {
         self.scope.output(output.into_value());
     }
 
-    /// Shows an own event to the reader of the run.
+    /// Shows an own event to the reader of the run. A name of the framework, such as `status`, becomes a warning.
     pub fn emit(&self, name: impl Into<String>, data: impl WorkflowData) {
+        let name = name.into();
+        if let Some(purpose) = reserved(&name) {
+            let id = self.executor_id();
+            let text = format!(
+                "Executor '{id}' attempted to emit a '{name}' event, which is reserved for {purpose}. The event was ignored."
+            );
+            tracing::warn!("{text}");
+            self.warn(text);
+            return;
+        }
         self.scope.emit(WorkflowEvent::Custom {
-            name: name.into(),
+            name,
             executor_id: self.scope.shared_id(),
             data: data.into_value(),
         });

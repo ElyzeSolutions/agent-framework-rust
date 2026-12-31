@@ -2,9 +2,11 @@
 
 use agent_framework_core::types::{Error, Result};
 use agent_framework_workflows::{
-    Context, DataType, Designation, EdgeGroup, Executor, GraphProblem, Workflow, WorkflowData,
-    WorkflowGraph,
+    Context, DataType, DeliveryStatus, Designation, EdgeGroup, EdgeRunner, Executor, GraphProblem,
+    RunState, RunnerContext, Workflow, WorkflowData, WorkflowEvent, WorkflowGraph, WorkflowMessage,
+    WorkflowStream,
 };
+use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -111,4 +113,51 @@ pub fn ids(executors: Vec<&Executor>) -> Vec<&str> {
     let mut ids: Vec<&str> = executors.into_iter().map(Executor::id).collect();
     ids.sort_unstable();
     ids
+}
+
+/// Reads a stream: all events, and the error at the end.
+pub async fn read(stream: WorkflowStream) -> (Vec<WorkflowEvent>, Option<Error>) {
+    let mut stream = stream;
+    let mut events = Vec::new();
+    while let Some(event) = stream.next().await {
+        match event {
+            Ok(event) => events.push(event),
+            Err(error) => return (events, Some(error)),
+        }
+    }
+    (events, None)
+}
+
+/// The states in a list of events.
+pub fn states(events: &[WorkflowEvent]) -> Vec<RunState> {
+    let states = events.iter().filter_map(|event| match event {
+        WorkflowEvent::Status { state } => Some(*state),
+        _ => None,
+    });
+    states.collect()
+}
+
+/// The place of the first event with this name.
+pub fn place(events: &[WorkflowEvent], name: &str) -> usize {
+    let found = events.iter().position(|event| event.name() == name);
+    found.unwrap_or_else(|| panic!("no event {name} in {events:?}"))
+}
+
+/// All events with this name.
+pub fn named<'a>(events: &'a [WorkflowEvent], name: &str) -> Vec<&'a WorkflowEvent> {
+    let events = events.iter();
+    events.filter(|event| event.name() == name).collect()
+}
+
+/// Runs one executor with one message, without a workflow.
+pub async fn execute(
+    executor: &Executor,
+    data: impl WorkflowData,
+    context: &RunnerContext,
+) -> Result<DeliveryStatus> {
+    let group = EdgeGroup::single("START", executor.id(), None).unwrap();
+    let graph = graph(executor.id(), &[executor], Vec::new());
+    let message = WorkflowMessage::new(data.into_value(), "START");
+    let runner = EdgeRunner::new(group, &graph).unwrap();
+    runner.deliver(message, context).await
 }

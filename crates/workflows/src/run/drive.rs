@@ -19,16 +19,26 @@ impl WorkflowRun {
         let stop = self.stop.clone();
         let mut stream = ResponseStream::generate(move |out| async move {
             self.check()?;
-            let _turn = Turn::take(&self.workflow)?;
+            let turn = Turn::take(&self.workflow)?;
             let mut result = WorkflowResult::default();
+            let mut asked = false;
             // The inner stream shows all events of the workflow. This part copies them for the result.
             let mut inner = ResponseStream::<_, ()>::generate(move |out| async move {
                 Drive::new(self, streaming).run(out).await
             });
             while let Some(event) = futures_util::StreamExt::next(&mut inner).await {
                 let event = event?;
+                let first_request = !asked && matches!(event, WorkflowEvent::Request(_));
                 result.add(&event);
                 out.send(event).await;
+                if first_request {
+                    asked = true;
+                    let state = RunState::InProgressPendingRequests;
+                    turn.0.0.engine.progress().status = state;
+                    let event = WorkflowEvent::Status { state };
+                    result.add(&event);
+                    out.send(event).await;
+                }
             }
             Ok(result)
         });

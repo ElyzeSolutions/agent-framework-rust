@@ -279,7 +279,7 @@ async fn a_screen_reaches_no_session_inside_a_workflow() {
         log.lock().unwrap().push(Value::from(state));
         async { Ok(()) }
     });
-    let inner: Arc<dyn Agent> = Arc::new(inner.with_id("inner"));
+    let inner: Arc<dyn Agent> = Arc::new(inner);
     let as_agent = |inner: Arc<dyn Agent>| {
         let workflow = WorkflowBuilder::new(&inner).build().unwrap();
         workflow.as_agent().build().unwrap()

@@ -141,17 +141,16 @@ impl Acting {
     where
         F: Future<Output = Result<()>> + Send + 'static,
     {
+        // An agent inside a workflow needs a name or an id.
+        let info = AgentInfo {
+            id: "acting".into(),
+            ..AgentInfo::default()
+        };
         Self {
-            info: AgentInfo::default(),
+            info,
             session_keys: Vec::new(),
             act: Arc::new(move |request, out| Box::pin(act(request, out))),
         }
-    }
-
-    /// An agent inside a workflow needs a name or an id.
-    pub fn with_id(mut self, id: &str) -> Self {
-        self.info.id = id.into();
-        self
     }
 
     /// Declares keys of the session that belong to the model service.

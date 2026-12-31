@@ -14,18 +14,28 @@ name = "agent_framework_azurefunctions"
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-durable.workspace = true
+# The Functions host talks to the app over HTTP.
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 base64.workspace = true
 bytes.workspace = true
 http.workspace = true
 # Names in an address.
 percent-encoding.workspace = true
+# The host gives the work of the scheduler in the form of protobuf.
+prost = { version = "0.14", default-features = false }
+prost-types = { version = "0.14", default-features = false }
 serde.workspace = true
 serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "net", "rt", "signal", "sync", "time"] }
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-agent.workspace = true
 agent-framework-rust-testkit.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tempfile = "3"
+tokio = { workspace = true, features = ["io-util", "rt-multi-thread", "test-util"] }
 
 [lints]
 workspace = true

@@ -233,6 +233,8 @@ pub fn host_json(program: &str) -> Value {
                 "storageProvider": {
                     "type": "AzureManaged",
                     "connectionStringName": "DURABLE_TASK_SCHEDULER_CONNECTION_STRING",
+                    // Without it the scheduler also sends work for functions that only another app of the same hub has.
+                    "workItemFilteringEnabled": true,
                 },
             },
         },

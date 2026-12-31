@@ -259,17 +259,24 @@ dependencies = [
 name = "agent-framework-rust-azurefunctions"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-durable",
  "agent-framework-rust-testkit",
+ "axum",
  "base64 0.22.1",
  "bytes",
+ "chrono",
  "http",
  "percent-encoding",
+ "prost",
+ "prost-types",
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
  "tracing",
+ "uuid",
 ]
 
 [[package]]

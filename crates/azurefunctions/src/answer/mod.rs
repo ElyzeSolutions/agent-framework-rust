@@ -1,9 +1,11 @@
 //! What the app sends back over HTTP.
 
 mod agent;
+mod end;
 mod old_names;
 
 pub(crate) use agent::AgentReply;
+pub(crate) use end::End;
 
 use std::fmt;
 

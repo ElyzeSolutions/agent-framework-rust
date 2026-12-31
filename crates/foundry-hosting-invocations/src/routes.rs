@@ -6,7 +6,8 @@ use std::time::Duration;
 use agent_framework_core::Delivery;
 use agent_framework_core::types::Error;
 use agent_framework_foundry_hosting::{
-    ErrorSource, InvalidHostedRequest, ParsedAgentRequest, error_response, headers, request_context,
+    ErrorSource, InvalidHostedRequest, ParsedAgentRequest, error_response, headers, log_failure,
+    request_context,
 };
 use agent_framework_hosting::sse;
 use agent_framework_hosting::web::{events, json, read_body};
@@ -18,7 +19,7 @@ use futures_util::{Stream, StreamExt as _, stream};
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use serde_json::json;
 
-use crate::failure::{Failure, log};
+use crate::failure::Failure;
 use crate::host::{Host, is_background};
 use crate::request::{InvocationRequest, new_id, place, plain_id};
 use crate::turn::{End, Item, Turn};
@@ -143,7 +144,7 @@ async fn read(
 ) -> Result<ParsedAgentRequest, Failure> {
     let input = host.read(request).await.map_err(|error| {
         Failure::of_refusal(&error).unwrap_or_else(|| {
-            log(&host.telemetry, "Invocations input parser failed", &error);
+            log_failure(&host.telemetry, "Invocations input parser failed", &error);
             Failure::preparation()
         })
     })?;
@@ -179,7 +180,7 @@ async fn whole(turn: Turn) -> Result<End, Failure> {
 
 /// The work itself broke, for example in a function of the program that makes an agent.
 fn broken(host: &Host, error: &Error) -> Failure {
-    log(&host.telemetry, "Invocations agent failed", error);
+    log_failure(&host.telemetry, "Invocations agent failed", error);
     Failure::invocation()
 }
 

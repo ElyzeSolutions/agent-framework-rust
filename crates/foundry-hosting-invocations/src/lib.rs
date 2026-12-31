@@ -18,11 +18,9 @@
 //!
 //! The session belongs to the user and the sandbox that the service names in its headers. Nothing in the body can change them.
 
-mod consent;
 mod failure;
 mod frames;
 mod host;
-mod open;
 mod parse;
 mod projection;
 mod request;

@@ -7,17 +7,16 @@ use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
 use agent_framework_core::{Agent, Delivery, RunRequest, Session, StopToken, Values};
 use agent_framework_engine::pending_approvals;
-use agent_framework_foundry::toolbox::HostedRequest;
+use agent_framework_foundry::toolbox::{HostedRequest, consent_requests};
 use agent_framework_foundry_hosting::{
     ApprovalReply, ErrorSource, InvalidHostedRequest, ParsedAgentRequest, RequestContext,
-    bind_approvals, close_approvals,
+    bind_approvals, close_approvals, log_failure,
 };
 use agent_framework_hosting::{Outlet, TurnGuard, Work};
 use futures_util::{FutureExt as _, StreamExt as _};
 use serde_json::Value;
 
-use crate::consent;
-use crate::failure::{Failure, log};
+use crate::failure::Failure;
 use crate::frames::{Requests, answered_call, consents};
 use crate::host::{Host, check_agent};
 use crate::projection::Projection;
@@ -164,7 +163,7 @@ impl Running<'_> {
     ) -> Result<(), Failure> {
         store.save(key, session).await.map_err(|error| {
             // Also when nobody reads the answer any more: the work of the run is lost.
-            log(
+            log_failure(
                 &self.host.telemetry,
                 "Failed to persist invocation session",
                 &error,
@@ -193,7 +192,7 @@ impl Running<'_> {
                 Ok(new) => self.send(new).await,
                 Err(error) => {
                     if let Err(second) = stream.close().await {
-                        self.log(
+                        self.log_failure(
                             "Failed to close interrupted Invocations agent stream",
                             &second,
                         );
@@ -217,7 +216,7 @@ impl Running<'_> {
 
     /// An error that a person can remove with a consent is a pause.
     fn pause_or(&self, error: &Error, failure: impl FnOnce() -> Failure) -> Result<End, Failure> {
-        if let Some(contents) = consent::wanted(error) {
+        if let Some(contents) = consent_requests(error) {
             // The agent did not finish, so requests from before the error do not go out.
             let frames = consents(&contents, &self.host.consents).inspect_err(Failure::log)?;
             let text = String::new();
@@ -242,7 +241,7 @@ impl Running<'_> {
     /// A caller that leaves is no failure.
     fn log(&self, what: &str, error: &Error) {
         if !(self.stop.is_stopped() && error.kind() == ErrorKind::Cancelled) {
-            log(&self.host.telemetry, what, error);
+            log_failure(&self.host.telemetry, what, error);
         }
     }
 }

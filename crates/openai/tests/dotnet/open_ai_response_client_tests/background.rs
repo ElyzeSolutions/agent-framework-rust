@@ -80,7 +80,7 @@ fn events() -> Vec<Value> {
 
 fn service(events: &[Value]) -> Service {
     let events = events.iter().map(|event| format!("data: {event}\n\n"));
-    Service::with(StatusCode::OK, &events.collect::<String>().into())
+    Service::with_text(StatusCode::OK, events.collect())
 }
 
 fn read(service: &Service, request: ChatRequest) -> (Vec<ChatResponseUpdate>, ChatResponse) {

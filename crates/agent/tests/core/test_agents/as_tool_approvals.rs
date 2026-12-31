@@ -192,6 +192,7 @@ async fn test_chat_agent_as_tool_preserves_non_approval_requests_from_mixed_chil
         let (write, count) = counting("guarded_write");
         let link = "https://example.com/consent";
         let consent = ConsentRequest {
+            id: None,
             consent_link: link.to_owned(),
         };
         let child = FakeClient::new([answer(vec![

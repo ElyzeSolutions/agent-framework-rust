@@ -1,0 +1,9 @@
+[[exclude]]
+reason = "The test needs a real Azure resource. The same steps have tests with a fake service."
+tests = [
+  "azure-contentunderstanding/tests/cu/test_integration.py::test_analyze_pdf_binary",
+  "azure-contentunderstanding/tests/cu/test_integration.py::test_before_run_e2e",
+  "azure-contentunderstanding/tests/cu/test_integration.py::test_before_run_uri_content",
+  "azure-contentunderstanding/tests/cu/test_integration.py::test_before_run_data_uri_content",
+  "azure-contentunderstanding/tests/cu/test_integration.py::test_before_run_background_analysis",
+]

@@ -1,0 +1,44 @@
+whole.turns[0].requests[2].body.input[4].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[0].response.messages[3].contents[0].exception: expected "FunctionInvocationError", got nothing
+whole.turns[0].response.messages[3].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[0].response.messages[3].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[0].session.state.in_memory.messages[4].contents[0].exception: expected "FunctionInvocationError", got nothing
+whole.turns[0].session.state.in_memory.messages[4].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[0].session.state.in_memory.messages[4].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].requests[0].body.input[4].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].requests[1].body.input[4].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].requests[1].body.input[8].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].response.messages[1].contents[0].exception: expected "FunctionInvocationError", got nothing
+whole.turns[1].response.messages[1].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].response.messages[1].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].session.state.in_memory.messages[4].contents[0].exception: expected "FunctionInvocationError", got nothing
+whole.turns[1].session.state.in_memory.messages[4].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].session.state.in_memory.messages[4].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].session.state.in_memory.messages[8].contents[0].exception: expected "FunctionInvocationError", got nothing
+whole.turns[1].session.state.in_memory.messages[8].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+whole.turns[1].session.state.in_memory.messages[8].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[0].requests[2].body.input[4].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[0].response.messages[3].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[0].response.messages[3].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[0].response.messages[3].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[0].session.state.in_memory.messages[4].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[0].session.state.in_memory.messages[4].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[0].session.state.in_memory.messages[4].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[0].updates[17].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[0].updates[17].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[0].updates[17].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].requests[0].body.input[4].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].requests[1].body.input[4].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].requests[1].body.input[8].output: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].response.messages[1].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[1].response.messages[1].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].response.messages[1].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].session.state.in_memory.messages[4].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[1].session.state.in_memory.messages[4].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].session.state.in_memory.messages[4].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].session.state.in_memory.messages[8].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[1].session.state.in_memory.messages[8].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].session.state.in_memory.messages[8].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].updates[8].contents[0].exception: expected "FunctionInvocationError", got nothing
+stream.turns[1].updates[8].contents[0].items[0].text: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."
+stream.turns[1].updates[8].contents[0].result: expected "Error: Function failed.", got "Function 'get_weather' has reached its maximum invocation limit, you can no longer use this tool."

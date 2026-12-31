@@ -1,0 +1,77 @@
+whole.problems: expected nothing, got ["turn 0 sent 7 requests, the script has 8 answers"]
+whole.turns[0].requests[6].body.input[0].content[0].annotations: expected nothing, got []
+whole.turns[0].requests[6].body.input[0].content[0].text: expected "**Generate a clear and complete summary of the entire conversation in no more than five sentences.**\n\nThe summary must always:\n- Reflect contributions from ... (609 characters), got "First summary." #0f25d63565b752b7
+whole.turns[0].requests[6].body.input[0].content[0].type: expected "input_text", got "output_text"
+whole.turns[0].requests[6].body.input[0].role: expected "system", got "assistant"
+whole.turns[0].requests[6].body.input[1].arguments: expected nothing, got "{\"city\":\"Geneva\"}"
+whole.turns[0].requests[6].body.input[1].call_id: expected nothing, got "call_3_0"
+whole.turns[0].requests[6].body.input[1].content: expected [{"text":"1. [assistant] First summary.\n2. [assistant] function_call get_weather({\"city\":\"Bern\"}) [call_id=call_1_0]\n3. [tool] function_result: Bern: sun ... (487 characters), got nothing #86a820a843a4343d
+whole.turns[0].requests[6].body.input[1].id: expected nothing, got "fc_3_0"
+whole.turns[0].requests[6].body.input[1].name: expected nothing, got "get_weather"
+whole.turns[0].requests[6].body.input[1].role: expected "user", got nothing
+whole.turns[0].requests[6].body.input[1].status: expected nothing, got "completed"
+whole.turns[0].requests[6].body.input[1].type: expected "message", got "function_call"
+whole.turns[0].requests[6].body.input[2]: expected nothing, got {"call_id":"call_3_0","output":"Geneva: snow","type":"function_call_output"}
+whole.turns[0].requests[6].body.input[3]: expected nothing, got {"arguments":"{\"city\":\"Zurich\"}","call_id":"call_4_0","id":"fc_4_0","name":"get_weather","status":"completed","type":"function_call"}
+whole.turns[0].requests[6].body.input[4]: expected nothing, got {"call_id":"call_4_0","output":"Zurich: fog","type":"function_call_output"}
+whole.turns[0].requests[6].body.input[5]: expected nothing, got {"arguments":"{\"city\":\"Lugano\"}","call_id":"call_6_0","id":"fc_6_0","name":"get_weather","status":"completed","type":"function_call"}
+whole.turns[0].requests[6].body.input[6]: expected nothing, got {"call_id":"call_6_0","output":"Lugano: wind","type":"function_call_output"}
+whole.turns[0].requests[6].body.instructions: expected nothing, got "Compare the cities."
+whole.turns[0].requests[6].body.model: expected "test-summary-model", got "test-model"
+whole.turns[0].requests[6].body.store: expected nothing, got false
+whole.turns[0].requests[6].body.tool_choice: expected nothing, got "auto"
+whole.turns[0].requests[6].body.tools: expected nothing, got [{"description":"Gets the weather of a city.","name":"get_weather","parameters":{"additionalProperties":false,"properties":{"city":{"type":"string"}},"required"... (221 characters) #9a9ed2b716320509
+whole.turns[0].requests[7]: expected {"body":{"include":["reasoning.encrypted_content"],"input":[{"content":[{"annotations":[],"text":"Second summary.","type":"output_text"}],"role":"assistant","ty... (1091 characters), got nothing #57146f2b7b252430
+whole.turns[0].response.messages[0].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_1","index":3,"kind":"tool_call","token_count":89,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[0].message_id: expected "msg_1", got nothing
+whole.turns[0].response.messages[1].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_1","index":3,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[1].message_id: expected "msg_2", got nothing
+whole.turns[0].response.messages[2].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[2].message_id: expected "msg_3", got nothing
+whole.turns[0].response.messages[3].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[3].message_id: expected "msg_4", got nothing
+whole.turns[0].response.messages[4].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_5","index":5,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[4].message_id: expected "msg_5", got nothing
+whole.turns[0].response.messages[5].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_5","index":5,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[5].message_id: expected "msg_6", got nothing
+whole.turns[0].response.messages[6].additional_properties._excluded: expected false, got nothing
+whole.turns[0].response.messages[6].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_7","index":6,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[6].message_id: expected "msg_7", got nothing
+whole.turns[0].response.messages[7].additional_properties._excluded: expected false, got nothing
+whole.turns[0].response.messages[7].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_7","index":6,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[7].message_id: expected "msg_8", got nothing
+whole.turns[0].response.messages[8].additional_properties._excluded: expected false, got nothing
+whole.turns[0].response.messages[8].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_10","index":7,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[8].message_id: expected "msg_10", got nothing
+whole.turns[0].response.messages[9].additional_properties._excluded: expected false, got nothing
+whole.turns[0].response.messages[9].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_10","index":7,"kind":"tool_call","token_count":71,"token_count_basis":2}, got nothing
+whole.turns[0].response.messages[9].message_id: expected "msg_11", got nothing
+whole.turns[0].response.messages[10].contents[0].text: expected "Bern.", got "Second summary."
+whole.turns[0].response.messages[10].message_id: expected "msg_8_0", got "msg_7_0"
+whole.turns[0].response.response_id: expected "resp_8", got "resp_7"
+whole.turns[0].session.state.in_memory.messages[1].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_1","index":3,"kind":"tool_call","token_count":89,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[1].message_id: expected "msg_1", got nothing
+whole.turns[0].session.state.in_memory.messages[2].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_1","index":3,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[2].message_id: expected "msg_2", got nothing
+whole.turns[0].session.state.in_memory.messages[3].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[3].message_id: expected "msg_3", got nothing
+whole.turns[0].session.state.in_memory.messages[4].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_3","index":4,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[4].message_id: expected "msg_4", got nothing
+whole.turns[0].session.state.in_memory.messages[5].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_5","index":5,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[5].message_id: expected "msg_5", got nothing
+whole.turns[0].session.state.in_memory.messages[6].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_5","index":5,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[6].message_id: expected "msg_6", got nothing
+whole.turns[0].session.state.in_memory.messages[7].additional_properties._excluded: expected false, got nothing
+whole.turns[0].session.state.in_memory.messages[7].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_7","index":6,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[7].message_id: expected "msg_7", got nothing
+whole.turns[0].session.state.in_memory.messages[8].additional_properties._excluded: expected false, got nothing
+whole.turns[0].session.state.in_memory.messages[8].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_7","index":6,"kind":"tool_call","token_count":70,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[8].message_id: expected "msg_8", got nothing
+whole.turns[0].session.state.in_memory.messages[9].additional_properties._excluded: expected false, got nothing
+whole.turns[0].session.state.in_memory.messages[9].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_10","index":7,"kind":"tool_call","token_count":90,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[9].message_id: expected "msg_10", got nothing
+whole.turns[0].session.state.in_memory.messages[10].additional_properties._excluded: expected false, got nothing
+whole.turns[0].session.state.in_memory.messages[10].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_10","index":7,"kind":"tool_call","token_count":71,"token_count_basis":2}, got nothing
+whole.turns[0].session.state.in_memory.messages[10].message_id: expected "msg_11", got nothing
+whole.turns[0].session.state.in_memory.messages[11].contents[0].text: expected "Bern.", got "Second summary."
+whole.turns[0].session.state.in_memory.messages[11].message_id: expected "msg_8_0", got "msg_7_0"

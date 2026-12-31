@@ -14,6 +14,11 @@ pub trait Dialect: Send + Sync {
         true
     }
 
+    /// False when the output of a function can only be a text. Then the images and files of a result are left out, with a warning.
+    fn takes_rich_output(&self) -> bool {
+        true
+    }
+
     /// The item for reasoning without encrypted content. `None` means that the service cannot take it back.
     fn reasoning_item(&self, id: &str, parts: &[&Content]) -> Option<JsonMap> {
         let _ = (id, parts);

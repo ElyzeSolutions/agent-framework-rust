@@ -1,0 +1,13 @@
+[[exclude]]
+reason = "Python has two client classes and compares their parameters. In Rust there is one client and one builder."
+tests = [
+    "openai/tests/openai/test_openai_embedding_client.py::test_raw_openai_embedding_client_init_uses_explicit_parameters",
+]
+
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+    "openai/tests/openai/test_openai_embedding_client.py::test_integration_openai_get_embeddings",
+    "openai/tests/openai/test_openai_embedding_client.py::test_integration_openai_get_embeddings_multiple",
+    "openai/tests/openai/test_openai_embedding_client.py::test_integration_openai_get_embeddings_with_dimensions",
+]

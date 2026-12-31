@@ -2,7 +2,8 @@
 
 use agent_framework_core::types::{Content, JsonMap, Message, Role, SET_BY_THE_PROGRAM};
 use agent_framework_core::{
-    Middleware, MiddlewareFuture, MiddlewareSet, Next, Session, Tool, ToolCall,
+    GateAnswer, Middleware, MiddlewareFuture, MiddlewareSet, Next, Session, Tool, ToolCall,
+    ToolGate,
 };
 use agent_framework_testkit::{FakeAgent, FakeClient, answer, restored, say};
 use serde_json::{Value, json};
@@ -85,6 +86,25 @@ async fn a_new_question_after_a_change_names_them_too() {
 #[tokio::test]
 async fn a_question_of_middleware_names_them_too() {
     let middleware = MiddlewareSet::new().with_tool(Meddles { asks: true });
+    let agent = FakeAgent::new(&client(), &[orders()]).middleware(middleware);
+    let asked = agent.play("go", &Session::new(), false).await.requests();
+    assert_eq!(both(&asked[0]), expected("Basel"));
+}
+
+/// Asks a person about each call, and says that the program sets another argument.
+struct Asks;
+
+impl ToolGate for Asks {
+    fn check(&self, call: &ToolCall) -> GateAnswer {
+        let own = Content::function_call("c1", "orders", call.arguments.clone());
+        let question = Content::approval_request("own", own).with_forced_arguments(["city"]);
+        GateAnswer::Ask(Box::new(question))
+    }
+}
+
+#[tokio::test]
+async fn a_question_of_a_gate_names_them_too() {
+    let middleware = MiddlewareSet::new().with_gate(Asks);
     let agent = FakeAgent::new(&client(), &[orders()]).middleware(middleware);
     let asked = agent.play("go", &Session::new(), false).await.requests();
     assert_eq!(both(&asked[0]), expected("Basel"));

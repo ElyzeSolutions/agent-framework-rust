@@ -18,6 +18,9 @@ use crate::work::Locks;
 /// Changes to one list go one after the other, also when two agents of this process share the session.
 static LOCKS: Locks<(String, String)> = Locks::new();
 
+/// Makes the text of the message with the list.
+type WriteList = dyn Fn(&[TodoItem]) -> String + Send + Sync;
+
 /// Lets the model keep a list of tasks.
 ///
 /// It adds the tools `todos_add`, `todos_complete`, `todos_remove`, `todos_get_remaining` and `todos_get_all`, instructions, and one
@@ -34,6 +37,8 @@ pub struct TodoProvider {
     id: Arc<str>,
     instructions: Arc<str>,
     store: Arc<dyn TodoStore>,
+    write: Arc<WriteList>,
+    shows_list: bool,
 }
 
 impl fmt::Debug for TodoProvider {
@@ -60,6 +65,8 @@ impl TodoProvider {
             id: Self::ID.into(),
             instructions: INSTRUCTIONS.into(),
             store: Arc::new(TodoSessionStore),
+            write: Arc::new(text_of),
+            shows_list: true,
         }
     }
 
@@ -84,6 +91,32 @@ impl TodoProvider {
     pub fn with_store(mut self, store: impl TodoStore + 'static) -> Self {
         self.store = Arc::new(store);
         self
+    }
+
+    /// Writes the message with the list in its own way. The model sees this text at the start of each run.
+    #[must_use]
+    pub fn with_list_message(
+        mut self,
+        write: impl Fn(&[TodoItem]) -> String + Send + Sync + 'static,
+    ) -> Self {
+        self.write = Arc::new(write);
+        self
+    }
+
+    /// The model does not get the list at the start of a run, also with a text of its own. It can still ask for it with a tool.
+    #[must_use]
+    pub fn without_list_message(mut self) -> Self {
+        self.shows_list = false;
+        self
+    }
+
+    /// All items of a session, in the order in which they came.
+    ///
+    /// # Errors
+    ///
+    /// The store fails, or the saved list is damaged.
+    pub async fn items(&self, session: &Session) -> Result<Vec<TodoItem>> {
+        Ok(self.list(session).load().await?.items().to_vec())
     }
 
     /// The items of a session that are not complete.
@@ -120,8 +153,10 @@ impl ContextProvider for TodoProvider {
             for tool in list.tools() {
                 turn.add_tool(tool);
             }
-            let message = Message::user(text_of(items.items()));
-            turn.add_messages(&self.id, [message]);
+            if self.shows_list {
+                let message = Message::user((self.write)(items.items()));
+                turn.add_messages(&self.id, [message]);
+            }
             Ok(())
         })
     }

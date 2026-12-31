@@ -4,17 +4,18 @@
 
 use agent_framework_agent::FileHistory;
 use agent_framework_anthropic::request::{shell, web_search};
-use agent_framework_core::types::{ErrorKind, Message};
+use agent_framework_core::types::{Content, ErrorKind, Message};
 use agent_framework_core::{
     ChatClient, ChatOptions, ContextProvider, HistoryStore, Instructions, Session, Tool,
     ToolChoice, Turn,
 };
 use agent_framework_skills::{InlineSkill, SkillFrontmatter, SkillsProvider};
-use agent_framework_testkit::{Play, tool};
+use agent_framework_testkit::{Play, Played, tool};
 use serde_json::{Value, json};
 
 use crate::answers::{call_block, close_block, input_delta, open_block, text_events, turn};
-use crate::requests::{Service, client_of, hello, list, message, whole, with_tools};
+use crate::live::LiveService;
+use crate::requests::{Service, builder, client_of, hello, list, message, whole, with_tools};
 
 /// All blocks of a request with their type and the id of their call.
 fn blocks_of(body: &Value, kinds: &[&str]) -> Vec<(String, String)> {
@@ -313,4 +314,75 @@ async fn test_agent_file_history_replays_server_tool_transcript_end_to_end() {
         result["content"][0]["encrypted_content"],
         "opaque-search-state"
     );
+}
+
+/// The call that this request asks a person about. It has the name of its own tool, in the updates and in the answer.
+fn check_asked(played: &Played, name: &str, command: &str) -> String {
+    let named: Vec<_> = played
+        .contents()
+        .filter_map(Content::as_function_call)
+        .filter(|call| !call.name.is_empty())
+        .map(|call| call.name.as_str())
+        .collect();
+    assert!(
+        !named.is_empty() && named.iter().all(|it| *it == name),
+        "{named:?}"
+    );
+    let asked = played.contents().filter_map(Content::as_approval_request);
+    assert_eq!(asked.count(), 1);
+
+    let messages = &played.response().messages;
+    let contents: Vec<_> = messages.iter().flat_map(|it| &it.contents).collect();
+    let calls = contents.iter().filter_map(|it| it.as_function_call());
+    let requests = contents.iter().filter_map(|it| it.as_approval_request());
+    let (calls, requests): (Vec<_>, Vec<_>) = (calls.collect(), requests.collect());
+    let ([call], [request]) = (&calls[..], &requests[..]) else {
+        panic!("{contents:?}")
+    };
+    for call in [*call, request.function_call.as_function_call().unwrap()] {
+        assert_eq!(
+            (call.name.as_str(), call.call_id.as_str()),
+            (name, "shared-approval-call")
+        );
+        assert_eq!(
+            Value::from(call.arguments_map()),
+            json!({"command": command})
+        );
+    }
+    assert_eq!(Some(&request.id), call.id.as_ref());
+    request.id.clone()
+}
+
+#[tokio::test]
+async fn test_concurrent_streams_keep_approval_requests_request_local() {
+    let (service, sides) = LiveService::new::<2>();
+    let client = builder().model("m").transport(service).build().unwrap();
+    let play = |name: &str| {
+        let run = tool(name, &["command"], |it| it["command"].to_string());
+        let own = shell(run.needs_approval()).unwrap();
+        Play::with_client(client.clone(), with_tools(vec![own])).stream()
+    };
+    // The two answers come in turns, one event of each.
+    let answers = async {
+        let events = ["first", "second"].map(|command| {
+            let input = format!("\"{command}\"}}");
+            let events = [
+                open_block(0, call_block("tool_use", "shared-approval-call", "bash")),
+                input_delta(0, "{\"command\":"),
+                input_delta(0, &input),
+                close_block(0),
+            ];
+            turn(&format!("{command}-response"), &events, "tool_use")
+        });
+        for (first, second) in events[0].iter().zip(&events[1]) {
+            for (side, event) in sides.iter().zip([first, second]) {
+                side.push(std::slice::from_ref(event));
+                tokio::task::yield_now().await;
+            }
+        }
+    };
+    let (first, second, ()) = tokio::join!(play("first_shell"), play("second_shell"), answers);
+    let first = check_asked(&first, "first_shell", "first");
+    let second = check_asked(&second, "second_shell", "second");
+    assert_ne!(first, second);
 }

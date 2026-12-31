@@ -1,5 +1,6 @@
 //! The state of one run, in memory. What must survive the run is in the session.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -16,7 +17,7 @@ use agent_framework_core::{
 use crate::approvals::saved_budget;
 use crate::budget::Budget;
 use crate::late::Late;
-use crate::recovery::Kept;
+use crate::recovery::{Kept, Unfinished};
 use crate::usage::Usage;
 use crate::{HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, RunEnd, RunSession, limits};
 
@@ -92,6 +93,8 @@ pub(crate) struct Run {
     pub(crate) conversation: Transcript,
     /// The new messages of this run, for the caller.
     pub(crate) made: Vec<Arc<Message>>,
+    /// Which messages of the conversation are in `made`, and where.
+    pub(crate) made_places: crate::compacted::MadePlaces,
     /// Results that no accepted model call has carried yet.
     pub(crate) fresh_results: Vec<Content>,
     /// What the run needs for its record in the session.
@@ -131,7 +134,12 @@ impl Run {
             RunSession::Caller(session) => Some(session),
             _ => None,
         };
-        let kept = Kept::new(&conversation, request.request_keys);
+        let late = Late::default();
+        let unfinished = request
+            .stopped_run
+            .zip(saved.filter(|_| request.history == HistoryOwner::Program))
+            .map(|(run, session)| Unfinished::new(run, session.clone(), &late.owner));
+        let kept = Kept::new(&conversation, request.request_keys, unfinished);
         let budget = saved_budget(saved, &*config.clock);
         let saved_revision = request.session.get().map(Session::revision);
         Ok(Self {
@@ -160,6 +168,7 @@ impl Run {
             failed_batches: 0,
             conversation,
             made: Vec::new(),
+            made_places: HashMap::new(),
             fresh_results: Vec::new(),
             kept,
             usage: Usage::default(),
@@ -167,7 +176,7 @@ impl Run {
             open_text: None,
             last_usage: None,
             last: ChatResponse::default(),
-            late: Late::default(),
+            late,
             saved_revision,
         })
     }
@@ -187,7 +196,12 @@ impl Run {
             self.conversation.clear();
         }
         for message in crate::recovery::next_input(&response, &messages) {
-            self.conversation.push(message, Origin::Run);
+            // A message that is only for the service is none of the new ones.
+            let place = messages.iter().position(|one| Arc::ptr_eq(one, &message));
+            let key = self.conversation.push(message, Origin::Run);
+            if let Some(place) = place {
+                self.made_places.insert(key, self.made.len() + place);
+            }
         }
         self.made.extend(messages);
         self.last = response;
@@ -224,6 +238,7 @@ impl Run {
             response,
             end,
             conversation: self.conversation,
+            made_places: self.made_places,
         }
     }
 

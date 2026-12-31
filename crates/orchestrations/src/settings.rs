@@ -78,10 +78,10 @@ pub(crate) enum Usual {
 }
 
 impl Settings {
-    /// Starts the workflow with everything that is not an edge. `extra` always gives outputs of the workflow.
+    /// Starts the workflow with everything that is not an edge. The build counts as this feature. `extra` always gives outputs of the workflow.
     pub(crate) fn start(
         &self,
-        default_name: &str,
+        (feature, default_name): (u8, &str),
         start: &Executor,
         participants: &[Executor],
         default_outputs: Usual,
@@ -89,6 +89,7 @@ impl Settings {
     ) -> Result<WorkflowBuilder> {
         let name = self.name.as_deref().filter(|name| !name.is_empty());
         let mut builder = WorkflowBuilder::new(start)
+            .feature(feature)
             .name(name.unwrap_or(default_name))
             .sensitive_data(self.sensitive);
         if let Some(description) = &self.description {

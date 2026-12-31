@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result, Role};
 use agent_framework_workflows::{
     AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, BoxError, Context, Executor,
@@ -130,16 +130,18 @@ impl ConcurrentBuilder {
             None => usual_aggregator()?,
         };
         let extra = std::slice::from_ref(&aggregator);
-        let builder =
-            self.settings
-                .start("Concurrent", &dispatcher, &executors, Usual::None, extra)?;
+        let builder = self.settings.start(
+            (features::ORCHESTRATION_CONCURRENT, "Concurrent"),
+            &dispatcher,
+            &executors,
+            Usual::None,
+            extra,
+        )?;
         let builder = match executors.as_slice() {
             [only] => connect_one(builder, &dispatcher, only, &aggregator)?,
             all => builder.fan_out(&dispatcher, all).fan_in(all, &aggregator),
         };
-        let workflow = builder.build()?;
-        mark_feature_used(features::ORCHESTRATION_CONCURRENT);
-        Ok(workflow)
+        builder.build()
     }
 }
 

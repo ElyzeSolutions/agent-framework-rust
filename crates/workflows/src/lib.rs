@@ -22,6 +22,7 @@ mod graph;
 mod message;
 mod run;
 mod runner;
+mod spans;
 mod state;
 mod workflow;
 
@@ -48,5 +49,6 @@ pub use graph::{
 pub use message::{MessageKind, RequestInfo, WorkflowMessage, internal_source};
 pub use run::{WorkflowResult, WorkflowRun, WorkflowStream};
 pub use runner::{DeliveryStatus, EdgeRunner, RunnerContext};
+pub use spans::WorkflowSpan;
 pub use state::State;
 pub use workflow::Workflow;

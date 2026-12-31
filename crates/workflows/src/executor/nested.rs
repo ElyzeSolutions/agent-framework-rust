@@ -112,8 +112,9 @@ impl SubWorkflow {
                 async move {
                     let response = data.get::<SubWorkflowResponse>();
                     let response = response.ok_or("The response has no readable content.")?;
-                    let id = &response.request.request_id;
-                    this.answer(id, response.data, &ctx).await
+                    let request = &response.request;
+                    let (id, question) = (&request.request_id, &request.data);
+                    this.answer(id, question, response.data, &ctx).await
                 }
             },
         ));
@@ -122,11 +123,11 @@ impl SubWorkflow {
             build.add_answer(AnswerHandler::untyped(
                 &types,
                 move |question, answer| can_answer(&workflow, question, answer),
-                move |_, answer, ctx| {
+                move |question, answer, ctx| {
                     let this = Arc::clone(&own);
                     async move {
                         let id = ctx.request_id().ok_or("The answer has no request id.")?;
-                        this.answer(id, answer, &ctx).await
+                        this.answer(id, &question, answer, &ctx).await
                     }
                 },
             ));
@@ -182,9 +183,17 @@ impl SubWorkflow {
         Ok(())
     }
 
-    async fn answer(&self, id: &str, answer: DataValue, ctx: &Context<Any, Any>) -> HandlerResult {
+    async fn answer(
+        &self,
+        id: &str,
+        question: &DataValue,
+        answer: DataValue,
+        ctx: &Context<Any, Any>,
+    ) -> HandlerResult {
         let open = self.workflow.open_requests();
-        if !open.iter().any(|request| request.request_id == id) {
+        // A late answer must not reach a newer question with the same id.
+        let is_asked = |one: &RequestInfo| one.request_id == id && is_same(&one.data, question);
+        if !open.iter().any(is_asked) {
             warn!(
                 "WorkflowExecutor {} received a response for an unknown or already-handled request_id: {id}. This response will be \
                  ignored.",
@@ -241,6 +250,14 @@ impl SubWorkflow {
     }
 }
 
+/// A value without a JSON form cannot be compared. It is never in a checkpoint, so it comes from this process.
+fn is_same(one: &DataValue, other: &DataValue) -> bool {
+    match (one.to_json(), other.to_json()) {
+        (Ok(one), Ok(other)) => one == other,
+        _ => true,
+    }
+}
+
 /// True when the inner workflow can use the answer. An answer that nobody reads is good, too.
 fn can_answer(workflow: &Workflow, question: &DataValue, answer: &DataValue) -> bool {
     let executors = workflow.graph().executors();
@@ -254,7 +271,7 @@ async fn restore(workflow: &Workflow, mut values: JsonMap) -> Result<(), BoxErro
         .remove(CHECKPOINT)
         .filter(|saved| *saved != Value::Null)
     {
-        workflow.apply(serde_json::from_value(saved)?).await?;
+        workflow.take_back(serde_json::from_value(saved)?).await?;
     }
     Ok(())
 }

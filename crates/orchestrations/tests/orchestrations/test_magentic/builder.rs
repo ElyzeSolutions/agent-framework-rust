@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::telemetry::{feature_token, features};
-use agent_framework_core::{Agent, Environment, Settings};
+use agent_framework_core::Agent;
+use agent_framework_core::telemetry::{FreshProcess, features};
 use agent_framework_orchestrations::{
     MagenticBuilder, MagenticPlanReviewRequest, MagenticPlanReviewResponse, MagenticProgressLedger,
     MagenticPrompts, MagenticTaskLedger, StandardMagenticManager,
@@ -26,11 +26,10 @@ fn ok() -> Arc<dyn Agent> {
 
 #[test]
 fn test_magentic_builder_marks_feature_with_custom_manager() {
+    let process = FreshProcess::start();
     team(&FakeManager::satisfied()).build().unwrap();
-    let settings = Settings::new("").with_environment(Environment::empty());
-    let token = feature_token(&settings).unwrap();
-    let mask = u128::from_str_radix(token.split_once('.').unwrap().1, 16).unwrap();
-    assert_ne!(mask & (1 << features::ORCHESTRATION_MAGENTIC), 0);
+    let only = 1_u128 << features::ORCHESTRATION_MAGENTIC;
+    assert_eq!(process.token(), Some(format!("v1.{only:x}")));
 }
 
 #[test]

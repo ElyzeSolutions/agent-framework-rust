@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Message, Result};
 use agent_framework_workflows::{AgentExecutor, Context, Executor, Workflow};
 
@@ -103,14 +103,16 @@ impl SequentialBuilder {
         };
         let input = Executor::builder("input-conversation").kind("InputToConversation");
         let input = on_input(input, take).build()?;
-        let builder = self
-            .settings
-            .start("Sequential", &input, &executors, Usual::Last, &[])?;
-        let workflow = builder
+        let builder = self.settings.start(
+            (features::ORCHESTRATION_SEQUENTIAL, "Sequential"),
+            &input,
+            &executors,
+            Usual::Last,
+            &[],
+        )?;
+        builder
             .chain([&input].into_iter().chain(&executors))
-            .build()?;
-        mark_feature_used(features::ORCHESTRATION_SEQUENTIAL);
-        Ok(workflow)
+            .build()
     }
 }
 

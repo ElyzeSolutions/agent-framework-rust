@@ -31,5 +31,5 @@ fn test_workflow_event_repr() {
     let text = format!("{:?}", event(hello()));
     assert!(text.contains("Intermediate"), "{text}");
     assert!(text.contains("executor_id: \"test\""), "{text}");
-    assert!(text.contains("data: agent_response"), "{text}");
+    assert!(text.contains("data: DataValue(agent_response)"), "{text}");
 }

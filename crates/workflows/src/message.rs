@@ -1,6 +1,8 @@
 //! A message between two executors.
 
-use serde::{Deserialize, Serialize};
+use agent_framework_core::telemetry::TraceContext;
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
 
 use crate::{DataType, DataValue};
 
@@ -31,6 +33,20 @@ pub struct WorkflowMessage {
     /// The request that this message answers.
     #[serde(default, rename = "original_request_info_event")]
     pub request: Option<RequestInfo>,
+    /// The spans that sent it, so the spans of its way can point to them. A list of a fan-in has one for each of its messages. They
+    /// are also in a checkpoint. Empty when nobody keeps the spans.
+    #[serde(
+        default,
+        deserialize_with = "read_trace_contexts",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub trace_contexts: Vec<TraceContext>,
+}
+
+/// Telemetry never stops a workflow, so anything else than a list of trace contexts counts as none.
+fn read_trace_contexts<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<TraceContext>, D::Error> {
+    let value = Value::deserialize(from)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 impl WorkflowMessage {
@@ -43,6 +59,7 @@ impl WorkflowMessage {
             target_id: None,
             kind: MessageKind::Standard,
             request: None,
+            trace_contexts: Vec::new(),
         }
     }
 
@@ -62,6 +79,7 @@ impl WorkflowMessage {
             target_id: Some(request.source_executor_id.clone()),
             kind: MessageKind::Response,
             request: Some(request),
+            trace_contexts: Vec::new(),
         }
     }
 }

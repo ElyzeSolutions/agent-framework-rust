@@ -5,6 +5,7 @@
 
 mod agent;
 mod client;
+mod confirm;
 mod faults;
 mod history_rule;
 mod logs;
@@ -24,6 +25,7 @@ use agent_framework_core::types::{
 
 pub use agent::{AgentPlayed, FakeAgent, history, restored};
 pub use client::{BROKE_OUT, FakeClient, Reply};
+pub use confirm::check_no_local_call;
 pub use faults::{Fault, Requests, StrictPairs, broken_pair};
 pub use history_rule::check_history_rule;
 pub use logs::Logs;

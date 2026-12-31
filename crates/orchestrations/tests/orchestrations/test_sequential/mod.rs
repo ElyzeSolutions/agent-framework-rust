@@ -4,9 +4,9 @@ mod checkpoints;
 mod conversation;
 mod request_info;
 
-use agent_framework_core::telemetry::{feature_token, features};
+use agent_framework_core::AgentExt as _;
+use agent_framework_core::telemetry::{FreshProcess, features};
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, Role};
-use agent_framework_core::{AgentExt as _, Environment, Settings};
 use agent_framework_orchestrations::{Participant, SequentialBuilder};
 use agent_framework_testkit::in_time;
 use agent_framework_workflows::{AgentExecutorResponse, Context, Executor, GraphProblem};
@@ -21,14 +21,11 @@ fn two() -> SequentialBuilder {
 
 #[test]
 fn test_sequential_builder_does_not_mark_custom_workflow() {
+    let process = FreshProcess::start();
     SequentialBuilder::new([echo("echo")]).build().unwrap();
-    let settings = Settings::new("").with_environment(Environment::empty());
-    let token = feature_token(&settings).unwrap();
-    let mask = token.split_once('.').unwrap().1;
-    let mask = u128::from_str_radix(mask, 16).unwrap();
-    assert_ne!(mask & (1 << features::ORCHESTRATION_SEQUENTIAL), 0);
-    let custom_workflow = 2;
-    assert_eq!(mask & (1 << custom_workflow), 0);
+    // It is the only feature, and `core.workflow` is not there.
+    let only = 1_u128 << features::ORCHESTRATION_SEQUENTIAL;
+    assert_eq!(process.token(), Some(format!("v1.{only:x}")));
 }
 
 #[test]

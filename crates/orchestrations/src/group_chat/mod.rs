@@ -8,7 +8,7 @@ mod output;
 use std::sync::Arc;
 
 use agent_framework_core::Agent;
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, Result};
 use agent_framework_workflows::{AgentExecutor, BoxError, Executor, Workflow};
 
@@ -188,10 +188,14 @@ impl GroupChatBuilder {
         });
         settings.max_iterations.get_or_insert(rounds);
         let extra = std::slice::from_ref(&orchestrator);
-        let builder = settings.start("GroupChat", &orchestrator, &executors, Usual::None, extra)?;
-        let workflow = connect(builder, &orchestrator, &executors).build()?;
-        mark_feature_used(features::ORCHESTRATION_GROUP_CHAT);
-        Ok(workflow)
+        let builder = settings.start(
+            (features::ORCHESTRATION_GROUP_CHAT, "GroupChat"),
+            &orchestrator,
+            &executors,
+            Usual::None,
+            extra,
+        )?;
+        connect(builder, &orchestrator, &executors).build()
     }
 }
 

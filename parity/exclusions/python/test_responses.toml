@@ -1,0 +1,49 @@
+[[exclude]]
+reason = "The compiler checks the types of an agent, of a function that makes an agent, of a parser, of annotations, and of each setting. A setting that Python removed never existed here."
+tests = [
+  "foundry_hosting_responses/tests/test_responses.py::test_framework_annotations_ignore_non_sequence_inputs",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_init_rejects_invalid_agent_source",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_zero_argument_agent_class_is_rejected_as_factory",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_init_rejects_invalid_history_source",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_init_rejects_removed_options",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_steering_rejected_before_enabling_task_manager_or_starting_host",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_removed_store_alias_is_rejected_before_sdk_construction",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_history_and_background_sources_reject_invalid_values",
+  "foundry_hosting_responses/tests/test_responses.py::TestResponsesHostServerInit::test_legacy_source_literals_are_rejected",
+  "foundry_hosting_responses/tests/test_responses.py::TestShutdownHandlers::test_rejects_non_callable_on_shutdown",
+]
+
+[[exclude]]
+reason = "The test turns on steering of a conversation in the server package of Microsoft by hand. The host refuses this setting in Python, and in Rust it does not exist."
+tests = [
+  "foundry_hosting_responses/tests/test_responses.py::TestAgentSessionPersistence::test_steering_keeps_superseded_snapshot_without_replacing_conversation_head",
+  "foundry_hosting_responses/tests/test_responses.py::TestAgentSessionPersistence::test_steering_pressure_without_client_cancel_still_completes_normally",
+]
+
+[[exclude]]
+reason = "Each agent in Rust takes options for a run, so there is no agent that refuses them."
+tests = [
+  "foundry_hosting_responses/tests/test_responses.py::TestAgentSessionPersistence::test_parse_input_options_reject_custom_agent",
+]
+
+[[exclude]]
+reason = "The test writes Python objects without a JSON form, for example a list that has itself. A value in Rust that is no JSON cannot be the result of a tool."
+tests = [
+  "foundry_hosting_responses/tests/test_responses.py::TestSerializationHelpers::test_json_safe_to_str_preserves_structured_conversion_and_falls_back_to_string",
+  "foundry_hosting_responses/tests/test_responses.py::TestNonStreaming::test_function_result_serialization_failure_falls_back_to_json_string",
+]
+
+[[exclude]]
+reason = "An agent in Python is a context manager that the host enters one time. An agent in Rust has no such start: its tools open at the first use, and the tests of the toolbox check that."
+tests = [
+  "foundry_hosting_responses/tests/test_responses.py::TestAgentLifecycle::test_agent_entered_lazily_on_first_request",
+  "foundry_hosting_responses/tests/test_responses.py::TestAgentLifecycle::test_agent_entered_only_once_across_requests",
+  "foundry_hosting_responses/tests/test_responses.py::TestAgentLifecycle::test_cleanup_exits_agent_and_allows_reentry",
+  "foundry_hosting_responses/tests/test_responses.py::TestAgentLifecycle::test_failed_entry_does_not_cache_stack",
+]
+
+[[exclude]]
+reason = "The test looks at a private field of the server package of Microsoft. The order of the steps at the end has its own test."
+tests = [
+  "foundry_hosting_responses/tests/test_responses.py::TestShutdownHandlers::test_captures_sdk_drain",
+]

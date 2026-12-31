@@ -1,11 +1,17 @@
 //! Child processes for the agents that run in another program.
 //!
 //! [`ChildLauncher`] starts a program without a shell. It gets only the variables of [`ProgramCommand::environment`]. It runs in a
-//! group of its own, and a drop of [`Program::running`] ends the whole group: first in order, and after [`GRACE`] by force. A test can
-//! put its own [`Launcher`] in its place.
+//! group of its own, and a drop of [`Program::running`] ends the whole group: first in order, and after [`GRACE`] by force. Windows has no
+//! signal for an end in order, so there the group ends by force at once. A test can put its own [`Launcher`] in its place.
 
 mod child;
 mod find;
+#[cfg(unix)]
+#[path = "unix.rs"]
+mod tree;
+#[cfg(windows)]
+#[path = "windows.rs"]
+mod tree;
 mod variables;
 
 use std::collections::BTreeMap;

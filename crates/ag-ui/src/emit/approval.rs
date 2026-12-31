@@ -41,6 +41,17 @@ pub(crate) fn is_hosted(call: &Content) -> bool {
             .is_some_and(|label| !label.is_empty())
 }
 
+/// Takes the way out to replace all arguments at once: a person cannot write the ones of the program. Each other one can still change
+/// alone.
+fn without_whole_form(interrupt: &mut JsonMap) {
+    let fields = interrupt
+        .get_mut("responseSchema")
+        .and_then(|schema| schema.get_mut("properties"));
+    if let Some(fields) = fields.and_then(Value::as_object_mut) {
+        fields.remove("editedArgs");
+    }
+}
+
 impl EventWriter {
     pub(super) fn write_approval(
         &mut self,
@@ -48,12 +59,20 @@ impl EventWriter {
         request: &ApprovalRequest,
         events: &mut Vec<Event>,
     ) {
-        let Some(call) = request.function_call.as_function_call() else {
+        // An argument that the program sets has a text in place of its value, so nobody approves a value that does not go out.
+        let shown = content.shown_call();
+        let Some(call) = shown.as_deref().and_then(Content::as_function_call) else {
             tracing::warn!("an approval request has no call; it is left out");
             return;
         };
         let arguments = call.arguments_map();
-        let predicted = self.prediction.values_of(&call.name, &arguments);
+        let mut own = arguments.clone();
+        let mut has_forced = false;
+        for name in content.forced_arguments() {
+            own.remove(name);
+            has_forced = true;
+        }
+        let predicted = self.prediction.values_of(&call.name, &own);
         if !predicted.is_empty() {
             self.state.extend(predicted);
             events.push(self.state_event());
@@ -71,8 +90,12 @@ impl EventWriter {
         ));
         if let Some(id) = id {
             // The service checks its own arguments, so nobody can change them here.
-            let known = (!is_hosted(&request.function_call)).then_some(&arguments);
-            self.interrupts.push(approval_interrupt(&id, call, known));
+            let known = (!is_hosted(&request.function_call)).then_some(&own);
+            let mut interrupt = approval_interrupt(&id, call, known);
+            if has_forced {
+                without_whole_form(&mut interrupt);
+            }
+            self.interrupts.push(interrupt);
         }
         if self.confirms {
             self.write_question(call, &arguments, events);

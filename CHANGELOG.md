@@ -24,6 +24,7 @@
 - A log line has the text of an error, of a model, a tool or a service only when the program allows private data. Without it, it has the kind of the error and the status, the code and the request id of the service. `telemetry::log_text` and `log_private` do the same for your own lines.
 - The exporters take own certificates from the program or from the usual variables, and the compression `deflate`.
 - Agents and workflows from YAML: models, tools, MCP servers and output schemas, and workflows with variables, conditions, loops, questions to a person, agents, tools, HTTP and MCP. Formulas have the syntax of PowerFx. A definition reaches only what the program registered or allowed.
+- Seventeen short programs for a new user, in `examples`, each with a test that needs no key, and the page `docs/getting-started.md` that leads through them.
 - The crate `agent-framework-rust-opentelemetry` brings them to OpenTelemetry, and `agent-framework-rust-exporters` sets up OTLP, the console and the resource from the usual variables.
 - Requests to the model name the framework in `User-Agent`. Requests to Azure also say which features the process used. Two variables switch it off, the same ones as in Python.
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment, of a profile or of your own source, or use an API key. A wrong clock of the machine is corrected.
@@ -36,6 +37,7 @@
 - Foundry Local: a client for models on this computer. The program brings the way to the service, or the feature `sdk` does.
 - `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, or the feature `pool` of Monty does, and without one the code does not run.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
+- A person who approves a call sees which arguments the program sets, for example with `force_values` of an MCP server. The text is "set by the program", and the value of the model is not shown.
 - A local shell for an agent, with one session or a new shell for each command, a policy, limits of the output, an approval and a hook. A stopped or dropped run ends everything that the command started.
 - A local shell can get only the variables of the program that you name (`LocalShellOptions::inherit`). A command does not run when its working directory is gone.
 - The same shell in a container, without network and without rights by default.
@@ -47,6 +49,7 @@
 - Vector stores for Qdrant, Azure AI Search and Azure Cosmos DB over HTTP, and for MongoDB and Azure DocumentDB with the driver of MongoDB. Each one is an own crate, or a part of one, and passes the conformance tests.
 - Context for an agent from an index or a knowledge base of Azure AI Search.
 - Redis and Valkey: a chat history that keeps calls and results together under a limit, a memory with a search for words and meanings, and a vector store with hashes or JSON documents.
+- A screen for developers on the own computer (DevUI): it runs the agents and workflows of a program or of a folder with YAML files, and shows events, traces, checkpoints, questions and approvals. With the program `devui`, a token, checks against foreign web pages, and one screen for several agent servers.
 - Agent hooks of the AGENT-HOOKS-0.1 contract: hooks see what an agent does at eight points, and can refuse or change it, from code, from a document or in a session of the program. Nothing that a hook refused is saved, also with a loop and with an agent in another program.
 - Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid. The feature `evaluation` scores the agents and the output of a workflow. Checkpoints live in memory, in files, or in Azure Cosmos DB (feature `checkpoints` of the crate `cosmos`) with a wall between persons.
 - Agents as a bot of Telegram: functions for the JSON of the Bot API, a bot client that shows its token nowhere, and a server for the webhook with a secret, a rule for the chats, sessions for each person, limits, and answers that grow in the chat.

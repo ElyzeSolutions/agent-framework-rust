@@ -1,5 +1,60 @@
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
 new = [
+  # agents: an agent as a chat client: the options go to the run, each answer names the one conversation of the client, and another id is refused.
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithOptIn_ReturnsChatClient",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverChatClientAgent_DoesNotRequireOptIn",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverDelegatingAgentWrappingChatClientAgent_DoesNotRequireOptIn",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutChatOptions_ForwardsMessagesAndNullSessionAndOptionsAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithEmptyMessages_ForwardsEmptySequenceAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithChatOptions_ForwardsChatClientAgentRunOptionsAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSession_ForwardsSessionAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithChatResponseRawRepresentation_ReturnsSameInstanceAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_ConvertsUpdatesAndPropagatesCancellationTokenAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithCancellationSuppliedAtEnumeration_ForwardsTokenToAgentAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithChatResponseUpdateRawRepresentation_YieldsSameInstanceAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithChatOptions_ForwardsChatClientAgentRunOptionsAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverChatClientAgent_AppliesAgentInstructionsAndToolsAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_OverChatClientAgent_StreamsThroughAgentPipelineAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverChatClientAgent_SupportsStructuredOutputAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithBlankConversationId_ThrowsArgumentException",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithReservedConversationId_ThrowsArgumentException",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSession_ReturnsStableSyntheticConversationIdAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithDeveloperSuppliedConversationId_UsesItVerbatimAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSessionAndServiceManagedResponse_ReturnsStampedCloneAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithEchoedAdapterConversationId_StripsItBeforeTheAgentSeesItAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithEchoedServiceConversationId_ThrowsInvalidOperationExceptionAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithForeignConversationId_ThrowsInvalidOperationExceptionAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSessionAndNoConversationId_ReusesBoundSessionAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithBoundSessionAndBlankConversationId_ReusesBoundSessionAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WhenStampingConversationId_PreservesEveryResponseMemberAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionAndConversationId_ThrowsInvalidOperationExceptionAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndConversationId_ThrowsSynchronously",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionAndBlankConversationId_NormalizesItToAbsentOnACloneAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndBlankConversationId_NormalizesItToAbsentOnACloneAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionAndRawConversationId_ReturnsCloneWithoutConversationIdAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndRawConversationIds_ClearsThemOnClonesAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionOverServiceManagedChatClientAgent_ReportsNoConversationIdAndStartsFreshEachCallAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionOverServiceManagedChatClientAgentAndConversationId_ThrowsBeforeRunningAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithUnrecognizedRawConversationIds_ReportsAdapterIdAndAcceptsItBackAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithUnrecognizedRawConversationId_ReportsAdapterIdAndAcceptsItBackAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverServiceManagedChatClientAgent_ReportsConfiguredIdNotServiceIdAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverServiceManagedChatClientAgent_ContinuesTheServiceConversationAcrossTurnsAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_OverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_OverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithoutSessionOverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionOverAgentPersistingHistoryPerServiceCall_NeverReportsLocalHistorySentinelAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsAIAgent_OverStatelessClient_RunsTwoTurnsWithoutRejectingTheRawIdAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsAIAgent_OverStatelessClientWithPerServiceCallPersistence_RunsTwoTurnsWithoutRejectingTheSentinelAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsAIAgent_OverBoundClient_ContinuesTheInnerSessionAcrossTurnsAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithSessionKnowingServiceConversationId_ReportsAdapterIdOnEveryUpdateAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithEchoedAdapterConversationId_StripsItBeforeTheAgentSeesItAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithForeignConversationId_ThrowsSynchronously",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WhenServiceConversationIdChangesMidRun_StillReportsTheAdapterIdAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithBoundSessionAndEmptyStream_ReportsConversationIdAnywayAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetStreamingResponseAsync_WithoutSessionAndEmptyStream_YieldsNothingAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithNonChatClientAgentSession_ReportsAdapterIdAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithReservedConversationIdInOptions_ThrowsInvalidOperationExceptionAsync",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::GetResponseAsync_WithForeignConversationId_DoesNotDiscloseAcceptedIdsAsync",
   # types: when updates are joined to one response, the last conversation id that is set wins; a later update without an id does not clear it.
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::ToChatResponseAsync_ResolvesConversationIdAsLastNonNullWinsAsync",
   # agents: two providers with one state key are an error when the agent is built. Python does not check it: both then write to the same state. The agent has one list, so history and context providers follow one rule.
@@ -3671,4 +3726,21 @@ tests = [
 reason = "The test shows only that a C# delegate that sets the options is called. What the options do has tests of its own."
 tests = [
   "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_UseOptions_ConfiguresOptions",
+]
+
+[[skip]]
+reason = "C# only: `AsIChatClient` takes each agent and looks at run time if it is a `ChatClientAgent`. In Rust the program says it with the constructor: `ChatAgent::as_client` is only for an agent with a model, and `AgentClient::new` takes each other agent."
+tests = [
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithAgentNotExposingChatClientAgent_ThrowsInvalidOperationException",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithOptIn_DoesNotProbeAgentForChatClientAgent",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverDelegatingAgentWrappingNonChatClientAgent_ThrowsInvalidOperationException",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverAgentExposingChatClientAgentViaGetService_DoesNotRequireOptIn",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_OverAgentExposingOnlyChatClient_RequiresOptIn",
+]
+
+[[skip]]
+reason = "C# only: an id of a conversation without a session. In Rust `AgentClient::with_conversation` takes both, so the mistake does not compile."
+tests = [
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithInvalidConversationIdAndUnsupportedAgent_ThrowsArgumentException",
+  "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithConversationIdAndNoSession_ThrowsArgumentException",
 ]

@@ -1,0 +1,17 @@
+[[exclude]]
+reason = "The test asks a Python class whether it has a field. The tests of the events check the time in the events themselves."
+tests = [
+  "devui/tests/devui/test_mapper.py::test_custom_output_item_event_models_have_created_at_field",
+]
+
+[[exclude]]
+reason = "The test is about a deprecated way to make an event by hand. The Rust version has only the current way, and the other tests of this file cover it."
+tests = [
+  "devui/tests/devui/test_mapper.py::test_workflow_data_event_keeps_intermediate_compatibility_metadata",
+]
+
+[[exclude]]
+reason = "Python has an event with an exception for a workflow inside of another one. In Rust such an error is the event of the failed executor, which has its test."
+tests = [
+  "devui/tests/devui/test_mapper.py::test_workflow_error_event",
+]

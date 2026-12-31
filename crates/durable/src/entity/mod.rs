@@ -27,7 +27,7 @@ use serde_json::Value;
 
 use crate::invalid;
 use crate::journal::Journal;
-use crate::live::TurnListener;
+use crate::live::{LiveChannel, TurnListener};
 use crate::names::AddressVersion;
 use crate::retention::{Retention, SCHEDULER_STATE_LIMIT, StateBudget};
 use crate::state::SessionState;
@@ -35,6 +35,8 @@ use crate::worker::{EntityCall, EntityHandler, EntityReply, Fault, StateWrite, T
 use notes::OpenNotes;
 use old::OldSessions;
 pub use old::{FindProof, OldProof};
+
+pub(crate) use failure::STOPPED;
 
 /// The names of the operations. Case does not count, because .NET writes them in another way.
 /// The operation for one turn.
@@ -104,6 +106,7 @@ struct Settings {
     journal: Option<Journal>,
     notes: OpenNotes,
     listener: Option<Arc<dyn TurnListener>>,
+    live: Option<Arc<dyn LiveChannel>>,
     clock: Arc<dyn Clock>,
 }
 
@@ -147,6 +150,7 @@ impl DurableAgent {
             journal: None,
             notes: OpenNotes::default(),
             listener: None,
+            live: None,
             clock: Arc::new(SystemClock),
         })))
     }
@@ -246,6 +250,13 @@ impl DurableAgent {
     #[must_use]
     pub fn with_listener(self, listener: Arc<dyn TurnListener>) -> Self {
         self.with(|settings| settings.listener = Some(listener))
+    }
+
+    /// Sends the parts of each answer to this channel, for readers in other programs, and stops a turn when one of them asks for it.
+    /// The clients need the same channel, see [`DurableClient::with_live`](crate::DurableClient::with_live).
+    #[must_use]
+    pub fn with_live(self, channel: Arc<dyn LiveChannel>) -> Self {
+        self.with(|settings| settings.live = Some(channel))
     }
 
     /// Measures with these switches and this sink, and not with the ones of the process. It counts for what the entity does to its

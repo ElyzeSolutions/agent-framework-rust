@@ -1,5 +1,6 @@
 //! Makes tools.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_types::JsonMap;
@@ -245,6 +246,7 @@ impl ToolSpec {
             visibility: super::ToolVisibility::Always,
             effect: super::ToolEffect::Unknown,
             result_limit: None,
+            forced_arguments: BTreeSet::new(),
             additional_properties: JsonMap::new(),
         }
     }

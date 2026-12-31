@@ -24,5 +24,12 @@ tokio = { workspace = true, features = ["io-util", "process", "rt", "time"] }
 # Signals for the program and everything in its group.
 rustix = { version = "1", features = ["process"] }
 
+[target.'cfg(windows)'.dependencies]
+# A job: it holds the program and everything that the program starts. The SDK for MCP uses it too.
+process-wrap = { version = "11", default-features = false, features = ["job-object", "kill-on-drop", "tokio1"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros"] }
+
 [lints]
 workspace = true

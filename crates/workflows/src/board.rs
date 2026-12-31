@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 
 use agent_framework_core::telemetry::Telemetry;
-use agent_framework_core::{Tool, Values};
+use agent_framework_core::{Agent, ChatOptions, Tool, Values};
 
 use crate::graph::Designation;
 use crate::spans::{Hidden, Spans};
@@ -27,6 +27,9 @@ struct Place {
     waiting: Vec<Waker>,
 }
 
+/// Gives the options for an agent: the id of its executor, and the agent.
+pub(crate) type ChooseOptions = Arc<dyn Fn(&str, &dyn Agent) -> ChatOptions + Send + Sync>;
+
 /// What an execution must know about the run around it.
 #[derive(Clone, Default)]
 pub(crate) struct RunFacts {
@@ -35,6 +38,8 @@ pub(crate) struct RunFacts {
     pub(crate) tools: Vec<Tool>,
     /// Rust values of the caller for this run only.
     pub(crate) values: Values,
+    /// Gives the options for each agent of this run.
+    pub(crate) options: Option<ChooseOptions>,
     pub(crate) designation: Arc<Designation>,
     /// Events of failures have the texts of errors. `None` follows the telemetry.
     pub(crate) sensitive: Option<bool>,

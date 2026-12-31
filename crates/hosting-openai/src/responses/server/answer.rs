@@ -156,7 +156,6 @@ impl Answer {
         let input = std::mem::take(&mut self.input);
         self.keep(job.agent.name(), Arc::clone(&record), input);
         let task = async move {
-            let _permit = permit;
             let end = EndAtDrop(Arc::clone(&record));
             let reader = Reader::Record(record);
             let session = match early {
@@ -172,6 +171,8 @@ impl Answer {
             } else {
                 events.finish_with(result)
             };
+            // Who sees the end can start the next answer.
+            drop(permit);
             reader.tell(last).await;
             drop(end);
         };

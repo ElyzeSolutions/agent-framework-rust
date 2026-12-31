@@ -8,7 +8,7 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{
     Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken, Values,
 };
-use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id};
+use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id, unless_stopped};
 use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -109,14 +109,15 @@ impl Job {
         events: &mut ResponseEvents,
         reader: &Reader,
     ) -> Result<Ending> {
-        let (mut messages, known) = self.news(session.session()).await?;
+        let news = unless_stopped(&self.stop, self.news(session.session()));
+        let (mut messages, known) = news.await?;
         messages.extend(self.messages);
         let request = RunRequest {
             options: self.options,
             values: self.values,
             ..RunRequest::new(messages)
         };
-        let agent = self.agent.agent().await?;
+        let agent = unless_stopped(&self.stop, self.agent.agent()).await?;
         let (talk, input) = (self.talk.as_ref(), self.input);
         let from = self.key.session_id();
         let read = async |run: AgentStream| {

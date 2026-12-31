@@ -7,7 +7,7 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{AgentStream, RunRequest, StopToken};
-use agent_framework_hosting::{AgentState, Owner, Work};
+use agent_framework_hosting::{AgentState, Owner, Work, unless_stopped};
 use futures_util::StreamExt as _;
 use rmcp::model::{CallToolResult, ErrorData, ListToolsResult, Tool};
 use serde_json::{Value, json};
@@ -292,7 +292,7 @@ impl AgentMcpTool {
         stop: &StopToken,
     ) -> Result<CallToolResult> {
         let state = &self.0.state;
-        let agent = state.agent().await?;
+        let agent = unless_stopped(stop, state.agent()).await?;
         let session = match session {
             Some(id) => state.open(&state.key(owner, id)?, stop).await?,
             None => state.passing(owner)?,

@@ -1233,6 +1233,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Connections and errors**
 
 - A run stops when its caller goes away. The reader sets the pace: at most 16 events wait for a slow one.
+- A stop also ends a function of the program that makes the agent. Without that, a cancelled answer waits as long as the function.
 - A run gives its thread back regularly, also when its agent never waits. So a fast agent cannot block a server with one thread.
 - The caller gets a general text for a failure of the agent. The log has its kind, and the reason only when the program allows private data.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.

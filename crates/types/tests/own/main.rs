@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod contents;
+mod debug;
 mod joining;
 mod json;
 mod limits;

@@ -372,12 +372,3 @@ fn a_finished_answer_does_not_change_again() {
         response
     );
 }
-
-#[test]
-#[ignore = "finding 8"]
-fn review_debug_hides_tool_exception() {
-    let mut call = FunctionCall::new("c", "lookup", "{}");
-    call.exception = Some("private-connection-string".into());
-    let content = Content::from(call);
-    assert!(!format!("{content:?}").contains("private-connection-string"));
-}

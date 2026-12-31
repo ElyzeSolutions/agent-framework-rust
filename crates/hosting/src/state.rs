@@ -11,6 +11,7 @@ use agent_framework_core::{
 use tokio::sync::OnceCell;
 
 use crate::owner::hash_of;
+use crate::sessions::release;
 use crate::{Owner, RecentSessions, TurnGuard, Turns, new_id};
 
 type Factory = Box<dyn Fn() -> BoxFuture<'static, Result<Arc<dyn Agent>>> + Send + Sync>;
@@ -185,11 +186,15 @@ impl AgentState {
     /// The store failed.
     pub async fn session(&self, key: &SessionKey) -> Result<Session> {
         let _turn = self.0.turns.wait(key).await;
-        if let Some(session) = self.0.store.load(key).await? {
-            return Ok(session);
-        }
-        let session = new_session(key)?;
-        self.0.store.save(key, &session).await?;
+        let session = if let Some(session) = self.0.store.load(key).await? {
+            session
+        } else {
+            let session = new_session(key)?;
+            self.0.store.save(key, &session).await?;
+            session
+        };
+        // A copy is no run.
+        release(&session);
         Ok(session)
     }
 
@@ -352,6 +357,13 @@ pub struct OpenSession {
 impl std::fmt::Debug for OpenSession {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("OpenSession")
+    }
+}
+
+impl Drop for OpenSession {
+    fn drop(&mut self) {
+        // The agent can still have a clone.
+        release(&self.session);
     }
 }
 

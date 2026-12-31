@@ -225,6 +225,7 @@ pub(super) struct Run {
 
 impl Run {
     pub(super) fn new(name: Arc<str>, signature: String, replay: Replay) -> Self {
+        let calls = Calls::after(replay.steps.keys());
         Self {
             name,
             signature,
@@ -233,7 +234,7 @@ impl Run {
             place: Mutex::new(Place {
                 replay,
                 events: VecDeque::new(),
-                calls: Calls::default(),
+                calls,
                 saves: VecDeque::new(),
                 waker: None,
                 active: HashMap::new(),

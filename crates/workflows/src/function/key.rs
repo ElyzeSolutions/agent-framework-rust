@@ -22,12 +22,49 @@ pub(super) struct Identity<'a> {
 /// Counts the calls of this run.
 #[derive(Default)]
 pub(super) struct Calls {
+    /// The versions of the steps whose results an earlier run kept, by the kind, the name and the number of the call.
+    kept: HashMap<Call, Vec<String>>,
     names: HashMap<String, (TypeId, String)>,
     times: HashMap<String, usize>,
     used: HashSet<String>,
 }
 
+type Call = (String, String, Option<usize>);
+
 impl Calls {
+    /// Starts with the results of an earlier run.
+    pub(super) fn after<'a>(kept: impl Iterator<Item = &'a String>) -> Self {
+        let mut calls = Self::default();
+        for Parts {
+            kind,
+            name,
+            version,
+            times,
+        } in kept.filter_map(|key| decode(key))
+        {
+            let versions = calls.kept.entry((kind, name, times)).or_default();
+            versions.push(version);
+        }
+        calls
+    }
+
+    /// Refuses to run a step again when its result is there, but from another version of the step.
+    pub(super) fn check_version(&self, key: &str) -> Result<()> {
+        let Some(own) = decode(key) else {
+            return Ok(());
+        };
+        let call = (own.kind, own.name, own.times);
+        let versions = self.kept.get(&call).map_or(&[][..], Vec::as_slice);
+        if versions.iter().all(|version| *version == own.version) {
+            return Ok(());
+        }
+        Err(invalid(format!(
+            "Checkpoint cache for step '{}' was created by a different step definition. Start a new run or restore a checkpoint \
+             created by the current workflow version.",
+            call.1
+        )))
+    }
+
     /// The key of the next call of a step with this input.
     pub(super) fn next(&mut self, step: &Identity<'_>, input: &Value) -> Result<String> {
         let Identity { name, version, .. } = *step;
@@ -104,28 +141,6 @@ pub(super) fn check(key: &str) -> Result<()> {
             "Corrupted step cache entry in checkpoint: key={key:?}. The checkpoint may be from an incompatible version or corrupted."
         ),
     ))
-}
-
-/// Refuses to run a step again when its result is there, but from another version of the step.
-pub(super) fn check_version<'a>(key: &str, kept: impl Iterator<Item = &'a String>) -> Result<()> {
-    let Some(own) = decode(key) else {
-        return Ok(());
-    };
-    let mut others = kept.filter_map(|key| decode(key));
-    let other = others.any(|other| {
-        other.kind == own.kind
-            && other.name == own.name
-            && other.times == own.times
-            && other.version != own.version
-    });
-    if !other {
-        return Ok(());
-    }
-    Err(invalid(format!(
-        "Checkpoint cache for step '{}' was created by a different step definition. Start a new run or restore a checkpoint created \
-         by the current workflow version.",
-        own.name
-    )))
 }
 
 fn invalid(message: String) -> Error {

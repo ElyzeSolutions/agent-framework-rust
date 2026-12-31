@@ -56,7 +56,7 @@ pub trait Runs: Clone + Send + Sync + Sized + 'static {
 }
 
 impl WorkflowRun {
-    /// Takes back open requests. The executor that asked decides what this means.
+    /// Takes back open requests. The executor that asked decides what this means. The same run cannot answer them.
     pub fn cancel<T: Into<String>>(mut self, request_ids: impl IntoIterator<Item = T>) -> Self {
         self.cancelled
             .extend(request_ids.into_iter().map(Into::into));
@@ -106,9 +106,13 @@ impl<W: Runs> WorkflowRun<W> {
         }
     }
 
-    /// Answers an open request. The workflow goes on when the run starts.
+    /// Answers an open request. The workflow goes on when the run starts. A second answer to the same request replaces the first one.
     pub fn answer(mut self, request_id: impl Into<String>, answer: impl WorkflowData) -> Self {
-        self.answers.push((request_id.into(), answer.into_value()));
+        let (request_id, answer) = (request_id.into(), answer.into_value());
+        match self.answers.iter_mut().find(|(id, _)| *id == request_id) {
+            Some((_, earlier)) => *earlier = answer,
+            None => self.answers.push((request_id, answer)),
+        }
         self
     }
 

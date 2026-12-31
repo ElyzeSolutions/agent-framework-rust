@@ -422,10 +422,15 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A value that the program stores under a name of the runner cannot damage a checkpoint.
 - A checkpoint that cannot be read is always the same kind of error, and it has the reason.
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
+- A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
+  saved. The checkpoint before it stays the last good one.
+- `Debug` shows the types of values, not the values. Python writes the data of an event into its text.
 
 **Requests and answers**
 
-- When one answer of several is wrong, none of them is used. A wrong answer of a sub-workflow is refused before anything runs.
+- When one answer of several is wrong, none of them is used, and no request is taken back. A wrong answer of a sub-workflow is refused
+  before anything runs.
+- One run cannot answer a request and take it back.
 - The error of a sub-workflow that fails keeps its kind in the outer workflow. Python makes a new general error with the text.
 
 **Graph**

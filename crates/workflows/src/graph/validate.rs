@@ -1,6 +1,6 @@
 //! Finds mistakes in a graph before it runs.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use agent_framework_core::types::Result;
 use tracing::{debug, info, warn};
@@ -120,12 +120,16 @@ impl WorkflowGraph {
 
     fn unreachable(&self) -> Option<GraphProblem> {
         let start = self.start_id();
+        let mut targets: HashMap<&str, Vec<&str>> = HashMap::new();
+        for edge in self.edges() {
+            let own = targets.entry(edge.source_id()).or_default();
+            own.push(edge.target_id());
+        }
         let mut next = vec![start];
-        let mut reached = BTreeSet::new();
+        let mut reached = HashSet::new();
         while let Some(id) = next.pop() {
             if reached.insert(id) {
-                let targets = self.edges().filter(|edge| edge.source_id() == id);
-                next.extend(targets.map(Edge::target_id));
+                next.extend(targets.remove(id).unwrap_or_default());
             }
         }
         let missing: BTreeSet<&str> = self

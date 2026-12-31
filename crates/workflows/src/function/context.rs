@@ -10,7 +10,6 @@ use tokio::sync::oneshot;
 use tracing::warn;
 
 use super::Step;
-use super::key::check_version;
 use super::place::{Kept, Place, Replay, Run, Save};
 use crate::executor::to_error;
 use crate::run::fit_answer;
@@ -104,7 +103,7 @@ impl RunContext {
                 drop(place);
                 return Ok(serde_json::from_value(kept.value)?);
             }
-            check_version(&key, place.replay.steps.keys())?;
+            place.calls.check_version(&key)?;
             place.emit(WorkflowEvent::ExecutorInvoked {
                 executor_id: Arc::clone(&name),
                 data: DataValue::json(data),

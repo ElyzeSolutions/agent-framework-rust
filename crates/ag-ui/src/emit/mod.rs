@@ -23,6 +23,7 @@ pub(crate) use interrupt::approval_interrupt;
 pub use interrupt::{canonical_interrupt, run_finished};
 pub(crate) use results::ScreenResult;
 pub(crate) use schema::{approval_schema, steps_schema};
+pub(crate) use snapshot::messages_event;
 
 /// Turns the contents of one run into events, in the order in which they come.
 ///

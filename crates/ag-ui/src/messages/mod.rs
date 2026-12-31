@@ -34,4 +34,5 @@ pub use sourced::Sourced;
 
 pub(crate) use approval_payload::{CONFIRM, STATE_ARGUMENTS};
 pub(crate) use host_payload::{host_fields, host_payload, model_items, stored_form, within_limit};
+pub(crate) use media::replace_old_media;
 pub(crate) use snapshot_form::{rename, to_snapshot};

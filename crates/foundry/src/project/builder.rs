@@ -11,10 +11,8 @@ use agent_framework_transport::usage::FeatureMask;
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
 
-use super::wire::{Wire, product};
-use super::{FoundryProject, Inner};
-
-type Connector = Box<dyn FnOnce(&str) -> Result<Arc<dyn Transport>, TransportError> + Send>;
+use super::connector::{Connector, Open};
+use super::{FOUNDRY_SCOPE, FoundryProject, Inner};
 
 /// Makes a [`FoundryProject`].
 ///
@@ -25,9 +23,9 @@ pub struct FoundryProjectBuilder {
     pub(crate) env_file: Option<PathBuf>,
     pub(crate) environment: Environment,
     pub(crate) timeout: Option<Duration>,
-    credential: Option<Arc<dyn TokenCredential>>,
-    headers: HeaderMap,
-    connector: Option<Connector>,
+    pub(crate) credential: Option<Arc<dyn TokenCredential>>,
+    pub(crate) headers: HeaderMap,
+    open: Option<Open>,
     usage: Option<&'static FeatureMask>,
 }
 
@@ -69,12 +67,14 @@ impl FoundryProjectBuilder {
     }
 
     /// Opens the connection to the address that was found. The project still adds the login and the headers.
+    ///
+    /// An embedding client opens a second connection with it, because the embedding models of a project have another address.
     #[must_use]
     pub fn connect_with<T: Transport + 'static>(
         mut self,
-        connect: impl FnOnce(&str) -> Result<T, TransportError> + Send + 'static,
+        connect: impl Fn(&str) -> Result<T, TransportError> + Send + Sync + 'static,
     ) -> Self {
-        self.connector = Some(Box::new(|address| Ok(Arc::new(connect(address)?))));
+        self.open = Some(Arc::new(move |address| Ok(Arc::new(connect(address)?))));
         self
     }
 
@@ -103,7 +103,7 @@ impl FoundryProjectBuilder {
     }
 
     pub(crate) fn open(self, settings: &Settings) -> Result<FoundryProject> {
-        let endpoint = setting(self.endpoint, settings, "FOUNDRY_PROJECT_ENDPOINT");
+        let endpoint = setting(self.endpoint.clone(), settings, "FOUNDRY_PROJECT_ENDPOINT");
         let endpoint = endpoint.ok_or_else(|| {
             wrong(
                 "Either 'project_endpoint' or 'project_client' is required. Set project_endpoint via parameter or \
@@ -117,30 +117,30 @@ impl FoundryProjectBuilder {
                  environment variable.",
             ));
         }
-        let credential = self.credential.ok_or_else(|| {
+        let credential = self.credential.clone().ok_or_else(|| {
             wrong("Azure credential is required when using project_endpoint without a project_client.")
         })?;
-        let timeout = self.timeout;
-        let connect = self.connector;
-        let connect = connect.unwrap_or_else(|| Box::new(move |address| open(address, timeout)));
-        let transport = connect(&endpoint).map_err(|error| {
-            let text = format!("The client cannot connect: {error}");
-            Error::new(ErrorKind::InvalidValue, text).with_source(error)
-        })?;
-        let usage = self.usage.unwrap_or_else(FeatureMask::process);
-        let (product, usage_token) = product(settings, &endpoint, usage);
-        let transport = Wire {
-            inner: transport,
-            headers: self.headers,
-            credential,
-            product,
-            usage: usage_token,
-        };
+        let connector = self.connector(settings, credential, FOUNDRY_SCOPE);
         Ok(FoundryProject(Arc::new(Inner {
+            transport: connector.connect(&endpoint)?,
             endpoint: Some(endpoint),
-            transport: Arc::new(transport),
-            usage,
+            usage: connector.usage,
+            connector: Some(connector),
         })))
+    }
+
+    /// The way to open connections with the headers of this builder.
+    pub(crate) fn connector(
+        self,
+        settings: &Settings,
+        credential: Arc<dyn TokenCredential>,
+        scope: &'static str,
+    ) -> Connector {
+        let timeout = self.timeout;
+        let ready = || -> Open { Arc::new(move |address: &str| open(address, timeout)) };
+        let usage = self.usage.unwrap_or_else(FeatureMask::process);
+        let open = self.open.unwrap_or_else(ready);
+        Connector::new(settings, open, self.headers, (credential, scope), usage)
     }
 }
 

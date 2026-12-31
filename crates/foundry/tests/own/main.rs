@@ -14,6 +14,10 @@ mod answers;
 mod connection;
 mod consent;
 mod definition;
+mod embedding;
+#[path = "../common/embeddings.rs"]
+#[expect(dead_code, reason = "the tests of Python use more of it")]
+mod embeddings;
 mod evals;
 #[path = "../common/foundry.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]

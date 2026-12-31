@@ -100,7 +100,7 @@ impl FoundryAgentClientBuilder {
     #[must_use]
     pub fn connect_with<T: Transport + 'static>(
         mut self,
-        connect: impl FnOnce(&str) -> Result<T, TransportError> + Send + 'static,
+        connect: impl Fn(&str) -> Result<T, TransportError> + Send + Sync + 'static,
     ) -> Self {
         self.project = self.project.connect_with(connect);
         self

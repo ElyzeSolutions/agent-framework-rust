@@ -118,6 +118,19 @@ fn a_dropped_request_does_not_stop_the_next_one() {
 }
 
 #[test]
+fn each_scope_keeps_its_own_token() {
+    let login = Login::new([(HOUR, None), (HOUR, None)]);
+    let credential = CachedCredential::new(login.clone());
+    run(async {
+        for _ in 0..3 {
+            assert_eq!(credential.token("project").await.unwrap(), "secret-1");
+            assert_eq!(credential.token("models").await.unwrap(), "secret-2");
+        }
+    });
+    assert_eq!(login.count(), 2);
+}
+
+#[test]
 fn a_token_is_never_shown() {
     let token = AccessToken {
         token: "secret".into(),

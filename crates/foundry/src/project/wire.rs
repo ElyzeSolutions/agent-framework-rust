@@ -6,15 +6,12 @@ use agent_framework_core::Settings;
 use agent_framework_openai::client::TokenCredential;
 use agent_framework_transport::usage::{self, FeatureMask};
 use agent_framework_transport::{
-    BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
+    BoxFuture, PRODUCT, Transport, TransportError, TransportErrorKind, TransportRequest,
+    TransportResponse,
 };
 use http::header::{AUTHORIZATION, USER_AGENT};
 use http::{HeaderMap, HeaderValue};
 
-use super::FOUNDRY_SCOPE;
-use crate::features;
-
-const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
 const HOSTED_PRODUCT: &str = concat!(
     "foundry-hosting/agent-framework-rust/",
     env!("CARGO_PKG_VERSION")
@@ -25,38 +22,23 @@ pub(super) struct Wire {
     pub(super) inner: Arc<dyn Transport>,
     pub(super) headers: HeaderMap,
     pub(super) credential: Arc<dyn TokenCredential>,
+    pub(super) scope: &'static str,
     /// The `User-Agent` when nobody gave one.
     pub(super) product: Option<HeaderValue>,
     /// `None`: this service must not get the usage token.
     pub(super) usage: Option<&'static FeatureMask>,
 }
 
-/// The `User-Agent` of the framework, and the source of its usage token. The environment can turn both off.
-pub(super) fn product(
-    settings: &Settings,
-    endpoint: &str,
-    mask: &'static FeatureMask,
-) -> (Option<HeaderValue>, Option<&'static FeatureMask>) {
-    let is_on = |name| {
-        let value = settings.text(name).unwrap_or_default();
-        value.eq_ignore_ascii_case("true") || value == "1"
-    };
-    if is_on("AGENT_FRAMEWORK_USER_AGENT_DISABLED") {
-        return (None, None);
-    }
+/// The `User-Agent` of the framework.
+pub(super) fn product(settings: &Settings) -> HeaderValue {
     let is_hosted = settings.text("FOUNDRY_HOSTING_ENVIRONMENT").is_some();
-    let product = if is_hosted { HOSTED_PRODUCT } else { PRODUCT };
-    let gets_token = !is_on(usage::DISABLED) && usage::is_approved(endpoint, &features::HOSTS);
-    (
-        Some(HeaderValue::from_static(product)),
-        gets_token.then_some(mask),
-    )
+    HeaderValue::from_static(if is_hosted { HOSTED_PRODUCT } else { PRODUCT })
 }
 
 impl Wire {
     async fn login(&self) -> Result<HeaderValue, TransportError> {
         let failed = |text: &str| TransportError::new(TransportErrorKind::Credential, text);
-        let token = self.credential.token(FOUNDRY_SCOPE).await;
+        let token = self.credential.token(self.scope).await;
         let token = token.map_err(|error| failed("there is no access token").with_source(error))?;
         let value = HeaderValue::from_str(&format!("Bearer {token}"));
         let mut value =

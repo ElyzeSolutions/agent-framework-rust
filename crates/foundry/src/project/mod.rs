@@ -1,6 +1,7 @@
 //! The connection to a Foundry project: its address, the login, the headers, and the services that are not a model.
 
 mod builder;
+mod connector;
 mod rest;
 mod token;
 mod wire;
@@ -16,6 +17,7 @@ use serde_json::Value;
 
 pub use builder::FoundryProjectBuilder;
 pub(crate) use builder::{setting, settings, wrong};
+pub(crate) use connector::Connector;
 pub(crate) use rest::{call, encoded};
 pub use token::{AccessToken, CachedCredential, TokenSource};
 pub(crate) use wire::Route;
@@ -33,6 +35,8 @@ struct Inner {
     endpoint: Option<String>,
     transport: Arc<dyn Transport>,
     usage: &'static FeatureMask,
+    /// `None`: the transport is the one of the program.
+    connector: Option<Connector>,
 }
 
 impl FoundryProject {
@@ -51,6 +55,7 @@ impl FoundryProject {
             endpoint: None,
             transport: Arc::new(transport),
             usage: FeatureMask::process(),
+            connector: None,
         }))
     }
 
@@ -87,6 +92,11 @@ impl FoundryProject {
 
     pub(crate) fn transport(&self) -> Arc<dyn Transport> {
         Arc::clone(&self.0.transport)
+    }
+
+    /// Opens other connections with the login of this project.
+    pub(crate) fn connector(&self) -> Option<&Connector> {
+        self.0.connector.as_ref()
     }
 
     /// Says that a feature of this crate was used.

@@ -1,5 +1,6 @@
 //! Tokens that are kept until they are old.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -55,8 +56,8 @@ pub trait TokenSource: Send + Sync {
 /// A credential that keeps its token until it is old. Many requests at the same time ask for one token.
 pub struct CachedCredential {
     source: Arc<dyn TokenSource>,
-    /// One token for one scope. A project never uses a second scope.
-    known: Mutex<Option<(String, AccessToken)>>,
+    /// The last token of each scope. A project and its models can have different ones.
+    known: Mutex<HashMap<String, AccessToken>>,
 }
 
 impl CachedCredential {
@@ -64,7 +65,7 @@ impl CachedCredential {
     pub fn new(source: impl TokenSource + 'static) -> Self {
         Self {
             source: Arc::new(source),
-            known: Mutex::new(None),
+            known: Mutex::default(),
         }
     }
 
@@ -72,17 +73,15 @@ impl CachedCredential {
         // The lock stays during the request, so all others wait for the same token. When this future is dropped, the next one asks.
         let mut known = self.known.lock().await;
         let now = SystemTime::now();
-        let current = known
-            .as_ref()
-            .filter(|(known, token)| known == scope && !token.has_ended(now))
-            .map(|(_, token)| token.clone());
+        let current = known.get(scope).filter(|token| !token.has_ended(now));
+        let current = current.cloned();
         if let Some(token) = current.as_ref().filter(|token| !token.is_old(now)) {
             return Ok(token.token.clone());
         }
         match (self.source.fetch(scope).await, current) {
             (Ok(token), _) => {
                 let text = token.token.clone();
-                *known = Some((scope.to_owned(), token));
+                known.insert(scope.to_owned(), token);
                 Ok(text)
             }
             // The old token still works, so a short failure of the login service stops nobody.

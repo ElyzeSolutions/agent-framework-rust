@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use agent_framework_core::types::{
     Arguments, ChatResponse, ChatResponseUpdate, Content, ContentKind, FinishReason, FunctionCall,
-    MergeMode, Raw, ReasoningContent, Result, Role,
+    MergeMode, Raw, ReasoningContent, Result, Role, TextPlace,
 };
 use serde_json::Value;
 
@@ -36,6 +36,7 @@ pub(super) struct Events {
 
 /// A block between its start and its end.
 enum Open {
+    Text,
     /// A call whose input goes out in pieces.
     Call {
         id: String,
@@ -83,17 +84,24 @@ impl Events {
             "message_start" => Some(self.start(&mut event)),
             "content_block_start" => {
                 let block = event.get_mut("content_block").map(Value::take);
-                let content = self.start_block(self.place(&event), block.unwrap_or_default());
-                content.map(|content| ChatResponseUpdate::new(vec![content]))
+                let number = self.number(&event);
+                let content = self.start_block(number, block.unwrap_or_default());
+                content.map(|content| self.part(number, content))
             }
             "content_block_delta" => {
                 let delta = event.get_mut("delta").map_or_default(Value::take);
-                let content = self.delta(self.place(&event), delta);
-                content.map(|content| ChatResponseUpdate::new(vec![content]))
+                let number = self.number(&event);
+                let content = self.delta(number, delta);
+                content.map(|content| self.part(number, content))
             }
             "content_block_stop" => {
-                let content = self.end_block(self.place(&event));
-                content.map(|content| ChatResponseUpdate::new(vec![content]))
+                let number = self.number(&event);
+                let place = self.text_place(number).map(TextPlace::done);
+                let content = self.end_block(number);
+                (content.is_some() || place.is_some()).then(|| ChatResponseUpdate {
+                    place,
+                    ..ChatResponseUpdate::new(content.into_iter().collect())
+                })
             }
             "message_delta" => Some(self.end_message(&event)),
             "message_stop" => {
@@ -125,8 +133,22 @@ impl Events {
         }))
     }
 
-    fn place(&self, event: &Value) -> i64 {
+    fn number(&self, event: &Value) -> i64 {
         event.number("index").unwrap_or(self.last)
+    }
+
+    fn part(&self, number: i64, content: Content) -> ChatResponseUpdate {
+        ChatResponseUpdate {
+            place: self.text_place(number),
+            ..ChatResponseUpdate::new(vec![content])
+        }
+    }
+
+    /// Where the letters of an open text belong. Other blocks have no such place.
+    fn text_place(&self, number: i64) -> Option<TextPlace> {
+        let is_text = matches!(self.open.get(&number), Some(Open::Text));
+        let part = u32::try_from(number).ok().filter(|_| is_text)?;
+        Some(TextPlace::new(self.seen.response_id.clone()?, part))
     }
 
     fn start(&mut self, event: &mut Value) -> ChatResponseUpdate {
@@ -157,8 +179,8 @@ impl Events {
         content
     }
 
-    fn start_block(&mut self, place: i64, block: Value) -> Option<Content> {
-        self.last = place;
+    fn start_block(&mut self, number: i64, block: Value) -> Option<Content> {
+        self.last = number;
         let content = self.content(block);
         let input = String::new();
         let (open, content) = match &content.kind {
@@ -180,14 +202,15 @@ impl Events {
                 let id = call.call_id.clone();
                 (Open::Mcp { id, input }, Some(content))
             }
+            ContentKind::Text(_) => (Open::Text, Some(content)),
             _ => (Open::Other, Some(content)),
         };
-        self.open.insert(place, open);
+        self.open.insert(number, open);
         content
     }
 
-    fn delta(&mut self, place: i64, delta: Value) -> Option<Content> {
-        let open = self.open.get_mut(&place);
+    fn delta(&mut self, number: i64, delta: Value) -> Option<Content> {
+        let open = self.open.get_mut(&number);
         if let Some(Open::Unknown { block, input }) = open {
             add_to_block(block, input, delta);
             return None;
@@ -235,8 +258,8 @@ impl Events {
         Some(content)
     }
 
-    fn end_block(&mut self, place: i64) -> Option<Content> {
-        match self.open.remove(&place)? {
+    fn end_block(&mut self, number: i64) -> Option<Content> {
+        match self.open.remove(&number)? {
             Open::Code { id, input } if !input.is_empty() => {
                 let read = serde_json::from_str(&input);
                 let input = read.unwrap_or(Value::String(input));

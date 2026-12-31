@@ -8,7 +8,7 @@ use agent_framework_ag_ui::{
 };
 use agent_framework_core::Agent;
 use agent_framework_testkit::{FakeClient, Logs, tool};
-use agent_framework_workflows::WorkflowBuilder;
+use agent_framework_workflows::{AgentExecutor, WorkflowBuilder};
 use serde_json::{Value, json};
 
 use crate::support::*;
@@ -281,7 +281,8 @@ async fn a_screen_reaches_no_session_inside_a_workflow() {
     });
     let inner: Arc<dyn Agent> = Arc::new(inner);
     let as_agent = |inner: Arc<dyn Agent>| {
-        let workflow = WorkflowBuilder::new(&inner).build().unwrap();
+        let executor = AgentExecutor::new(inner).id("inner").build().unwrap();
+        let workflow = WorkflowBuilder::new(&executor).build().unwrap();
         workflow.as_agent().build().unwrap()
     };
     let nested = as_agent(Arc::new(as_agent(Arc::clone(&inner))));

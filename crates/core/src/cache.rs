@@ -19,6 +19,7 @@ pub trait CacheStore: Send + Sync {
     fn set<'a>(&'a self, key: &'a str, value: Vec<u8>) -> BoxFuture<'a, Result<()>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: CacheStore + ?Sized> CacheStore for Arc<T> {
     fn get<'a>(&'a self, key: &'a str) -> BoxFuture<'a, Result<Option<Vec<u8>>>> {
         (**self).get(key)

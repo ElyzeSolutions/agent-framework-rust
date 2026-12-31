@@ -121,6 +121,7 @@ impl Run {
             }
             if is_later && let Some(snapshot) = &self.snapshot {
                 snapshot.restore()?;
+                self.leave_out_rounds();
             }
             self.show(input.new);
             self.round.input.clone_from(&input.all);
@@ -141,6 +142,14 @@ impl Run {
                 return Ok(true);
             };
             input = next;
+        }
+    }
+
+    /// The saves of the earlier rounds can wait for a check around the loop. A round with a fresh context does not see these rounds.
+    fn leave_out_rounds(&self) {
+        let request = &self.rounds.request;
+        if let (Some(gate), Some(session)) = (request.values.get::<SaveGate>(), &request.session) {
+            gate.leave_out(session);
         }
     }
 

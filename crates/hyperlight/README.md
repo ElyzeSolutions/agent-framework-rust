@@ -1,7 +1,8 @@
 # agent-framework-rust-hyperlight
 
 Code of a model in small virtual machines of Hyperlight: the tool `execute_code` with rules and limits for files, network, tools, time and
-memory. The program brings the machine as a `SandboxRuntime`. Without one, the code does not run.
+memory. The program brings the machine as a `SandboxRuntime`, or the feature `wasm` does: [how to build and test
+it](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/hyperlight.md). Without a machine, the code does not run.
 
 ```rust,no_run
 use std::sync::Arc;

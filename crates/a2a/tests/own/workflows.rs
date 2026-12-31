@@ -135,7 +135,9 @@ async fn a_workflow_as_an_agent_cannot_serve_all_callers() {
     let error = executor.map(drop).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(
-        error.message().contains("all callers would share it"),
+        error
+            .message()
+            .contains("All callers of the server would share it"),
         "{error}"
     );
 }

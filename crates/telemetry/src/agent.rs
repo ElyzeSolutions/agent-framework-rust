@@ -144,6 +144,7 @@ impl RunCall {
         } = facts;
         let name = agent.name.as_deref().filter(|name| !name.is_empty());
         let name = name.unwrap_or(&agent.id);
+        // Safe in a span: `description` is a text of the program about its agent.
         let span = tracing::info_span!(
             "invoke_agent",
             otel.name = format_args!("invoke_agent {name}"),
@@ -189,6 +190,7 @@ impl RunCall {
             .or(conversation.as_deref())
             .or(options.conversation_id.as_deref());
         if let Some(conversation) = conversation {
+            // Safe in a span: `conversation` is an id.
             span.record(names::CONVERSATION_ID, conversation);
         }
         let is_seen = telemetry.sink().is_recording(&span);
@@ -196,12 +198,14 @@ impl RunCall {
             && telemetry.conventions() == Conventions::Latest
             && let Some(definitions) = tools::definitions(&options.tools)
         {
+            // Safe in a span: `definitions` are texts of the program, without settings that can hold a secret.
             span.record(names::TOOL_DEFINITIONS, definitions);
         }
         let record = RunRecord::new(span.clone());
         // The baseline has no such attributes, and a run sends no events: the ones of its requests are enough.
         let has_content = telemetry.shows_content() && !input.is_empty() && is_seen;
         if has_content {
+            // Safe in a span: `messages` is here only when the switch for private data is on.
             span.record(names::INPUT_MESSAGES, content::messages(input, None));
             let texts = content::instruction_texts(options.instructions.as_ref());
             record.set_instructions(&texts, span.id().as_ref());
@@ -275,6 +279,7 @@ impl RunCall {
         }
         if let Some(reason) = &response.finish_reason {
             let reasons = json!([reason.as_str()]).to_string();
+            // Safe in a span: `reasons` are words of the protocol.
             self.span.record(names::FINISH_REASONS, reasons);
         }
         let usage = self.record.usage();
@@ -283,6 +288,7 @@ impl RunCall {
         }
         if self.has_content && !response.messages.is_empty() {
             let messages = content::messages(&response.messages, None);
+            // Safe in a span: `messages` is here only when the switch for private data is on.
             self.span.record(names::OUTPUT_MESSAGES, messages);
         }
     }

@@ -131,8 +131,8 @@ impl RunRequest {
     ///
     /// The JSON is no request.
     pub fn from_json(value: Value) -> Result<Self> {
-        let wire = Wire::deserialize(value)
-            .map_err(|error| invalid("RunRequest has a wrong form.").with_source(error))?;
+        // The error of the reader can have a part of the request.
+        let wire = Wire::deserialize(value).map_err(|_| invalid("RunRequest has a wrong form."))?;
         Self::try_from(wire)
     }
 }

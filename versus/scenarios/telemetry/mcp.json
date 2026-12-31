@@ -1,0 +1,27 @@
+{
+  "why": "The tool of an MCP server: the spans of the connection, the list and the call, and the place of the call in the trace goes to the server.",
+  "telemetry": "private_data",
+  "agent": {
+    "name": "Guide",
+    "history": "memory",
+    "mcp": [
+      {
+        "name": "weather",
+        "tools": [
+          {
+            "name": "forecast",
+            "description": "Gets the forecast of a city.",
+            "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+            "result": "Rain tomorrow"
+          }
+        ]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "The forecast for Bern?",
+      "model": [{"items": [{"call": {"name": "forecast", "arguments": {"city": "Bern"}}}]}, {"items": [{"text": "It rains tomorrow."}]}]
+    }
+  ]
+}

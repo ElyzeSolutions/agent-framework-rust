@@ -3,7 +3,8 @@
 use agent_framework_core::telemetry::SPAN_EVENTS;
 use tracing::{Level, Metadata};
 
-/// The crates that carry the telemetry away. Their own spans would make new telemetry with each export, without an end.
+/// The crates that carry requests, also the ones of the telemetry. Their own spans would make new telemetry with each export, without an
+/// end. The span of an MCP connection of `rmcp` lasts as long as the connection.
 const CARRIERS: &[&str] = &[
     "h2",
     "hyper",
@@ -13,6 +14,7 @@ const CARRIERS: &[&str] = &[
     "opentelemetry_otlp",
     "opentelemetry_sdk",
     "reqwest",
+    "rmcp",
     "rustls",
     "tonic",
     "tower",

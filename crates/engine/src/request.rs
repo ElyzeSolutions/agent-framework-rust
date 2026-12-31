@@ -9,7 +9,7 @@ use agent_framework_core::{
     RunLimits, RunObserver, Session, StopToken, Values,
 };
 
-use crate::{RequestKeys, StoppedRun};
+use crate::{HeldTurn, RequestKeys, StoppedRun};
 
 /// The stream of a run: live updates, and one [`LoopAnswer`].
 pub type LoopStream = ResponseStream<ChatResponseUpdate, LoopAnswer>;
@@ -61,6 +61,9 @@ pub struct LoopRequest {
     /// The marks of the messages that the caller sent. They are needed when a provider changed the messages: the caller sends its own
     /// ones again after an error. [`RunInput`](crate::RunInput) gives them. Without marks, the input in `messages` counts.
     pub request_keys: RequestKeys,
+    /// Earlier turns of the session that wait behind the [`SaveGate`](crate::SaveGate) of this run. While there are some, a middleware wrote
+    /// the input, and the session does not keep its texts: they can repeat an answer that nobody allowed.
+    pub waiting: Vec<HeldTurn>,
     /// Values of the program for tools, middleware and the transport.
     pub values: Values,
     /// Middleware of this run. It is inside of the middleware of the settings. The loop does not use its agent part.

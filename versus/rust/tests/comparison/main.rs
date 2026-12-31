@@ -3,6 +3,7 @@
 
 mod process;
 mod rules;
+mod secrets;
 
 use std::path::{Path, PathBuf};
 

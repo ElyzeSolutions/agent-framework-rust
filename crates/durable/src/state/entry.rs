@@ -126,12 +126,11 @@ impl<'a> Entry<'a> {
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect();
         let usage = UsageDetails::deserialize(usage_to_core(&known.into())?);
-        usage.map(Some).map_err(|error| {
+        usage.map(Some).map_err(|_| {
             agent_framework_core::types::Error::new(
                 ErrorKind::InvalidValue,
                 "The token counts of an entry are not valid.",
             )
-            .with_source(error)
         })
     }
 

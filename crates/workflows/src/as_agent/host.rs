@@ -168,7 +168,7 @@ impl Hosted for FunctionWorkflow {
     }
 
     fn state_ids(&self) -> Vec<StateId> {
-        vec![self.state_id()]
+        vec![self.owner().state_id()]
     }
 
     /// The function starts again from the beginning when the input has no answer, also while a request is open.

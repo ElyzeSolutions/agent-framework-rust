@@ -6,6 +6,9 @@ use std::sync::Arc;
 use agent_framework_transcript::{MessageList, Tokenizer};
 use agent_framework_types::{Content, Error, Result};
 
+use crate::decision::{
+    DecisionClient, DecisionClientInfo, DecisionOptions, DecisionRequest, DecisionResponse,
+};
 use crate::embedding::{EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings};
 use crate::{
     Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
@@ -232,6 +235,21 @@ macro_rules! pass_on {
             }
 
             fn info(&self) -> EmbeddingClientInfo {
+                (**self).info()
+            }
+        }
+
+        #[deny(clippy::missing_trait_methods)]
+        impl<T: DecisionClient + ?Sized> DecisionClient for $pointer<T> {
+            fn decide<'a>(
+                &'a self,
+                request: &'a DecisionRequest,
+                options: &'a DecisionOptions,
+            ) -> BoxFuture<'a, Result<DecisionResponse>> {
+                (**self).decide(request, options)
+            }
+
+            fn info(&self) -> DecisionClientInfo {
                 (**self).info()
             }
         }

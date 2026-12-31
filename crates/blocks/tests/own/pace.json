@@ -1,0 +1,14 @@
+[
+{"name":"ready inside the gap","in":[[0,"push","A\n\n"],[50,"push","B\n\nC"],[400,"finish","complete"]],"shows":[[0,"A\n"],[100,"\nB\n"],[400,"\nC"]]},
+{"name":"rows are joined in the gap","in":[[0,"push","| a |\n|---|\n"],[20,"push","| 1 |\n"],[40,"push","| 2 |\n"],[500,"finish","complete"]],"shows":[[0,"| a |\n|---|\n"],[100,"| 1 |\n| 2 |\n"]]},
+{"name":"a title waits for its text","in":[[0,"push","## Plan\n\n"],[300,"push","Text.\n\n"],[400,"finish","complete"]],"shows":[[300,"## Plan\n\nText.\n"]]},
+{"name":"two titles wait","in":[[0,"push","A\n\n"],[100,"push","# A\n\n## B\n\n"],[500,"push","Text.\n\n"],[600,"finish","complete"]],"shows":[[0,"A\n"],[500,"\n# A\n\n## B\n\nText.\n"]]},
+{"name":"a bold line is a title","in":[[0,"push","**Plan**\n\n"],[200,"push","Text.\n\n"],[300,"finish","complete"]],"shows":[[200,"**Plan**\n\nText.\n"]]},
+{"name":"a title does not wait for ever","in":[[0,"push","## Plan\n\n"],[1000,"push","Text.\n\n"],[1100,"finish","complete"]],"shows":[[700,"## Plan\n"],[1000,"\nText.\n"]]},
+{"name":"long paragraph without a pause","in":[[0,"push","One two three. "],[600,"push","Four five "],[1300,"push","six seven. "],[2000,"push","Eight "],[2300,"finish","complete"]],"shows":[[700,"One two three. "],[2200,"Four five six seven. "],[2300,"Eight "]]},
+{"name":"pause shows no half word","in":[[0,"push","A\n\nB is half wor"],[1000,"finish","complete"]],"shows":[[0,"A\n"],[800,"\nB is half "],[1000,"wor"]]},
+{"name":"late text goes out as soon as it is safe","in":[[0,"push","[the page](https://exa"],[1000,"push","mple.com) is open"],[1100,"finish","complete"]],"shows":[[1000,"[the page](https://example.com) is "],[1100,"open"]]},
+{"name":"slow model","in":[[0,"push","Good"],[900,"push"," morning"],[1800,"push"," all"],[2000,"finish","complete"]],"shows":[[900,"Good "],[1800,"morning "],[2000,"all"]]},
+{"name":"the end does not wait for the gap","in":[[0,"push","A\n\n"],[50,"push","B"],[60,"finish","complete"]],"shows":[[0,"A\n"],[60,"\nB"]]},
+{"name":"a card ignores every limit","in":[[0,"push","```card\n{"],[2500,"push","}\n```\n"],[2600,"finish","complete"]],"shows":[[2500,"```card\n{}\n```\n"]]}
+]

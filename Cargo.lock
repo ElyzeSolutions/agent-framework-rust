@@ -18,6 +18,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-blocks"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "agent-framework-rust-core"
 version = "0.1.0"
 dependencies = [

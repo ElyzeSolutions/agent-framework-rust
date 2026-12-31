@@ -13,7 +13,6 @@ mod environment;
 mod error;
 mod history;
 mod memory;
-mod overlap;
 mod rest;
 mod time;
 

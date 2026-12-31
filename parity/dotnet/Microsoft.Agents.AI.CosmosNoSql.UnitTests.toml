@@ -51,6 +51,13 @@ new = [
   "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::CreateOptions_DifferentComponents_ProduceDifferentNames",
   "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::EnsureApplicationName_SetsName_WhenClientHasNone",
   "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::CreateOptions_ApplicationName_ContainsVersion",
+  # cosmos: only a missing checkpoint is "not found". Another error of the service, for example too many requests, stays what it is.
+  "CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::RetrieveCheckpointAsync_OnlyTranslatesNotFoundAsync",
+  # cosmos: the list of checkpoints has all pages, in order of time. It can show only the ones that follow a given checkpoint.
+  "CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::RetrieveIndexAsync_BindsFiltersAndReturnsAllPagesInOrderAsync",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveIndexAsync_WithParentFilter_ReturnsFilteredResultsAsync",
+  # cosmos: a closed checkpoint store refuses each operation and does not close the client of the program. A second close does nothing.
+  "CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::Dispose_DisablesOperationsWithoutDisposingSuppliedClientAsync",
 ]
 
 # The Python test has the same behavior.
@@ -61,23 +68,30 @@ new = [
 "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessagesAsync_WithNoMessages_ShouldReturnEmptyAsync" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderGetMessages::test_empty_returns_empty"
 "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Dispose_AfterUse_ShouldNotThrow" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderClose::test_close_closes_owned_client"
 "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::State_WithEmptyConversationId_ShouldThrowArgumentException" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderGetMessages::test_none_session_id_generates_guid_partition_key"
-
-[[skip]]
-reason = "Checkpoints belong to graph workflows, which are not in version 1."
-files = [
-  "CosmosCheckpointStorePersistenceTests.cs",
-  "CosmosCheckpointStoreTests.cs",
-]
-tests = [
-  "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_ConfiguresOwnedClientRouting",
-  "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_UsesRequestedContainerFromSuppliedClient",
-  "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_RejectsInvalidRoutingBeforeAccessingClient",
-  "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_ReportsMissingAuthenticationInput",
-]
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithCosmosClient_SetsProperties" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_uses_provided_cosmos_client"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithConnectionString_SetsProperties" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_constructs_client_with_credential"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_NewCheckpoint_CreatesSuccessfullyAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_save_returns_checkpoint_id"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveCheckpointAsync_ExistingCheckpoint_ReturnsCorrectValueAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_returns_checkpoint"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveCheckpointAsync_NonExistentCheckpoint_ThrowsInvalidOperationExceptionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_nonexistent_raises"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveIndexAsync_EmptyStore_ReturnsEmptyCollectionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_empty_returns_empty"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveIndexAsync_WithCheckpoints_ReturnsAllCheckpointsAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_returns_checkpoints_for_workflow"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_WithParent_CreatesHierarchyAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_round_trip_preserves_data"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CheckpointOperations_DifferentRuns_IsolatesDataAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_uses_partition_key"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Dispose_AfterDisposal_ThrowsObjectDisposedExceptionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_close_closes_owned_client"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Dispose_MultipleCalls_DoesNotThrow" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_close_closes_owned_client"
+"CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::CheckpointRoundTrip_PersistsPayloadInSessionPartitionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_round_trip_preserves_data"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_ConfiguresOwnedClientRouting" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_constructs_client_with_credential"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_UsesRequestedContainerFromSuppliedClient" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_uses_provided_cosmos_client"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_RejectsInvalidRoutingBeforeAccessingClient" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_missing_required_settings_raises"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_ReportsMissingAuthenticationInput" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_missing_required_settings_raises"
 
 [[skip]]
 reason = "C# only: a check for null arguments. In Rust an argument cannot be null."
 tests = [
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithNullCosmosClient_ThrowsArgumentNullException",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithNullConnectionString_ThrowsArgumentException",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_WithNullSessionId_ThrowsArgumentExceptionAsync",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveCheckpointAsync_WithNullCheckpointInfo_ThrowsArgumentNullExceptionAsync",
   "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithNullConnectionString_ShouldThrowArgumentException",
   "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithNullStateInitializer_ShouldThrowArgumentNullException",
   "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::WithCosmosDBChatHistoryProviderUsingManagedIdentity_MissingCredentialKeepsExistingProvider",
@@ -113,4 +127,10 @@ tests = [
 reason = "The .NET library for Cosmos DB refuses a name of a program with more than 64 characters. The Rust version sends the header itself and has no such limit."
 tests = [
   "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::CreateOptions_ApplicationName_DoesNotExceedMaxLength",
+]
+
+[[skip]]
+reason = "Python keeps checkpoints below the name of a workflow, not below a session. So there is no id of a session that can be empty."
+tests = [
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_WithEmptySessionId_ThrowsArgumentExceptionAsync",
 ]

@@ -7,6 +7,7 @@
 
 use std::time::Duration;
 
+use agent_framework_agent::new_messages;
 use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use serde::{Deserialize, Serialize};
@@ -15,7 +16,6 @@ use serde_json::Value;
 use super::document::{Stored, Target, next_sort_key};
 use super::read::newest;
 use super::{CosmosHistory, MOST_TRIES, limits};
-use crate::overlap::new_messages;
 use crate::time::nanos;
 use crate::{Container, CosmosError, CosmosErrorKind, ItemResult, Operation};
 

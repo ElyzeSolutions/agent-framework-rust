@@ -13,6 +13,18 @@ const FORCED: &str = "_forced_arguments";
 /// What a person sees in place of the value of an argument that the program sets. The value itself can be private.
 pub const SET_BY_THE_PROGRAM: &str = "set by the program";
 
+/// The arguments of a call as a person must see them: one that the program sets has the text [`SET_BY_THE_PROGRAM`], also when nobody gave
+/// a value for it.
+#[must_use]
+pub fn shown_arguments(
+    mut arguments: JsonMap,
+    forced: impl IntoIterator<Item: Into<String>>,
+) -> JsonMap {
+    let forced = forced.into_iter();
+    arguments.extend(forced.map(|name| (name.into(), SET_BY_THE_PROGRAM.into())));
+    arguments
+}
+
 impl Content {
     /// Names the arguments of the call in this approval request that the program sets when the call runs. The call stays as it is.
     #[must_use]
@@ -55,9 +67,8 @@ impl Content {
             ContentKind::McpCall(call) => &mut call.arguments,
             _ => return Some(Cow::Owned(shown)),
         };
-        let mut all: JsonMap = arguments.as_ref().map_or_default(super::Arguments::to_map);
-        all.extend(forced.map(|name| (name.to_owned(), SET_BY_THE_PROGRAM.into())));
-        *arguments = Some(all.into());
+        let all = arguments.as_ref().map_or_default(super::Arguments::to_map);
+        *arguments = Some(shown_arguments(all, forced).into());
         Some(Cow::Owned(shown))
     }
 }

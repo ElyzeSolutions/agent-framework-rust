@@ -1,15 +1,16 @@
 //! Functions of this program that Claude Code asks during a run.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::BoxFuture;
-use agent_framework_core::types::{FunctionCall, JsonMap, Result};
+use agent_framework_core::types::{JsonMap, Result, shown_arguments};
+use agent_framework_core::{ApprovalQuestion, BoxFuture};
 
 /// Decides whether a call of a tool of the framework may run. Only `Ok(true)` is a yes.
 pub type ApprovalCallback =
-    Arc<dyn Fn(FunctionCall) -> BoxFuture<'static, Result<bool>> + Send + Sync>;
+    Arc<dyn Fn(ApprovalQuestion) -> BoxFuture<'static, Result<bool>> + Send + Sync>;
 
 /// Decides about a call that Claude Code itself asks for.
 pub type PermissionCallback =
@@ -21,12 +22,23 @@ pub type PermissionCallback =
 pub struct PermissionQuestion {
     /// The tool, for example `Bash`.
     pub tool_name: String,
-    /// The arguments.
+    /// The arguments as Claude gave them. To show them to a person, use [`shown_input`](Self::shown_input).
     pub input: JsonMap,
+    /// The names of the arguments that the program sets when this tool of the framework runs. Their values in `input` do not count.
+    pub forced_arguments: BTreeSet<String>,
     /// The id of the call.
     pub tool_use_id: Option<String>,
     /// Everything that Claude Code says about the question, for example `title` and `decision_reason`.
     pub details: JsonMap,
+}
+
+impl PermissionQuestion {
+    /// The arguments as a person must see them. One that the program sets has the text
+    /// [`SET_BY_THE_PROGRAM`](agent_framework_core::types::SET_BY_THE_PROGRAM) in place of the value of the model.
+    #[must_use]
+    pub fn shown_input(&self) -> JsonMap {
+        shown_arguments(self.input.clone(), &self.forced_arguments)
+    }
 }
 
 /// The answer to a [`PermissionQuestion`].

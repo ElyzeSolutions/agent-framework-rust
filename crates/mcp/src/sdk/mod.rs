@@ -5,7 +5,10 @@ mod direct;
 mod errors;
 mod headers;
 mod host;
+#[cfg(feature = "http")]
 mod http;
+#[cfg(feature = "http")]
+mod http_errors;
 mod process;
 mod progress;
 
@@ -15,9 +18,10 @@ use std::time::Duration;
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::JsonMap;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, ClientRequest, GetPromptRequestParams,
-    GetPromptResponse, GetSkillRequest, GetTaskParams, ListPromptsRequest, ListSkillsRequest,
-    ListToolsRequest, PaginatedRequestParams, PingRequest, ProtocolVersion, ReadResourceRequest,
+    CallToolRequestParams, CallToolResponse, ClientRequest, CompleteRequest,
+    GetPromptRequestParams, GetPromptResponse, GetSkillRequest, GetTaskParams, ListPromptsRequest,
+    ListResourceTemplatesRequest, ListResourcesRequest, ListSkillsRequest, ListToolsRequest,
+    PaginatedRequestParams, PingRequest, ProtocolVersion, ReadResourceRequest,
     ReadResourceRequestParams, ReadResourceResponse, ServerNotification, ServerPeerInfo,
     ServerResult, SubscriptionFilter,
 };
@@ -37,9 +41,10 @@ use self::errors::{connect_error, request_error};
 use self::host::HostHandler;
 use self::progress::Listeners;
 use crate::McpError;
-use crate::link::{LinkFacts, LinkSetup, ListWatch, McpLink, McpRequest, Notice};
+use crate::link::{LinkFacts, LinkSetup, ListWatch, McpLink, McpRequest, Notice, SharedHeaders};
 use crate::progress::CallProgress;
 
+#[cfg(feature = "http")]
 pub(crate) use self::http::{ConfigureHttp, HttpConnector};
 pub(crate) use self::process::ProcessConnector;
 pub use self::process::ServerCommand;
@@ -56,6 +61,7 @@ type Service = RunningService<RoleClient, HostHandler>;
 struct SdkLink {
     facts: LinkFacts,
     log_level: Option<String>,
+    headers: SharedHeaders,
     peer: Peer<RoleClient>,
     listeners: Listeners,
     stop: std::sync::Mutex<Option<RunningServiceCancellationToken>>,
@@ -76,7 +82,7 @@ where
     let handler = HostHandler::new(setup, listeners.clone());
     let service = serve_client_with_lifecycle(handler, transport, mode)
         .await
-        .map_err(|error| connect_error(&error))?;
+        .map_err(|error| connect_error(&error).without(&setup.headers.get()))?;
     // An old list in place of an error would hide that a sign-in ended.
     let cache = ClientCacheConfig::default().with_serve_stale_on_error(false);
     service.peer().set_response_cache_config(cache).await;
@@ -86,6 +92,7 @@ where
         // An old server gets it with a request of its own.
         log_level: setup.log_level.clone().filter(|_| !facts.is_legacy),
         facts,
+        headers: setup.headers.clone(),
         listeners,
         peer: service.peer().clone(),
         stop: std::sync::Mutex::new(Some(service.cancellation_token())),
@@ -141,6 +148,16 @@ impl SdkLink {
             .map_err(|error| McpError::Other(error.to_string()))
     }
 
+    /// Sends a request. The texts of an error have no part of the headers.
+    async fn send_safely(
+        &self,
+        request: McpRequest,
+        progress: Option<CallProgress>,
+    ) -> Result<JsonMap, McpError> {
+        let result = self.send(request, progress).await;
+        result.map_err(|error| error.without(&self.headers.get()))
+    }
+
     async fn send(
         &self,
         request: McpRequest,
@@ -168,6 +185,9 @@ impl SdkLink {
                 }
                 json(peer.list_prompts(Some(params)).await.map_err(failed)?)
             }
+            McpRequest::ListResources { .. } => self.list_resources(&request).await,
+            McpRequest::ListResourceTemplates { .. } => self.list_templates(&request).await,
+            McpRequest::Complete(_) => self.complete(&request).await,
             McpRequest::CallTool(_) => {
                 let params: CallToolRequestParams = self.typed(&request)?;
                 let caller = Caller {
@@ -241,6 +261,33 @@ impl SdkLink {
         }
     }
 
+    async fn list_resources(&self, request: &McpRequest) -> Result<JsonMap, McpError> {
+        let request = ListResourcesRequest::with_param(self.typed(request)?);
+        match direct::send(&self.peer, request.into()).await {
+            Ok(ServerResult::ListResourcesResult(result)) => json(result),
+            Ok(_) => Err(unknown_result()),
+            Err(error) => Err(request_error(&error)),
+        }
+    }
+
+    async fn list_templates(&self, request: &McpRequest) -> Result<JsonMap, McpError> {
+        let request = ListResourceTemplatesRequest::with_param(self.typed(request)?);
+        match direct::send(&self.peer, request.into()).await {
+            Ok(ServerResult::ListResourceTemplatesResult(result)) => json(result),
+            Ok(_) => Err(unknown_result()),
+            Err(error) => Err(request_error(&error)),
+        }
+    }
+
+    async fn complete(&self, request: &McpRequest) -> Result<JsonMap, McpError> {
+        let request = CompleteRequest::new(self.typed(request)?);
+        match direct::send(&self.peer, request.into()).await {
+            Ok(ServerResult::CompleteResult(result)) => json(result),
+            Ok(_) => Err(unknown_result()),
+            Err(error) => Err(request_error(&error)),
+        }
+    }
+
     /// A page of a list after the first one. Only the first one may come from the memory of the SDK, as in Python.
     async fn next_page(&self, request: ClientRequest) -> Result<JsonMap, McpError> {
         match direct::send(&self.peer, request).await {
@@ -274,7 +321,7 @@ impl McpLink for SdkLink {
     }
 
     fn request(&self, request: McpRequest) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        Box::pin(self.send(request, None))
+        Box::pin(self.send_safely(request, None))
     }
 
     fn request_with_progress(
@@ -282,7 +329,7 @@ impl McpLink for SdkLink {
         request: McpRequest,
         progress: CallProgress,
     ) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        Box::pin(self.send(request, Some(progress)))
+        Box::pin(self.send_safely(request, Some(progress)))
     }
 
     fn watch(&self) -> BoxFuture<'_, Result<Box<dyn ListWatch>, McpError>> {

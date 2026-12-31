@@ -11,7 +11,9 @@ use serde_json::{Value, json};
 
 use super::replay::Start;
 use crate::invalid;
-use crate::names::{check_executor_id, child_instance_id, qualify_request_id, split_request_id};
+use crate::names::{
+    check_executor_id, child_instance_id, public_request_id, qualify_request_id, split_request_id,
+};
 
 const VERSION_KEY: &str = "_durable_workflow_version";
 const VERSION: u64 = 2;
@@ -28,6 +30,7 @@ const INNER_RESULT: &str = "__subworkflow_result__";
 ///
 /// A client knows only the outermost workflow, so all ids here lead there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WorkflowPlace {
     /// The instance of the outermost workflow.
     #[serde(rename = "root_instance_id")]
@@ -41,10 +44,13 @@ pub struct WorkflowPlace {
 }
 
 impl WorkflowPlace {
-    /// The id under which a client of the outermost workflow answers a request of this one.
+    /// The id under which a client of the outermost workflow answers a request of this one. Give the id with which the executor asks.
+    ///
+    /// When a run asks with the same id a second time, a client sees that request as `<id>#2`, and this address does not lead there.
+    /// So give each request an id of its own when you send its address to a person.
     #[must_use]
     pub fn request_id(&self, request: &str) -> String {
-        format!("{}{request}", self.path)
+        format!("{}{}", self.path, public_request_id(request))
     }
 
     pub(super) fn inside(&self, executor: &str, ordinal: u64) -> Self {
@@ -201,9 +207,9 @@ impl InnerResult {
             .map_err(|_| invalid("The result of an inner workflow is not JSON."))?;
         let is_ours = result.get(INNER_RESULT) == Some(&Value::Bool(true));
         if is_ours {
-            return serde_json::from_value(result).map_err(|error| {
-                invalid("The result of an inner workflow has a wrong form.").with_source(error)
-            });
+            // The error of the reader can have a part of the data. So it is in no error of this file.
+            return serde_json::from_value(result)
+                .map_err(|_| invalid("The result of an inner workflow has a wrong form."));
         }
         let outputs = match result {
             Value::Null => Vec::new(),
@@ -257,9 +263,7 @@ impl StepOutput {
         // A list would be read as the fields in their order, so an empty list would be a step that did nothing.
         let fields: Result<JsonMap, _> = serde_json::from_str(result.unwrap_or("null"));
         let output = fields.and_then(|fields| serde_json::from_value(Value::Object(fields)));
-        output.map_err(|error| {
-            invalid("The result of a workflow step has a wrong form.").with_source(error)
-        })
+        output.map_err(|_| invalid("The result of a workflow step has a wrong form."))
     }
 
     /// Puts the changes into the shared state.
@@ -338,7 +342,7 @@ pub(super) fn outputs(output: Option<Value>) -> Result<Vec<DataValue>> {
         return Ok(Vec::new());
     };
     serde_json::from_value(output)
-        .map_err(|error| invalid("The output of the workflow has a wrong form.").with_source(error))
+        .map_err(|_| invalid("The output of the workflow has a wrong form."))
 }
 
 /// The inner workflows that run now: executor, number, instance.

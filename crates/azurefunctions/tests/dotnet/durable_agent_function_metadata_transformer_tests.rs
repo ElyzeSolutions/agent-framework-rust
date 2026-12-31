@@ -3,6 +3,7 @@ use agent_framework_durable::AddressVersion;
 use serde_json::Value;
 
 use crate::host::Echo;
+use crate::stage::{node, single};
 
 fn new_app() -> FunctionApp {
     FunctionApp::new(AppSettings {
@@ -84,4 +85,22 @@ fn transform_adds_triggers_for_multiple_agents() {
         let shown: Vec<_> = properties.iter().map(|one| &one["propertyName"]).collect();
         assert_eq!(shown, ["query", "sessionId"]);
     }
+}
+
+/// An agent that only a workflow has is no agent for a caller.
+#[test]
+fn transform_skips_agents_without_explicit_options() {
+    let mut app = new_app();
+    app.add_agent(Echo::named("standaloneAgent")).unwrap();
+    let workflow = || Ok(single("orders", &node("chat", "workflowAgent")));
+    app.add_workflow(workflow).unwrap();
+
+    let names = names(&app);
+
+    let entity = |name: &str| (name.to_owned(), "entityTrigger".to_owned());
+    assert!(names.contains(&entity("dafx-v2-standaloneagent")));
+    assert!(names.contains(&("http-standaloneagent".to_owned(), "httpTrigger".to_owned())));
+    assert!(names.contains(&entity("dafx-v2-orders-chat")));
+    let is_shown = |name: &str| name.contains("workflowagent") || name == "http-orders-chat";
+    assert!(!names.iter().any(|(name, _)| is_shown(name)));
 }

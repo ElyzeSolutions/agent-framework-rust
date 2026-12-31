@@ -5,6 +5,7 @@
     reason = "helpers take the result of `json!`, and a reference at each call says nothing"
 )]
 
+mod allowed_tools;
 #[expect(
     dead_code,
     reason = "the tests of the Python package use the rest of these helpers"
@@ -23,6 +24,9 @@ mod completion_streams;
 mod completions;
 mod confirmed_calls;
 mod credentials;
+#[path = "../common/decisions.rs"]
+mod decisions;
+mod decisions_api;
 #[path = "../common/embeddings.rs"]
 mod embeddings;
 mod embeddings_api;
@@ -32,6 +36,7 @@ mod media;
 mod media_clients;
 mod offers;
 mod other_service;
+mod parallel_calls;
 mod prompt_cache;
 mod python_completions;
 mod python_requests;

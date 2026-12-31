@@ -46,6 +46,7 @@ impl Default for CodeActLimits {
 
 /// When a person must say yes before the code runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum CodeActApproval {
     /// Always.
     Always,

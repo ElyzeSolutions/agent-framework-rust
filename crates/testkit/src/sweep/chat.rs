@@ -12,7 +12,6 @@ use agent_framework_core::{
     AgentExt, BoxFuture, History, RunEvent, RunObserver, Session, StopToken, Tool, Verdict,
 };
 use agent_framework_engine::pending_approvals;
-use futures_util::StreamExt;
 
 use super::{Change, End, SweptPlace, WriteTrouble};
 use crate::{FakeClient, Reply, answer, broken_pair, describe, reloaded, say, tool};
@@ -80,11 +79,11 @@ impl RunObserver for AtEvent {
 pub(super) struct Chat {
     pub(super) name: String,
     way: Way,
-    place: SweptPlace,
+    pub(super) place: SweptPlace,
     change: Option<Change>,
     /// The names of the tools that ran since the older turns.
     ran: Arc<Mutex<Vec<&'static str>>>,
-    session: Session,
+    pub(super) session: Session,
 }
 
 fn call(id: &str, name: &str) -> Content {

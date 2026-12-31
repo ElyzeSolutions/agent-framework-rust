@@ -11,7 +11,6 @@ use agent_framework_workflows::{
     AgentContext, AgentExecutor, AgentExecutorRequest, AgentHost, CheckpointStorage as _,
     InMemoryCheckpointStorage, Workflow, WorkflowBuilder, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 
 /// Runs the agent until it says "done". Each other answer goes back to it.
 async fn until_done(host: AgentHost, ctx: AgentContext) -> Result<()> {
@@ -91,10 +90,7 @@ async fn an_own_handler_resets_the_agent() {
     });
     let executor = build.build().unwrap();
     let workflow = WorkflowBuilder::new(&executor).build().unwrap();
-    let quiet = AgentExecutorRequest {
-        messages: vec![Message::user("remember me")],
-        should_respond: false,
-    };
+    let quiet = AgentExecutorRequest::quiet(vec![Message::user("remember me")]);
     in_time(workflow.run(quiet)).await.unwrap();
     assert_eq!(host.waiting().len(), 1);
     in_time(workflow.run(true)).await.unwrap();

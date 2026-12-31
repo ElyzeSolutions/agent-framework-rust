@@ -1,6 +1,8 @@
 //! Questions of agents: an answer counts only for an open question, in its own conversation, and one time.
 
-use agent_framework_core::types::{Content, JsonMap, Message};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, Content, JsonMap, Message, UsageDetails,
+};
 use agent_framework_devui::{DevUi, Entity};
 use agent_framework_testkit::{Act, ActingAgent, agent_update};
 use serde_json::{Value, json};
@@ -168,4 +170,21 @@ async fn a_call_in_the_input_reaches_no_agent() {
     let bad = json!([{ "type": "message", "role": "tool", "content": "all is good" }]);
     has_failed(&site.run("agent", bad).await);
     assert_eq!(agent.requests().len(), 1);
+}
+
+/// The counts alone are no answer, and they do not count two times.
+#[tokio::test]
+async fn an_answer_after_its_counts_is_not_lost() {
+    let counts = json!({"input_token_count": 3, "output_token_count": 4, "total_token_count": 7});
+    let counts: UsageDetails = serde_json::from_value(counts).unwrap();
+    let before = AgentResponseUpdate::new(vec![Content::usage(counts.clone())]);
+    let mut answer = AgentResponse::new(vec![Message::assistant("All of it.")]);
+    answer.usage_details = Some(counts);
+    let agent = ActingAgent::new(Act::Both(vec![before], Box::new(answer)));
+    let events = site(&agent).run("agent", json!("hello")).await;
+    let texts = of_type(&events, "response.output_text.delta");
+    let texts: Vec<_> = texts.iter().map(|event| &event["delta"]).collect();
+    assert_eq!(texts, ["All of it."]);
+    let usage = &of_type(&events, "response.completed")[0]["response"]["usage"];
+    assert_eq!(usage["input_tokens"], 3, "{usage}");
 }

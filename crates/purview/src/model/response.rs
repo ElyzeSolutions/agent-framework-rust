@@ -30,6 +30,7 @@ pub struct ProcessContentResponse {
 /// One thing that must happen.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct DlpActionInfo {
     /// What must happen.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -50,6 +51,7 @@ impl DlpActionInfo {
 
 /// A failure of the service that did not stop the answer.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ProcessingError {
     /// The text of the service.
     pub message: Option<String>,
@@ -73,6 +75,7 @@ pub struct ProtectionScopesResponse {
 /// What one policy is for.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+#[non_exhaustive]
 pub struct PolicyScope {
     /// The activities.
     #[serde(deserialize_with = "or_default")]

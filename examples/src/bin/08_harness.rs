@@ -2,9 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
-use agent_framework_core::{AgentExt, ChatClient, Session};
-use agent_framework_harness::HarnessBuilder;
+use agent_framework::harness::HarnessBuilder;
+use agent_framework::{AgentExt, ChatClient, Result, Session};
 
 #[tokio::main]
 async fn main() -> Result<()> {

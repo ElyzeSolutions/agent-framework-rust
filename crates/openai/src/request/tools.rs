@@ -5,7 +5,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    Tool, ToolChoice, ToolGroup, ToolMode, ToolRunner, ToolSpec, ToolVisibility, canonical_schema,
+    AllowedTools, Tool, ToolChoice, ToolGroup, ToolMode, ToolRunner, ToolSpec, ToolVisibility,
+    canonical_schema,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -209,22 +210,56 @@ pub(crate) fn local_shell(tools: &[Tool]) -> Option<&str> {
     tools.iter().find(is_local).map(Tool::name)
 }
 
-/// The field `tool_choice`.
-pub(crate) fn choice(choice: &ToolChoice) -> Result<Value> {
-    choice.validate()?;
-    let function = |name: &String| Value::from(Item::new("function").with("name", name.as_str()));
-    let mode = match choice.mode {
+/// The field `tool_choice`. `tools` say which names of the list are no functions.
+pub(super) fn choice(choice: &ToolChoice, tools: &[Tool]) -> Result<Value> {
+    let Some(names) = choice
+        .allowed()
+        .filter(|_| choice.function_name().is_none())
+    else {
+        return Ok(plain_choice(choice));
+    };
+    AllowedTools::new(Some(choice)).check(names.is_empty())?;
+    if names.is_empty() {
+        return Ok(mode_name(ToolMode::None).into());
+    }
+    let own = tools.iter().filter_map(|tool| match tool.runner() {
+        ToolRunner::Service(json) => Some((AllowedTools::name_of(tool)?, json)),
+        _ => None,
+    });
+    let own: HashMap<_, _> = own.collect();
+    let names = names.iter().map(|name| match own.get(name.as_str()) {
+        Some(json) => service_reference(json, name),
+        None => named(name),
+    });
+    let names: Vec<_> = names.collect();
+    let item = Item::new("allowed_tools").with("mode", mode_name(choice.mode()));
+    Ok(item.with("tools", names).into())
+}
+
+/// The choice without its list of allowed tools.
+pub(crate) fn plain_choice(choice: &ToolChoice) -> Value {
+    let name = choice.function_name();
+    name.map_or_else(|| mode_name(choice.mode()).into(), named)
+}
+
+/// How a list names a tool that the service runs.
+fn service_reference(json: &JsonMap, name: &str) -> Value {
+    let kind = json.get("type").and_then(Value::as_str);
+    match kind.unwrap_or("function") {
+        kind @ ("function" | "custom") => Item::new(kind).with("name", name).into(),
+        "mcp" => Item::new("mcp").with("server_label", name).into(),
+        kind => Item::new(kind).into(),
+    }
+}
+
+fn named(function: &str) -> Value {
+    Item::new("function").with("name", function).into()
+}
+
+pub(crate) fn mode_name(mode: ToolMode) -> &'static str {
+    match mode {
         ToolMode::Auto => "auto",
         ToolMode::Required => "required",
         ToolMode::None => "none",
-    };
-    Ok(match (&choice.function, &choice.allowed) {
-        (Some(name), _) => function(name),
-        (None, Some(names)) => {
-            let names: Vec<_> = names.iter().map(function).collect();
-            let item = Item::new("allowed_tools").with("mode", mode);
-            item.with("tools", names).into()
-        }
-        (None, None) => mode.into(),
-    })
+    }
 }

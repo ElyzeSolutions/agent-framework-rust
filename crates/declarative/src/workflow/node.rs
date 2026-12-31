@@ -8,6 +8,7 @@ use agent_framework_workflows::{Context, Executor, ExecutorBuilder, HandlerResul
 
 use super::step::Step;
 use crate::definition::AllowedValues;
+use crate::formula::{FormulaClock, FormulaRandom};
 use crate::state::{StateLimits, WorkflowState};
 use crate::value::Record;
 
@@ -22,6 +23,25 @@ pub(crate) type Place = Context<Step, String>;
 pub(crate) struct Shared {
     pub(crate) limits: StateLimits,
     pub(crate) values: AllowedValues,
+    pub(crate) clock: FormulaClock,
+    /// Where each run starts. None: each run has its own place.
+    pub(crate) random: Option<FormulaRandom>,
+}
+
+impl Shared {
+    /// The state of a new run.
+    pub(super) fn new_state(&self, inputs: Record) -> Result<WorkflowState> {
+        let state = WorkflowState::with_limits(inputs, self.limits)?;
+        let random = self.random.clone().unwrap_or_default();
+        Ok(self.around(state.formula_random(random)))
+    }
+
+    /// Gives a state what it needs for its formulas and does not save.
+    fn around(&self, state: WorkflowState) -> WorkflowState {
+        state
+            .allowed_values(self.values.clone())
+            .formula_clock(self.clock.clone())
+    }
 }
 
 /// One run of an action.
@@ -35,10 +55,9 @@ pub(crate) struct Call {
 impl Call {
     pub(super) fn open(shared: &Shared, ctx: Place, step: Step) -> Result<Self> {
         let state = match ctx.get_state::<JsonMap>(STATE)? {
-            Some(saved) => WorkflowState::from_json(&saved, shared.limits)?,
-            None => WorkflowState::with_limits(Record::new(), shared.limits)?,
+            Some(saved) => shared.around(WorkflowState::from_json(&saved, shared.limits)?),
+            None => shared.new_state(Record::new())?,
         };
-        let state = state.allowed_values(shared.values.clone());
         Ok(Self { state, ctx, step })
     }
 

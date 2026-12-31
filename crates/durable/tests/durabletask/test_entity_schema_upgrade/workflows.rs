@@ -10,12 +10,12 @@ use crate::registered::{outer, runs, steps};
 use agent_framework_testkit::{FakeClient, say};
 
 /// A worker that goes on with the old runs, and gives new runs a name of the second generation.
-fn both(workflow: &Workflow) -> Tasks {
+fn both(make: impl Fn() -> Workflow + Send + Sync + 'static) -> Tasks {
     let mut tasks = Tasks::new();
+    let workflow = DurableWorkflow::new(move || Ok(make())).unwrap();
     for address in [AddressVersion::V1, AddressVersion::V2] {
-        let workflow = workflow.clone();
-        let workflow = DurableWorkflow::new(move || Ok(workflow.clone())).unwrap();
-        workflow.with_address(address).register(&mut tasks).unwrap();
+        let workflow = workflow.clone().with_address(address);
+        workflow.register(&mut tasks).unwrap();
     }
     tasks
 }
@@ -38,10 +38,12 @@ fn test_workflow_registration_separates_historical_formatting_and_two_phase_elig
 
 #[tokio::test]
 async fn test_nested_workflow_dispatch_and_cold_replay_preserve_recorded_generation() {
-    let inner = single("audit-inner", &pass("b"));
-    let workflow = outer("audit-mixed", &[("sub", inner)]);
+    let make = || {
+        let inner = single("audit-inner", &pass("b"));
+        outer("audit-mixed", &[("sub", inner)])
+    };
     for prefix in ["dafx-", "dafx-v2-"] {
-        let tasks = both(&workflow);
+        let tasks = both(make);
         // A step has no generation in its name.
         let known = ["dafx-audit-inner-b", "dafx-audit-mixed-router"];
         assert_eq!(steps(&tasks), known);
@@ -73,10 +75,11 @@ async fn test_nested_workflow_dispatch_and_cold_replay_preserve_recorded_generat
 #[tokio::test]
 async fn test_generated_workflow_replays_historical_dispatch_and_versions_only_new_starts() {
     let client = FakeClient::new([say("x")]);
-    let workflow = single("schema-workflow", &node("chat", &client));
+    let model = client.clone();
+    let make = move || single("schema-workflow", &node("chat", &model));
     let instance = "original-workflow-id";
     for prefix in ["dafx-", "dafx-v2-"] {
-        let mut bench = Bench::of(both(&workflow));
+        let mut bench = Bench::of(both(make.clone()));
         let input = json!({ "_durable_workflow_version": 2, "input": "hello" });
         let name = format!("{prefix}schema-workflow");
         let turn = bench.start_as(&name, instance, None, &input).await;

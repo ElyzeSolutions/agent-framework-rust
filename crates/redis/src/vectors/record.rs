@@ -187,7 +187,18 @@ fn numbers(vector: &Vector, field: &Field, settings: &VectorField) -> Result<Vec
             .to_f32()
             .map(|numbers| numbers.into_iter().map(f64::from).collect()),
     };
-    let numbers = numbers.ok_or_else(|| wrong_type(field, "a vector of numbers"))?;
+    let not_finite = || {
+        wrong(format!(
+            "Vector '{name}' must contain only finite values representable in its datatype."
+        ))
+    };
+    let Some(numbers) = numbers else {
+        return match vector.dense_len() {
+            // It has numbers, and one is too large.
+            Some(_) => not_finite(),
+            None => Err(wrong_type(field, "a vector of numbers")),
+        };
+    };
     if numbers.len() != settings.dimensions {
         return wrong(format!(
             "Vector '{name}' must contain exactly {} dimensions.",
@@ -195,9 +206,7 @@ fn numbers(vector: &Vector, field: &Field, settings: &VectorField) -> Result<Vec
         ));
     }
     if !numbers.iter().all(|number| number.is_finite()) {
-        return wrong(format!(
-            "Vector '{name}' must contain only finite values representable in its datatype."
-        ));
+        return not_finite();
     }
     if metric_of(&settings.metric) == "COSINE" && numbers.iter().all(|number| *number == 0.0) {
         return wrong(format!(

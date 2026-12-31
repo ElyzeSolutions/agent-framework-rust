@@ -149,15 +149,15 @@ impl FakeClaude {
             fake.play(ours, script).await;
             life.1.send_replace(Some(code));
         });
-        Ok(Program {
-            output: Box::new(output),
-            input: Box::new(input),
-            running: Box::new(FakeProgram {
+        Ok(Program::new(
+            Box::new(output),
+            Box::new(input),
+            Box::new(FakeProgram {
                 fake: self.clone(),
                 end,
                 work: work.abort_handle(),
             }),
-        })
+        ))
     }
 
     async fn play(&self, pipe: DuplexStream, mut script: Script) {

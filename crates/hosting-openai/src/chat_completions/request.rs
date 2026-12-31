@@ -14,6 +14,7 @@ const MOST_STOPS: usize = 4;
 
 /// What a request asks the agent to do.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ChatCompletionsRun {
     /// The whole conversation.
     pub messages: Vec<Message>,

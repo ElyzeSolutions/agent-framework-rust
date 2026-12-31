@@ -16,6 +16,7 @@ const STATUSES: [&str; 6] = [
 
 /// Who the answer is: its id, its conversation, and what a server repeats from the request.
 #[derive(Debug, Clone, Default, PartialEq)]
+#[non_exhaustive]
 pub struct ResponseHead {
     /// The id of the answer.
     pub id: String,

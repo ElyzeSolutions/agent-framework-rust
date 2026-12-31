@@ -2,16 +2,19 @@
 
 use std::sync::Arc;
 
-use agent_framework_clients::{FailoverClient, SemanticRouter, router_fn, shared_info};
+use agent_framework_clients::{FailoverClient, SemanticRouter, router_fn};
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings};
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, ChatClient, ClientInfo, Delivery, StopToken};
 use agent_framework_testkit::{FakeClient, Logs, Reply, in_time, say};
-use futures_util::StreamExt as _;
 
 use crate::{ask, request};
 
 type Shared = Arc<dyn ChatClient>;
+
+fn common(clients: &[Shared]) -> ClientInfo {
+    ClientInfo::common(clients.iter().map(ChatClient::info)).unwrap()
+}
 
 fn with_info(change: impl FnOnce(&mut ClientInfo)) -> Shared {
     let mut info = ClientInfo {
@@ -26,7 +29,7 @@ fn with_info(change: impl FnOnce(&mut ClientInfo)) -> Shared {
 
 #[test]
 fn shared_facts_are_only_what_is_true_for_all() {
-    let same = shared_info(&[with_info(|_| {}), with_info(|_| {})]).unwrap();
+    let same = common(&[with_info(|_| {}), with_info(|_| {})]);
     assert_eq!(same.provider, "one");
     assert_eq!(same.model.as_deref(), Some("model"));
     assert_eq!(same.server_address.as_deref(), Some("host"));
@@ -39,7 +42,7 @@ fn shared_facts_are_only_what_is_true_for_all() {
         info.has_no_streams = true;
         info.session_keys = &["handle"];
     });
-    let mixed = shared_info(&[with_info(|_| {}), other]).unwrap();
+    let mixed = common(&[with_info(|_| {}), other]);
     assert_eq!(mixed.provider, "");
     assert_eq!([mixed.model, mixed.server_address], [None, None]);
     assert!(mixed.stores_by_default && mixed.has_no_streams);

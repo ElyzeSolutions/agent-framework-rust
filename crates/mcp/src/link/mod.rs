@@ -15,7 +15,7 @@ use http::HeaderMap;
 
 pub use request::{Answers, McpRequest, NamedRequest};
 
-use crate::{CallProgress, McpError, elicitation};
+use crate::{CallProgress, McpError, Refusal, elicitation};
 
 /// Makes connections to one server.
 pub trait McpConnector: Send + Sync {
@@ -105,6 +105,12 @@ pub trait McpHost: Send + Sync {
         Box::pin(std::future::ready(Ok(elicitation::result("decline"))))
     }
 
+    /// The server refused the headers [`Refusal::sent`] of the person. `true`: [`LinkSetup::headers`] has other ones now, and the request
+    /// may go out one more time.
+    fn renew_headers<'a>(&'a self, _refusal: &'a Refusal) -> BoxFuture<'a, bool> {
+        Box::pin(std::future::ready(false))
+    }
+
     /// Takes a notice. It must not wait.
     fn notice(&self, notice: Notice);
 }
@@ -124,7 +130,7 @@ pub enum Target {
     },
     /// A child process.
     Process {
-        /// The command with its arguments.
+        /// The program. Never the arguments: one of them can be a secret.
         command: String,
     },
     /// Something else, for example a server in memory.

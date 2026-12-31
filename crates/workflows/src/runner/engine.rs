@@ -1,25 +1,19 @@
 //! What a workflow keeps between its runs, and how it becomes a checkpoint and comes back.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::telemetry::log_text;
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::types::{Error, JsonMap, Result};
 use serde_json::Value;
 use tracing::{info, warn};
 
+use super::join::Waiting;
+use super::restore::{EDGE_STATE, EXECUTOR_STATE, SETTLED};
 use super::{EdgeRunner, RunnerContext};
 use crate::checkpoint::checkpoint_error;
 use crate::run::SESSION;
-use crate::{
-    CheckpointStorage, Executor, RunState, Workflow, WorkflowCheckpoint, WorkflowGraph,
-    WorkflowMessage,
-};
-
-const EXECUTOR_STATE: &str = "_executor_state";
-const EDGE_STATE: &str = "_edge_state";
-const GRAPH_CHANGED: &str = "Workflow graph has changed since the checkpoint was created. Please rebuild the original \
-                             workflow before resuming.";
+use crate::{CheckpointStorage, Executor, RunState, Workflow, WorkflowCheckpoint, WorkflowGraph};
 
 /// The runner of one workflow.
 pub(crate) struct Engine {
@@ -35,6 +29,8 @@ pub(crate) struct Engine {
 #[derive(Debug, Clone)]
 pub(crate) struct Progress {
     pub(crate) running: bool,
+    /// The workflow did run or took a checkpoint, so its executors can hold something.
+    pub(crate) worked: bool,
     /// An agent works with the workflow, also between its runs.
     pub(crate) held: bool,
     pub(crate) status: RunState,
@@ -70,6 +66,7 @@ impl Engine {
             inner: inner.cloned().collect(),
             progress: Mutex::new(Progress {
                 running: false,
+                worked: false,
                 held: false,
                 status: RunState::Idle,
                 iteration: 0,
@@ -103,8 +100,13 @@ impl Engine {
                 executors.insert(executor.id().to_owned(), Value::Object(saved));
             }
         }
-        let mut edges = JsonMap::new();
+        let (mut edges, mut settled) = (JsonMap::new(), JsonMap::new());
         for edge in &self.edges {
+            // With no message in flight, a restore finds this out alone.
+            let is_under_way = context.board.has_messages();
+            if let Some(counts) = edge.join().settled().filter(|_| is_under_way) {
+                settled.insert(edge.key(), counts);
+            }
             if let Some(saved) = edge.save()? {
                 edges.insert(edge.key(), saved);
             }
@@ -119,9 +121,10 @@ impl Engine {
         }
         let mut checkpoint = WorkflowCheckpoint::new(name, signature);
         checkpoint.state = state;
-        for message in context.board.messages() {
-            let messages = checkpoint.messages.entry(message.source_id.clone());
-            messages.or_default().push(message);
+        checkpoint.put_messages(context.board.messages());
+        if !settled.is_empty() {
+            let settled = Value::Object(settled);
+            checkpoint.metadata.insert(SETTLED.to_owned(), settled);
         }
         for request in context.requests() {
             let id = request.request_id.clone();
@@ -173,99 +176,20 @@ impl Engine {
     }
 
     /// Forgets the messages that wait for others before they go on together.
-    pub(crate) fn empty_edges(&self) -> Result<()> {
-        self.edges.iter().try_for_each(|edge| edge.restore(None))
-    }
-
-    /// Replaces everything that the workflow holds with a checkpoint.
-    pub(crate) async fn restore(
-        &self,
-        checkpoint: WorkflowCheckpoint,
-        graph: &WorkflowGraph,
-        signature: &str,
-        context: &RunnerContext,
-    ) -> Result<()> {
-        if checkpoint.graph_signature_hash != signature {
-            return Err(checkpoint_error(GRAPH_CHANGED));
-        }
-        let id = checkpoint.checkpoint_id.clone();
-        let restored = self.restore_parts(checkpoint, graph, context).await;
-        restored.map_err(|error| restore_error(&id, error))?;
-        info!("Successfully restored workflow from checkpoint: {id}");
-        Ok(())
-    }
-
-    async fn restore_parts(
-        &self,
-        checkpoint: WorkflowCheckpoint,
-        graph: &WorkflowGraph,
-        context: &RunnerContext,
-    ) -> Result<()> {
-        let mut state = checkpoint.state;
-        let executors = state.remove(EXECUTOR_STATE);
-        let mut edges = match state.remove(EDGE_STATE) {
-            None => JsonMap::new(),
-            Some(Value::Object(edges)) => edges,
-            Some(_) => {
-                let text = "Edge states in shared state is not a dictionary. Unable to restore.";
-                return Err(checkpoint_error(text));
-            }
-        };
-        context.board.reset();
-        context.state().clear();
-        context.state().import(state);
-        restore_executors(executors, graph).await?;
+    pub(crate) fn empty_joins(&self) {
         for edge in &self.edges {
-            edge.restore(edges.remove(&edge.key()))?;
+            edge.join().replace(Waiting::new(), Waiting::new());
         }
-        for message in in_order(checkpoint.messages) {
-            context.send(message);
-        }
-        for request in checkpoint.pending_request_info_events.into_values() {
-            if !context.board.ask(request) {
-                return Err(checkpoint_error("Two open requests have the same ID."));
-            }
-        }
-        let mut progress = self.progress();
-        progress.iteration = checkpoint.iteration_count;
-        progress.last_checkpoint = Some(checkpoint.checkpoint_id);
-        Ok(())
     }
-}
 
-/// Every failure of a restore is an error of the kind `WorkflowCheckpoint`.
-pub(crate) fn restore_error(id: &str, error: Error) -> Error {
-    if error.kind() == ErrorKind::WorkflowCheckpoint {
-        return error;
-    }
-    checkpoint_error(format!("Failed to restore from checkpoint {id}")).with_source(error)
-}
-
-async fn restore_executors(saved: Option<Value>, graph: &WorkflowGraph) -> Result<()> {
-    let saved = match saved {
-        None => return Ok(()),
-        Some(Value::Object(saved)) => saved,
-        Some(_) => {
-            let text = "Executor states in shared state is not a dictionary. Unable to restore.";
-            return Err(checkpoint_error(text));
+    /// Remembers what waits in the joins when no work is under way. A run that fails brings them back to this.
+    pub(crate) fn settle_joins(&self, context: &RunnerContext) {
+        // With messages in flight an earlier run goes on, and it can still fail.
+        if context.board.has_messages() {
+            return;
         }
-    };
-    for (id, values) in saved {
-        let Value::Object(values) = values else {
-            let text = format!("Executor state for {id} is not a dictionary. Unable to restore.");
-            return Err(checkpoint_error(text));
-        };
-        let executor = graph.executor(&id).ok_or_else(|| {
-            checkpoint_error(format!("Executor {id} not found during state restoration."))
-        })?;
-        executor.restore_state(values).await.map_err(|error| {
-            let text = format!("Executor {id} failed to restore its state");
-            checkpoint_error(text).with_source(error)
-        })?;
+        for edge in &self.edges {
+            edge.join().settle();
+        }
     }
-    Ok(())
-}
-
-fn in_order(messages: BTreeMap<String, Vec<WorkflowMessage>>) -> Vec<WorkflowMessage> {
-    messages.into_values().flatten().collect()
 }

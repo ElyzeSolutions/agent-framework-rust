@@ -89,6 +89,7 @@ impl PurviewSettings {
 /// What kind of place an application has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum PurviewLocationType {
     /// The id of an application in Microsoft Entra.
     Application,
@@ -100,6 +101,7 @@ pub enum PurviewLocationType {
 
 /// Where an application is.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PurviewAppLocation {
     /// What kind of place it is.
     pub location_type: PurviewLocationType,

@@ -137,10 +137,7 @@ async fn watch_stream_async_completed_without_wrapper_yields_failed_event_async(
 #[tokio::test]
 async fn watch_stream_async_failed_yields_failed_event_async() {
     let mut state = state(ID, RunPhase::Failed, json!({}));
-    state.failure = Some(RunFailure {
-        kind: "ErrorType".to_owned(),
-        message: "Something went wrong".to_owned(),
-    });
+    state.failure = Some(RunFailure::new("ErrorType", "Something went wrong"));
     let news = news([state]).await;
     let text = "failed Workflow 'instance-1' ended with status Failed: Something went wrong";
     assert_eq!(news, [text]);
@@ -267,10 +264,7 @@ async fn wait_for_completion_async_completed_returns_result_async() {
 #[tokio::test]
 async fn wait_for_completion_async_failed_throws_task_failed_exception_async() {
     let mut state = state(ID, RunPhase::Failed, json!({}));
-    state.failure = Some(RunFailure {
-        kind: "Error".to_owned(),
-        message: "kaboom".to_owned(),
-    });
+    state.failure = Some(RunFailure::new("Error", "kaboom"));
     let error = handle(&Board::showing([state])).outputs().await;
     let error = error.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Workflow);

@@ -7,7 +7,6 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{ChatClient, ChatRequest, Tool};
 use agent_framework_testkit::tool;
-use futures_util::StreamExt as _;
 use http::StatusCode;
 use serde_json::{Value, json};
 

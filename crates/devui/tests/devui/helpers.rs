@@ -69,11 +69,7 @@ pub fn sequential_workflow() -> (Workflow, FakeClient) {
 pub fn executor_response(id: &str, text: &str) -> AgentExecutorResponse {
     let response = AgentResponse::new(vec![Message::assistant(text)]);
     let whole = vec![Message::user("User input"), Message::assistant(text)];
-    AgentExecutorResponse {
-        executor_id: id.to_owned(),
-        agent_response: response,
-        full_conversation: whole,
-    }
+    AgentExecutorResponse::new(id, response, whole)
 }
 
 pub fn invoked(id: &str) -> WorkflowEvent {
@@ -93,13 +89,7 @@ pub fn completed(id: &str, data: Vec<DataValue>) -> WorkflowEvent {
 pub fn failed(id: &str, message: &str) -> WorkflowEvent {
     WorkflowEvent::ExecutorFailed {
         executor_id: id.into(),
-        details: ErrorDetails {
-            error_type: "TestError".to_owned(),
-            message: message.to_owned(),
-            traceback: None,
-            executor_id: None,
-            extra: None,
-        },
+        details: ErrorDetails::named("TestError", message),
     }
 }
 

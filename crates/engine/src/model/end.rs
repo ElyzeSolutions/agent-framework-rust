@@ -129,6 +129,7 @@ impl ModelEnd<'_> {
         let tokenizer = tokenizer.as_deref().unwrap_or(&CharacterEstimate);
         let mut about = CompactionContext::new(context.request.call.clone());
         about.last_usage = self.last_usage.cloned();
+        about.tokenizer.clone_from(&context.compaction.tokenizer);
         about.fixed_tokens = fixed_tokens(&context.request.options, tokenizer);
         let messages = &mut context.request.messages;
         let count = |messages: &MessageList| {
@@ -145,6 +146,7 @@ impl ModelEnd<'_> {
             let _ = self.setup.observe(ended).await;
             return Err(error.into());
         }
+        self.decisions.show_to(messages);
         let result = strategy.compact_with(messages, &about).await;
         self.decisions.take_from(messages);
         let verdict = match (before, count(messages)) {

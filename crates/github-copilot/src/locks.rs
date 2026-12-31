@@ -41,6 +41,7 @@ tokio::task_local! {
 
 /// The locks of a run. The drop opens them.
 #[derive(Default)]
+#[must_use = "the locks open when this value is dropped"]
 pub(crate) struct Locks(Vec<(Id, Entry)>);
 
 struct Entry {

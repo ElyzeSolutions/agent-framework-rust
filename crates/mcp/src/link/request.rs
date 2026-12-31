@@ -3,6 +3,8 @@
 use agent_framework_core::types::JsonMap;
 use serde_json::{Value, json};
 
+use crate::CompletionRequest;
+
 /// A request for something with a name and arguments.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct NamedRequest {
@@ -78,6 +80,18 @@ pub enum McpRequest {
         /// Answers to the questions of the server in the round before.
         answers: Option<Answers>,
     },
+    /// One page of the list of resources.
+    ListResources {
+        /// The place of the page.
+        cursor: Option<String>,
+    },
+    /// One page of the list of templates for addresses of resources.
+    ListResourceTemplates {
+        /// The place of the page.
+        cursor: Option<String>,
+    },
+    /// Asks for values that fit what a person typed.
+    Complete(CompletionRequest),
     /// One page of the list of skills.
     ListSkills {
         /// The place of the page.
@@ -124,6 +138,9 @@ impl McpRequest {
             Self::CallTool(_) => "tools/call",
             Self::GetPrompt(_) => "prompts/get",
             Self::ReadResource { .. } => "resources/read",
+            Self::ListResources { .. } => "resources/list",
+            Self::ListResourceTemplates { .. } => "resources/templates/list",
+            Self::Complete(_) => "completion/complete",
             Self::ListSkills { .. } => "skills/list",
             Self::GetSkill { .. } => "skills/get",
             Self::Ping => "ping",
@@ -139,6 +156,7 @@ impl McpRequest {
     pub fn params(&self) -> JsonMap {
         let params = match self {
             Self::CallTool(request) | Self::GetPrompt(request) => return request.params(),
+            Self::Complete(request) => return request.params(),
             Self::ReadResource { uri, answers, .. } => {
                 let mut params = JsonMap::new();
                 params.insert("uri".into(), uri.as_str().into());
@@ -149,6 +167,8 @@ impl McpRequest {
             }
             Self::ListTools { cursor }
             | Self::ListPrompts { cursor }
+            | Self::ListResources { cursor }
+            | Self::ListResourceTemplates { cursor }
             | Self::ListSkills { cursor } => match cursor {
                 Some(cursor) => json!({ "cursor": cursor }),
                 None => Value::Null,

@@ -17,11 +17,7 @@ fn answer(state: &mut SessionState, turn: &str, new: Message) {
     };
     let mut messages = load(state).unwrap();
     messages.extend(answer.messages.iter().cloned());
-    let end = TurnEnd {
-        correlation_id: turn,
-        answer: Some(&answer),
-        now: "2026-01-01T00:00:00Z".parse().unwrap(),
-    };
+    let end = TurnEnd::new(turn, Some(&answer), "2026-01-01T00:00:00Z".parse().unwrap());
     save(state, &messages, end).unwrap();
 }
 

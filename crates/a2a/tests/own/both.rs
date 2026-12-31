@@ -1,9 +1,11 @@
 //! The agent of this crate talks to the server of this crate.
 
 use agent_framework_a2a::{A2AAgent, A2AExecutor, A2AServer, Answers};
-use agent_framework_core::types::{AgentResponseUpdate, Content, Error, ErrorKind};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, UsageDetails,
+};
 use agent_framework_core::{RunRequest, Session};
-use agent_framework_testkit::Logs;
+use agent_framework_testkit::{Act, ActingAgent, Logs};
 
 use crate::fake_agent::{FakeAgent, assistant, part};
 use crate::remote::{background, follow, streamed, token_json, try_whole, user, whole, within};
@@ -35,6 +37,21 @@ async fn a_streamed_answer_comes_back_in_parts() {
     let texts: Vec<_> = texts.iter().filter(|one| !one.is_empty()).collect();
     assert_eq!(texts, ["Pa", "r", "is"]);
     assert_eq!(answer.text(), "Paris");
+}
+
+/// An update without a part of the answer is no answer.
+#[tokio::test]
+async fn an_answer_that_comes_only_at_the_end_is_not_lost() {
+    let only_counts = AgentResponseUpdate::new(vec![Content::usage(UsageDetails::new())]);
+    for before in [AgentResponseUpdate::default(), only_counts] {
+        let answer = AgentResponse::new(vec![assistant(vec![Content::text("Paris")])]);
+        let agent = ActingAgent::new(Act::Both(vec![before], Box::new(answer)));
+        let executor = A2AExecutor::builder(agent).build().unwrap();
+        let site = Site::of(&A2AServer::builder(executor).build()).await;
+        let there = A2AAgent::builder().url(&site.url).build().await.unwrap();
+        let (_, answer) = streamed(&there, RunRequest::new("Capital?")).await;
+        assert_eq!(answer.text(), "Paris");
+    }
 }
 
 /// The answer of an agent that does not stream is not lost in a stream.

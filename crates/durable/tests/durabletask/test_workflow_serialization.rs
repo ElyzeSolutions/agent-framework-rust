@@ -174,11 +174,8 @@ mod test_serialization_roundtrip {
     #[tokio::test]
     async fn test_roundtrip_agent_executor_response() {
         let reply = vec![Message::assistant("Reply")];
-        let answer = AgentExecutorResponse {
-            executor_id: "test_exec".to_owned(),
-            agent_response: AgentResponse::new(reply.clone()),
-            full_conversation: reply,
-        };
+        let answer =
+            AgentExecutorResponse::new("test_exec", AgentResponse::new(reply.clone()), reply);
         assert_eq!(round_trip(answer.clone()).await, answer);
     }
 

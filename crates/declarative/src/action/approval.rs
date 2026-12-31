@@ -9,6 +9,7 @@ use crate::value::{Record, Value};
 
 /// The decision about one call of a tool. Only `true` runs it: a text or a number is no decision, and the run refuses it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ToolApprovalResponse {
     /// True runs the tool.
     pub approved: bool,

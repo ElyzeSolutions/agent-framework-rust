@@ -42,7 +42,7 @@ async fn compact_async_returns_all_messages_when_trigger_does_not_fire_async() {
 #[tokio::test]
 async fn compact_async_handles_empty_message_list_async() {
     let client = FakeClient::saying("Short.");
-    let summary = SummarizationStrategy::new(Arc::clone(&client) as _)
+    let summary = SummarizationStrategy::new(Arc::clone(&client))
         .with_target_count(1)
         .unwrap()
         .with_threshold(0);

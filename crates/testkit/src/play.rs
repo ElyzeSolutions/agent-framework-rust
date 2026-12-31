@@ -10,7 +10,6 @@ use agent_framework_core::{
 use agent_framework_engine::{
     LoopAnswer, LoopConfig, LoopRequest, LoopStream, RunSession, ToolLoop,
 };
-use futures_util::StreamExt as _;
 
 use crate::FakeClient;
 

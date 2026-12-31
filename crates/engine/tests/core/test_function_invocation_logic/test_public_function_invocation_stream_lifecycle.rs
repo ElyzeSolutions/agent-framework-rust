@@ -15,7 +15,6 @@ use agent_framework_engine::{LoopAnswer, LoopStream};
 use agent_framework_testkit::{
     FakeClient, Play, Reply, in_time, kinds, options, results, tool, update,
 };
-use futures_util::StreamExt as _;
 use serde_json::json;
 use tokio::sync::Notify;
 
@@ -62,7 +61,7 @@ impl Client {
         let requests = self.fake.requests();
         let choices = requests.iter().map(|request| {
             let choice = request.options.tool_choice.as_ref();
-            choice.unwrap().mode
+            choice.unwrap().mode()
         });
         choices.collect()
     }

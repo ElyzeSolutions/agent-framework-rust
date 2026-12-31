@@ -3,10 +3,7 @@
 use std::io::{self, Write};
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::Result;
-use agent_framework_core::{AgentExt, ChatClient};
-use futures_util::StreamExt;
+use agent_framework::{AgentExt, ChatAgent, ChatClient, Result};
 
 #[tokio::main]
 async fn main() -> Result<()> {

@@ -104,8 +104,44 @@ async fn what_the_loop_sets_for_one_request_does_not_stay() {
     let modes = client.requests();
     let modes = modes
         .iter()
-        .map(|one| one.options.tool_choice.as_ref().map(|one| one.mode));
+        .map(|one| one.options.tool_choice.as_ref().map(ToolChoice::mode));
     assert_eq!(modes.collect::<Vec<_>>(), [Some(ToolMode::Required), None]);
+}
+
+/// The program said which tools the model may use. That holds also when the model does not have to call one of them any more.
+#[tokio::test]
+async fn the_allowed_tools_stay_after_a_required_call() {
+    let named = ToolChoice::function("work");
+    for (given, later) in [
+        (
+            ToolChoice::REQUIRED.only(["work"]).unwrap(),
+            Some(ToolChoice::AUTO.only(["work"]).unwrap()),
+        ),
+        (
+            ToolChoice::REQUIRED.only([""; 0]).unwrap(),
+            Some(ToolChoice::AUTO.only([""; 0]).unwrap()),
+        ),
+        (
+            ToolChoice::AUTO.only(["work"]).unwrap(),
+            Some(ToolChoice::AUTO.only(["work"]).unwrap()),
+        ),
+        (named, None),
+    ] {
+        for is_streamed in [false, true] {
+            let client = FakeClient::new([
+                answer(vec![call("1", "work")]),
+                answer(vec![call("2", "work")]),
+                say("done"),
+            ]);
+            let mut options = options(&[gives("work", "ok"), gives("other", "never")]);
+            options.tool_choice = Some(given.clone());
+            let play = Play::new(&client, options).config(|config| config.limits.model_calls = 5);
+            play.run(is_streamed).await.end.unwrap();
+            let requests = client.requests().into_iter();
+            let choices: Vec<_> = requests.map(|one| one.options.tool_choice).collect();
+            assert_eq!(choices, [Some(given.clone()), later.clone(), later.clone()]);
+        }
+    }
 }
 
 /// The middleware that saves after each call takes the mark of the loop out of the request. The loop still sends only new messages.

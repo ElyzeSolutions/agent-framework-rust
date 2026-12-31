@@ -16,7 +16,9 @@ use agent_framework_durable::durabletask::wire::{
 use serde::Deserialize;
 use serde_json::Value;
 
-/// Writes the messages of the history in the form of the scheduler.
+use super::unmark;
+
+/// Writes the messages of the history in the form of the scheduler, and the steps as the code wanted them.
 pub(crate) fn restore(request: &mut OrchestratorRequest) {
     let mut open = HashMap::new();
     let events = request
@@ -27,6 +29,10 @@ pub(crate) fn restore(request: &mut OrchestratorRequest) {
         event.event_type = event.event_type.take().map(|kind| match kind {
             EventType::EventSent(sent) => of_sent(sent, &mut open),
             EventType::EventRaised(raised) => of_raised(raised, &mut open),
+            EventType::TaskScheduled(mut step) => {
+                step.input = step.input.and_then(|input| unmark(input).input);
+                EventType::TaskScheduled(step)
+            }
             other => other,
         });
     }

@@ -2,13 +2,13 @@
 //!
 //! The program is a custom handler: the Functions host starts it and sends it each trigger over HTTP.
 //!
-//! - [`FunctionApp`]: the app with its agents. [`AppHandler`]: the same app when it runs.
+//! - [`FunctionApp`]: the app with its agents and workflows. [`AppHandler`]: the same app when it runs.
 //! - [`AgentCall`], [`WorkflowCall`], [`McpCall`]: what a caller sends.
 //! - [`HttpReply`]: what the caller gets.
 //! - [`RoutePrefix`], [`WorkflowRoutes`]: the addresses of the functions. [`WorkflowLinks`]: the ones that a step sends to a person.
 //! - [`FunctionDefinition`], [`host_json`]: the files for the Functions host.
 //! - [`RequestError`]: a request that the app refuses.
-//! - [`AppSettings::owner`]: whose conversation it is. Without it, the key of the function is the only check.
+//! - [`AppSettings::owner`]: whose conversation and whose run it is. Without it, the key of the function is the only check.
 
 mod answer;
 mod app;
@@ -22,7 +22,7 @@ mod request;
 mod routes;
 
 pub use answer::HttpReply;
-pub use app::{AgentOptions, AppSettings, Configure, FunctionApp};
+pub use app::{AgentOptions, AppSettings, Configure, FunctionApp, WorkflowOptions};
 pub use error::RequestError;
 pub use handler::AppHandler;
 pub use links::WorkflowLinks;

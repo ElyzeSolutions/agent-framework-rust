@@ -24,13 +24,13 @@ fn counting() -> Arc<Scripted> {
 
 #[test]
 fn default_instructions_formatter_posix_contains_posix_idioms() {
-    let text = default_instructions(&ShellEnvironment {
-        family: ShellFamily::Posix,
-        os_description: "Ubuntu 22.04".to_owned(),
-        shell_version: Some("5.2".to_owned()),
-        working_directory: "/home/user/repo".to_owned(),
-        tool_versions: vec![("git".to_owned(), Some("git 2.43".to_owned()))],
-    });
+    let text = default_instructions(&ShellEnvironment::new(
+        ShellFamily::Posix,
+        "Ubuntu 22.04",
+        Some("5.2".to_owned()),
+        "/home/user/repo",
+        vec![("git".to_owned(), Some("git 2.43".to_owned()))],
+    ));
     let expected = "## Shell environment
 You are operating a POSIX shell 5.2 session on Ubuntu 22.04.
 Use POSIX shell idioms (bash/sh).

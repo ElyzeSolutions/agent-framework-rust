@@ -63,21 +63,13 @@ impl Vector {
         }
     }
 
-    /// The numbers as 32 bit floats. A big number loses digits. `None` for bits and for [`Vector::Other`].
+    /// The numbers as 32 bit floats. A number can lose digits. `None` for bits, for [`Vector::Other`], and for a finite number that is too
+    /// large.
     #[must_use]
-    #[expect(
-        clippy::cast_possible_truncation,
-        reason = "the documentation says that digits get lost"
-    )]
     pub fn to_f32(&self) -> Option<Vec<f32>> {
         match self {
             Self::F32(values) | Self::F16(values) => Some(values.clone()),
-            _ => Some(
-                self.to_f64()?
-                    .into_iter()
-                    .map(|value| value as f32)
-                    .collect(),
-            ),
+            _ => self.to_f64()?.into_iter().map(rounded).collect(),
         }
     }
 
@@ -305,13 +297,19 @@ fn whole(number: &Number) -> Option<i128> {
     (value.fract() == 0.0 && value.abs() <= 9_007_199_254_740_992.0).then_some(value as i128)
 }
 
+/// The nearest 32 bit float. `None`: the number is finite and too large.
 #[expect(
     clippy::cast_possible_truncation,
     reason = "a vector of 32 bit floats has fewer digits; the size is checked"
 )]
-fn narrow(value: f64) -> Option<f32> {
+fn rounded(value: f64) -> Option<f32> {
     let small = value as f32;
-    small.is_finite().then_some(small)
+    (small.is_finite() || !value.is_finite()).then_some(small)
+}
+
+/// The same, only for a finite number.
+fn narrow(value: f64) -> Option<f32> {
+    rounded(value).filter(|small| small.is_finite())
 }
 
 impl Serialize for Vector {

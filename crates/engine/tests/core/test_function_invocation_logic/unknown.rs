@@ -118,7 +118,7 @@ async fn test_fatal_unknown_settles_service_conversation() {
             Some("resp_1")
         );
         let choice = settlement.options.tool_choice.as_ref().unwrap();
-        assert_eq!(choice.mode, ToolMode::None);
+        assert_eq!(choice.mode(), ToolMode::None);
         let contents = settlement
             .messages
             .visible()

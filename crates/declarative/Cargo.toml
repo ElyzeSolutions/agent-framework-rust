@@ -18,18 +18,20 @@ name = "agent_framework_declarative"
 
 [[test]]
 name = "declarative"
-required-features = ["mcp"]
+required-features = ["http", "mcp"]
 
 [[test]]
 name = "dotnet"
-required-features = ["mcp"]
+required-features = ["http", "mcp"]
 
 [[test]]
 name = "own"
-required-features = ["mcp"]
+required-features = ["http", "mcp"]
 
 [features]
-default = ["mcp"]
+default = ["http", "mcp"]
+# The ready clients for HTTP requests and for MCP servers behind an address, with TLS. Without it the program brings its own.
+http = ["dep:reqwest", "agent-framework-rust-mcp?/http"]
 # The ready handler for the action `InvokeMcpTool`.
 mcp = ["dep:agent-framework-rust-mcp"]
 
@@ -37,7 +39,7 @@ mcp = ["dep:agent-framework-rust-mcp"]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
 agent-framework-rust-mcp = { path = "../mcp", version = "0.1.0", default-features = false, optional = true }
-agent-framework-rust-transport.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-workflows.workspace = true
 bytes.workspace = true
 # The handler decodes the answers itself, because it counts the bytes of each step.
@@ -47,8 +49,12 @@ hmac.workspace = true
 http.workspace = true
 # The order of the author is a part of a definition: tools, properties, lines of arguments.
 indexmap = "2"
+# The dates of a formula: the calendar, and the hour that a time zone adds or takes away in spring and autumn.
+jiff = "1.1"
 percent-encoding.workspace = true
-reqwest.workspace = true
+# `PlainText` takes the tags out of a text, in linear time.
+regex.workspace = true
+reqwest = { workspace = true, optional = true }
 # The numbers of a formula: 0.1 + 0.2 is 0.3, as in PowerFx.
 rust_decimal = { version = "1.43", default-features = false, features = ["std"] }
 # YAML as a stream of events, so that a limit stops a document before it is in memory.
@@ -60,6 +66,7 @@ sha2.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
 tracing.workspace = true
+url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]

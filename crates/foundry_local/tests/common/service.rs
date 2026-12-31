@@ -205,6 +205,7 @@ impl FakeService {
         match catalog {
             Catalog::Public => &self.public,
             Catalog::Local => &self.local,
+            other => panic!("{other:?} is new"),
         }
     }
 

@@ -50,7 +50,6 @@ pub type EventStream = ResponseStream<Event, ()>;
 /// ```no_run
 /// use agent_framework_ag_ui::{AgUiAgent, RunContext, RunInput};
 /// use agent_framework_core::{Agent, types::Result};
-/// use futures_util::StreamExt;
 ///
 /// # async fn show(agent: impl Agent + 'static, input: RunInput) -> Result<()> {
 /// let agent = AgUiAgent::new(agent);
@@ -99,8 +98,8 @@ impl AgUiAgent {
     /// An agent with these options and this store for its approvals. Two agents of one program can use the same store only when
     /// their threads never have the same id.
     ///
-    /// Do not put one agent that keeps a state of its own ([`Agent::keeps_state`]) behind two of these. Each one remembers by itself who
-    /// uses the agent, so two people could see one state.
+    /// An agent that remembers something ([`Agent::keeps_state`]) and cannot say to whom it belongs ([`Agent::own_state`]) must not be
+    /// behind two of these. Each one notes by itself who uses the agent, so two people could see one state. A workflow can say it.
     #[must_use]
     pub fn with_approvals(
         agent: impl Agent + 'static,

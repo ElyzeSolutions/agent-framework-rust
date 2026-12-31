@@ -50,8 +50,8 @@ const COUNTS: [(&str, &[&str]); 9] = [
 /// Writes the counts on the span. The baseline knows only the first two.
 pub(crate) fn write(span: &Span, usage: &UsageDetails, conventions: Conventions) {
     let known = match conventions {
-        Conventions::Latest => COUNTS.len(),
         Conventions::Baseline => 2,
+        _ => COUNTS.len(),
     };
     for (attribute, counts) in COUNTS.iter().take(known) {
         if let Some(count) = counts.iter().find_map(|name| usage.get(name)) {

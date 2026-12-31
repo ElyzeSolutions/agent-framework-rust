@@ -94,9 +94,9 @@ fn test_required_tool_modes_validate_availability() {
 #[test]
 fn test_empty_allowed_tools_denies_all_tools() {
     let tools = [function("available", json!({}))];
-    let nothing = ToolChoice::AUTO.only(Vec::<String>::new());
+    let nothing = ToolChoice::AUTO.only([""; 0]).unwrap();
     assert!(plan(&tools, &nothing).unwrap().is_none());
-    let nothing = ToolChoice::REQUIRED.only(Vec::<String>::new());
+    let nothing = ToolChoice::REQUIRED.only([""; 0]).unwrap();
     refused(&tools, &nothing, &["no supported tools remain"]);
 }
 

@@ -52,14 +52,16 @@ pub(crate) async fn request(
 ) -> Result<JsonMap, McpError> {
     let mut empty_rounds = 0;
     for round in 0..=MAX_ROUNDS {
-        let answer = match asker.run.progress {
-            Some(progress) if matches!(request, McpRequest::CallTool(_)) => {
-                // A new one for each request, because the server starts again with small numbers.
-                link.request_with_progress(request.clone(), CallProgress::new(progress.clone()))
+        // A new one for each request, because the server starts again with small numbers.
+        let listener = asker.run.progress.map(Listener::new);
+        let answer = match &listener {
+            Some(listener) if matches!(request, McpRequest::CallTool(_)) => {
+                link.request_with_progress(request.clone(), listener.0.clone())
             }
             _ => link.request(request.clone()),
         };
         let result = asker.host.pauses.in_time(asker.limit, answer).await;
+        drop(listener);
         let mut result = result.map_err(|cause| match round {
             0 => cause,
             _ => cause.after_start(),
@@ -104,6 +106,21 @@ fn set_answers(request: &mut McpRequest, new: Answers) {
         }
         McpRequest::ReadResource { answers, .. } => *answers = Some(new),
         _ => {}
+    }
+}
+
+/// The listener of one request. It hears nothing after the end of the request.
+struct Listener(CallProgress);
+
+impl Listener {
+    fn new(reader: &Progress) -> Self {
+        Self(CallProgress::new(reader.clone()))
+    }
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        self.0.end();
     }
 }
 

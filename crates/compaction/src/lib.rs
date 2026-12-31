@@ -32,6 +32,7 @@ mod result_text;
 mod scope;
 mod size;
 mod spans;
+mod stored;
 mod strategy;
 mod summary_text;
 mod tally;

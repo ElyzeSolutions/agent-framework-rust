@@ -196,11 +196,7 @@ async fn create_response_streaming_async_waits_for_conversation_write_before_pub
  {
     for fails in [false, true] {
         let store = Arc::new(SlowStore::new(fails));
-        let talk = Conversation {
-            id: "conv_test".to_owned(),
-            created_at: 1,
-            metadata: JsonMap::new(),
-        };
+        let talk = Conversation::new("conv_test", 1, JsonMap::new());
         store.create(&ana(), &talk).await.unwrap();
         let server = ResponsesServer::new(AgentState::new(ActingAgent::streaming(&["Hello"])))
             .conversations(Arc::clone(&store) as _);

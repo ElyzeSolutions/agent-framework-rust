@@ -4,11 +4,12 @@ use std::collections::BTreeSet;
 
 use agent_framework_core::types::Result;
 use agent_framework_durable::AddressVersion;
+use agent_framework_durable::worker::TaskNames;
 
-use super::{FunctionApp, HostedAgent, invalid};
+use super::{FunctionApp, HostedAgent, HostedWorkflow, invalid};
 use crate::FunctionDefinition;
 use crate::manifest::{function_name, prefixed_name};
-use crate::mcp::agent_properties;
+use crate::mcp::{agent_properties, workflow_properties};
 
 const HEALTH: &str = "health_check";
 
@@ -19,12 +20,53 @@ pub(crate) enum Work {
     Run(String),
     /// Runs an agent as a tool.
     Tool(String),
+    /// Answers a caller of a workflow over HTTP.
+    Workflow(String, Route),
+    /// Runs a workflow as a tool.
+    WorkflowTool(String),
     /// Says that the app is there.
     Health,
     Entity,
     Orchestration,
     /// Runs the step with this name.
     Activity(String),
+}
+
+/// What a caller wants of a workflow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Route {
+    Start,
+    Status,
+    Respond,
+}
+
+impl Route {
+    const ALL: [Self; 3] = [Self::Start, Self::Status, Self::Respond];
+
+    /// The last part of the name of its function.
+    pub(super) fn name(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+            Self::Status => "status",
+            Self::Respond => "respond",
+        }
+    }
+
+    /// An executor with this id has the function that the route wants.
+    pub(super) fn is_name(id: &str) -> bool {
+        Self::ALL
+            .iter()
+            .any(|route| route.name().eq_ignore_ascii_case(id))
+    }
+
+    /// The method, and the address below the one of the workflow.
+    fn address(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Start => ("POST", "run"),
+            Self::Status => ("GET", "status/{instanceId}"),
+            Self::Respond => ("POST", "respond/{instanceId}/{requestId}"),
+        }
+    }
 }
 
 pub(crate) type Plan = Vec<(FunctionDefinition, Work)>;
@@ -39,6 +81,9 @@ impl FunctionApp {
         }
         for agent in self.agents.values() {
             plan.extend(self.agent_functions(agent)?);
+        }
+        for workflow in self.workflows.values() {
+            plan.extend(self.workflow_functions(workflow)?);
         }
         let names = self.tasks.names();
         for name in names.entities {
@@ -80,6 +125,61 @@ impl FunctionApp {
             plan.push((function, Work::Tool(name.to_owned())));
         }
         Ok(plan)
+    }
+
+    /// The routes and the tool of one workflow.
+    fn workflow_functions(&self, workflow: &HostedWorkflow) -> Result<Plan> {
+        let name = workflow.name.as_str();
+        let mut plan = Plan::new();
+        for route in Route::ALL {
+            let (method, address) = route.address();
+            let function = FunctionDefinition::http(
+                &workflow.route_function(route),
+                &format!("workflow/{name}/{address}"),
+                method,
+                self.settings.auth_level,
+                true,
+            )?;
+            plan.push((function, Work::Workflow(name.to_owned(), route)));
+        }
+        if workflow.mcp_tool {
+            let function = FunctionDefinition::mcp_tool(
+                &prefixed_name("mcptool", name),
+                name,
+                &workflow.description(),
+                &workflow_properties(),
+            )?;
+            plan.push((function, Work::WorkflowTool(name.to_owned())));
+        }
+        Ok(plan)
+    }
+
+    /// The names of a new workflow for the host are free. `parts` are the names of its steps, agents and orchestrations. One that the
+    /// scheduler knows already belongs to the same workflow, or the registration refuses it.
+    pub(super) fn check_workflow(&self, new: &HostedWorkflow, parts: &TaskNames) -> Result<()> {
+        let of = |names: &TaskNames| -> BTreeSet<(u8, String)> {
+            let activities = names.activities.iter().map(|one| (0, &one.name));
+            let orchestrations = names.orchestrations.iter().map(|one| (1, &one.name));
+            let entities = names.entities.iter().map(|name| (2, name));
+            let all = activities.chain(orchestrations).chain(entities);
+            all.map(|(kind, name)| (kind, name.to_lowercase()))
+                .collect()
+        };
+        let is_new = |work: &Work| !matches!(work, Work::Workflow(name, _) | Work::WorkflowTool(name) if name == &new.name);
+        let plan = self.plan()?;
+        // The earlier version has the same routes.
+        let plan = plan.iter().filter(|(_, work)| is_new(work));
+        let mut names: Vec<String> = plan.map(|(one, _)| one.name().to_owned()).collect();
+        let routes = self.workflow_functions(new)?;
+        names.extend(routes.iter().map(|(one, _)| one.name().to_owned()));
+        let known = of(&self.tasks.names());
+        let added = of(parts);
+        names.extend(
+            added
+                .difference(&known)
+                .map(|(_, name)| function_name(name)),
+        );
+        check(names.iter().map(String::as_str))
     }
 
     /// The names of a new agent for the host are free.

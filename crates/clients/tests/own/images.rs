@@ -1,5 +1,7 @@
 //! Images as a tool of every model.
 
+mod choice;
+
 use std::sync::{Arc, Mutex};
 
 use agent_framework_clients::{ChatLayers as _, ImageGeneratingClient, ImageView};
@@ -13,7 +15,6 @@ use agent_framework_core::{
 use agent_framework_media::ServiceInfo;
 use agent_framework_media::image::{ImageGenerator, ImageRequest, ImageResponse, ImageSize};
 use agent_framework_testkit::{FakeClient, Logs, Reply, answer, in_time, kinds, say, update};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 type Answers = dyn Fn(&ImageRequest) -> Result<ImageResponse> + Send + Sync;
@@ -290,7 +291,7 @@ async fn a_model_cannot_draw_for_ever() {
     let greedy = |request: &ChatRequest| {
         let calls = answer(vec![draw("c1", "a"), draw("c2", "b")]);
         let choice = request.options.tool_choice.as_ref();
-        if choice.is_some_and(|choice| choice.allowed.is_some()) {
+        if choice.is_some_and(|choice| choice.allowed().is_some()) {
             say("done")
         } else {
             calls
@@ -303,6 +304,7 @@ async fn a_model_cannot_draw_for_ever() {
     options
         .tools
         .push(Tool::declaration("weather", "", json!({"type": "object"})));
+    options.tools.push(tool(json!({"type": "web_search"})));
     let response = run(&client, ask(vec![Message::user("Draw")], options))
         .await
         .unwrap();
@@ -311,7 +313,8 @@ async fn a_model_cannot_draw_for_ever() {
     assert_eq!(response.text(), "done");
     let last = &model.requests()[2];
     let choice = last.options.tool_choice.as_ref().unwrap();
-    assert_eq!(choice.allowed.as_deref(), Some(&["weather".to_owned()][..]));
+    let others = ["weather", "web_search"].map(str::to_owned);
+    assert_eq!(choice.allowed(), Some(&others[..]));
     let refused = serde_json::to_string(&messages_of(last)).unwrap();
     assert!(refused.contains("no more images"), "{refused}");
 }
@@ -366,7 +369,7 @@ async fn a_required_tool_is_required_once() {
     let modes = model.requests();
     let modes = modes
         .iter()
-        .map(|it| it.options.tool_choice.as_ref().map(|choice| choice.mode));
+        .map(|it| it.options.tool_choice.as_ref().map(ToolChoice::mode));
     assert_eq!(modes.collect::<Vec<_>>(), [Some(ToolMode::Required), None]);
 }
 

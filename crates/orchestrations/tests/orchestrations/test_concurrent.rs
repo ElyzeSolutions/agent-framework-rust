@@ -20,11 +20,11 @@ fn fake(id: &str, reply: &str) -> Executor {
         async move {
             let mut conversation = request.messages;
             conversation.push(reply.clone());
-            ctx.send(AgentExecutorResponse {
-                executor_id: ctx.executor_id().to_owned(),
-                agent_response: reply.into(),
-                full_conversation: conversation,
-            });
+            ctx.send(AgentExecutorResponse::new(
+                ctx.executor_id().to_owned(),
+                reply.into(),
+                conversation,
+            ));
             Ok(())
         }
     };

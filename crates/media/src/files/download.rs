@@ -9,6 +9,7 @@ use futures_util::stream::{self, BoxStream, StreamExt, TryStreamExt};
 use crate::FileData;
 
 /// A file whose bytes still arrive. Drop it to stop the request.
+#[non_exhaustive]
 pub struct FileDownload {
     /// The media type.
     pub media_type: Option<String>,
@@ -20,6 +21,20 @@ pub struct FileDownload {
 }
 
 impl FileDownload {
+    /// A file whose bytes still arrive.
+    #[must_use]
+    pub fn new(
+        media_type: Option<String>,
+        name: Option<String>,
+        body: BoxStream<'static, Result<Bytes>>,
+    ) -> Self {
+        Self {
+            media_type,
+            name,
+            body,
+        }
+    }
+
     /// A file that is complete already.
     #[must_use]
     pub fn from_data(file: FileData) -> Self {

@@ -1,7 +1,7 @@
 //! What the answer to a question must be: a number, a date, one of some choices.
 
 use agent_framework_core::types::Result;
-use reqwest::Url;
+use url::Url;
 
 use crate::action::fields::Fields;
 use crate::value::{Number, Value, moment};

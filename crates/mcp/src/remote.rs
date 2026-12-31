@@ -12,6 +12,7 @@ use crate::schema_check::{Mismatch, SchemaCheck};
 
 /// Whether something of a server is a tool or a prompt. For the model both are tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum RemoteKind {
     /// A tool.
     Tool,

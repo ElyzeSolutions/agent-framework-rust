@@ -50,7 +50,8 @@ pub use wasm::WasmRuntime;
 pub use agent_framework_tools::code_act::CodeActApproval;
 pub use agent_framework_tools::sandbox::HostFailure;
 
-/// The parts of the provider, for a sandbox or a tool of your own.
+/// The inside, for the tests and the other crates of this repository. They have no promise: each release can change or remove them.
+#[doc(hidden)]
 pub mod parts {
     pub use super::folders::Folders;
     pub use super::function::contents;

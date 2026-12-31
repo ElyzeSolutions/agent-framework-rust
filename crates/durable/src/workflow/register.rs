@@ -10,6 +10,7 @@ use agent_framework_workflows::{SubWorkflow, SubWorkflowRequest, Workflow, Workf
 use super::flow::{self, Plan};
 use super::part::{Part, Taken};
 use super::replay;
+use super::room::StatusLimit;
 use super::step::{ExecutorStep, Make};
 use crate::entity::DurableAgent;
 use crate::invalid;
@@ -31,12 +32,15 @@ pub struct DurableWorkflow {
     version: String,
     address: AddressVersion,
     shows_events: bool,
+    limit: StatusLimit,
     adapt: Option<Adapt>,
+    shared: Vec<String>,
 }
 
 impl DurableWorkflow {
     /// A workflow that `make` builds. It runs here one time, and again before each step: so an executor keeps nothing of one run for
-    /// another one. Make only the workflow there, and take large things like a client from outside.
+    /// another one. Make only the workflow there, and take large things like a client from outside. A step refuses a
+    /// clone of a workflow that another step had: its executors would show the values of one person to the next one.
     ///
     /// # Errors
     ///
@@ -48,7 +52,9 @@ impl DurableWorkflow {
             version: String::new(),
             address: AddressVersion::default(),
             shows_events: true,
+            limit: StatusLimit::default(),
             adapt: None,
+            shared: Vec::new(),
         })
     }
 
@@ -66,6 +72,17 @@ impl DurableWorkflow {
         self
     }
 
+    /// Says that the workflow with this name is the same as the one that another `DurableWorkflow` brings to the worker. It is this
+    /// workflow or one inside of it.
+    ///
+    /// Each function makes its own value of a workflow, and nothing tells whether two of them have the same code. So without this word the
+    /// second one is refused. With it, the code of the first one runs for both. Use it only when one function makes both of them.
+    #[must_use]
+    pub fn sharing(mut self, name: impl Into<String>) -> Self {
+        self.shared.push(name.into());
+        self
+    }
+
     /// Shows no events in the status, only the state and the open requests. This is for a host with little room for a status.
     #[must_use]
     pub fn without_events(mut self) -> Self {
@@ -73,7 +90,16 @@ impl DurableWorkflow {
         self
     }
 
-    /// Changes the settings of the agents, for example their journal or how long a conversation stays.
+    /// Sets how large the status can be. Events go first, then the questions of the largest requests: they get
+    /// [`CutData`](super::CutData), and a caller can answer them all the same.
+    #[must_use]
+    pub fn with_status_limit(mut self, limit: StatusLimit) -> Self {
+        self.limit = limit;
+        self
+    }
+
+    /// Changes the settings of the agents, for example their journal or how long a conversation stays. Their address and their old
+    /// sessions are no such settings: they are a part of the workflow.
     ///
     /// Two versions of a workflow share the entity of an agent, and so do two workflows with the same one inside. Their settings must be
     /// the same. For that, make a journal and a listener outside of `adapt`, and give clones of them.
@@ -90,12 +116,21 @@ impl DurableWorkflow {
     ///
     /// # Errors
     ///
-    /// A name is not allowed, the worker has another workflow with one of the names, or a part of the workflow cannot be durable.
+    /// A name is not allowed, the worker has another workflow with one of the names, or a part of the workflow cannot be durable. Each
+    /// call of [`new`](Self::new) makes another workflow, also with the same function, see [`sharing`](Self::sharing). Clones of one
+    /// `DurableWorkflow` are the same.
     pub fn register(self, tasks: &mut Tasks) -> Result<()> {
         let mut found = BTreeMap::new();
         collect(&self.workflow, &mut found)?;
         for workflow in found.values() {
             check(workflow)?;
+        }
+        let is_there = |name: &&String| found.values().any(|one| one.name() == **name);
+        if let Some(name) = self.shared.iter().find(|name| !is_there(name)) {
+            return Err(invalid(format!(
+                "The workflow '{}' shares '{name}', but it has no workflow with this name inside.",
+                self.workflow.name()
+            )));
         }
         // A refused workflow leaves nothing behind, so that a corrected one can come. So all names are looked at before the first is added.
         let mut taken = Taken::new(tasks);
@@ -123,8 +158,7 @@ impl DurableWorkflow {
                 let id = scoped_executor_id(&name, executor.id());
                 let agent = DurableAgent::named(id, Arc::clone(agent))?;
                 let agent = self.adapt.iter().fold(agent, |agent, adapt| adapt(agent));
-                // The address is a part of the workflow, and no setting of an agent.
-                agents.push(agent.with_version(self.address));
+                agents.push(agent.inside_workflow(self.address));
             } else {
                 let step = ExecutorStep {
                     make: Arc::clone(&self.make),
@@ -140,13 +174,14 @@ impl DurableWorkflow {
             workflow,
             steps,
             agents,
+            is_shared: self.shared.contains(&name),
         })
     }
 
     fn add(&self, part: Part, tasks: &mut Tasks) -> Result<()> {
-        let signature = part.workflow.signature_hash().to_owned();
+        let workflow = part.workflow.clone();
         for (name, step) in part.steps {
-            tasks.own_step(&name, &part.version, &signature, step)?;
+            tasks.own_step(&name, &part.version, &workflow, step)?;
         }
         for agent in part.agents {
             tasks.own_agent(&part.orchestration, agent)?;
@@ -156,11 +191,12 @@ impl DurableWorkflow {
             version: self.version.clone(),
             address: self.address,
             shows_events: self.shows_events,
+            limit: self.limit,
         });
         tasks.replayed(
             &part.orchestration,
             &part.version,
-            signature,
+            workflow,
             move |request| {
                 replay::turn(request, |replay, start| {
                     flow::run(Arc::clone(&plan), replay, start)
@@ -177,19 +213,24 @@ impl fmt::Debug for DurableWorkflow {
             .field("version", &self.version)
             .field("address", &self.address)
             .field("shows_events", &self.shows_events)
+            .field("limit", &self.limit)
+            .field("shared", &self.shared)
             .finish_non_exhaustive()
     }
 }
 
 /// Finds this workflow and all inside of it. The scheduler compares names without case.
+///
+/// One workflow can stand at several places. Two with an equal graph are still different, because nothing tells whether their executors
+/// have the same code.
 fn collect(workflow: &Workflow, found: &mut BTreeMap<String, Workflow>) -> Result<()> {
     let name = workflow.name().to_lowercase();
     if let Some(known) = found.get(&name) {
-        if known.name() == workflow.name() && known.signature_hash() == workflow.signature_hash() {
+        if known.is_same(workflow) {
             return Ok(());
         }
         return Err(invalid(format!(
-            "Two different workflows have the name '{}'. The scheduler finds a workflow by its name, so give one of them another name.",
+            "Two different workflows have the name '{}'. The scheduler finds a workflow by its name, so give one of them another name, or use one value of the workflow at both places.",
             workflow.name()
         )));
     }

@@ -11,10 +11,7 @@ fn read(json: Value) -> agent_framework_core::types::Result<TaskToken> {
 
 fn token(task_id: &str) -> TaskToken {
     let (task_id, context_id) = (task_id.to_owned(), "ctx".to_owned());
-    TaskToken {
-        task_id,
-        context_id,
-    }
+    TaskToken::new(task_id, context_id)
 }
 
 #[test]

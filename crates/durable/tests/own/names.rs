@@ -1,4 +1,7 @@
-use agent_framework_durable::names::{check_instance_id, message_id, parse_message_id};
+use agent_framework_durable::names::{
+    answer_event_name, check_instance_id, message_id, parse_message_id, public_request_id,
+    qualify_request_id, split_request_id,
+};
 use agent_framework_durable::{AddressVersion, AgentSessionId, DurableSession};
 use serde_json::json;
 
@@ -85,4 +88,70 @@ fn a_message_id_gives_back_its_place() {
     for other in ["", "wf_a", "wf__1", "wf_a_", "wf_a_x", "msg_a_1"] {
         assert_eq!(parse_message_id(other), None, "{other}");
     }
+}
+
+/// The scheduler refuses other letters than these, and more than 100 of them.
+#[test]
+fn each_request_has_an_event_name_that_the_scheduler_takes() {
+    let plain = ["call_1", "a-b.c:d+e", &"x".repeat(100)];
+    for id in plain {
+        assert_eq!(answer_event_name(id), id);
+    }
+    let long = "x".repeat(101);
+    let other = [
+        "call#2",
+        "turn/content",
+        "send?",
+        "a b",
+        "é",
+        "a~0~b",
+        &*long,
+    ];
+    let names = other.map(answer_event_name);
+    for name in &names {
+        assert!(name.starts_with("dafxrq_v1_") && name.len() == 74, "{name}");
+        assert_eq!(answer_event_name(name), *name);
+    }
+    let different: std::collections::HashSet<&String> = names.iter().collect();
+    assert_eq!(different.len(), other.len());
+}
+
+/// An id of a program cannot look like the address of another question.
+#[test]
+fn each_request_has_an_address_of_its_own() {
+    for id in ["approve", "auto::0", "turn/content", "é", &"x".repeat(512)] {
+        assert_eq!(public_request_id(id), id);
+    }
+    let made = answer_event_name("turn/content");
+    let long = "x".repeat(513);
+    let ids = [
+        "sub~0~approve",
+        "sub~~0~~approve",
+        "~",
+        "~~",
+        "~0~approve",
+        "sub~0",
+        "approve",
+        &*made,
+        &*made.to_uppercase(),
+        "dafxrq_v1_",
+        &*long,
+        &*public_request_id(&long),
+    ];
+    let mut addresses = Vec::new();
+    for id in ids {
+        let own = public_request_id(id);
+        assert_eq!(split_request_id(&own), None, "{id}");
+        let below = qualify_request_id("sub", 0, &own);
+        let hop = split_request_id(&below).unwrap();
+        assert_eq!((hop.executor, hop.ordinal, hop.request), ("sub", 0, &*own));
+        assert!(own.len() <= 1024, "{id}");
+        addresses.extend([own, below]);
+    }
+    let count = addresses.len();
+    let events: std::collections::HashSet<String> = addresses
+        .iter()
+        .map(|address| answer_event_name(address).to_lowercase())
+        .collect();
+    assert_eq!(events.len(), count);
 }

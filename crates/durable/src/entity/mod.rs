@@ -22,7 +22,7 @@ use std::time::Duration;
 
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, BoxFuture, Clock, SystemClock, keys};
+use agent_framework_core::{Agent, BoxFuture, Clock, SystemClock, keys, share};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
@@ -31,6 +31,7 @@ use crate::journal::Journal;
 use crate::live::{LiveChannel, TurnListener};
 use crate::names::AddressVersion;
 use crate::retention::{Retention, SCHEDULER_STATE_LIMIT, StateBudget};
+use crate::state::ProofLimit;
 use crate::state::SessionState;
 use crate::worker::{EntityCall, EntityHandler, EntityReply, Fault, StateWrite, Tasks};
 use notes::OpenNotes;
@@ -48,6 +49,9 @@ const DELETE: &str = "delete";
 const MIGRATE: &str = "migrate";
 /// The name of .NET, so that each program understands a signal of the other one.
 const CHECK_END: &str = "CheckAndDeleteIfExpired";
+
+/// After an error of the store of the notes.
+const PAUSE: Duration = Duration::from_secs(1);
 
 /// How an agent gets the older messages of its conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -97,6 +101,7 @@ struct Settings {
     state_limit: u64,
     /// How long an answer can be read after its turn.
     window: Duration,
+    proofs: ProofLimit,
     /// How long a conversation stays without a new turn.
     time_to_live: Option<Duration>,
     /// Not more often than this, the entity looks at its end.
@@ -120,7 +125,7 @@ impl DurableAgent {
     /// # Errors
     ///
     /// The agent has no name, or it remembers something itself, see [`named`](Self::named).
-    pub fn new(agent: Arc<dyn Agent>) -> Result<Self> {
+    pub fn new(agent: impl Agent + 'static) -> Result<Self> {
         let name = agent.info().name.as_deref().unwrap_or_default().to_owned();
         Self::named(name, agent)
     }
@@ -131,7 +136,7 @@ impl DurableAgent {
     ///
     /// The name is blank, or the agent remembers something itself, see [`Agent::state_ids`]: all its conversations would share it, and a
     /// restart would lose it.
-    pub fn named(name: impl Into<String>, agent: Arc<dyn Agent>) -> Result<Self> {
+    pub fn named(name: impl Into<String>, agent: impl Agent + 'static) -> Result<Self> {
         let name = name.into();
         if name.trim().is_empty() {
             return Err(invalid("A durable agent needs a name."));
@@ -143,7 +148,7 @@ impl DurableAgent {
             ));
         }
         Ok(Self(Arc::new(Settings {
-            agent,
+            agent: share(agent, |it| it),
             name,
             version: AddressVersion::default(),
             old_sessions: None,
@@ -151,6 +156,7 @@ impl DurableAgent {
             retention: Retention::new().with_budget(StateBudget::BackendLimit),
             state_limit: SCHEDULER_STATE_LIMIT,
             window: Duration::from_mins(1),
+            proofs: ProofLimit::default(),
             time_to_live: None,
             check_pause: Duration::from_mins(5),
             cleans_results: false,
@@ -179,9 +185,20 @@ impl DurableAgent {
     ///
     /// Turn this on after the last worker of the old program stopped, never before. It needs [`AddressVersion::V2`]: new
     /// conversations have the new address, and this worker also takes the old one.
+    ///
+    /// Inside a workflow it does not count. An old run has old addresses only: register the workflow a second time with
+    /// [`AddressVersion::V1`] for it.
     #[must_use]
     pub fn with_old_sessions(self) -> Self {
         self.with(|settings| settings.old_sessions = Some(OldSessions::default()))
+    }
+
+    /// The agent as a part of a workflow. The workflow says its address, and an old run calls it only at the old one.
+    pub(crate) fn inside_workflow(self, version: AddressVersion) -> Self {
+        self.with(|settings| {
+            settings.version = version;
+            settings.old_sessions = None;
+        })
     }
 
     /// The same as [`with_old_sessions`](Self::with_old_sessions), with what the old deployment knows about each conversation.
@@ -219,6 +236,12 @@ impl DurableAgent {
     #[must_use]
     pub fn with_delivery_window(self, window: Duration) -> Self {
         self.with(|settings| settings.window = window)
+    }
+
+    /// Sets how long the agent remembers that a turn finished. Default: 30 days, and 1,000 turns.
+    #[must_use]
+    pub fn with_proof_limit(self, limit: ProofLimit) -> Self {
+        self.with(|settings| settings.proofs = limit)
     }
 
     /// Removes each answer when its time is over. Without it the answer goes with the next turn, as in Python, and in a conversation
@@ -318,6 +341,7 @@ impl Settings {
 
     fn check(&self) -> Result<()> {
         self.retention.check()?;
+        self.proofs.check()?;
         let is_second = self.version == AddressVersion::V2;
         if self.old_sessions.is_some() && !is_second {
             return Err(invalid(
@@ -357,11 +381,13 @@ impl Settings {
         } else if is(cleanup::CHECK) {
             Ok(self.check_results(&call)?)
         } else if is(DELETE) {
-            Ok(self.delete(&call).await?)
+            Ok(self.delete(&call)?)
         } else if is(MIGRATE) {
             Ok(self.migrate(&call)?)
         } else if is(CHECK_END) {
-            Ok(self.check_end(&call).await?)
+            Ok(self.check_end(&call)?)
+        } else if is(notes::FORGET) {
+            self.forget_notes(&call).await
         } else {
             let text = format!(
                 "Agent entity operation '{}' is not supported.",

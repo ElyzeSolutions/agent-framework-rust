@@ -14,6 +14,7 @@ use tonic::Code;
 
 use super::scheduler::{state_of, wrong_start};
 use super::{Backend, EntitySignal, RunStart, RunState, fault, fault_of};
+use crate::names::is_event_name;
 
 /// A scheduler inside of this process, for tests and for a first try. It forgets everything when the program ends.
 ///
@@ -119,7 +120,12 @@ impl Backend for MemoryHub {
         event: &'a str,
         input: Option<Value>,
     ) -> BoxFuture<'a, Result<()>> {
-        let sent = self.with_host(|host| host.raise(id, event, input));
+        // The scheduler refuses such a name, so a test must not go well with it.
+        let sent = if is_event_name(event) {
+            self.with_host(|host| host.raise(id, event, input))
+        } else {
+            Err(Code::InvalidArgument)
+        };
         ready(sent.map_err(|code| fault_of("send an event", code)))
     }
 

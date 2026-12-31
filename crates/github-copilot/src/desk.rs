@@ -72,6 +72,7 @@ pub(crate) struct State {
 }
 
 /// A tool that runs. The drop says that it ended.
+#[must_use = "the tool counts as finished when this value is dropped"]
 pub(crate) struct Running(Arc<Desk>);
 
 impl Drop for Running {

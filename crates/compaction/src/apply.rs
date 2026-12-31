@@ -10,6 +10,7 @@ use crate::whole::annotate_whole;
 
 /// When compaction runs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Phase {
     /// Before a model call.
     InRun,
@@ -33,6 +34,7 @@ impl Phase {
 
 /// What a strategy did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Outcome {
     /// The strategy changed something.
     pub changed: bool,
@@ -91,12 +93,15 @@ pub async fn apply_compaction_with(
     let (messages_before, tokens_before) = size(scope.list());
     let mut changed = false;
     if let Some(strategy) = strategy {
-        changed = strategy.compact_with(scope.list(), context).await?;
+        let mut context = context.clone();
+        context.tokenizer = context.tokenizer.or_else(|| compaction.tokenizer.clone());
+        changed = strategy.compact_with(scope.list(), &context).await?;
         // Also when it says that nothing changed: the numbers must be those of the request.
         annotate_whole(scope.list(), tokenizer);
     }
     let (messages_after, tokens_after) = size(scope.list());
-    let rejected = scope.close();
+    scope.close();
+    let rejected = list.take_refused();
     if changed && let Some(strategy) = strategy {
         tracing::info!(
             compaction_phase = phase.as_str(),

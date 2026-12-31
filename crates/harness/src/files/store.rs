@@ -12,6 +12,7 @@ use super::search::{self, FileQuery, FileSearchResult};
 
 /// What to do when the file exists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WriteMode {
     /// Replaces it.
     Replace,
@@ -22,6 +23,7 @@ pub enum WriteMode {
 /// A file or a directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum EntryKind {
     /// A file.
     File,
@@ -31,6 +33,7 @@ pub enum EntryKind {
 
 /// One name in a directory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FileEntry {
     /// The name, without the path of the directory.
     pub name: String,

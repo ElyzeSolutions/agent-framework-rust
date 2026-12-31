@@ -121,3 +121,115 @@ async fn an_orchestration_asks_an_agent_in_a_real_host() {
 
     assert_eq!(state.output, Some(json!(["1: go", "3: 1: go"])));
 }
+
+/// The status of a run when `is_ready` says so.
+async fn until(run: &Value, is_ready: impl Fn(&Value) -> bool) -> Value {
+    let path = path_of(&run["statusQueryGetUri"]);
+    let work = async {
+        loop {
+            let (status, body) = send("GET", &path, "").await;
+            assert_eq!(status, 200, "{body}");
+            if is_ready(&body) {
+                return body;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(90), work)
+        .await
+        .unwrap()
+}
+
+/// The part of an address after the server.
+fn path_of(url: &Value) -> String {
+    let url = url.as_str().unwrap();
+    let (_, path) = url.split_once("/api/").unwrap();
+    format!("/api/{path}")
+}
+
+/// The question comes from a workflow inside of the one with the routes. After the answer, an agent writes about it.
+#[tokio::test]
+#[ignore = "needs a Functions host with the example; set FUNCTIONS_HOST_URL"]
+async fn a_workflow_asks_a_person_in_a_real_host() {
+    let expense = json!({"what": "train ä", "amount": 120});
+    let id = uuid::Uuid::new_v4().simple().to_string();
+    let start = format!("/api/workflow/expense/run?runId={id}");
+    let (status, run) = send("POST", &start, &expense.to_string()).await;
+    assert_eq!(status, 202, "{run}");
+    assert_eq!(run["instanceId"], id);
+    let (status, again) = send("POST", &start, &expense.to_string()).await;
+    assert_eq!(status, 409, "{again}");
+
+    let is_open = |body: &Value| body["pendingHumanInputRequests"].is_array();
+    let waiting = until(&run, is_open).await;
+    let question = &waiting["pendingHumanInputRequests"][0];
+    assert_eq!(question["requestData"], expense);
+    let respond = path_of(&question["respondUrl"]);
+
+    let (status, body) = send("POST", &respond, "{ no json").await;
+    assert_eq!(status, 400, "{body}");
+    // An answer of another form changes nothing.
+    let (status, body) = send("POST", &respond, r#"{"approved":"maybe"}"#).await;
+    assert_eq!(status, 200, "{body}");
+    let answer = json!({"approved": true, "why": "ok"}).to_string();
+    let (status, body) = send("POST", &respond, &answer).await;
+    assert_eq!(status, 200, "{body}");
+
+    let done = until(&run, |body| body["runtimeStatus"] != "Running").await;
+    assert_eq!(done["runtimeStatus"], "Completed", "{done}");
+    assert!(
+        done["output"]
+            .to_string()
+            .contains("1: train ä is approved: ok"),
+        "{done}"
+    );
+    let (status, body) = send("POST", &respond, &answer).await;
+    assert_eq!(status, 409, "{body}");
+    // The id stays in use after the end.
+    let (status, body) = send("POST", &start, &expense.to_string()).await;
+    assert_eq!(status, 409, "{body}");
+    let other = run["statusQueryGetUri"]
+        .as_str()
+        .unwrap()
+        .replace(&id, "unknown");
+    let (status, body) = send("GET", &path_of(&json!(other)), "").await;
+    assert_eq!(status, 404, "{body}");
+}
+
+/// The caller waits, and nobody has to decide.
+#[tokio::test]
+#[ignore = "needs a Functions host with the example; set FUNCTIONS_HOST_URL"]
+async fn a_caller_waits_for_a_workflow_in_a_real_host() {
+    let expense = json!({"what": "pens", "amount": 3}).to_string();
+    let start = "/api/workflow/expense/run?waitForResponse=true&timeoutSeconds=60";
+    let (status, run) = send("POST", start, &expense).await;
+    assert_eq!(status, 200, "{run}");
+    assert!(
+        run["output"].to_string().contains("1: pens is approved."),
+        "{run}"
+    );
+}
+
+/// The host fails a run with a status of more than 16 KB. A question can be larger: then the status says so, and the run goes on.
+#[tokio::test]
+#[ignore = "needs a Functions host with the example; set FUNCTIONS_HOST_URL"]
+async fn a_large_question_reaches_a_person_in_a_real_host() {
+    let expense = json!({"what": "x".repeat(40_000), "amount": 120});
+    let start = "/api/workflow/expense/run";
+    let (status, run) = send("POST", start, &expense.to_string()).await;
+    assert_eq!(status, 202, "{run}");
+    let is_ready = |body: &Value| {
+        body["pendingHumanInputRequests"].is_array() || body["runtimeStatus"] == "Failed"
+    };
+    let waiting = until(&run, is_ready).await;
+    let question = &waiting["pendingHumanInputRequests"][0];
+    assert!(question["requestData"]["size"].is_u64(), "{waiting}");
+    let respond = path_of(&question["respondUrl"]);
+    let answer = json!({"approved": false, "why": "too long"}).to_string();
+    let (status, body) = send("POST", &respond, &answer).await;
+    assert_eq!(status, 200, "{body}");
+    let done = until(&run, |body| body["runtimeStatus"] != "Running").await;
+    assert_eq!(done["runtimeStatus"], "Completed");
+    let output = done["output"].to_string();
+    assert!(output.contains("xxx is refused: too long"));
+}

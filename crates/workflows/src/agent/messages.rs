@@ -7,6 +7,7 @@ use crate::{DataType, WorkflowData};
 
 /// Asks an agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AgentExecutorRequest {
     /// The messages. The agent gets them after the ones that wait already.
     pub messages: Vec<Message>,
@@ -47,6 +48,7 @@ impl WorkflowData for AgentExecutorRequest {
 
 /// The answer of an agent to the next executors.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AgentExecutorResponse {
     /// The executor that ran the agent.
     pub executor_id: String,
@@ -57,6 +59,20 @@ pub struct AgentExecutorResponse {
 }
 
 impl AgentExecutorResponse {
+    /// The answer of this executor, and the conversation with it.
+    #[must_use]
+    pub fn new(
+        executor_id: impl Into<String>,
+        agent_response: AgentResponse,
+        full_conversation: Vec<Message>,
+    ) -> Self {
+        Self {
+            executor_id: executor_id.into(),
+            agent_response,
+            full_conversation,
+        }
+    }
+
     /// The same conversation with another text as the answer of the agent.
     ///
     /// An executor between two agents sends this and not a plain text. A plain text would lose the conversation.

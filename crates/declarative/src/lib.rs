@@ -27,7 +27,9 @@ pub use definition::{
     ResourceKind, Template, ToolDefinition, ToolKind,
 };
 pub use factory::{AgentFactory, ClientRequest};
-pub use formula::{Formula, FormulaError, FormulaErrorKind};
+pub use formula::{
+    Formula, FormulaClock, FormulaError, FormulaErrorKind, FormulaLimits, FormulaRandom,
+};
 pub use http::{
     DefaultHttpRequestHandler, HttpClient, HttpRequestHandler, HttpRequestInfo, HttpRequestResult,
 };
@@ -38,6 +40,10 @@ pub use state::{StateLimits, WorkflowState};
 pub use value::{Number, Record, Value};
 pub use workflow::{WorkflowDefinition, WorkflowFactory};
 pub use yaml::from_yaml;
+
+// Crates of others, for their types in this interface. The README names the versions.
+#[cfg(feature = "http")]
+pub use reqwest;
 
 /// The example of the README compiles.
 #[cfg(doctest)]

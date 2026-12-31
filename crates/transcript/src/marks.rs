@@ -38,6 +38,7 @@ pub struct Marks {
 /// What a group of messages is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum GroupKind {
     /// Instructions.
     System,

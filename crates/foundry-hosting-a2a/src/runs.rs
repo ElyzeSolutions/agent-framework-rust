@@ -39,6 +39,7 @@ pub(crate) enum Known {
 }
 
 /// The entry of a run, until it is dropped.
+#[must_use = "the run leaves the list when this value is dropped"]
 pub(crate) struct RunGuard {
     runs: Arc<Runs>,
     key: Key,

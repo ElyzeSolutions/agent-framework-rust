@@ -79,6 +79,7 @@ pub(crate) struct Signals {
 }
 
 /// A worker that runs. Dropping it is like the end of the process: running steps are dropped, and the scheduler gives them out again.
+#[must_use = "the worker stops when this value is dropped"]
 pub struct RunningWorker {
     task: Option<JoinHandle<Result<()>>>,
     signals: Signals,

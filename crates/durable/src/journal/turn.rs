@@ -8,7 +8,7 @@ use serde_json::Value;
 use tokio::sync::Mutex;
 
 use super::record::Record;
-use super::{Journal, JournalNote, TurnKey};
+use super::{Journal, JournalNote, TurnKey, after};
 
 /// The notes of the worker that has the right to do a turn. The right is lost when another worker takes the turn.
 pub struct TurnJournal {
@@ -59,6 +59,11 @@ impl TurnJournal {
     /// 1 for the first worker that does this turn.
     pub(crate) async fn attempt(&self) -> u32 {
         self.notes.lock().await.record.attempt
+    }
+
+    /// A higher number for each worker that starts this turn.
+    pub(crate) async fn starts(&self) -> u64 {
+        self.notes.lock().await.record.starts
     }
 
     /// What an earlier worker left in the middle of this turn.
@@ -170,10 +175,10 @@ impl TurnJournal {
             return Ok(false);
         }
         let now = self.journal.clock.wall();
-        notes.record.set_right(now + self.journal.lease);
+        notes.record.set_right(after(now, self.journal.lease));
         let note = JournalNote {
             text: notes.record.write()?,
-            expires: now + self.journal.keep,
+            expires: after(now, self.journal.keep),
         };
         let revision = notes.revision.as_deref();
         let mut written = store.write(&self.key, revision, note.clone()).await?;

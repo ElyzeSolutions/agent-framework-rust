@@ -6,7 +6,6 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, ContentKind, Result, Role,
 };
 use agent_framework_core::{AgentStream, Delivery, RunRequest, Session, keys};
-use futures_util::StreamExt as _;
 use tracing::{info, warn};
 
 use super::operations::{self, Operations};

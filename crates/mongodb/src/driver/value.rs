@@ -191,6 +191,7 @@ pub fn from_bson(value: Bson, ty: &FieldType) -> Value {
 
 /// A record in the form for the wire.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Encoded {
     /// The value of `_id`.
     pub id: Bson,

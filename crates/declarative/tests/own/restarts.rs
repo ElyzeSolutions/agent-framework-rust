@@ -168,3 +168,25 @@ async fn a_change_of_a_table_finds_equal_rows_in_any_form() {
         json!([{"id": 2, "name": "b"}, "3"])
     );
 }
+
+/// A date is a text in the saved state, and the formulas after the restart still take it as a date.
+#[tokio::test]
+async fn a_date_is_the_same_after_a_restart() {
+    let set = |name: &str, value: &str| json!({"kind": "SetVariable", "variable": format!("Local.{name}"), "value": value});
+    let local = survives(
+        json!([
+            set("start", "=Date(2024, 1, 31)"),
+            set("hour", "=Time(9, 5, 0)"),
+        ]),
+        json!([
+            set("end", "=DateAdd(Local.start, 1, TimeUnit.Months)"),
+            set("shown", "=Text(Local.start + Local.hour, \"d. mmmm yyyy hh:mm\", \"de-CH\")"),
+            {"kind": "SendActivity", "activity": "From {Local.start} to {Text(Local.end, \"dd.mm.yy\")}"},
+        ]),
+    )
+    .await;
+    assert_eq!(local["start"], "2024-01-31");
+    assert_eq!(local["hour"], "09:05:00");
+    assert_eq!(local["end"], "2024-02-29");
+    assert_eq!(local["shown"], "31. Januar 2024 09:05");
+}

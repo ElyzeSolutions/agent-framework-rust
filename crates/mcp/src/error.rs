@@ -1,5 +1,9 @@
 //! What can go wrong between this program and an MCP server.
 
+use std::error::Error as StdError;
+use std::fmt;
+use std::io;
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, ServiceFacts};
@@ -65,9 +69,43 @@ pub enum McpError {
         /// The limit in bytes.
         limit: usize,
     },
+    /// The process of the server did not start. Its source is the [`io::Error`] of the system, so a program can see if the server is missing
+    /// or if it may not run.
+    #[error(transparent)]
+    NotStarted(StartError),
     /// Another error.
     #[error("{0}")]
     Other(String),
+}
+
+/// Why the process of a server did not start.
+///
+/// Two of them are equal when they have the same kind and text.
+#[derive(Debug, Clone)]
+pub struct StartError(Arc<io::Error>);
+
+impl From<io::Error> for StartError {
+    fn from(cause: io::Error) -> Self {
+        Self(Arc::new(cause))
+    }
+}
+
+impl PartialEq for StartError {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.kind() == other.0.kind() && self.0.to_string() == other.0.to_string()
+    }
+}
+
+impl fmt::Display for StartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "the program did not start: {}", self.0)
+    }
+}
+
+impl StdError for StartError {
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
+        Some(&*self.0)
+    }
 }
 
 impl McpError {
@@ -115,6 +153,7 @@ impl McpError {
             Self::Forbidden { .. } => "forbidden",
             Self::Http { .. } => "http_error",
             Self::TooLarge { .. } => "response_too_large",
+            Self::NotStarted(_) => "not_started",
             Self::Other(_) => "other",
         }
     }

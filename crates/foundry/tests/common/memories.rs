@@ -104,17 +104,17 @@ pub fn added(turn: &Turn) -> Vec<String> {
 
 /// What the memory does after a run.
 pub fn after(memory: &FoundryMemory, session: &Session, input: Vec<Message>, answer: Vec<Message>) {
-    let turn = FinishedTurn {
-        agent: AgentInfo::default(),
-        session: session.clone(),
-        values: Values::new(),
-        context: Vec::new(),
+    let turn = FinishedTurn::new(
+        AgentInfo::default(),
+        session.clone(),
+        Values::new(),
+        Vec::new(),
         input,
-        answer: AgentResponse {
+        AgentResponse {
             messages: answer,
             ..AgentResponse::default()
         },
-    };
+    );
     run(memory.after_run(&turn)).unwrap();
 }
 

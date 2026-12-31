@@ -12,7 +12,6 @@ use agent_framework_core::{
     Agent, ChatContext, ChatOptions, Halt, MiddlewareSet, RunRequest, StopToken, Tool, from_fn,
     keys,
 };
-use futures_util::StreamExt;
 use serde_json::Value;
 
 use super::context::{RunContext, run_values};
@@ -213,8 +212,11 @@ impl Live {
         &mut self,
         mut stream: agent_framework_core::AgentStream,
     ) -> Result<AgentResponse> {
+        let (mut is_silent, mut has_usage) = (true, false);
         while let Some(update) = stream.next().await {
             let update = update?;
+            is_silent &= !update.has_answer();
+            has_usage |= !update.contents.is_empty();
             for raw in update.raw.all::<ChatResponseUpdate>() {
                 self.service_id.see(raw);
             }
@@ -223,6 +225,16 @@ impl Live {
         }
         // The session is complete only after the end of the agent.
         let answer = stream.finish().await?;
+        if is_silent {
+            // An agent can also say everything only at its end.
+            for mut update in answer.to_updates() {
+                update
+                    .contents
+                    .retain(|content| !has_usage || content.as_usage().is_none());
+                self.open(Some(&update)).await;
+                self.show(&update).await;
+            }
+        }
         self.open(None).await;
         if self.writer.is_waiting() && self.work.has_safe_points() {
             self.save_safe_point().await;

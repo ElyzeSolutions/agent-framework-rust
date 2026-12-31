@@ -114,3 +114,65 @@ async fn an_error_does_not_have_the_path() {
         "{error:?}"
     );
 }
+
+/// The purge reads an old note, and then another worker takes the turn. A pipe in the place of the note holds the purge there.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_purge_does_not_remove_a_turn_that_somebody_took_in_between() {
+    use std::io::Write as _;
+    use std::time::{Duration, SystemTime};
+
+    use agent_framework_durable::journal::JournalNote;
+    use agent_framework_testkit::in_time;
+
+    let folder = tempfile::tempdir().unwrap();
+    let store = FileJournal::new(folder.path()).unwrap();
+    let now = SystemTime::now();
+    let note = |text: &str, expires| JournalNote::new(text, expires);
+    let old = note("old", now - Duration::from_secs(1));
+    let old = store.write(&key(), None, old).await.unwrap().unwrap();
+    let [file] = files(folder.path()).try_into().unwrap();
+    fs::remove_file(&file).unwrap();
+    let made = std::process::Command::new("mkfifo").arg(&file).status();
+    assert!(made.unwrap().success());
+
+    let purge = tokio::spawn({
+        let store = store.clone();
+        async move { store.purge(now).await }
+    });
+    // It opens when the purge opens the other side.
+    let pipe = tokio::task::spawn_blocking(move || fs::OpenOptions::new().write(true).open(file));
+    let mut pipe = in_time(pipe).await.unwrap().unwrap();
+    let new = note("new", now + Duration::from_hours(1));
+    let new = store.write(&key(), Some(&old), new).await.unwrap().unwrap();
+    pipe.write_all(b"17\nold").unwrap();
+    drop(pipe);
+    in_time(purge).await.unwrap().unwrap();
+
+    let left = store.read(&key()).await.unwrap().unwrap();
+    assert_eq!((left.text.as_str(), &left.revision), ("new", &new));
+}
+
+/// A program can die in the middle of a purge. The mark that it left is no note, and the next worker starts anew.
+#[tokio::test]
+async fn half_a_purge_is_no_note() {
+    use std::time::{Duration, SystemTime};
+
+    let folder = tempfile::tempdir().unwrap();
+    let store = Arc::new(FileJournal::new(folder.path()).unwrap());
+    let (journal, _) = journal(Arc::clone(&store) as _);
+    ours(journal.claim(&key()).await.unwrap());
+    let [file] = files(folder.path()).try_into().unwrap();
+    let number: u64 = file.file_name().unwrap().to_str().unwrap().parse().unwrap();
+    let mark = file.with_file_name(format!("{:020}", number + 1));
+    fs::write(&mark, "0\n").unwrap();
+    assert!(store.read(&key()).await.unwrap().is_none());
+    let turn = ours(journal.claim(&key()).await.unwrap());
+    assert!(turn.renew().await.unwrap());
+    // The next purge also removes what the dead one left.
+    store
+        .purge(SystemTime::now() + Duration::from_hours(25))
+        .await
+        .unwrap();
+    assert_eq!(files(folder.path()).len(), 0);
+}

@@ -22,7 +22,7 @@ pub struct SavedPart<'a> {
 impl Providers {
     /// Saves one model call in all histories, in the reverse order. The loop uses it when each call is saved.
     ///
-    /// `input_saved` runs each time after a history saved the input.
+    /// `input_saved` runs one time, see [`after_run`](Self::after_run).
     ///
     /// # Errors
     ///
@@ -51,10 +51,24 @@ impl Providers {
         if !messages.is_empty() {
             history.store.save(session, &messages).await?;
         }
-        if history.save_input {
+        if self
+            .last_needed()
+            .is_some_and(|last| std::ptr::eq(last, history))
+        {
             input_saved()?;
         }
         Ok(())
+    }
+
+    /// The history after whose save the session need not keep the run any more: all histories that the model reads have it then. A store
+    /// that is only written helps no later run, so it counts only when the model reads none.
+    ///
+    /// They save in the reverse order, so the first one in the list is the last one. `None`: no history saves the input.
+    fn last_needed(&self) -> Option<&History> {
+        let mut writes = self.histories().filter(|history| history.save_input);
+        let written = writes.next()?;
+        let read = self.histories().find(|history| history.load);
+        Some(read.unwrap_or(written))
     }
 
     /// The messages that a history saves.
@@ -93,9 +107,9 @@ impl Providers {
     fn saves_context(&self, history: &History, id: &str) -> bool {
         id != history.store.id()
             && match &history.save_context {
-                SaveContext::No => false,
                 SaveContext::All => !self.histories().any(|other| other.store.id() == id),
                 SaveContext::Of(ids) => ids.iter().any(|known| known == id),
+                _ => false,
             }
     }
 }

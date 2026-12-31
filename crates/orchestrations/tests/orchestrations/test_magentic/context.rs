@@ -4,10 +4,7 @@ use agent_framework_core::types::Message;
 use agent_framework_orchestrations::{MagenticContext, TeamMember};
 
 fn context() -> MagenticContext {
-    let alice = TeamMember {
-        name: "Alice".to_owned(),
-        description: "Researcher".to_owned(),
-    };
+    let alice = TeamMember::new("Alice", "Researcher");
     MagenticContext::new("task", [alice])
 }
 

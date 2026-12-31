@@ -12,7 +12,7 @@ use agent_framework_media::realtime::{
     RealtimeRequest, ServerBody, ServerMessage, ServerMessageKind as Kind,
 };
 use agent_framework_testkit::{failing_tool, in_time, tool};
-use futures_util::{StreamExt as _, TryStreamExt as _};
+use futures_util::TryStreamExt as _;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 

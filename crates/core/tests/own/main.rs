@@ -4,6 +4,7 @@
 mod agent;
 mod compaction;
 mod confirm;
+mod decisions;
 mod detached;
 mod events;
 mod exposed_tools;
@@ -27,3 +28,4 @@ mod tool_results;
 mod tool_span;
 mod tool_unions;
 mod trace_context;
+mod vectors;

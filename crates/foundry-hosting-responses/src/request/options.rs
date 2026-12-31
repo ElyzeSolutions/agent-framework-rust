@@ -1,7 +1,7 @@
 //! The options of a request.
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_core::{ChatOptions, ToolChoice, ToolMode};
+use agent_framework_core::{ChatOptions, ToolChoice};
 use agent_framework_foundry_hosting::InvalidHostedRequest;
 use agent_framework_hosting_openai::AllowedOptions;
 use serde_json::{Map, Value, json};
@@ -99,16 +99,14 @@ fn tool_choice(choice: &Value) -> Result<ToolChoice, InvalidHostedRequest> {
         Some("function") => field("name").map(ToolChoice::function).ok_or_else(unknown),
         Some("allowed_tools") => {
             let base = mode(field("mode"))?;
-            if base.mode == ToolMode::None {
-                return Err(unknown());
-            }
             let tools = fields.get("tools").and_then(Value::as_array);
             let names = tools.ok_or_else(unknown)?.iter().map(|tool| {
                 let name = tool.get("name").and_then(Value::as_str);
                 let is_function = tool.get("type") == Some(&json!("function"));
                 name.filter(|_| is_function).ok_or_else(unknown)
             });
-            Ok(base.only(names.collect::<Result<Vec<_>, _>>()?))
+            let names = names.collect::<Result<Vec<_>, _>>()?;
+            base.only(names).map_err(|_| unknown())
         }
         _ => Err(unknown()),
     }

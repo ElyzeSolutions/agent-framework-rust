@@ -1,8 +1,8 @@
 //! Limits of the contents that no test of Python covers.
 
 use agent_framework_types::{
-    AgentResponseUpdate, Content, ContentKind, DataUri, ErrorKind, FunctionCall, MediaContent,
-    Message, ToolOutput, detect_media_type, detect_media_type_of_base64,
+    AgentResponseUpdate, ApprovalRequest, Content, ContentKind, DataUri, ErrorKind, FunctionCall,
+    McpCall, MediaContent, Message, ToolOutput, detect_media_type, detect_media_type_of_base64,
     without_additional_properties,
 };
 use serde_json::{Value, from_value, json};
@@ -259,4 +259,26 @@ fn a_field_that_a_type_does_not_have_can_be_read() {
     let content = read(question).unwrap();
     assert_eq!(content.unknown_field("id"), Some(&"question-1".into()));
     assert_eq!(content.unknown_field("text"), None);
+}
+
+/// The person who decides sees the tool and its arguments, for a local call and for one of a server.
+#[test]
+fn a_question_for_approval_names_the_tool_and_its_arguments() {
+    let local = Content::function_call("c", "send_mail", r#"{"to": "Ada"}"#);
+    let on_server = Content::from(McpCall {
+        tool_name: "delete".to_owned(),
+        server_name: Some("files".to_owned()),
+        ..McpCall::default()
+    });
+    for (call, tool, server, arguments) in [
+        (local, "send_mail", None, json!({"to": "Ada"})),
+        (on_server, "delete", Some("files"), json!({})),
+        (Content::text("no call"), "", None, json!({})),
+    ] {
+        let content = Content::approval_request("a", call);
+        let request: &ApprovalRequest = content.as_approval_request().unwrap();
+        assert_eq!(request.tool_name(), tool);
+        assert_eq!(request.server_name(), server);
+        assert_eq!(Value::from(request.arguments()), arguments);
+    }
 }

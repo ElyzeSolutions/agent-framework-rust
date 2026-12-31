@@ -20,7 +20,7 @@ const BOTH: [&str; 2] = ["get_weather", "search_docs"];
 
 #[test]
 fn test_prepare_options_allowed_tools() {
-    let choice = sent(ToolChoice::AUTO.only(["get_weather"]), &BOTH);
+    let choice = sent(ToolChoice::AUTO.only(["get_weather"]).unwrap(), &BOTH);
     let tools = json!([{"type": "function", "name": "get_weather"}]);
     assert_eq!(
         choice,
@@ -30,7 +30,7 @@ fn test_prepare_options_allowed_tools() {
 
 #[test]
 fn test_prepare_options_allowed_tools_multiple() {
-    let choice = sent(ToolChoice::AUTO.only(BOTH), &BOTH);
+    let choice = sent(ToolChoice::AUTO.only(BOTH).unwrap(), &BOTH);
     let tools = BOTH.map(|name| json!({"type": "function", "name": name}));
     assert_eq!(
         choice,
@@ -45,7 +45,7 @@ fn test_prepare_options_auto_without_allowed_tools() {
 
 #[test]
 fn test_prepare_options_allowed_tools_required() {
-    let choice = sent(ToolChoice::REQUIRED.only(["search_docs"]), &BOTH);
+    let choice = sent(ToolChoice::REQUIRED.only(["search_docs"]).unwrap(), &BOTH);
     let tools = json!([{"type": "function", "name": "search_docs"}]);
     assert_eq!(
         choice,
@@ -55,7 +55,7 @@ fn test_prepare_options_allowed_tools_required() {
 
 #[test]
 fn test_prepare_options_allowed_tools_required_multiple() {
-    let choice = sent(ToolChoice::REQUIRED.only(BOTH), &BOTH);
+    let choice = sent(ToolChoice::REQUIRED.only(BOTH).unwrap(), &BOTH);
     let tools = BOTH.map(|name| json!({"type": "function", "name": name}));
     assert_eq!(
         choice,

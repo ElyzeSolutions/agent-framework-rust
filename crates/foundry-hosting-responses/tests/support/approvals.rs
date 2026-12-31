@@ -4,7 +4,8 @@ use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ChatResponse, Content};
-use agent_framework_core::{ChatOptions, ClientInfo, Session, Tool, keys};
+use agent_framework_core::{ChatOptions, ClientInfo, MiddlewareSet, Session, Tool, keys};
+use agent_framework_harness::ToolApproval;
 use agent_framework_testkit::{Act, ActingAgent, FakeClient, Reply as Said, answer, say, tool};
 use serde_json::{Value, json};
 
@@ -123,6 +124,7 @@ fn guarded(
     with_usage: bool,
     info: Option<ClientInfo>,
     more: Vec<Tool>,
+    middleware: MiddlewareSet,
 ) -> Guarded {
     let replies = (1..8_u64).map(|count| {
         let first = first.clone();
@@ -154,7 +156,9 @@ fn guarded(
         "deleted".to_owned()
     });
     let tools = std::iter::once(delete.needs_approval()).chain(more);
-    let agent = ChatAgent::builder(client.clone()).tools(tools.collect::<Vec<_>>());
+    let agent = ChatAgent::builder(client.clone())
+        .tools(tools.collect::<Vec<_>>())
+        .middleware(middleware);
     Guarded {
         agent: agent.build().unwrap(),
         client,
@@ -179,12 +183,18 @@ fn calls_for(paths: &[&str]) -> ChatResponse {
 impl Guarded {
     /// The model wants to delete these files. The calls are `provider-call`, `provider-call-1` and so on.
     pub(crate) fn new(paths: &[&str]) -> Self {
-        guarded(calls_for(paths), false, None, vec![])
+        guarded(calls_for(paths), false, None, vec![], MiddlewareSet::new())
+    }
+
+    /// The caller gets one question at a time.
+    pub(crate) fn queued(paths: &[&str]) -> Self {
+        let middleware = MiddlewareSet::new().with_agent(ToolApproval::new());
+        guarded(calls_for(paths), false, None, vec![], middleware)
     }
 
     /// The model also counts tokens: 10 and 1 in its first answer, 20 and 2 in the second one.
     pub(crate) fn counting(paths: &[&str]) -> Self {
-        guarded(calls_for(paths), true, None, vec![])
+        guarded(calls_for(paths), true, None, vec![], MiddlewareSet::new())
     }
 
     /// The service of the model keeps the conversation.
@@ -193,7 +203,13 @@ impl Guarded {
             stores_by_default: true,
             ..ClientInfo::default()
         };
-        guarded(calls_for(paths), false, Some(info), vec![])
+        guarded(
+            calls_for(paths),
+            false,
+            Some(info),
+            vec![],
+            MiddlewareSet::new(),
+        )
     }
 
     /// The model also calls a tool of the caller, two times: `host-a` and `host-b`. The guarded call is `approval-call`.
@@ -205,7 +221,7 @@ impl Guarded {
         ]);
         let schema = json!({"type": "object", "properties": {}});
         let host = Tool::declaration("host_tool", "Executed by the caller", schema);
-        guarded(first, false, None, vec![host])
+        guarded(first, false, None, vec![host], MiddlewareSet::new())
     }
 
     /// Checks which files are deleted, and how often the model was asked.

@@ -4,9 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_core::{
-    ChatOptions, JsonSchemaFormat, ResponseFormat, Tool, ToolChoice, ToolMode,
-};
+use agent_framework_core::{ChatOptions, JsonSchemaFormat, ResponseFormat, Tool, ToolChoice};
 use serde_json::{Value, json};
 
 type Read<T> = Result<T, &'static str>;
@@ -171,7 +169,7 @@ fn tool_choice(value: &Value) -> Option<ToolChoice> {
                 let inner = tool.get("function").unwrap_or(tool);
                 inner.get("name")?.as_str()
             });
-            (choice.mode != ToolMode::None).then(|| choice.only(names))
+            choice.only(names).ok()
         }
         _ => None,
     }

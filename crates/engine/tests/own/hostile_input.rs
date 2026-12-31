@@ -9,10 +9,7 @@ use agent_framework_testkit::{FakeAgent, FakeClient, Logs, describe, say};
 use super::{call, gives};
 
 fn request(id: String, call: Content) -> Content {
-    Content::from(ApprovalRequest {
-        id,
-        function_call: Box::new(call),
-    })
+    Content::from(ApprovalRequest::new(id, call))
 }
 
 fn with_id(mut call: Content, id: String) -> Content {

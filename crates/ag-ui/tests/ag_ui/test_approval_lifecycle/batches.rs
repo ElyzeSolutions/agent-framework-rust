@@ -103,11 +103,11 @@ fn test_batch_cancellation_preserves_each_original_occurrence() {
 
     assert_eq!(status(&store, cancelled.id), ApprovalStatus::Cancelled);
     assert_eq!(status(&store, pending.id), ApprovalStatus::Pending);
-    let expected = QuestionState {
-        interrupt_id: "approval-1".into(),
-        approval: Some(cancelled.id),
-        status: Some(ApprovalStatus::Cancelled),
-    };
+    let expected = QuestionState::new(
+        "approval-1",
+        Some(cancelled.id),
+        Some(ApprovalStatus::Cancelled),
+    );
     assert!(expected.is_over());
     assert_eq!(decided.questions, [expected]);
 }

@@ -340,19 +340,23 @@ fn block(folder: &TempFolder) -> std::path::PathBuf {
     path
 }
 
-#[tokio::test]
-async fn test_file_checkpoint_storage_write_failing_during_drain_is_reported() {
+#[test]
+fn test_file_checkpoint_storage_write_failing_during_drain_is_reported() {
     let folder = TempFolder::new();
     let storage = folder.storage();
     let blocked = block(&folder);
     let mut one = empty("failing");
     one.checkpoint_id = ID.into();
-    let ((), logs) = logs_during(async {
+    // The log of the test belongs to its thread, so everything but the files runs there.
+    let mut build = Builder::new_current_thread();
+    let runtime = build.enable_all().max_blocking_threads(1).build().unwrap();
+    let ((), logs) = runtime.block_on(logs_during(async {
+        let open = gate();
         begin(storage.save(&one).as_mut()).await;
+        drop(open);
         // The next save waits for the end of the failed one.
         soon(storage.save(&one)).await.unwrap_err();
-    })
-    .await;
+    }));
     let reported = |line: &String| line.contains("failed after its caller went away");
     assert!(logs.iter().any(reported), "{logs:?}");
     std::fs::remove_dir_all(blocked).unwrap();

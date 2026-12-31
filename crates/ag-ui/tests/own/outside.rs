@@ -4,11 +4,16 @@ use std::sync::Arc;
 
 use agent_framework_ag_ui::{A2ui, A2uiAgent, AgUiAgent, RunContext};
 use agent_framework_agent::with_middleware;
-use agent_framework_core::types::{AgentResponse, Message};
+use agent_framework_core::types::{
+    AgentResponse, AgentResponseUpdate, Content, Message, Role, UsageDetails,
+};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
-use agent_framework_testkit::{FakeClient, Logs, check_passes_on, in_time, left_out_warnings};
-use futures_util::StreamExt as _;
+use agent_framework_testkit::{
+    Act, ActingAgent, FakeClient, Logs, check_passes_on, in_time, left_out_warnings,
+};
 use serde_json::json;
+
+use crate::support::*;
 
 #[derive(Default)]
 struct Remote(AgentInfo);
@@ -63,4 +68,37 @@ async fn check_no_warning(agent: &AgUiAgent) {
     .await;
     assert!(count > 2);
     assert_eq!(left_out_warnings(&logs), [""; 0]);
+}
+
+/// An agent on another machine can say everything at its end, also after an update without a part of the answer.
+#[tokio::test]
+async fn an_answer_that_comes_only_at_the_end_is_not_lost() {
+    let counts: UsageDetails = serde_json::from_value(json!({"input_token_count": 3})).unwrap();
+    let only_counts = AgentResponseUpdate::new(vec![Content::usage(counts.clone())]);
+    for before in [
+        Vec::new(),
+        vec![AgentResponseUpdate::default()],
+        vec![only_counts],
+    ] {
+        let call = Content::function_call("call-1", "delete_file", "{}");
+        let question = Content::approval_request("ask-1", call);
+        let contents = vec![Content::text("I will delete it."), question];
+        let mut answer = AgentResponse::new(vec![Message::new(Role::ASSISTANT, contents)]);
+        answer.usage_details = Some(counts.clone());
+        let agent = ActingAgent::new(Act::Both(before, Box::new(answer)));
+        let events = play(&AgUiAgent::new(agent), &user_in("t", "Delete it")).await;
+        sound(&events);
+        assert_eq!(
+            latest(&events, "TEXT_MESSAGE_CONTENT")["delta"],
+            "I will delete it."
+        );
+        assert_eq!(
+            custom(&events, "function_approval_request")
+                .as_array()
+                .map(Vec::len),
+            Some(1)
+        );
+        assert_eq!(interrupts_in(&events).as_array().map(Vec::len), Some(1));
+        assert_eq!(custom(&events, "usage").as_array().map(Vec::len), Some(1));
+    }
 }

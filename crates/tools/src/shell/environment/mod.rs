@@ -27,6 +27,7 @@ const POSIX_PROBE: &str = "echo \"VERSION=${BASH_VERSION:-${ZSH_VERSION:-unknown
 
 /// The language of a shell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ShellFamily {
     /// `sh`, `bash`, `zsh` and others.
     Posix,
@@ -48,6 +49,7 @@ impl ShellFamily {
 
 /// What a shell said about itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ShellEnvironment {
     /// The language of the shell.
     pub family: ShellFamily,
@@ -62,6 +64,24 @@ pub struct ShellEnvironment {
 }
 
 impl ShellEnvironment {
+    /// What a shell said about itself.
+    #[must_use]
+    pub fn new(
+        family: ShellFamily,
+        os_description: impl Into<String>,
+        shell_version: Option<String>,
+        working_directory: impl Into<String>,
+        tool_versions: Vec<(String, Option<String>)>,
+    ) -> Self {
+        Self {
+            family,
+            os_description: os_description.into(),
+            shell_version,
+            working_directory: working_directory.into(),
+            tool_versions,
+        }
+    }
+
     /// The version of a program. Upper and lower case are the same.
     #[must_use]
     pub fn tool_version(&self, name: &str) -> Option<&str> {

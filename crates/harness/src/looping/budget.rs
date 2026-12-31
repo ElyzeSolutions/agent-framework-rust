@@ -64,6 +64,7 @@ type PriceOf = Arc<dyn Fn(&AgentResponse) -> Result<f64> + Send + Sync>;
 
 /// How the cost of a round is found.
 #[derive(Clone)]
+#[non_exhaustive]
 pub enum Pricing {
     /// By the number of tokens.
     PerMillion(Prices),

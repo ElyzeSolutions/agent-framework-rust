@@ -26,12 +26,24 @@ const INSTRUCTIONS: &str = "You are an evaluator. You are given a user's origina
 
 /// What a judge says about an answer.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct JudgeVerdict {
     /// The request has its answer.
     pub answered: bool,
     /// Why, in a few words. When something is missing, the agent reads it.
     #[serde(default)]
     pub reasoning: String,
+}
+
+impl JudgeVerdict {
+    /// What a judge says about an answer.
+    #[must_use]
+    pub fn new(answered: bool, reasoning: impl Into<String>) -> Self {
+        Self {
+            answered,
+            reasoning: reasoning.into(),
+        }
+    }
 }
 
 type ReadVerdict =

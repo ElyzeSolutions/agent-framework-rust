@@ -7,9 +7,9 @@ use std::time::{Duration, Instant};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{AgentResponse, Content, Message, Role};
 use agent_framework_core::{AgentExt as _, Session};
-use futures_util::StreamExt as _;
 use futures_util::future::try_join_all;
-use rustix::time::{ClockId, clock_gettime};
+use nix::sys::resource::{UsageWho, getrusage};
+use nix::sys::time::TimeValLike as _;
 use tokio::runtime::Builder;
 use versus::Agent;
 
@@ -179,10 +179,14 @@ fn start_count(url: &str) -> std::io::Result<()> {
 
 /// The processor time of all threads of this process.
 fn cpu_time() -> Duration {
-    Duration::try_from(clock_gettime(ClockId::ProcessCPUTime)).unwrap_or_default()
+    let used = getrusage(UsageWho::RUSAGE_SELF).ok();
+    let used = used.map(|used| used.user_time() + used.system_time());
+    let microseconds = used.map_or(0, |used| used.num_microseconds());
+    Duration::from_micros(microseconds.try_into().unwrap_or_default())
 }
 
-/// Only Linux has this file.
+/// The most memory at one time. A new process on Linux can start with the value of the one that started it, so `getrusage` is no help.
+#[cfg(target_os = "linux")]
 fn peak_mb() -> Option<f64> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     let line = status
@@ -190,6 +194,19 @@ fn peak_mb() -> Option<f64> {
         .find_map(|line| line.strip_prefix("VmHWM:"))?;
     let kilobytes: f64 = line.trim().trim_end_matches("kB").trim().parse().ok()?;
     Some(kilobytes / 1024.0)
+}
+
+/// The most memory at one time. Only macOS counts it in bytes.
+#[cfg(target_os = "macos")]
+fn peak_mb() -> Option<f64> {
+    let used = getrusage(UsageWho::RUSAGE_SELF).ok()?;
+    let kilobytes = u32::try_from(used.max_rss() / 1024).ok()?;
+    Some(f64::from(kilobytes) / 1024.0)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn peak_mb() -> Option<f64> {
+    None
 }
 
 fn text(error: impl std::fmt::Display) -> Failure {

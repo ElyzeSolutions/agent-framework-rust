@@ -235,11 +235,20 @@ pub fn messages_with_questions(
 
 /// Who answered questions of an agent, and in which turn.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct Decided<'a> {
     /// The answer of the turn.
     pub response_id: &'a str,
     /// The person.
     pub user: Option<&'a str>,
+}
+
+impl<'a> Decided<'a> {
+    /// Who answered in this turn.
+    #[must_use]
+    pub fn new(response_id: &'a str, user: Option<&'a str>) -> Self {
+        Self { response_id, user }
+    }
 }
 
 impl Decided<'_> {

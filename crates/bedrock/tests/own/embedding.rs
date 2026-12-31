@@ -117,3 +117,13 @@ async fn an_answer_without_a_vector_is_an_error() {
         );
     }
 }
+
+/// The number is finite in the answer, and no 32 bit float can hold it.
+#[tokio::test]
+async fn a_number_that_is_too_large_is_an_error() {
+    for number in [1e40, -1e300] {
+        let service = Service::json(json!({"embedding": [1.0, number]}));
+        let error = embed(&client(service), &texts(1)).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+    }
+}

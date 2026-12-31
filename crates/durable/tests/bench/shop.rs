@@ -22,10 +22,12 @@ pub struct Shop {
 
 impl Shop {
     pub fn new(name: &str, make: impl Fn() -> Workflow + Send + Sync + 'static) -> Self {
-        let mut tasks = Tasks::new();
-        let workflow = DurableWorkflow::new(move || Ok(make())).unwrap();
-        workflow.register(&mut tasks).unwrap();
-        let (hub, tasks) = (MemoryHub::new(), Arc::new(tasks));
+        Self::of(name, tasks_of(make))
+    }
+
+    /// A shop with these tasks. The client has the workflow with this name.
+    pub fn of(name: &str, tasks: Arc<Tasks>) -> Self {
+        let hub = MemoryHub::new();
         let client = WorkflowClient::new(hub.clone(), name).unwrap();
         Self {
             worker: worker(&hub, &tasks),
@@ -47,15 +49,7 @@ impl Shop {
 
     /// Waits for the open question of a run.
     pub async fn question(&self, run: &str) -> RequestInfo {
-        in_time(async {
-            loop {
-                if let Some(open) = self.client.requests(run).await.unwrap().pop() {
-                    return open;
-                }
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
-        })
-        .await
+        question(&self.client, run).await
     }
 
     pub async fn texts(&self, run: &str) -> Vec<String> {
@@ -76,4 +70,25 @@ fn worker(hub: &MemoryHub, tasks: &Arc<Tasks>) -> RunningWorker {
         ..Worker::default()
     };
     worker.start_in_memory(hub, tasks).unwrap()
+}
+
+/// Waits for the open question of a run.
+pub async fn question(client: &WorkflowClient, run: &str) -> RequestInfo {
+    in_time(async {
+        loop {
+            if let Some(open) = client.requests(run).await.unwrap().pop() {
+                return open;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    })
+    .await
+}
+
+/// The tasks of a worker with one workflow.
+pub fn tasks_of(make: impl Fn() -> Workflow + Send + Sync + 'static) -> Arc<Tasks> {
+    let mut tasks = Tasks::new();
+    let workflow = DurableWorkflow::new(move || Ok(make())).unwrap();
+    workflow.register(&mut tasks).unwrap();
+    Arc::new(tasks)
 }

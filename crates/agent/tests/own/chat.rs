@@ -12,7 +12,6 @@ use agent_framework_core::{
 };
 use agent_framework_engine::RunEnd;
 use agent_framework_testkit::{FakeClient, Reply, answer, in_time, say, tool, update};
-use futures_util::StreamExt;
 use serde_json::json;
 
 use crate::support::{Log, Noting};

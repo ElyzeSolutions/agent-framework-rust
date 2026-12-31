@@ -30,6 +30,7 @@ pub fn tool_lines(tools: &[Tool], format: &DescriptionFormat, style: ListStyle) 
                 let format = formats.get(tool.name()).copied();
                 format.unwrap_or(ParameterFormat::Compact)
             }
+            _ => ParameterFormat::Compact,
         };
         let description = match spec.description.trim() {
             "" => "No description provided.",

@@ -10,7 +10,7 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result, Role};
 use agent_framework_core::{Agent, Delivery, RunRequest, Session, Values};
 use agent_framework_foundry::toolbox::consent_requests;
 use agent_framework_foundry_hosting::{InvalidHostedRequest, close_approvals, log_failure};
-use futures_util::{FutureExt as _, StreamExt as _};
+use futures_util::FutureExt as _;
 
 use crate::FAILED;
 use crate::asks::{APPROVAL_TASK, Asks, Outcome, consent_outcome};
@@ -273,7 +273,9 @@ impl<'a> Turn<'a> {
         }
         // Only here the run says that it ended normally.
         let answer = stream.finish().await?;
+        // An agent can also say everything only at its end.
         snapshots.add_whole(&answer)?;
+        asks.add_whole(&answer);
         Ok((asks, answer.continuation_token.is_some()))
     }
 

@@ -207,3 +207,26 @@ fn the_time_does_not_change_the_blocks() {
         );
     }
 }
+
+/// A time that no clock can show never comes. Only the end gives such a text.
+#[test]
+fn a_very_long_time_is_no_deadline() {
+    let start = Instant::now();
+    let later = start + Duration::from_hours(24);
+    let mut timing = Timing::default();
+    (timing.pause, timing.longest, timing.first) = (Duration::MAX, Duration::MAX, Duration::MAX);
+    let mut pace = Pace::new(Cutter::new(rules()), timing);
+    assert_eq!(pace.push("half", start), []);
+    assert_eq!(pace.deadline(), None);
+    assert_eq!(pace.wake(later), []);
+    assert_eq!(text(&pace.finish(End::Interrupted)), "half");
+
+    let mut timing = Timing::default();
+    timing.gap = Duration::MAX;
+    let mut pace = Pace::new(Cutter::new(rules()), timing);
+    assert_ne!(pace.push("A\n\n", start), []);
+    assert_eq!(pace.push("B\n\nhalf", start), []);
+    assert_eq!(pace.deadline(), None);
+    assert_eq!(pace.wake(later), []);
+    assert_eq!(text(&pace.finish(End::Interrupted)), "\nB\n\nhalf");
+}

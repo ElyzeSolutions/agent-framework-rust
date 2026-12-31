@@ -18,6 +18,14 @@ This file lists what this version does in another way on purpose.
 - A tool whose schema is not a JSON object is an error when a run takes the tool. In Python it is an error when the tool is made.
 - `ChatOptions::to_json` and `from_json` save the options, as in .NET. The tools are not in the JSON. A name that is not known is an
   error, so that a mistake in a file is seen. In Python the options are a plain dictionary.
+- A tool choice cannot contradict itself. "Exactly this function" with a list of allowed tools that does not have it is an error when the
+  choice is made or read. Python takes it, and each client decides which of the two counts.
+- A list of allowed tools holds for every model client. A service with a field for the list gets the list, and each other service gets only
+  the allowed tools. Python drops the list for Anthropic, Bedrock and OpenAI Chat Completions, so the model can call every tool. A tool that
+  the service runs is in the list with its name, the label of its server, or its type, for example `web_search`.
+- A required call is an error before something is sent, when the list allows none of the tools of the request.
+- After a required call, the model decides again, and the list of the tools that it may use stays. Python forgets the whole choice, so
+  the next answer can call a tool that the program did not allow. Without a list, no choice goes to the service, as in Python and .NET.
 
 ## Calls at the end of an answer
 
@@ -89,6 +97,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - One scope can have a quarter of the detached runs (`max_detached_per_scope`). One more is a 429. In Python one person can take all places.
 - `MemorySnapshots` is full: the scope with the most threads loses its oldest one. Python drops the oldest one of all people.
 - The last event of a run comes when the thread is free again, so the next request gets no 409.
+- When a person stops one call and allows another one of the same answer, the model reads "rejected by user" for the first one.
+- Arguments of a client for a call that never started are dropped, with a warning in the log.
+- The client refuses a `resume` value with a wrong form before it sends it.
 - A thread has one run at a time also without `detached`. The next request waits up to one minute for the run before it, and then it gets
   a `RUN_ERROR` with the code `THREAD_BUSY`. In Python both runs read the same conversation, and the later one writes over the other.
 
@@ -111,7 +122,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   conversation of a team or comes from a definition. The same is true for a function as an agent. Python binds only agent executors, so
   another person could go on with the state of the first one.
 - An executor cannot send `RUN_STARTED` or `RUN_FINISHED`.
-- The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. Python keeps all.
+- The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. When
+  all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. Python keeps all.
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
   `WORKFLOW_RESUME_NOT_FOUND`.
@@ -190,6 +202,13 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A save can work although the run hears of an error, for example when the answer of the database gets lost. The next run then finds the
   calls of this run in the history by their framework ids, and does not save or send them a second time. Python has them two times, and a
   service refuses this conversation.
+- After a run, the session forgets the results of its tools when each history that the model reads has saved. A store that is only written
+  counts only when the model reads none. In Python the first history that saves the input is enough: when the save of an audit works and
+  the one of the history fails, the next run knows neither the question nor the results, and the tools can run again. Here the next run
+  brings them again, and an audit that had them already gets them a second time.
+- When one history has the questions and another one has the answers, and the save of the question fails, the next run has the question,
+  the call and its result one time each. Python looks for them only at the end of the histories, so the model gets the call and its
+  result two times when the answer is behind them.
 - When the caller sends the same message again after such an error, and the history has the complete run already, the message is a new
   question.
 - In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
@@ -244,6 +263,14 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   credentials, leave the tenant out without a word, so the token can be of another tenant. `OneTenant` names the tenant of such a
   credential.
 
+## Sign-in to Azure
+
+- Python programs give a client a credential of `azure-identity`. `AzureCredential` does the same work with the official library for Rust.
+- `AzureCredential::default_chain` knows an app with a secret, a workload identity, a managed identity, the Azure CLI and the Azure
+  Developer CLI. The chain of Python knows more, for example Visual Studio Code and PowerShell. The library for Rust does not have them.
+- An app with a certificate is an error with a reason. The other ways of the library work with `AzureCredential::from_library`.
+- `AZURE_TOKEN_CREDENTIALS` with a value that nobody knows is an error, and the chain does not start.
+
 ## Azure Content Understanding
 
 **Requests**
@@ -291,6 +318,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
 
+**Allowed tools**
+
+- The list names a tool of the service by its type, and an MCP server by its label. Python writes each name as a function.
+- An empty list goes out as the choice `none`.
+
 ## Names and marks for the services
 
 - The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
@@ -317,6 +349,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 **Requests**
 
 - Each field of the Converse API can stand in `ChatOptions::extra`. It wins over the field of the client.
+- When a program allows only some tools, the service gets only these. When it allows none, the request is the one for the choice `none`.
 - A tool result with a number, a boolean or a text goes out as text, also inside of a list. The service refuses it as JSON.
 - Empty texts and empty tool descriptions are left out. The service refuses them.
 - A conversation with tool calls works without tools. When the program gives no tools, the request names the ones of the history. With the
@@ -360,6 +393,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - The result of a tool is always a message with the role `tool`. Python gives it the role of the message in which it came, and the service
   refuses that.
+- What the model says between a call and its result goes out in the message of the call: more calls, and texts. The service refuses a call
+  whose result does not follow directly, and Python sends several messages. A history with one message for each call gives such messages,
+  for example the one of the Responses host in Foundry.
 - A call without arguments has the arguments `{}`. Python sends null, and the service refuses it.
 - Reasoning is never on the result of a tool. It goes to a message of the model.
 - Reasoning of another service, which is no JSON, is not sent. In Python the request fails.
@@ -368,6 +404,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
 - A strict schema with an object that is open on purpose is an error before something is sent, as in the Responses client. The service
   refuses such a schema.
+- OpenAI gets all tools and the list of the allowed ones in the field `allowed_tools`, so the prompt cache stays valid. The address decides:
+  `api.openai.com` or a region of it. Azure and each other service get only the allowed tools.
 
 **Answers**
 
@@ -405,6 +443,17 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   Python repeats it. A request that never went out is repeated one time, as in Python.
 - A redirect to another origin is an error. Python follows it without the headers of the person.
 - An ended sign-in is `McpError::SignInNeeded` in the causes of the error. A run without a sign-in sends nothing.
+- When a server refuses a token (HTTP status 401, or 403 with `insufficient_scope`), `Credentials::headers_after` can give a new one, and the
+  same request goes out again. The refusal names the missing rights. The headers must name the person (`CallHeaders::of`). Python leaves this
+  to the HTTP client of the program.
+- With the feature `oauth`, `oauth::SignIn` has the complete sign-in: it finds the authorization server, registers the program, shows the
+  page through the program and keeps the tokens in its store. Python gives a program the provider of the MCP SDK (`OAuthClientProvider`) for
+  its HTTP client. These rules are stricter than there:
+  - A server without `S256` in its metadata gets no sign-in, and no address is guessed when the metadata are missing.
+  - An address of a server in the internet must have `https` and no private number. The program can name the servers that it trusts.
+  - Each person has an own sign-in in the store. One refresh or page of a person is open at a time.
+  - A token that the server refuses is refreshed first. A page opens only when this does not help, or when a right is missing.
+  - A right that the server did not give is not asked for again.
 - A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
@@ -413,8 +462,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
   text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
   its own call when the server asked in place of a result.
+- The arguments of a command that starts a server are in no error, log line, `Debug` text or target, because one of them can be a key. The
+  texts have the program and the number of its arguments. Python shows the whole command line in the error of a failed start.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
+- The token of the person is taken out of the text of an error when a server repeats it there. Python gives the text to the model as it is.
 - The values of the headers are taken out of the log lines of a server. A line has a limit, and a server can write 600 lines in a minute.
 
 **Lists and results**
@@ -425,7 +477,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
 - The list of tools that the model loaded is in the session under a key of the framework (`_mcp.loaded.<server>`), so a screen cannot
   write it.
-- A tool that says that it failed gives only its text. Python also keeps the copy of the whole result for the program.
+- A tool that says that it failed gives its text, and the program finds the whole result as a detail of the error (`FailedResult`). The
+  detail is in no `Debug` text. In Python the error has it as `inner_exception`.
 - The copy of a result has what the server sent. The MCP SDK of Python adds the field `resultType`.
 - Each call asks the server for its progress (`progressToken`), because the MCP SDK of Rust does it always.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
@@ -524,6 +577,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
 - A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+- A call to one of the `host_tools` meets its gates and its approval also when the request has no tools, as in .NET. Python gives such a call
+  back without a question, and with one other tool in the request it asks. Only a call that no list knows goes back as it is.
 
 ## Calls, results and the observer
 
@@ -594,6 +649,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
 - What a person writes beside an answer, or in the place of one, waits in the session while another request is open: text, files and whole
   messages. The model gets it one time, behind the results and in the written order. Python loses it.
+- When the input has the calls too, because the program sends the whole conversation each time, the answers stand directly behind the
+  calls. Python puts them before the conversation, and a service refuses a result before its call.
 - A second run of a session that has an active run is an error. It cannot take the answers of the first one.
 - The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
 - The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves
@@ -731,6 +788,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   inner object that is open on purpose is an error that names the place.
 - When there are more than four marks for the prompt cache, the last cache points of the messages count.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
+- When a program allows only some tools, the service gets only these. When it allows none, all tools go out with the choice `none`, because
+  the service refuses calls in the history of a request without tools.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
 - At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
@@ -740,10 +799,14 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 - An option that Gemini does not have is an error of the client with the name of the option, for example `user` or `logit_bias`. In Python
   the error comes from the library of Google.
+- When a program allows none of the functions, the mode is `NONE`. Python sends an empty list, and for Google an empty list is no limit. A
+  tool that Google runs goes out only when the list has it, because the list of Google is only for functions.
 - An answer that Google cuts and that the client continues is joined without a space. Python can put a space into a word.
 - Images and files in an answer become contents of the framework. Python drops them.
 - The result of a tool that a program sends again goes as an object, as Google asks for it. Python sends a JSON text.
 - Calls and results without a name or an id belong together in their order.
+- Calls in several messages of the model in a row go out as one turn, because Gemini wants the results of a turn directly behind it. Python
+  sends the messages as they are.
 - A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
@@ -768,6 +831,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Mistral cannot choose between some of the tools. When a program allows only some, the service gets only these. Python writes a line into the
   log, and the model can call all tools.
 - With the option `n`, only the first answer is read, also when each event of the stream has another answer. Python mixes them.
+- Calls in several messages of the model in a row go out as one message, with the texts between them. Mistral refuses a call whose result does
+  not follow directly, and Python sends the messages as they are.
 - A call without an id gets one. In Python two such calls have the same empty id, and also the same result.
 - An answer of the model with only a thought does not go back, because Mistral refuses a message without a text and without a call.
 - An error for a wrong field names the field, and not the value, because it can be a word of a person.
@@ -806,8 +871,36 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
 - One request makes at most ten image calls. The program can change this.
 - When the service keeps the conversation and the run has other tools, the model makes one call at a time. The service wants the results of
   all calls of an answer at once, but the image functions run here and the other tools run in the run.
+- A list of allowed tools can have `image_generation`. It then allows the image functions. The list stays after the first and after the last
+  image.
 - When an image fails, the model reads that it failed, and the log has only the kind of the error.
 - The values of the run, for example headers, do not go to the image service.
+
+## Decisions
+
+Decisions are closed questions with probabilities as answers. They come from Microsoft.Extensions.AI for .NET 11.1. Python does not have
+them.
+
+**Questions and answers**
+
+- A question that makes no sense is an error when the program makes the request. .NET checks a question when it is made.
+- An answer has no raw value of the service. An embedding has none either.
+
+**A value of a Rust type**
+
+- `DecisionDefinition` names each field by its name in JSON, and the questions come from the JSON schema of the type. .NET takes a function
+  that points to a property.
+- A field for a probability or for a place on a scale must be a number with a fraction.
+- An answer that nobody gave is an error with the ids of the questions and the whole answer as details.
+- The tool of a definition gives only the value. A program that also wants the whole answer writes a tool of its own.
+
+**OpenAI**
+
+- An answer without its probability, or a scale without a score, is an error. .NET takes 0, and a program would act on it.
+- An answer without a `confidence` has none. .NET gives 0.
+- Only options that the service has go into the request (`prompt_cache_key`, `prompt_cache_options`, `safety_identifier`). A
+  `DecisionDialect` adds others.
+- A refusal of the service has a kind for clients without a chat, for example `IntegrationInvalidAuth`.
 
 ## Images, speech, files and vector stores
 
@@ -847,6 +940,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - A session is connected when the program gets it. .NET can hand out a session that is not connected yet.
 - The options of a session change when the program sends new ones and when the service confirms them. .NET waits for the
   confirmation, so a tool that the program just sent is unknown for a moment.
+- When a program allows only some tools, the session gets only these. The choice must come together with the tools, because the client
+  cannot take away what the session already has. .NET has no such list.
 - One reader at a time. A second one gets an error, and a later one goes on where the first one stopped. In .NET two readers take
   messages from each other.
 - The end of the connection in order ends the stream. A broken connection is an error, so the program knows that the answer is cut.
@@ -1208,6 +1303,8 @@ is not finished, and a new version can change it.
 - The id that compaction gives to a message has a random part. In Python the messages of two runs get the same ids.
 - A summary replaces its messages for good. In Python they come back when the summary also has the message of the person, and the next
   summary costs one more request.
+- The counter of tokens of a run goes before the counter of its strategy, as in Python. An agent that has a counter and no strategy counts
+  nothing, because nobody reads the numbers. `reduced` of the clients crate counts them for a client without an agent.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
   can be larger than the window.
 - The conditions of .NET are a part of this version: a `Trigger` looks at the tokens, the messages, the turns, the groups or the tool calls that
@@ -1261,8 +1358,13 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   tasks of the others. For another store and a list without a conversation, all pages of the store are read.
 - Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
 - A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
+- When the agent replaces a text that it gave before, the artifact goes out again as a whole, without `append`, so the caller and the
+  stored task have only the new text. Python adds the new text behind the old one.
 - A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
   after 32 events that nobody took.
+- What waits for one reader has a limit, 8 MiB without a setting. A reader that is further behind holds the agent for up to 5 seconds. When
+  it still reads nothing, its stream ends with an error. The task goes on, and the reader can get it or subscribe to it again.
+- An agent can give its answer only at its end, also after updates that have only metadata or counts. The answer is not lost.
 
 **Conversions for a server of your own**
 
@@ -1335,7 +1437,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **All parts**
 
 - A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
-- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command. When
+  the connection does not open, the words are in no place: that command has the password.
 - Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
 
 **History**
@@ -1367,6 +1470,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A persistent shell counts as a memory of its agent, because its folder and its variables stay. So a server for several people refuses
   the agent.
 - The log does not show a folder that the model chose.
+- A pattern of a policy is a text. `Pattern::exact` keeps large and small letters apart, as a compiled pattern does in Python. Settings such as
+  `(?i)` stand in the text.
 - When the working directory of a persistent shell is gone, a command does not run and has the exit code 1. Python runs it in the
   directory where the shell is, with the exit code 0, so a command that deletes files can hit another folder.
 - `LocalShellOptions::inherit` names the variables that the local shell gets from the program. Without a list it gets all of them, as in
@@ -1386,6 +1491,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The arguments of a call without arguments are `{}`. Python writes `None`.
 - `server.address` is the host. The address has no user, no password and no path. A client that knows only its host gives no `server.port`.
 - A list of texts, for example the reasons of the end, is a text with JSON, because `tracing` has no lists.
+  Python writes the stop texts as a list and the reasons as JSON. .NET writes both as lists since version 11.1.
 - The settings of a request are also on the span `chat`, as in .NET. Python has them only on the span of the agent. The span `chat`
   also has `openai.api.type`, `gen_ai.request.stream` and `gen_ai.response.time_to_first_chunk`.
 - The tool definitions have the tools of the run too. The work of a compaction is not inside the span `chat`.
@@ -1432,6 +1538,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A wrong protocol, compression, time, address or certificate is an error at the start.
 - The extension of VS Code gets no headers. Python sends it the ones of the environment.
 - No request follows a redirect, so a header with a key stays with its service.
+- With HTTP, the log lines of the OpenTelemetry library have only the scheme, the host and the port of the address. The rest can hold a key.
 - The program can also give own certificates as texts (`otlp_certificate`, `otlp_identity`). The files of `OTEL_EXPORTER_OTLP_CERTIFICATE`,
   `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are read one time, at the start.
 - What the program says about headers and compression wins over the variables of the process, also when it says "none".
@@ -1447,6 +1554,15 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   graphs. A workflow without a name takes each checkpoint of an equal graph, as in Python.
 - The order of the sources of a join, and the order of the targets of a selection, belong to the signature of the graph.
 - A checkpoint that cannot be read is always the same kind of error, and it has the reason.
+- A checkpoint writes down the order in which the sources sent their messages (`_message_sources` in its facts), because the order decides
+  what a join gets. Python trusts the order of the names in the JSON object, which a database or another program can change. An older
+  checkpoint without this list gives the sources in the order of their names.
+- A checkpoint in the middle of a run says which messages at a join come from earlier runs that ended well (`_settled_messages`). When the
+  restored run fails, these messages stay and the others go, as without a restore. In Python all of them stay.
+- A restore that fails changes nothing: the state, the messages, the joins, the open requests and the states of the executors are as
+  before. In Python the state, and the executors that came before the failure, are already new. To go back, a workflow that worked before
+  calls `on_save` one more time before the restore. Two things cannot go back: an executor with `on_restore` that cannot save its state
+  or whose workflow never worked before (the error names it), and a restore that is dropped in the middle.
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
   saved. The checkpoint before it stays the last good one.
@@ -1470,6 +1586,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
 - `Context::halt` comes from .NET (`RequestHaltAsync`): the run ends after its round, and an event `halted` says who ended it. In Rust the
   messages, the open requests and the half-full joins of the ended run go away, so the next run starts clean. In .NET they stay.
+- A run that fails or is dropped in a round leaves no message in a join, also not from its good rounds. What a good run left there stays.
+  In Python a later run gets a list with a message of the failed one. After a failed run of a checkpoint that had messages in flight, the
+  joins are empty; the checkpoint still has them. What a workflow inside of an executor finished stays, as the memory of an executor does.
 - `Context::get_or_set_state` comes from .NET (`ReadOrInitStateAsync`).
 
 **Agents in a workflow**
@@ -1942,6 +2061,13 @@ framework, so a .NET program cannot read it.
 - A host for agents refuses a workflow also when another agent is around it. .NET runs it and says with its readiness that the state is
   not safe.
 - It also refuses an agent that has such an agent as a tool or behind a context provider.
+- The reason of an internal error is only in the log. Python can send it to the caller in a header.
+- A doubled header for the identity is an error with the status 400. The id of a request has at most 256 letters. An id of an answer has
+  plain letters only.
+- A panic in a request gives the status 500. A step of the shutdown that fails or hangs does not stop the next steps.
+- The routes for snapshots are only there in the service. The state store takes its address and its login one time, when it connects.
+- The server sets up no export of telemetry. The program does it with the crate `opentelemetry`.
+- An attachment with a host name that is not ASCII is refused, because two names can look the same.
 
 **What the Foundry hosts keep**
 
@@ -1953,6 +2079,42 @@ framework, so a .NET program cannot read it.
 - A state of a workflow that another container has changed or deleted during the cleanup is a line for `debug` and no warning.
 - `bind_hosted_user` writes the user into a new session and refuses the session for another user later. It comes from .NET. The error has
   no name of a user.
+
+- Only a read is tried again. A repeated write could hide the change of another container.
+- Checkpoints have JSON only, so there is no pickle and no list of allowed types.
+- The id of a deleted answer is not free again, and a deleted answer leaves its conversation. In Python a new answer with this id in another
+  conversation also shows its texts in the old one.
+- The memory store has a limit, also for conversations. The file store writes an unusual id as a hash, so an id never names a place in the file system.
+
+**The Responses host in Foundry**
+
+- The last event comes after the save. So a caller that has read "completed" can go on at once. In Python the save can still fail then.
+- An answer whose container ended goes on, or fails, at the next request of its user, not when the new container starts: only the request
+  says who the user is. There is no checkpoint inside of an answer that the provider makes in the background.
+- Before a run for an approval, the host saves that the question has its answer. So after a crash the same answer cannot run the tool
+  again.
+- A failed consent during the run is a pause too, and not an error. The log has neither the place nor the link of a consent.
+- A request in the service without a user stores nothing.
+- `response_id` and `agent_reference` of an input item come from the host only. Python keeps the ones of the caller.
+- With `HistorySource::Host`, the normal history of an agent in the session is accepted, and the host takes it out of the session.
+  Python refuses the agent.
+- The events of an answer for a replay have at most 8 MiB, and the host keeps 128 answers.
+- Notes that a caller writes into `metadata._internal_metadata` are not read.
+- A forced argument in a question is shown as "set by the program". An agent that gives its text only at the end still reaches the caller.
+
+**Workflows in the Responses host**
+
+- Only the workflow and its executors must be new for each request. Agents, clients and tools can be shared.
+- A checkpoint that cannot be saved makes the turn fail, because the next turn would start from an old state.
+- A turn with options that are more than plain values cannot go on in another container.
+- Of two servers with the same conversation, the second one gets `conversation_locked`. A request that finds a conversation without its
+  last record waits one second before it blocks the conversation.
+- Two open questions with the same content are told apart by their id. Two with the same id make the turn fail.
+- The links for a consent are checked inside of a structured output too.
+- Damaged notes of the last answer are refused before the turn takes the conversation. In Python the conversation is closed then.
+- What the caller saw of a complete round stays in the answer when a later round fails.
+- A structured output has the JSON form of the framework.
+- A turn that saves its last round while the server ends is complete. In Python it waits for the next request.
 
 **The Responses host in Foundry and .NET**
 
@@ -1990,6 +2152,8 @@ framework, so a .NET program cannot read it.
 - The caller gets a general text when a session cannot be saved. The log has the reason.
 - A panic in an agent or in a workflow is a failure of the turn, as each other error.
 - The place `/invocations_ws` for a WebSocket is not there.
+- An agent can say everything only at its end, without an update before. A caller of a stream gets this text and the questions too. Python
+  ends the stream without them.
 - A number that JSON does not have, for example an endless one, is `null` in the output of a workflow. A key of a map that is a whole
   number becomes a text. Python refuses both.
 - The error for an output without a JSON form names its type. Python names the place in the value.
@@ -1997,6 +2161,8 @@ framework, so a .NET program cannot read it.
 
 **The hosts for the A2A protocol**
 
+- An agent can ask for an approval only in its final answer, without an update before. The task then waits for the person. In Python it is
+  completed, and nobody sees the question.
 - Each write of a task names the version that the host read. So only one container goes on with a task that waited, and an answer to a
   question counts one time in all of them. In Python two containers can do it at the same time.
 - An owner has a store of its own, with JSON inside. A list of tasks says how many are on its page, not how many there are.
@@ -2070,6 +2236,12 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
+- The notes about a turn go away when the scheduler gives out the state that has the turn. A `delete` with a journal ends the
+  conversation first, and the entity then sends itself the signal `forget_notes`, which removes the notes from before the delete. It comes
+  again until the store has done it. Without a journal there is no signal.
+- An item that `Runner` runs keeps its place until its code ends, also when the caller drops the request. `stop` waits for it.
+- The live events have a number for each run of a turn. So a reader that comes back after a long time changes to the new run, and a late
+  event of an older run does not count.
 - `CosmosJournal` (crate `agent-framework-rust-cosmos`, feature `journal`) is the journal for workers on more than one machine. The notes
   about one turn have at most 2 MB there. A turn with more fails with a clear error.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
@@ -2082,6 +2254,11 @@ framework, so a .NET program cannot read it.
 - A number that does not fit into 64 bits is a float, and a counter with a decimal point has the precision of a float: Python counts its
   digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
 - The size of a state is the length of its compact JSON in UTF-8.
+- The proofs that a turn finished have a limit: 30 days and 1,000 turns, see `with_proof_limit`. In Python and .NET they stay for ever, and
+  after some thousand turns they alone are larger than a state can be, so the conversation takes no more turns. The state notes the time
+  of the last proof that went. A request from before that time gets the error `RequestTooOld` and does not run. A request without
+  `created_at` has no time, so it runs. A proof stays for one hour at least.
+- The notes about messages that came with an id have no limit, as in Python. They grow only when a caller sends such messages.
 - Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
 - The numbers about retention have the names, the units and the meter of Python, and no other switch than the one of the telemetry. An
   operation with an answer always says `returned` and `unknown`: the scheduler saves the state after the answer, and the entity never
@@ -2163,6 +2340,40 @@ framework, so a .NET program cannot read it.
   orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
 - `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
 
+**Workflows**
+
+- A value travels as JSON with the name of its type. Nothing is pickled, no name of a class is loaded, and histories or results that a
+  Python program wrote are not read. A number that JSON cannot hold (`NaN`, infinity) is refused before it is saved.
+- An executor can run twice for one message, when a worker stops in the middle. The conditions and selections of edges run again at each
+  replay, so they must always give the same result and must not wait.
+- The program gives a function that builds the workflow, and each step gets a new one. A step refuses a workflow that another step had,
+  because an executor can keep values of another person. Python shares one workflow between all runs of a worker.
+- All names of a workflow are checked before the first one goes to the worker. One inner workflow can stand at several places. Two
+  different ones with the same name are an error, also when their graphs are equal, as in Python: the scheduler finds the code by the
+  name. A function that builds a workflow makes a different one each time. So when two outer workflows on one worker have the same one
+  inside, the second one says it with `DurableWorkflow::sharing`. In Python both have the same object.
+- `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or
+  each call can give another one. An unknown run is an error for `outputs` and `stream`.
+- The rules for the id of a run count for each scheduler. Python checks them only for the Durable Task Scheduler.
+- The scheduler takes only events with a short and plain name. The answer to a request with another id, for example with a `/`, a space
+  or more than 100 characters, goes under a name made from the hash of the id. Python sends the id itself, and the scheduler refuses it.
+- Two requests with the same id in one run get different ids: the second one ends with `#2`. The events, the status and `requests` all show
+  the id that `answer` needs.
+- The id `sub~0~approve` always means the request `approve` of the first run inside of the executor `sub`. A client sees an own request
+  whose id has a `~` with a double one, `sub~~0~~approve`. An id that begins with `dafxrq_v1_`, or that has more than 512 bytes, becomes a
+  hash. `WorkflowPlace::request_id` and `names::public_request_id` give this form. In Python the own request and the one of the child have
+  the same id. No published version had other ids. A run of an older development version that waits for a request with such an id cannot
+  take the answer any more: end it and start it again. All other runs go on.
+- The status has the open requests as a list, and events without the data of an executor. It has at most 512 KiB; older events go away, and
+  a reader that missed some gets a warning with their number. The outputs of the run are always complete.
+- The status is `running` as long as a step works, also when a question is open, and `waiting_for_human_input` after that.
+- An input that the first executor cannot take fails the run. A result of an inner workflow in a wrong form does, too.
+- An executor can read and write the shared state. It cannot save, drop, clear or replace the whole state, because the run does this after
+  each round. A value that it reads is a copy.
+- When an outer run fails, its waiting inner runs stay open until `terminate`.
+- An open question for a permission and the result of a tool without its call never go to a model.
+- There is no store for large values. The limit of the scheduler counts for each message, result and state.
+
 **Private data**
 
 - An error of an address, a state or an answer does not show its value. The log has the kind of an error and the id of the turn, never the
@@ -2175,7 +2386,10 @@ framework, so a .NET program cannot read it.
   inner workflows, and at last the outputs or the error. Python has only the events.
 - The result of a run has its outputs and not all its events, as in Python. The status keeps the last events. When a reader comes too late,
   it gets a warning with the number of lost events. .NET keeps all events in the result.
-- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top.
+- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top. When the requests alone are
+  too large, the largest ones have `CutData` in the place of their question: its type, its size and the first 200 characters of a text.
+  The run still has the whole question and takes the answer. The status shows how many requests or inner runs have no room at all, and
+  they come back when others are done. `DurableWorkflow::with_status_limit` sets another limit.
 - An unknown instance is an error of the stream. .NET gives an empty stream, and Python waits.
 - `Context::halt` ends a durable run after its round, as in .NET, also from an inner workflow. The outputs of the round count, and an open
   request closes. An inner run that still works goes on alone, because an orchestration cannot stop another one.
@@ -2214,12 +2428,38 @@ framework, so a .NET program cannot read it.
 
 **Formulas**
 
-- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the samples and tests of Python and
-  .NET use. Each other function is an error with its name and its place, never a wrong value.
+- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the engine of Microsoft has in Python
+  and .NET, with a few exceptions. `Trace` and `Refresh` are not there: the engine of Microsoft refuses them in a formula, too. `AsType` is
+  not there: it needs a table of a connected data source. `RGBA`, `ColorValue`, `ColorFade` and `Color` are not there: a color cannot leave
+  a formula in Python, and no action takes one. An unknown function is an error with its name and its place, never a wrong value.
 - A name that nobody set is blank, also in the middle of a formula.
+- The result of a formula with a date is a text in the form of ISO 8601: `2024-01-05`, `2024-01-05T14:30:00` or `14:30:00`. Python gives a
+  `datetime`. Each function, operator and format also takes such a text as the date, so a formula after a restart gives the same value.
+- `Now()` and `Today()` use the clock and the time zone of the machine, as in Python. A program sets another one with `formula_clock`.
+- `DateDiff` counts the days of the calendar. The engine of Microsoft counts one day less when the clocks go forward between the dates:
+  from 31 March to 1 April 2024 it gives 0 in Berlin.
+- Formats, names of months and signs of numbers are the ones of .NET for English, German, French, Italian, Spanish, Portuguese and Dutch.
+  Another language is an error. Microsoft writes English then. Before `AM` and `PM` there is a normal space.
+- A text that is no time, such as `TimeValue("25:00")`, is an error. The engine of Microsoft makes `01:00` of it.
+- `Rand`, `RandBetween`, `Shuffle` and `GUID` get their numbers from the state of the run. A step that runs again after a restart chooses the
+  same values, and `formula_random` sets the source for a test. In Python and .NET each evaluation chooses again.
+- The kinds of values are known only when a formula runs, because the state comes from data. So `Column` and `ColumnNames` read each record,
+  `Patch` can change the kind of a field, a column can miss in some rows, and the name of a column can also be a text: `"age"`. A column that
+  is in no row is an error.
+- `ErrorKind.Div0` is the number 13, and `Text(ErrorKind.Div0)` is `13`. `FirstError.Message` has the text of this crate for its own errors.
+  `Source`, `Observed` and `Details` are blank.
+- The error of a run shows the text of `Error("No stock")`, because the author wrote it. For `Error(Local.answer)` it says only that the
+  formula made the error, because the value can be private. The formula itself reads the whole text with `FirstError.Message`.
+- An error in one row of `ForAll` is the error of the whole function. The engine of Microsoft keeps it in the row.
+- A character counts as one, also an emoji. .NET counts two for it.
+- The new values of a table and a record count for the limit of work of a formula, so a formula cannot fill the memory.
+- `crates/declarative/tests/own/powerfx/` has about 2,400 formulas with the value of the engine of Microsoft, and the ones that differ.
 - Numbers have 28 digits and are exact: `0.1 + 0.2` is `0.3`. They stay exact in a checkpoint.
 - The message functions give records with `role` and `text`.
 - A formula that cannot be read gives a warning at the build, and an error when an action gets there, as in Python.
+- The program sets the most characters and levels of a formula with `formula_limits`, as in .NET. A path in a text, `{Local.name}`, counts
+  too. Python has no such option. There are never more than 64 levels, and a chain such as `1 + 1 + 1` has one level: .NET
+  refuses more than 500 parts.
 - A field of a text (`=Local.Text.Field`) is an error.
 - A formula with `: ` in it needs quotation marks in YAML, as in Python. .NET takes it without them.
 - Calls of functions in a text are formulas: `{Upper(Local.name)}`. Python leaves them as they are. `{1 + 1}` stays a text.
@@ -2311,4 +2551,32 @@ framework, so a .NET program cannot read it.
 
 - When the time is over, the error says that the agent is still at work.
 
-Workflows are not in the app yet.
+**Workflows**
+
+- `add_workflow` takes a function that builds the workflow, and the app calls it before each step. The routes are the ones of Python:
+  `workflow/{name}/run`, `workflow/{name}/status/{instanceId}` and `workflow/{name}/respond/{instanceId}/{requestId}`.
+- With `AppSettings::owner` a run belongs to the caller that started it. Every other caller gets the status 404, for the status and for
+  an answer, as for a run that does not exist. The id of a run then has a mark of its caller at its end, so two callers can use the same
+  `runId`. When another person must decide, write a route of your own with `AppHandler::workflow_client`. In Python each caller with
+  the key of the function sees and answers each run whose id it knows.
+- The same `runId` a second time gives the status 409 and starts nothing. A `runId` cannot start with `dafxsw_`: a workflow inside of
+  another one has such an id.
+- The input is JSON or a text. A text like `NaN` or `{"a": Infinity}` is refused, as in Python.
+- An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer
+  after the end has the status 409, as in Python. .NET has 400.
+- An answer to an id in the form of a random one has the status 404 until its question is open. In Python such an answer can take the
+  place of the answer of an agent, because the host tells the run both in the same way.
+- The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
+- A status shows no events, because the host ends a run whose status has more than 16 KiB in UTF-16. When the open questions are larger,
+  the status keeps their ids and cuts their data (`CutData`), so a caller can still answer. In Python the run fails. An approval in the
+  status says which arguments the program sets, and does not show what the model wrote there.
+- `host_json` has `"versionMatchStrategy": "None"`. Without it the host never gives the app a run that has a version.
+- The agents of a workflow have no route and no tool, and `health` does not name them. `AppSettings::workflow_agents` and
+  `WorkflowOptions::configure` have their durable settings.
+- A workflow is a tool of the MCP server only with `WorkflowOptions::mcp_tool`. When the time is over, for example because a person must
+  decide, the tool says that the run goes on, with its id.
+- An app can have more than one version of a workflow, and new runs have the last one. An app with new addresses goes on with the runs of
+  an older program with `WorkflowOptions::old_runs`.
+- An agent, a workflow and a step cannot have the same name for the host, for example an agent and a workflow `orders`. This is an error
+  when the app starts, and the app stays as it was.
+- A wrong answer for an agent takes no step of its own (`dafx__hitl-...`): the run itself looks at it.

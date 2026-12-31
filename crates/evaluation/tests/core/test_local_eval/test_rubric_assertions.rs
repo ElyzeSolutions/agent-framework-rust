@@ -5,13 +5,13 @@ use agent_framework_evaluation::{EvalResults, EvalScoreResult, Gate, RubricScore
 use super::test_assert_score_at_least::results_of;
 
 fn clarity(evaluator: &str, score: Option<i32>) -> EvalScoreResult {
-    EvalScoreResult::new(evaluator, 0.5).with_dimensions(vec![RubricScore {
-        id: "clarity".into(),
+    EvalScoreResult::new(evaluator, 0.5).with_dimensions(vec![RubricScore::new(
+        "clarity",
         score,
-        applicable: score.is_some(),
-        weight: 1,
-        reason: String::new(),
-    }])
+        score.is_some(),
+        1,
+        String::new(),
+    )])
 }
 
 fn one(score: EvalScoreResult) -> EvalResults {

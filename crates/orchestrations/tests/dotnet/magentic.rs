@@ -59,6 +59,7 @@ pub fn shown(events: &[WorkflowEvent]) -> Vec<&'static str> {
                 MagenticOrchestratorEvent::PlanCreated(_) => "plan",
                 MagenticOrchestratorEvent::Replanned(_) => "replan",
                 MagenticOrchestratorEvent::ProgressLedgerUpdated(_) => "progress",
+                other => panic!("{other:?} is new"),
             })
         }
         _ => None,

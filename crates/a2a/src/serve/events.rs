@@ -1,6 +1,6 @@
 //! Turns the answer of an agent into events of a task.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use a2a::{
     Artifact, Message as WireMessage, Part, Role as WireRole, StreamResponse,
@@ -11,6 +11,7 @@ use agent_framework_core::types::{
 };
 use uuid::Uuid;
 
+use super::growing::Growing;
 use crate::convert::{parts_from_contents, to_wire};
 
 /// One piece of an answer.
@@ -25,6 +26,7 @@ pub enum AnswerItem<'a> {
 
 /// The task that gets the events.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TaskPlace {
     /// The id of the task.
     pub task_id: String,
@@ -33,6 +35,15 @@ pub struct TaskPlace {
 }
 
 impl TaskPlace {
+    /// The place of a task.
+    #[must_use]
+    pub fn new(task_id: impl Into<String>, context_id: impl Into<String>) -> Self {
+        Self {
+            task_id: task_id.into(),
+            context_id: context_id.into(),
+        }
+    }
+
     /// A new state of the task.
     #[must_use]
     pub fn status(&self, state: TaskState, message: Option<WireMessage>) -> StreamResponse {
@@ -114,21 +125,43 @@ pub trait EventWriter: Send {
 /// The ready [`EventWriter`]: each message of the agent becomes one artifact with the id of the message.
 ///
 /// Texts and files go out. Tool calls, thoughts and the like stay inside, and so do messages of a person.
+///
+/// When the agent replaces a text that it gave before, the artifact goes out again as a whole, without `append`.
 #[derive(Debug, Default)]
 pub struct ArtifactWriter {
     marks_last: bool,
-    /// The artifacts that others know.
-    known: HashSet<String>,
+    /// The artifacts that others know, with the messages that the agent can come back to. A complete artifact has none.
+    known: HashMap<String, Option<Growing>>,
     /// The message that grows now, and its artifact.
     current: Option<Current>,
     /// The newest part, when the last one gets a mark.
-    held: Option<Artifact>,
+    held: Option<Piece>,
 }
 
 #[derive(Debug)]
 struct Current {
-    message_id: String,
+    /// Nothing until the agent names it.
+    message_id: Option<String>,
     artifact_id: String,
+    growing: Growing,
+}
+
+/// A part of an artifact, or the whole one again.
+#[derive(Debug)]
+struct Piece {
+    artifact: Artifact,
+    is_whole: bool,
+}
+
+fn artifact(id: &str, parts: Vec<Part>, properties: Option<&JsonMap>) -> Artifact {
+    Artifact {
+        artifact_id: id.to_owned(),
+        name: None,
+        description: None,
+        parts,
+        metadata: properties.and_then(to_wire),
+        extensions: None,
+    }
 }
 
 impl ArtifactWriter {
@@ -146,38 +179,56 @@ impl ArtifactWriter {
         self
     }
 
-    /// A part without an id belongs to the message before it.
+    /// The message of this id. A part without an id belongs to the message before it.
     fn turn_to(&mut self, message_id: Option<&str>, place: &TaskPlace) -> Vec<StreamResponse> {
-        let message_id = message_id.filter(|id| !id.is_empty());
-        let current = self.current.as_ref();
-        let is_same = current.is_some_and(|now| message_id.is_none_or(|id| now.message_id == id));
-        if is_same {
-            return Vec::new();
+        let message_id = message_id.filter(|id| !id.is_empty()).map(str::to_owned);
+        if let Some(current) = &mut self.current {
+            let known = &mut current.message_id;
+            if known.is_none() || message_id.is_none() || *known == message_id {
+                *known = known.take().or(message_id);
+                return Vec::new();
+            }
         }
-        let events = self.close(place);
-        let message_id = message_id.map_or_else(new_id, str::to_owned);
-        // An artifact with a mark at its end is complete, so the same message goes on in a new one.
-        let artifact_id = if self.marks_last && self.known.contains(&message_id) {
-            new_id()
-        } else {
-            message_id.clone()
+        let events = self.leave(place);
+        let artifact_id = message_id.clone().unwrap_or_else(new_id);
+        let (artifact_id, growing) = match self.known.get_mut(&artifact_id).map(Option::take) {
+            None => (artifact_id, Growing::default()),
+            Some(Some(mut growing)) => {
+                growing.go_on();
+                (artifact_id, growing)
+            }
+            // The artifact is complete, so the same message goes on in a new one.
+            Some(None) => (new_id(), Growing::default()),
         };
         self.current = Some(Current {
             message_id,
             artifact_id,
+            growing,
         });
+        events
+    }
+
+    /// Ends the message of now. The agent can come back to it, except when its last part has a mark.
+    fn leave(&mut self, place: &TaskPlace) -> Vec<StreamResponse> {
+        let events = self.close(place);
+        if let Some(current) = self.current.take()
+            && !self.marks_last
+            && let Some(known) = self.known.get_mut(&current.artifact_id)
+        {
+            *known = Some(current.growing);
+        }
         events
     }
 
     fn close(&mut self, place: &TaskPlace) -> Vec<StreamResponse> {
         let held = self.held.take().into_iter();
-        held.map(|artifact| self.send(artifact, true, place))
-            .collect()
+        held.map(|piece| self.send(piece, true, place)).collect()
     }
 
-    fn send(&mut self, artifact: Artifact, is_last: bool, place: &TaskPlace) -> StreamResponse {
-        let is_known = !self.known.insert(artifact.artifact_id.clone());
-        place.artifact(artifact, is_known, is_last)
+    fn send(&mut self, piece: Piece, is_last: bool, place: &TaskPlace) -> StreamResponse {
+        let Piece { artifact, is_whole } = piece;
+        let before = self.known.insert(artifact.artifact_id.clone(), None);
+        place.artifact(artifact, before.is_some() && !is_whole, is_last)
     }
 
     fn update(
@@ -186,47 +237,52 @@ impl ArtifactWriter {
         place: &TaskPlace,
     ) -> Result<Vec<StreamResponse>> {
         let mut events = self.turn_to(update.message_id.as_deref(), place);
-        let parts = answer_parts(&update.contents)?;
-        let Some(current) = self.current.as_ref().filter(|_| !parts.is_empty()) else {
+        let Some(current) = &mut self.current else {
             return Ok(events);
         };
-        let properties = update.additional_properties.as_ref();
-        let artifact = Artifact {
-            artifact_id: current.artifact_id.clone(),
-            name: None,
-            description: None,
-            parts,
-            metadata: properties.and_then(to_wire),
-            extensions: None,
+        let id = &current.artifact_id;
+        let is_whole = current.growing.add(update)?;
+        let artifact = if is_whole {
+            // The new text has the one that waits.
+            self.held = None;
+            let mut shown = current.growing.shown()?;
+            if shown.parts.is_empty() && self.known.contains_key(id) {
+                // An artifact has at least one part.
+                shown.parts.push(Part::text(""));
+            }
+            artifact(id, shown.parts, Some(&shown.properties))
+        } else {
+            let parts = answer_parts(&update.contents)?;
+            artifact(id, parts, update.additional_properties.as_ref())
         };
+        if artifact.parts.is_empty() {
+            return Ok(events);
+        }
+        let piece = Piece { artifact, is_whole };
         if self.marks_last {
-            let before = self.held.replace(artifact);
+            let before = self.held.replace(piece);
             events.extend(before.map(|before| self.send(before, false, place)));
         } else {
-            events.push(self.send(artifact, false, place));
+            events.push(self.send(piece, false, place));
         }
         Ok(events)
     }
 
     fn message(&mut self, message: &Message, place: &TaskPlace) -> Result<Vec<StreamResponse>> {
-        let mut events = self.close(place);
-        self.current = None;
+        let mut events = self.leave(place);
         let parts = answer_parts(&message.contents)?;
         if parts.is_empty() {
             return Ok(events);
         }
         let own = message.message_id.clone().filter(|id| !id.is_empty());
         // A whole message never goes behind another one.
-        let own = own.filter(|id| !self.known.contains(id));
-        let artifact = Artifact {
-            artifact_id: own.unwrap_or_else(new_id),
-            name: None,
-            description: None,
-            parts,
-            metadata: to_wire(&message.additional_properties),
-            extensions: None,
+        let own = own.filter(|id| !self.known.contains_key(id));
+        let id = own.unwrap_or_else(new_id);
+        let piece = Piece {
+            artifact: artifact(&id, parts, Some(&message.additional_properties)),
+            is_whole: true,
         };
-        events.push(self.send(artifact, true, place));
+        events.push(self.send(piece, true, place));
         Ok(events)
     }
 }

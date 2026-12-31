@@ -27,8 +27,8 @@ futures-util.workspace = true
 opentelemetry.workspace = true
 # The stores in memory: a scenario reads what an exporter would get.
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
-# The time of the processor.
-rustix = { version = "1", default-features = false, features = ["std", "time"] }
+# The processor time and the most memory of this process, without unsafe code.
+nix = { version = "0.32", default-features = false, features = ["resource"] }
 serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "rt", "rt-multi-thread", "sync", "time"] }

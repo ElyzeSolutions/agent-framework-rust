@@ -8,6 +8,7 @@ use crate::ItemStatus;
 
 /// The score of one part of a rubric.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RubricScore {
     /// The id of the part.
     pub id: String,
@@ -21,8 +22,29 @@ pub struct RubricScore {
     pub reason: String,
 }
 
+impl RubricScore {
+    /// The score of one part.
+    #[must_use]
+    pub fn new(
+        id: impl Into<String>,
+        score: Option<i32>,
+        applicable: bool,
+        weight: i32,
+        reason: impl Into<String>,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            score,
+            applicable,
+            weight,
+            reason: reason.into(),
+        }
+    }
+}
+
 /// What one evaluator says about one item.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct EvalScoreResult {
     /// The name of the evaluator, for example `relevance`.
     pub name: String,
@@ -72,6 +94,7 @@ impl EvalScoreResult {
 
 /// The result of one item.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct EvalItemResult {
     /// The id that the provider gave to the item.
     pub item_id: String,
@@ -152,6 +175,7 @@ impl EvalItemResult {
 
 /// Names an evaluator with a rubric that a service keeps already.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub struct GeneratedEvaluatorRef {
     /// The name at the service.
     pub name: String,

@@ -275,7 +275,7 @@ new = [
   "ChatClient/InvocableFunctionBypassingChatClientTests.cs::InvocableFunctionBypassingChatClientTests::GetResponseAsync_DuplicateToolNames_PreservesPendingCallsForRetryAsync",
   # approvals: a hidden safe call runs one time. When the caller sends the same approval again, neither the hidden call nor the approved call runs again, and nothing is left in the stored state.
   "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_NextRequest_ClearsStoredAfterInjectionAsync",
-  # approvals: the tool of a hidden safe call is gone when the run resumes. No other tool runs, and the call gets an error result, so that no call stays without a result (weak point W2 in contracts/approvals.md).
+  # approvals: the tool of a hidden safe call is gone when the run resumes. No other tool runs, and the call gets an error result, so that no call stays without a result.
   "ChatClient/ApprovalNotRequiredFunctionBypassingChatClientTests.cs::ApprovalNotRequiredFunctionBypassingChatClientTests::GetResponseAsync_StoredRequestToolNoLongerAvailable_RejectsInsteadOfApprovingAsync",
   # approvals: history with two approval rounds, or with one finished round and a new decision. Each result stands behind its own call, the finished round does not change, and only the new decision runs.
   "ChatClient/ApprovalResponseBindingChatClientTests.cs::ApprovalResponseBindingChatClientTests::GetResponseAsync_TwoCompletedCycles_PreservesServiceCallResultOrderAsync",
@@ -534,7 +534,7 @@ new = [
   "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::RunSkillScript_EmptyScriptName_ReturnsErrorAsync",
   "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::RunSkillScript_SkillNotFound_ReturnsErrorAsync",
   "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::RunSkillScript_ScriptNotFound_ReturnsErrorAsync",
-  # skills: a template of the program without {skills} is an error when the provider is built, also when there is no skill, and the error names {skills}. Python refuses the same template, but only at the first run that has a skill. contracts/skills.md section 7 decides for the early check.
+  # skills: a template of the program without {skills} is an error when the provider is built, also when there is no skill, and the error names {skills}. Python refuses the same template, but only at the first run that has a skill. The early check tells the program before the first person asks.
   "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Constructor_PromptWithoutSkillsPlaceholder_ThrowsArgumentException",
   # skills: the source gets the same agent and the same session object as the run, so that it can choose the skills of one tenant.
   "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::InvokingCoreAsync_PassesAgentAndSessionToSourceContextAsync",
@@ -617,7 +617,7 @@ new = [
   "AgentSkills/AgentInlineSkillResourceTests.cs::AgentInlineSkillResourceTests::ReadAsync_Delegate_InvokesEachTimeAsync",
   # skills: a resource function can return a typed value, and the model gets it as JSON with all its fields. The Python test returns a plain map and stops before the change to text.
   "AgentSkills/AgentInlineSkillResourceTests.cs::AgentInlineSkillResourceTests::ReadAsync_WithSerializerOptions_SerializesReturnCustomTypeAsync",
-  # skills: a script can ask for a typed value. A nested object in the arguments is converted to this type before the script runs, and a typed result comes back complete. Python passes a plain map also when the function names a type; typed scripts are a decision for Rust (contracts/skills.md, section 7).
+  # skills: a script can ask for a typed value. A nested object in the arguments is converted to this type before the script runs, and a typed result comes back complete. Python passes a plain map also when the function names a type; typed scripts are a decision for Rust.
   "AgentSkills/AgentInlineSkillScriptTests.cs::AgentInlineSkillScriptTests::RunAsync_WithSerializerOptions_MarshalsCustomTypesAsync",
   # skills: the text of a loaded skill keeps its first form. A resource or script that the program adds later is not in it, but is found by name.
   "AgentSkills/AgentInlineSkillTests.cs::AgentInlineSkillTests::Content_ResourcesAddedAfterCaching_AreNotIncludedAsync",

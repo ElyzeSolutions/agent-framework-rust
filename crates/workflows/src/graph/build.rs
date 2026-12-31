@@ -70,6 +70,7 @@ pub struct WorkflowBuilder {
 
 /// Who remembers the conversation when a workflow is an agent and a session has a history, see [`WorkflowBuilder::conversation`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Conversation {
     /// Each run gets the whole history before its new messages. The agents of the workflow also remember the runs before, so they can
     /// see a message again. Python does the same.

@@ -7,6 +7,7 @@ use serde_json::Value;
 
 /// How a prompt shows the parameters of a tool.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum ParameterFormat {
     /// `{name: {type, required, description, enum, default}}`, when that says everything.
     Compact,
@@ -42,6 +43,7 @@ impl std::str::FromStr for ParameterFormat {
 
 /// One format for all tools, or one for each name.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DescriptionFormat {
     /// The same for all tools.
     All(ParameterFormat),

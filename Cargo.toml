@@ -19,6 +19,7 @@ agent-framework-rust-agent = { path = "crates/agent", version = "0.1.0" }
 agent-framework-rust-agent-hooks = { path = "crates/agent-hooks", version = "0.1.0" }
 agent-framework-rust-anthropic = { path = "crates/anthropic", version = "0.1.0" }
 agent-framework-rust-aws = { path = "crates/aws", version = "0.1.0" }
+agent-framework-rust-azure-identity = { path = "crates/azure-identity", version = "0.1.0" }
 agent-framework-rust-azurefunctions = { path = "crates/azurefunctions", version = "0.1.0" }
 agent-framework-rust-bedrock = { path = "crates/bedrock", version = "0.1.0" }
 agent-framework-rust-chatkit = { path = "crates/chatkit", version = "0.1.0" }
@@ -89,7 +90,7 @@ percent-encoding = "2"
 redis = { version = "1.8", default-features = false, features = ["tokio-rustls-comp"] }
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 regex = "1"
-rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }
+rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rustls-platform-verifier = "0.7"
 schemars = "1"
@@ -106,6 +107,8 @@ tokio-tungstenite = { version = "0.30", default-features = false, features = ["h
 tokio-util = { version = "0.7", default-features = false, features = ["compat"] }
 tracing = { version = "0.1", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+# Reads an address as a browser does. A check of an address must see what is opened after it.
+url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 # A rule that a machine can check is here. An exception is written on the line:
@@ -136,4 +139,11 @@ debug = "line-tables-only"
 
 # Its tests cut megabytes of text.
 [profile.dev.package.agent-framework-rust-blocks]
+opt-level = 2
+
+# The tests play thousands of conversations with compaction. These two small crates do most of that work.
+[profile.dev.package.agent-framework-rust-compaction]
+opt-level = 2
+
+[profile.dev.package.agent-framework-rust-transcript]
 opt-level = 2

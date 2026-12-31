@@ -160,6 +160,7 @@ impl Drop for Turn {
 }
 
 /// Stops a run that nobody reads.
+#[must_use = "the run stops when this value is dropped"]
 pub(super) struct StopAtDrop(pub StopToken);
 
 impl Drop for StopAtDrop {

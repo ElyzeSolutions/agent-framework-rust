@@ -9,6 +9,7 @@ use serde_json::Value;
 
 /// Why a call failed, as the code sees it: an exception with a type and a text.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HostFailure {
     /// The name of the exception in Python.
     pub kind: String,

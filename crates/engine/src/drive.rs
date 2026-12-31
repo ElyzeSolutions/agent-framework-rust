@@ -1,11 +1,11 @@
 //! The order of the steps of a run.
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Content, Result};
-use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
+use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolChoice};
 
 use crate::approvals::{Held, Start};
-use crate::batch::classify::{Sorted, classify_new};
-use crate::contents::open_calls;
+use crate::batch::classify::{Sorted, classify_new, find};
+use crate::contents::{name_of, open_calls};
 use crate::recovery::{Unfinished, is_stopped_by_person};
 use crate::run::Run;
 use crate::{LoopAnswer, RunEnd};
@@ -68,7 +68,7 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
         let response = run.ask(purpose, out).await?;
         let purpose = run.purpose_now(purpose);
         let calls = open_calls(&response.messages);
-        if calls.is_empty() || run.tools.snapshot().is_empty() {
+        if !run.has_work(&calls) {
             if let Err(error) = run.announce_session().await {
                 run.end_unstarted(response);
                 return Err(error);
@@ -171,6 +171,14 @@ async fn run_calls(
 }
 
 impl Run {
+    /// `false`: the caller gets the answer as it is. Without tools in the request nobody here knows a call, except the one to a host
+    /// tool: its gates and its approval come before the caller.
+    fn has_work(&self, calls: &[Content]) -> bool {
+        let host_tools = &self.setup.config.host_tools;
+        let is_for_host = |call| find(name_of(call), host_tools).is_some();
+        !calls.is_empty() && (!self.tools.snapshot().is_empty() || calls.iter().any(is_for_host))
+    }
+
     /// Sends an update to the reader, when the run has updates.
     pub(crate) async fn show(&self, update: ChatResponseUpdate, out: &Out) {
         if self.setup.has_updates() {
@@ -178,11 +186,10 @@ impl Run {
         }
     }
 
-    /// `required` is for the first answer only. The model must be able to answer with a text after it.
+    /// `required` is for the first answer only. The model must be able to answer with a text after it. The list of the tools that it may
+    /// use holds for the whole run.
     fn reset_required_choice(&mut self) {
-        let choice = self.options.tool_choice.as_ref();
-        if choice.is_some_and(|choice| choice.mode == ToolMode::Required) {
-            self.options.tool_choice = None;
-        }
+        let choice = self.options.tool_choice.take();
+        self.options.tool_choice = choice.and_then(ToolChoice::after_call);
     }
 }

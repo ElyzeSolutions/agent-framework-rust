@@ -49,7 +49,9 @@ fn assert_merged(base: &[&Tool], over: &[&Tool], expected: &[&Tool]) {
 #[test]
 fn test_chat_tool_mode() {
     let required = ToolChoice::function("example_function");
-    let allowed = ToolChoice::AUTO.only(["get_weather", "search_docs"]);
+    let allowed = ToolChoice::AUTO
+        .only(["get_weather", "search_docs"])
+        .unwrap();
     for (choice, mode, function, tools) in [
         (ToolChoice::AUTO, ToolMode::Auto, None, None),
         (ToolChoice::REQUIRED, ToolMode::Required, None, None),
@@ -62,10 +64,9 @@ fn test_chat_tool_mode() {
             Some(["get_weather", "search_docs"].map(str::to_owned).to_vec()),
         ),
     ] {
-        assert_eq!(choice.mode, mode);
-        assert_eq!(choice.function.as_deref(), function);
-        assert_eq!(choice.allowed, tools);
-        choice.validate().unwrap();
+        assert_eq!(choice.mode(), mode);
+        assert_eq!(choice.function_name(), function);
+        assert_eq!(choice.allowed(), tools.as_deref());
     }
     assert_eq!(ToolChoice::AUTO.to_json(), json!({"mode": "auto"}));
     assert_eq!(ToolChoice::function("f"), ToolChoice::function("f"));
@@ -76,8 +77,8 @@ fn test_chat_tool_mode() {
 fn test_chat_tool_mode_from_dict() {
     let json = json!({"mode": "required", "required_function_name": "example_function"});
     let choice = choice(&json).unwrap();
-    assert_eq!(choice.mode, ToolMode::Required);
-    assert_eq!(choice.function.as_deref(), Some("example_function"));
+    assert_eq!(choice.mode(), ToolMode::Required);
+    assert_eq!(choice.function_name(), Some("example_function"));
     assert_eq!(choice.to_json(), json);
 }
 
@@ -127,12 +128,8 @@ fn test_chat_options_tool_choice_validation() {
         assert_eq!(error.kind(), ErrorKind::Content, "{json}");
     }
     // A choice that the program makes has the same rules.
-    let wrong = ToolChoice {
-        function: Some("f".to_owned()),
-        ..ToolChoice::AUTO
-    };
-    assert!(wrong.validate().is_err());
-    assert!(ToolChoice::NONE.only(["f"]).validate().is_err());
+    let error = ToolChoice::NONE.only(["f"]).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Content);
 }
 
 #[test]
@@ -247,7 +244,7 @@ fn test_chat_options_and_tool_choice_none_in_other_uses_self() {
 #[test]
 fn test_chat_options_and_tool_choice_with_tool_mode() {
     let merged = with_choice(ToolChoice::AUTO).merge(&with_choice(ToolChoice::REQUIRED));
-    assert_eq!(merged.tool_choice.unwrap().mode, ToolMode::Required);
+    assert_eq!(merged.tool_choice.unwrap().mode(), ToolMode::Required);
 }
 
 #[test]

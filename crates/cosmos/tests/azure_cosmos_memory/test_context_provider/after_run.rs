@@ -9,12 +9,7 @@ mod test_after_run {
     use crate::test_context_provider::{service, session};
 
     fn stored(role: &str, content: &str) -> MemoryTurn {
-        MemoryTurn {
-            user_id: "test-session".into(),
-            thread_id: "test-session".into(),
-            role: role.into(),
-            content: content.into(),
-        }
+        MemoryTurn::new("test-session", "test-session", role, content)
     }
 
     #[tokio::test]

@@ -11,6 +11,7 @@ use super::Activity;
 /// The content itself. Its debug form shows only how long it is.
 #[derive(Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "@odata.type")]
+#[non_exhaustive]
 pub enum PurviewContent {
     /// A text.
     #[serde(rename = "microsoft.graph.textContent")]
@@ -56,6 +57,7 @@ impl fmt::Debug for PurviewContent {
 /// One part of a message or a file, with what the service must know about it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ContentEntry {
     /// Whether it is a part of a conversation or a file.
     #[serde(flatten)]
@@ -123,6 +125,7 @@ impl ContentEntry {
 /// What a content belongs to.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(tag = "@odata.type")]
+#[non_exhaustive]
 pub enum ContentEntryKind {
     /// A conversation.
     #[serde(rename = "microsoft.graph.processConversationMetadata")]
@@ -201,6 +204,7 @@ pub struct Participant {
 /// A content with the program that has it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ContentToProcess {
     /// The parts.
     pub content_entries: Vec<ContentEntry>,
@@ -214,11 +218,40 @@ pub struct ContentToProcess {
     pub protected_app_metadata: ProtectedAppMetadata,
 }
 
+impl ContentToProcess {
+    /// A content with the program that has it.
+    #[must_use]
+    pub fn new(
+        content_entries: Vec<ContentEntry>,
+        activity_metadata: ActivityMetadata,
+        device_metadata: DeviceMetadata,
+        integrated_app_metadata: AppMetadata,
+        protected_app_metadata: ProtectedAppMetadata,
+    ) -> Self {
+        Self {
+            content_entries,
+            activity_metadata,
+            device_metadata,
+            integrated_app_metadata,
+            protected_app_metadata,
+        }
+    }
+}
+
 /// What happens with a content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub struct ActivityMetadata {
     /// The activity.
     pub activity: Activity,
+}
+
+impl ActivityMetadata {
+    /// What happens with a content.
+    #[must_use]
+    pub fn new(activity: Activity) -> Self {
+        Self { activity }
+    }
 }
 
 /// The device of a person.
@@ -256,6 +289,7 @@ pub struct AppMetadata {
 /// The program that has a content.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
+#[non_exhaustive]
 pub struct ProtectedAppMetadata {
     /// The name.
     pub name: String,
@@ -265,8 +299,25 @@ pub struct ProtectedAppMetadata {
     pub application_location: PolicyLocation,
 }
 
+impl ProtectedAppMetadata {
+    /// The program that has a content.
+    #[must_use]
+    pub fn new(
+        name: impl Into<String>,
+        version: impl Into<String>,
+        application_location: PolicyLocation,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            version: version.into(),
+            application_location,
+        }
+    }
+}
+
 /// A place that a policy knows.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PolicyLocation {
     /// What kind of place it is, for example [`APPLICATION`](Self::APPLICATION).
     #[serde(

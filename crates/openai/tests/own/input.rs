@@ -265,6 +265,21 @@ fn a_list_of_data_is_a_text() {
     assert!(output(json!([{"type": "city", "a": 1}])).is_string());
 }
 
+/// No program ends with such a code, so it counts as absent.
+#[test]
+fn an_exit_code_that_is_too_large_is_none() {
+    for (code, expected) in [(json!(1e300), 0), (json!(u64::MAX), 0), (json!(3.0), 3)] {
+        let result = Content::from(FunctionResult {
+            result: Some(json!({"stdout": "", "exit_code": code})),
+            ..FunctionResult::new("sh_1", Vec::new())
+        });
+        let result =
+            result.with_property("openai", json!({"shell_output_type": "shell_call_output"}));
+        let output = stateless(&[Message::tool(vec![result])])[0]["output"].clone();
+        assert_eq!(output[0]["outcome"]["exit_code"], expected, "{code}");
+    }
+}
+
 /// A tool that says nothing about an output did not print the word for nothing. Python sends `None`.
 #[test]
 fn a_shell_output_of_null_is_empty() {

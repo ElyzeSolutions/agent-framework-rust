@@ -32,6 +32,7 @@ async fn begun() -> (
         output,
         input,
         running,
+        ..
     } = program;
     let mut output = BufReader::new(output);
     let mut line = String::new();
@@ -39,11 +40,7 @@ async fn begun() -> (
         let count = timeout(LIMIT, output.read_line(&mut line)).await;
         assert_ne!(count.unwrap().unwrap(), 0, "it ended too early");
     }
-    let rest = Program {
-        output: Box::new(tokio::io::empty()),
-        input,
-        running,
-    };
+    let rest = Program::new(Box::new(tokio::io::empty()), input, running);
     (output, rest)
 }
 

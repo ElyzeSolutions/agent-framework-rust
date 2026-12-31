@@ -90,13 +90,14 @@ impl<'a> Round<'a> {
             Origin::History(id) if **id == *keys::SETTLEMENT && is_restored => {
                 left(&mut self.reader, message)
             }
-            Origin::Input => {
-                self.strangers.push(message);
-                self.sources.add_input(message)
-            }
             Origin::Late => self.late(message),
             Origin::History(id) => self.provided(id, message, true),
             Origin::Context(id) => self.provided(id, message, false),
+            // The input, and each origin that this crate does not know, is the text of a stranger.
+            _ => {
+                self.strangers.push(message);
+                self.sources.add_input(message)
+            }
         }
     }
 

@@ -132,8 +132,8 @@ async fn test_failure_finalization_respects_real_core_cadence_and_store_flags() 
         match (is_per_call, input, answers) {
             // One saved text alone is no proof that it is the same one: a person can say it two times.
             (true, true, false) => next.insert(0, "user:text:question"),
-            // The history keeps no questions, so the model gets no old one.
-            (true, false, true) => drop(next.remove(0)),
+            // The history has the call, and its result stays directly behind it. The question is in no history, so the session sends it.
+            (true, false, true) => next[..3].rotate_left(1),
             _ => {}
         }
         assert_eq!(describe(sent.messages.visible()), next, "{flags}");

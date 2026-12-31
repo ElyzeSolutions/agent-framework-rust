@@ -99,7 +99,7 @@ measures. It answers at once, and it is not the server of the scenarios: it reco
 - **Processor time** is the time of all threads of the framework for one run, with its HTTP client. The model server is not in it.
 - **Time** is the time of one run, less the time that the server needs to make its answers.
 - **First text** is the time from the start of the run to the first text, less the time of the server.
-- **Most memory** is the most memory of the process at one time (`VmHWM`). Only Linux says it.
+- **Most memory** is the most memory of the process at one time. Only Linux (`VmHWM`) and macOS (`getrusage`) say it.
 - Runs to warm up do not count. Each work is done three times in turns, and the one with the lowest processor time counts.
 
 `rust/src/speed/plan.rs` has all plans, and both runners read the same plan. The measurement fails when the two frameworks send a
@@ -264,6 +264,10 @@ Rules for `telemetry`:
    ids of traces and spans and the times are left out.
 3. An attribute that holds JSON as text becomes `{"json": ...}`. So its spaces and the order of its keys are not compared.
 4. A stack trace becomes `<stacktrace>`.
+
+A test (`versus/rust/tests/comparison/secrets.rs`) also plays all scenarios with a mark in each private text. Without the switch, no span,
+measurement, event or log line of this framework may have the mark. A new field for a private text needs nothing. A new field for a name or
+a kind goes into the list `OPEN` of the test.
 
 Rules of `differences`:
 

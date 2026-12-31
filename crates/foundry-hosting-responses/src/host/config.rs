@@ -6,6 +6,7 @@ use serde_json::Value;
 
 /// Who keeps the conversation of a stored answer.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HistorySource {
     /// The host. The model gets the stored items with each request, and its service keeps nothing.
     #[default]
@@ -18,6 +19,7 @@ pub enum HistorySource {
 
 /// Who works on an answer with `background: true`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BackgroundSource {
     /// This process.
     #[default]

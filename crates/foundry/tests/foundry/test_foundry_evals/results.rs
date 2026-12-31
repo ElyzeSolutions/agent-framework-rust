@@ -84,13 +84,7 @@ mod test_fetch_output_items {
             {"id": "safety", "score": null, "applicable": false, "weight": 1, "reason": "n/a"},
         ]);
         let found = parts(json!({"properties": {"rubric_scores": scores}}));
-        let policy = RubricScore {
-            id: "policy".to_owned(),
-            score: Some(4),
-            applicable: true,
-            weight: 1,
-            reason: "ok".to_owned(),
-        };
+        let policy = RubricScore::new("policy", Some(4), true, 1, "ok");
         assert_eq!(found[0], policy);
         assert_eq!(found[1].id, "safety");
         assert_eq!((found[1].score, found[1].applicable), (None, false));

@@ -424,3 +424,49 @@ async fn one_person_in_several_topics_cannot_take_all_places() {
     inputs.sort_unstable();
     assert_eq!(inputs, ["a", "a", "b"]);
 }
+
+/// Telegram can name any number of seconds. After a pause that no clock can show, only the last text comes.
+#[tokio::test]
+async fn a_pause_without_an_end_stops_only_the_changes() {
+    let methods = FakeTransport::new()
+        .reply(good())
+        .reply(refuses(429, "Too Many Requests", Some(u64::MAX)))
+        .otherwise(good());
+    let agent = ActingAgent::streaming(&["Hel", "lo", "!"]);
+    let site = Site::with(agent, methods, |builder| {
+        builder.limits(TelegramLimits {
+            interval: Duration::ZERO,
+            ..TelegramLimits::default()
+        })
+    });
+    let calls = site.finish(&says(1, ANA, ANA, "hi")).await;
+    assert_eq!(
+        calls,
+        [
+            "sendMessage ...",
+            "editMessageText Hel",
+            "editMessageText Hello!"
+        ]
+    );
+}
+
+/// In a group the time between two changes is three times as long.
+#[tokio::test]
+async fn a_server_can_show_only_the_first_and_the_last_text() {
+    let agent = ActingAgent::streaming(&["Hel", "lo", "!"]);
+    let site = Site::with(agent, telegram(), |builder| {
+        builder.limits(TelegramLimits {
+            interval: Duration::MAX,
+            ..TelegramLimits::default()
+        })
+    });
+    let calls = site.finish(&says(1, GROUP, ANA, "hi")).await;
+    assert_eq!(
+        calls,
+        [
+            "sendMessage ...",
+            "editMessageText Hel",
+            "editMessageText Hello!"
+        ]
+    );
+}

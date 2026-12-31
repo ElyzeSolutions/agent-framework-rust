@@ -43,7 +43,7 @@ fn test_tool_preparation_edge_cases() {
     let own = json!({"type": "web_search"});
     let tool = Tool::service(own.as_object().unwrap().clone());
     assert_eq!(body(with_tools(vec![tool])).unwrap()["tools"], json!([own]));
-    let only = choosing(ToolChoice::AUTO.only(["lookup"]));
+    let only = choosing(ToolChoice::AUTO.only(["lookup"]).unwrap());
     assert_eq!(only["tool_choice"], "auto");
     // Python only writes into the log that Mistral ignores the names. Here the other tools stay out.
     assert_eq!(only.get("tools"), None);

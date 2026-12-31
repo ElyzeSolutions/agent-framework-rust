@@ -5,7 +5,8 @@ use std::cmp::Ordering;
 use rust_decimal::{Decimal, RoundingStrategy};
 
 use super::call::{Call, give};
-use super::{ANY, Function};
+use super::logic::is_blank;
+use super::{ANY, Form, Function};
 use crate::formula::convert;
 use crate::formula::error::FormulaError;
 use crate::formula::eval::Evaluated;
@@ -14,12 +15,17 @@ use crate::value::{Number, Operation, Value};
 pub(super) const FUNCTIONS: &[Function] = &[
     Function::new("Abs", 1, 1, |call| {
         call.calculated(call.number(0)?.map(|value| value.abs(), f64::abs))
-    }),
+    })
+    .form(Form::Each),
     Function::new("Average", 1, ANY, |call| {
         let numbers = numbers(call)?;
+        if numbers.is_empty() {
+            return Err(FormulaError::division(call.at));
+        }
         let sum = sum(&numbers);
         call.calculated(sum.and_then(|sum| sum.calculate(Operation::Divide, numbers.len().into())))
-    }),
+    })
+    .form(Form::Rows),
     Function::new("Count", 1, 1, |call| {
         let rows = call.rows(0)?;
         call.spend(rows.len())?;
@@ -34,46 +40,77 @@ pub(super) const FUNCTIONS: &[Function] = &[
     }),
     Function::new("Int", 1, 1, |call| {
         call.calculated(call.number(0)?.map(|value| value.floor(), f64::floor))
-    }),
-    Function::new("Max", 1, ANY, |call| extreme(call, Ordering::Greater)),
-    Function::new("Min", 1, ANY, |call| extreme(call, Ordering::Less)),
+    })
+    .form(Form::Each),
+    Function::new("Max", 1, ANY, |call| extreme(call, Ordering::Greater)).form(Form::Rows),
+    Function::new("Min", 1, ANY, |call| extreme(call, Ordering::Less)).form(Form::Rows),
     Function::new("Mod", 2, 2, |call| {
-        call.calculated(modulo(call.number(0)?, call.number(1)?))
-    }),
+        let (number, divisor) = (call.number(0)?, call.number(1)?);
+        if divisor.is_zero() {
+            return Err(FormulaError::division(call.at));
+        }
+        call.calculated(modulo(number, divisor))
+    })
+    .form(Form::Each),
     Function::new("Power", 2, 2, |call| {
         call.calculated(power(call.number(0)?, call.number(1)?))
-    }),
+    })
+    .form(Form::Each),
     Function::new("Round", 2, 2, |call| {
         round(call, RoundingStrategy::MidpointAwayFromZero)
-    }),
+    })
+    .form(Form::Each),
     Function::new("RoundDown", 2, 2, |call| {
         round(call, RoundingStrategy::ToZero)
-    }),
+    })
+    .form(Form::Each),
     Function::new("RoundUp", 2, 2, |call| {
         round(call, RoundingStrategy::AwayFromZero)
-    }),
+    })
+    .form(Form::Each),
     Function::new("Sqrt", 1, 1, |call| {
         let root = Number::from_f64(call.number(0)?.as_f64().sqrt());
         call.calculated(root.map(exact))
-    }),
+    })
+    .form(Form::Each),
+    Function::new("StdevP", 1, ANY, |call| {
+        call.calculated(Number::from_f64(variance(call)?.sqrt()))
+    })
+    .form(Form::Rows),
     Function::new("Sum", 1, ANY, |call| {
         let numbers = numbers(call)?;
         if numbers.is_empty() {
             return give(Value::Blank);
         }
         call.calculated(sum(&numbers))
-    }),
-    Function::new("Trunc", 1, 2, |call| round(call, RoundingStrategy::ToZero)),
+    })
+    .form(Form::Rows),
+    Function::new("Trunc", 1, 2, |call| round(call, RoundingStrategy::ToZero)).form(Form::Each),
+    Function::new("VarP", 1, ANY, |call| {
+        call.calculated(Number::from_f64(variance(call)?))
+    })
+    .form(Form::Rows),
 ];
 
-/// All arguments, or the rows of a table, with a formula for each row when there is one. A blank row does not count.
+/// All arguments, or the rows of a table, with a formula for each row when there is one. A blank one and an empty text do not
+/// count.
 fn numbers(call: Call<'_>) -> Result<Vec<Number>, FormulaError> {
     let first = call.value(0)?;
-    if first.as_table().is_none() && !(first.is_blank() && call.count() == 1) {
-        return (0..call.count()).map(|index| call.number(index)).collect();
+    let mut numbers = Vec::new();
+    if first.as_table().is_none() {
+        let mut first = Some(first);
+        for index in 0..call.count() {
+            let value = match first.take() {
+                Some(value) => value,
+                None => call.value(index)?,
+            };
+            if !is_blank(&value) {
+                numbers.push(call.context.operand(&value, call.argument(index)?.at)?);
+            }
+        }
+        return Ok(numbers);
     }
     let rows = call.rows_of(first)?;
-    let mut numbers = Vec::new();
     for row in rows.iter() {
         call.spend(1)?;
         let value = if call.count() > 1 {
@@ -81,8 +118,8 @@ fn numbers(call: Call<'_>) -> Result<Vec<Number>, FormulaError> {
         } else {
             call.keep(std::borrow::Cow::Borrowed(convert::single(row)))?
         };
-        if !value.is_blank() {
-            numbers.push(convert::number(&value).map_err(|reason| call.fail(reason))?);
+        if !is_blank(&value) {
+            numbers.push(call.context.operand(&value, call.at)?);
         }
     }
     Ok(numbers)
@@ -90,8 +127,22 @@ fn numbers(call: Call<'_>) -> Result<Vec<Number>, FormulaError> {
 
 fn sum(numbers: &[Number]) -> Option<Number> {
     numbers.iter().try_fold(Number::default(), |sum, number| {
-        sum.calculate(Operation::Add, *number)
+        // The sum of dates is a number, as in `PowerFx`.
+        sum.calculate(Operation::Add, number.as_plain())
     })
+}
+
+/// How far the numbers are from their average: the average of the squares. All numbers are there, it is no sample.
+fn variance(call: Call<'_>) -> Result<f64, FormulaError> {
+    let numbers = numbers(call)?;
+    let numbers: Vec<f64> = numbers.iter().map(|number| number.as_f64()).collect();
+    if numbers.is_empty() {
+        return Err(FormulaError::division(call.at));
+    }
+    let count = Number::from(numbers.len()).as_f64();
+    let average = numbers.iter().sum::<f64>() / count;
+    let squares = numbers.iter().map(|number| (number - average).powi(2));
+    Ok(squares.sum::<f64>() / count)
 }
 
 fn extreme(call: Call<'_>, wanted: Ordering) -> Evaluated<'_> {

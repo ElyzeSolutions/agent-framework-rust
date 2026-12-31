@@ -92,7 +92,7 @@ fn each_version_of_an_orchestration_has_its_own_code() {
 #[tokio::test]
 async fn a_step_gives_its_result_or_says_why_not() {
     let runner = runner();
-    let run = async |input: &str| in_time(runner.activity("step", "run-1", json!(input))).await;
+    let run = async |input: &str| in_time(runner.activity("step", "", "run-1", json!(input))).await;
     assert_eq!(run("a").await.unwrap(), json!(["run-1", "a"]));
     assert!(matches!(run("again").await, Err(Fault::Redeliver)));
     for (input, text) in [("fail", "it broke"), ("panic", "panicked")] {
@@ -101,10 +101,28 @@ async fn a_step_gives_its_result_or_says_why_not() {
         };
         assert!(error.message().contains(text), "{}", error.message());
     }
-    let unknown = in_time(runner.activity("nobody", "run-1", json!(1))).await;
+    let unknown = in_time(runner.activity("nobody", "", "run-1", json!(1))).await;
     assert!(matches!(unknown, Err(Fault::Failed(_))));
     // An item that failed holds no place.
     in_time(runner.stop(Duration::from_secs(60))).await;
+}
+
+#[tokio::test]
+async fn each_version_of_a_step_has_its_own_code() {
+    let mut tasks = Tasks::new();
+    for version in ["", "1", "2"] {
+        let code = move |_: ActivityCall| -> Reply<Value> {
+            Box::pin(std::future::ready(Ok(json!(version))))
+        };
+        tasks.activity("step", version, code).unwrap();
+    }
+    let runner = Runner::new(Arc::new(tasks));
+    for version in ["", "1", "2"] {
+        let done = in_time(runner.activity("step", version, "run-1", Value::Null)).await;
+        assert_eq!(done.unwrap(), json!(version));
+    }
+    let unknown = in_time(runner.activity("step", "3", "run-1", Value::Null)).await;
+    assert!(matches!(unknown, Err(Fault::Failed(_))));
 }
 
 #[tokio::test]
@@ -132,7 +150,7 @@ async fn many_items_at_once_leave_threads_for_their_code() {
     };
     tasks.activity("read", "", handler).unwrap();
     let runner = Runner::new(Arc::new(tasks));
-    let all = (0..700).map(|_| runner.activity("read", "run-1", Value::Null));
+    let all = (0..700).map(|_| runner.activity("read", "", "run-1", Value::Null));
     let all = in_time(futures_util::future::join_all(all)).await;
     assert!(all.into_iter().all(|one| one.unwrap() == json!("read")));
 }
@@ -165,4 +183,39 @@ async fn a_stop_waits_for_running_items_and_takes_no_new_one() {
     let late = in_time(runner.entity(batch(&["add"]))).await;
     assert!(matches!(late, Err(Fault::Redeliver)));
     assert_eq!(calls.load(Ordering::SeqCst), 1);
+}
+
+/// A host can drop a request, for example when its caller is gone. The code goes on in its thread, so its place is not free.
+#[tokio::test]
+async fn a_dropped_request_keeps_its_place_until_its_work_ends() {
+    let (started, go) = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+    let ended = Arc::new(AtomicU32::new(0));
+    let (tell, wait, count) = (Arc::clone(&started), Arc::clone(&go), Arc::clone(&ended));
+    let mut tasks = Tasks::new();
+    let handler = move |_: ActivityCall| -> Reply<Value> {
+        let (tell, wait, count) = (Arc::clone(&tell), Arc::clone(&wait), Arc::clone(&count));
+        Box::pin(async move {
+            tell.notify_one();
+            wait.notified().await;
+            count.fetch_add(1, Ordering::SeqCst);
+            Ok(Value::Null)
+        })
+    };
+    tasks.activity("slow", "", handler).unwrap();
+    let runner = Runner::new(Arc::new(tasks));
+    let request = tokio::spawn({
+        let runner = runner.clone();
+        async move { runner.activity("slow", "", "run-1", Value::Null).await }
+    });
+    in_time(started.notified()).await;
+    request.abort();
+    assert!(in_time(request).await.unwrap_err().is_cancelled());
+
+    let mut stop = tokio::spawn(async move { runner.stop(Duration::from_secs(60)).await });
+    let is_early = tokio::time::timeout(Duration::from_millis(100), &mut stop).await;
+    // Before the check, because the end of a test waits for its threads.
+    go.notify_one();
+    assert!(is_early.is_err(), "the work still runs");
+    in_time(stop).await.unwrap();
+    assert_eq!(ended.load(Ordering::SeqCst), 1);
 }

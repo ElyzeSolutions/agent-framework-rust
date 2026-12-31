@@ -1,4 +1,4 @@
-use agent_framework_core::Tool;
+use agent_framework::Tool;
 use agent_framework_testkit::{FakeClient, in_time, say};
 
 use super::*;

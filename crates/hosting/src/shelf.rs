@@ -44,7 +44,7 @@ type WeightOf<V> = Box<dyn Fn(&V) -> usize + Send + Sync>;
 /// use agent_framework_hosting::{Owner, Shelf, ShelfLimits};
 ///
 /// # fn main() -> agent_framework_core::types::Result<()> {
-/// let limits = ShelfLimits { entries: 3, idle: None };
+/// let limits = ShelfLimits { entries: 3, idle: None, ..Default::default() };
 /// let shelf = Shelf::new(limits).shared_by(|(owner, _): &(Owner, u32)| Some(owner.clone()));
 /// let (ana, ben) = (Owner::new("ana")?, Owner::new("ben")?);
 /// shelf.put((ben.clone(), 0), "note of ben");
@@ -248,9 +248,15 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
         found
     }
 
-    /// Takes a value away.
+    /// Takes a value away. `None` also for one that is too old: each reader has lost it already.
     pub fn remove(&self, key: &K) -> Option<V> {
-        self.rows().remove(key)
+        let now = self.clock.now();
+        let mut rows = self.rows();
+        let old = rows.take_old(self.limits.idle, now);
+        let value = rows.remove(key);
+        drop(rows);
+        drop(old);
+        value
     }
 
     /// How many values are here. Old ones count until somebody uses the shelf.

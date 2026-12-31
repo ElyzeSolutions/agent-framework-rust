@@ -75,6 +75,7 @@ pub trait StateStore: Send + Sync {
 
 /// When a write counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum WriteRule<'a> {
     /// Always.
     Always,
@@ -86,11 +87,23 @@ pub enum WriteRule<'a> {
 
 /// A value of a store.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct StateItem {
     /// The value.
     pub value: JsonMap,
     /// The mark of this state of the value.
     pub etag: String,
+}
+
+impl StateItem {
+    /// A value with its version in the store.
+    #[must_use]
+    pub fn new(value: JsonMap, etag: impl Into<String>) -> Self {
+        Self {
+            value,
+            etag: etag.into(),
+        }
+    }
 }
 
 /// The value is the state of a person.

@@ -6,12 +6,10 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::ChatClient;
-use agent_framework_core::types::Result;
-use agent_framework_hosting::web::{OwnerRule, WebLimits};
-use agent_framework_hosting::{AgentState, Owner};
-use agent_framework_hosting_openai::responses::ResponsesServer;
+use agent_framework::hosting::web::{OwnerRule, WebLimits};
+use agent_framework::hosting::{AgentState, Owner};
+use agent_framework::hosting_openai::responses::ResponsesServer;
+use agent_framework::{ChatAgent, ChatClient, Result};
 use axum::Router;
 use tokio::net::TcpListener;
 

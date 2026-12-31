@@ -308,7 +308,7 @@ fn test_to_prompt_agent_tool_choice_required_function_dict() {
 
 #[test]
 fn test_to_prompt_agent_tool_choice_auto_allowed_tools() {
-    let choice = ToolChoice::AUTO.only(["get_weather"]);
+    let choice = ToolChoice::AUTO.only(["get_weather"]).unwrap();
     let expected = json!({
         "type": "allowed_tools",
         "mode": "auto",

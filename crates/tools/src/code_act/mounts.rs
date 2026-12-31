@@ -15,6 +15,7 @@ const MOST_FILES: usize = 1000;
 
 /// What the code should do with a mount. It is only a word for the model: nothing stops code that writes into a mount for reading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum MountMode {
     /// The code only reads. Nobody looks for written files.
     ReadOnly,

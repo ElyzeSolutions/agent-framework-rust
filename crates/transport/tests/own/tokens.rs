@@ -43,11 +43,9 @@ impl TokenSource for Login {
             let next = self.times.lock().unwrap().pop();
             let (life, refresh) = next.ok_or("the login service is away")?;
             let now = SystemTime::now();
-            Ok(AccessToken {
-                token: format!("secret-{count}"),
-                expires_on: now + life,
-                refresh_on: refresh.map(|time| now + time),
-            })
+            let mut token = AccessToken::new(format!("secret-{count}"), now + life);
+            token.refresh_on = refresh.map(|time| now + time);
+            Ok(token)
         })
     }
 }
@@ -135,11 +133,7 @@ fn each_scope_keeps_its_own_token() {
 
 #[test]
 fn a_token_is_never_shown() {
-    let token = AccessToken {
-        token: "secret".into(),
-        expires_on: SystemTime::now(),
-        refresh_on: None,
-    };
+    let token = AccessToken::new("secret", SystemTime::now());
     let credential = CachedCredential::new(Login::default());
     assert!(!format!("{token:?} {credential:?}").contains("secret"));
 }

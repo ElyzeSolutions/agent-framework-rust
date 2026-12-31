@@ -35,7 +35,6 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-vectors = { path = "../vectors", features = ["conformance", "testing"] }
-futures-util.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "test-util"] }
 
 [lints]

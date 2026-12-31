@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use agent_framework_tools::shell::{ShellDecision, ShellPolicy, ShellRequest};
+use agent_framework_tools::shell::{Pattern, ShellDecision, ShellPolicy, ShellRequest};
 
 /// Patterns that a program could use against commands that destroy something. They are here, because there are no built-in ones.
 const RM_RF: [&str; 6] = [
@@ -143,7 +143,7 @@ fn test_allowlist_pattern_timeout_does_not_grant_access() {
 #[test]
 fn test_precompiled_re_pattern_still_supported() {
     let policy = ShellPolicy::new()
-        .with_denylist([regex::Regex::new(r"(?i)^ssh\b").unwrap()])
+        .with_denylist([Pattern::exact(r"(?i)^ssh\b")])
         .unwrap();
     assert!(!allowed(&policy, "ssh host"));
     assert!(allowed(&policy, "ls"));
@@ -151,12 +151,14 @@ fn test_precompiled_re_pattern_still_supported() {
 
 #[test]
 fn test_precompiled_regex_pattern_is_supported_and_bounded() {
-    let regex = fancy_regex::Regex::new(r"(?i)^ssh\b").unwrap();
-    let policy = ShellPolicy::new().with_denylist([regex]).unwrap();
+    let policy = ShellPolicy::new()
+        .with_denylist([Pattern::exact(r"^ssh\b")])
+        .unwrap();
     assert!(!allowed(&policy, "ssh host"));
+    assert!(allowed(&policy, "SSH host"));
     assert!(allowed(&policy, "ls"));
 
-    let slow = fancy_regex::Regex::new(SLOW).unwrap();
+    let slow = Pattern::exact(SLOW);
     let decision = in_time(&ShellPolicy::new().with_denylist([slow]).unwrap());
     let reason = decision.reason().unwrap();
     assert!(

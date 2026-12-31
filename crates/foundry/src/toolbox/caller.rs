@@ -21,6 +21,7 @@ const TOOLBOXES: &str = "Toolboxes=V1Preview";
 /// Take it only from the platform, after the host checked the request, and never from the text of a user: it decides whose data a tool
 /// sees. `Debug` does not show the values.
 #[derive(Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HostedRequest {
     /// The user for whom the run is. Connections, tools and skills of two users are never mixed.
     pub user_id: Option<String>,

@@ -75,6 +75,9 @@ impl HttpTransport {
     ///
     /// Web sockets use it too, and they need a client with `http1_only`. Give them their own one after this call when you want
     /// HTTP/2 for the rest.
+    ///
+    /// The type is a part of this interface: a new major version of `reqwest` comes only with a new version of this package that can
+    /// break your code. Take the client from [`agent_framework_transport::reqwest`](crate::reqwest), then the versions always fit.
     #[must_use]
     pub fn with_client(mut self, client: reqwest::Client) -> Self {
         #[cfg(feature = "websocket")]
@@ -83,7 +86,8 @@ impl HttpTransport {
         self
     }
 
-    /// Uses your own `reqwest` client for web sockets. It must have `http1_only`.
+    /// Uses your own `reqwest` client for web sockets. It must have `http1_only`. For the version of `reqwest`, see
+    /// [`with_client`](Self::with_client).
     #[cfg(feature = "websocket")]
     #[must_use]
     pub fn with_socket_client(mut self, client: reqwest::Client) -> Self {

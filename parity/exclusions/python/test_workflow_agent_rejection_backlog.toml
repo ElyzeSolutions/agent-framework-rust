@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "Python looks at a wrong answer for an agent in an own step, `dafx__hitl-...`. Here the run itself looks at it, so there is no such step."
+tests = [
+  "azurefunctions/tests/test_workflow_agent_rejection_backlog.py::test_checkpoint_registration_is_per_agent_workflow_and_deduplicates_nested_reuse",
+  "azurefunctions/tests/test_workflow_agent_rejection_backlog.py::test_registered_checkpoint_rejects_untrusted_instruction_shapes",
+]

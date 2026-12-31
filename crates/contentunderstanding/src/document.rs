@@ -10,6 +10,7 @@ use crate::Operation;
 /// How far a file is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum DocumentStatus {
     /// The service still reads the file.
     Analyzing,
@@ -23,6 +24,7 @@ pub enum DocumentStatus {
 
 /// A file of a session. The JSON form is the one of the Python version.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct DocumentEntry {
     /// How far the file is.
     pub status: DocumentStatus,

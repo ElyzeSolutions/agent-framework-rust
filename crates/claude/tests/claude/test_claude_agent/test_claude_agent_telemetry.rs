@@ -2,7 +2,6 @@ use agent_framework_claude::ClaudeAgent;
 use agent_framework_core::AgentExt;
 use agent_framework_core::types::{AgentResponse, ErrorKind, Result};
 use agent_framework_testkit::{Recorder, SpanRecord, in_time};
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::fake::{FakeClaude, result, turn};

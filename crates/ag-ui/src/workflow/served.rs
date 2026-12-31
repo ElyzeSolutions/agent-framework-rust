@@ -70,6 +70,7 @@ impl Served {
 
 /// The right to run the instance. When it is dropped between [`begin`](Self::begin) and [`finish`](Self::finish), the next run
 /// knows that this one stopped in the middle.
+#[must_use = "the next run starts when this value is dropped"]
 pub(super) struct Turn {
     served: Arc<Served>,
     _lock: OwnedMutexGuard<()>,
@@ -172,33 +173,31 @@ impl Threads {
         self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The instance of a thread. The first request makes it.
-    pub(super) fn get(&self, thread: &Thread) -> Result<Arc<Served>> {
+    /// The instance of a thread. The first request makes it. `None`: the scope is full, and all its instances are at work.
+    pub(super) fn get(&self, thread: &Thread) -> Result<Option<Arc<Served>>> {
         let now = self.clock.now();
+        let is_old =
+            |entry: &Entry| entry.is_free() && now.saturating_duration_since(entry.used) >= UNUSED;
         let mut known = self.known();
-        if let Some(entry) = known.get_mut(thread) {
+        if let Some(entry) = known.get_mut(thread).filter(|entry| !is_old(entry)) {
             entry.used = now;
-            return Ok(Arc::clone(&entry.served));
+            return Ok(Some(Arc::clone(&entry.served)));
         }
-        known.retain(|_, entry| {
-            !entry.is_free() || now.saturating_duration_since(entry.used) < UNUSED
-        });
-        let in_scope = known.iter().filter(|(one, _)| one.scope == thread.scope);
-        if in_scope.clone().count() >= MOST_THREADS {
-            let oldest = in_scope
-                .filter(|(_, entry)| entry.is_free())
-                .min_by_key(|(_, entry)| entry.used);
-            if let Some(oldest) = oldest.map(|(thread, _)| thread.clone()) {
-                known.remove(&oldest);
-            }
-        }
+        known.retain(|_, entry| !is_old(entry));
+        let Some(surplus) = surplus(&known, thread.scope.as_deref()) else {
+            return Ok(None);
+        };
+        // First the new one: when it cannot be built, nobody loses a workflow for it.
         let served = Arc::new(Served::new((self.build)(&thread.id)?));
+        for one in &surplus {
+            known.remove(one);
+        }
         let entry = Entry {
             served: Arc::clone(&served),
             used: now,
         };
         known.insert(thread.clone(), entry);
-        Ok(served)
+        Ok(Some(served))
     }
 
     /// Forgets a thread in one scope, or in all of them.
@@ -212,4 +211,22 @@ impl Threads {
     pub(super) fn forget_all(&self) {
         self.known().clear();
     }
+}
+
+/// The threads that must go before one more has a place in this scope, the oldest first. `None`: too many of them are at work.
+fn surplus(known: &HashMap<Thread, Entry>, scope: Option<&str>) -> Option<Vec<Thread>> {
+    let in_scope = known
+        .iter()
+        .filter(|(one, _)| one.scope.as_deref() == scope);
+    let too_many = (in_scope.clone().count() + 1).saturating_sub(MOST_THREADS);
+    if too_many == 0 {
+        return Some(Vec::new());
+    }
+    let mut free: Vec<_> = in_scope.filter(|(_, entry)| entry.is_free()).collect();
+    if free.len() < too_many {
+        return None;
+    }
+    free.sort_unstable_by_key(|(_, entry)| entry.used);
+    let oldest = free.into_iter().take(too_many);
+    Some(oldest.map(|(thread, _)| thread.clone()).collect())
 }

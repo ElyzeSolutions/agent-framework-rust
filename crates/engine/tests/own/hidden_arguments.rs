@@ -44,10 +44,7 @@ impl Middleware<ToolCall> for Hides {
                 let arguments = call.arguments.clone();
                 let mut own = Content::function_call("call-1", "send", arguments);
                 own.as_function_call_mut().unwrap().id = Some(call.context.id.clone());
-                let request = ApprovalRequest {
-                    id: "question-1".to_owned(),
-                    function_call: Box::new(own),
-                };
+                let request = ApprovalRequest::new("question-1", own);
                 call.output = Some(vec![request.into()]);
                 return Ok(());
             }

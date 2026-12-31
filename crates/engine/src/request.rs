@@ -39,6 +39,7 @@ impl RunSession {
 
 /// Who keeps the history of the conversation. It decides what a failed run must write into its session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum HistoryOwner {
     /// Nobody said it, for example in a direct call. The service keeps the history when its answers have a conversation id.
     #[default]
@@ -60,9 +61,11 @@ pub struct LoopRequest {
     pub history: HistoryOwner,
     /// The marks of the messages that the caller sent. They are needed when a provider changed the messages: the caller sends its own
     /// ones again after an error. [`RunInput`](crate::RunInput) gives them. Without marks, the input in `messages` counts.
+    #[doc(hidden)]
     pub request_keys: RequestKeys,
     /// Earlier turns of the session that wait behind the [`SaveGate`](crate::SaveGate) of this run. While there are some, a middleware wrote
     /// the input, and the session does not keep its texts: they can repeat an answer that nobody allowed.
+    #[doc(hidden)]
     pub waiting: Vec<HeldTurn>,
     /// Values of the program for tools, middleware and the transport.
     pub values: Values,
@@ -78,6 +81,7 @@ pub struct LoopRequest {
     pub stop: StopToken,
     /// Gets the question and the half answer when the run ends too early. Only a run with a session of the caller, whose history the
     /// program keeps, has something for it.
+    #[doc(hidden)]
     pub stopped_run: Option<StoppedRun>,
     /// Gets each event of the run. The run waits for it.
     pub observer: Option<Arc<dyn RunObserver>>,

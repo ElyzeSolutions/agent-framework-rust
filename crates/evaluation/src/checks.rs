@@ -25,6 +25,7 @@ impl Case {
 
 /// How many of the tools an agent must call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ToolMatch {
     /// Each of them.
     #[default]

@@ -13,7 +13,7 @@ use agent_framework_foundry_hosting::{
     close_approvals, log_failure,
 };
 use agent_framework_hosting::{Outlet, TurnGuard, Work};
-use futures_util::{FutureExt as _, StreamExt as _};
+use futures_util::FutureExt as _;
 use serde_json::Value;
 
 use crate::failure::Failure;
@@ -183,18 +183,19 @@ impl Running<'_> {
         stream.follow(self.host.common.open.closing());
         if self.delivery == Delivery::Whole {
             let answer = stream.finish().await?;
-            for message in &answer.messages {
-                requests.add(&message.contents);
-            }
+            requests.add_answer(&answer);
             return Ok((answer.text(), requests));
         }
-        let (mut text, mut has_all) = (Projection::default(), true);
+        let (mut text, mut has_text, mut has_all) = (Projection::default(), false, true);
         while let Some(update) = stream.next().await {
             let update = update?;
             requests.add(&update.contents);
             match text.add(&update) {
                 Ok(new) if new.is_empty() => {}
-                Ok(new) => has_all &= self.host.common.send(self.out, Item::Delta(new)).await,
+                Ok(new) => {
+                    has_text = true;
+                    has_all &= self.host.common.send(self.out, Item::Delta(new)).await;
+                }
                 Err(error) => {
                     if let Err(second) = stream.close().await {
                         let what = "Failed to close interrupted Invocations agent stream";
@@ -205,7 +206,15 @@ impl Running<'_> {
             }
         }
         // Only here the run says that it ended normally.
-        stream.finish().await?;
+        let answer = stream.finish().await?;
+        // An agent can also say everything only at its end.
+        if requests.is_empty() {
+            requests.add_answer(&answer);
+        }
+        let last = Some(answer.text()).filter(|last| !has_text && !last.is_empty());
+        if let Some(last) = last {
+            has_all &= self.host.common.send(self.out, Item::Delta(last)).await;
+        }
         if !has_all {
             let text = "The server ended before the caller read the whole answer.";
             return Err(Error::new(ErrorKind::Cancelled, text));
@@ -262,10 +271,7 @@ fn bind(session: &Session, mut messages: Vec<Message>) -> Result<(Vec<Message>, 
     }
     let replies = contents().filter_map(Content::as_approval_response);
     let replies: Vec<ApprovalReply> = replies
-        .map(|reply| ApprovalReply {
-            id: reply.id.clone(),
-            approved: Some(reply.approved),
-        })
+        .map(|reply| ApprovalReply::new(reply.id.clone(), Some(reply.approved)))
         .collect();
     if replies.is_empty() {
         return Ok((messages, false));

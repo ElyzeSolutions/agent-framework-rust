@@ -74,6 +74,12 @@ pub struct Pace {
     late: bool,
 }
 
+/// True when this time is over since a moment. This way no sum can be too large for a clock.
+fn is_over(since: Instant, time: Duration, now: Instant) -> bool {
+    now.checked_duration_since(since)
+        .is_some_and(|gone| gone >= time)
+}
+
 impl Pace {
     /// Puts times to a cutter.
     #[must_use]
@@ -119,7 +125,7 @@ impl Pace {
     #[must_use]
     pub fn deadline(&self) -> Option<Instant> {
         if self.can_release() {
-            self.released.map(|at| at + self.timing.gap)
+            self.released?.checked_add(self.timing.gap)
         } else {
             self.flush_at()
         }
@@ -130,9 +136,8 @@ impl Pace {
         if self.flush_at().is_some_and(|at| at <= now) {
             self.flush();
             // One pause gives text one time. After it, only the longest wait counts for the rest.
-            self.arrived = self
-                .arrived
-                .filter(|arrived| *arrived + self.timing.pause > now);
+            let pause = self.timing.pause;
+            self.arrived = self.arrived.filter(|at| !is_over(*at, pause, now));
         }
         self.release(now)
     }
@@ -177,11 +182,11 @@ impl Pace {
         } else {
             self.timing.first
         };
-        let longest = self.released.map_or(waits, |released| released.max(waits)) + longest;
-        Some(
-            self.arrived
-                .map_or(longest, |arrived| longest.min(arrived + self.timing.pause)),
-        )
+        let from = self.released.map_or(waits, |released| released.max(waits));
+        let pause = self.arrived.map(|at| at.checked_add(self.timing.pause));
+        // A time that no clock can show never comes.
+        let ends = [from.checked_add(longest), pause.flatten()];
+        ends.into_iter().flatten().min()
     }
 
     fn flush(&mut self) {
@@ -217,7 +222,8 @@ impl Pace {
     }
 
     fn release(&mut self, now: Instant) -> Vec<Op> {
-        let free = self.released.is_none_or(|at| at + self.timing.gap <= now);
+        let gap = self.timing.gap;
+        let free = self.released.is_none_or(|at| is_over(at, gap, now));
         // A reader prepares the place of a registered fence, so its start does not wait.
         let start = self.ready.iter().rposition(|op| {
             matches!(

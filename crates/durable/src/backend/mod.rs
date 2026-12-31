@@ -22,6 +22,7 @@ use serde_json::Value;
 
 /// One message to an entity. Nobody waits for an answer.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct EntitySignal {
     /// The entity.
     pub entity: EntityId,
@@ -65,6 +66,7 @@ impl fmt::Debug for EntitySignal {
 
 /// The start of an orchestration.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct RunStart {
     /// The id of the instance. A second start with the same id is an error.
     pub id: String,
@@ -132,11 +134,23 @@ impl RunPhase {
 
 /// Why an orchestration failed.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RunFailure {
     /// The kind of the error.
     pub kind: String,
     /// The text of the error. It can have private text of the program.
     pub message: String,
+}
+
+impl RunFailure {
+    /// A failure of this kind.
+    #[must_use]
+    pub fn new(kind: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            kind: kind.into(),
+            message: message.into(),
+        }
+    }
 }
 
 impl fmt::Debug for RunFailure {

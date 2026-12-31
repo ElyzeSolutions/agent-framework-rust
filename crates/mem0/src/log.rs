@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 /// What the log shows in the place of ids of people and of texts.
 #[derive(Clone, Default)]
+#[non_exhaustive]
 pub enum LogText {
     /// `<redacted>`.
     #[default]

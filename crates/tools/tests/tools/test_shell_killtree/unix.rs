@@ -34,8 +34,7 @@ async fn test_kill_process_tree_short_circuits_or_delegates() {
 async fn test_kill_via_psutil_terminates_parent_and_children() {
     let folder = tempdir().unwrap();
     // Both ignore the polite request, so both must be ended by force.
-    let script =
-        "trap '' TERM; sh -c 'echo $$ > child; for i in $(seq 200); do sleep 0.05; done'; sleep 30";
+    let script = "trap '' TERM; sh -c 'echo $$ > child; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.05; done'; sleep 30";
     let (process, _) = start(script, folder.path());
     let child = id_in(&folder.path().join("child")).await;
     process.kill(Duration::from_millis(300)).await;
@@ -58,8 +57,8 @@ async fn test_kill_via_psutil_handles_missing_parent_process() {
 #[tokio::test]
 async fn test_kill_via_stdlib_posix_escalates_to_sigkill() {
     let folder = tempdir().unwrap();
-    let script =
-        "trap 'echo 1 > asked' TERM; echo 1 > ready; for i in $(seq 200); do sleep 0.05; done";
+    // The loop needs no other program for its list. The request to end would stop that program too, and then the loop would be empty.
+    let script = "trap 'echo 1 > asked' TERM; echo 1 > ready; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.05; done";
     let (process, _) = start(script, folder.path());
     id_in(&folder.path().join("ready")).await;
     process.kill(Duration::from_millis(500)).await;
@@ -71,7 +70,7 @@ async fn test_kill_via_stdlib_posix_escalates_to_sigkill() {
 async fn test_kill_via_psutil_signals_process_group_after_shell_exited() {
     let folder = tempdir().unwrap();
     let script = "sleep 30 & echo $! > polite; \
-                  sh -c 'trap \"\" TERM; echo $$ > stubborn; for i in $(seq 200); do sleep 0.05; done' & exit 0";
+                  sh -c 'trap \"\" TERM; echo $$ > stubborn; i=0; while [ $i -lt 200 ]; do i=$((i + 1)); sleep 0.05; done' & exit 0";
     let (process, _) = start(script, folder.path());
     assert_eq!(process.wait().await, 0);
     let polite = id_in(&folder.path().join("polite")).await;

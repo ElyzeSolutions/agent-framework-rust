@@ -16,6 +16,7 @@ use crate::{Participant, ParticipantName, invalid};
 
 /// The answer of a person to the answer of an agent. The question is the [`AgentExecutorResponse`] of the agent.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct AgentRequestInfoResponse {
     /// More messages for the agent, which then answers again. Without any, the answer is good. They are messages of a user, whatever
     /// their role says.
@@ -23,6 +24,12 @@ pub struct AgentRequestInfoResponse {
 }
 
 impl AgentRequestInfoResponse {
+    /// The messages of the person.
+    #[must_use]
+    pub fn new(messages: Vec<Message>) -> Self {
+        Self { messages }
+    }
+
     /// The answer of the agent is good.
     #[must_use]
     pub const fn approve() -> Self {

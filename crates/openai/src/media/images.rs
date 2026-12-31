@@ -140,6 +140,7 @@ fn response_format(options: &ImageOptions) -> Result<Option<&'static str>> {
         Some(ImageFormat::Uri) => Ok(Some("url")),
         Some(ImageFormat::Data) => Ok(Some("b64_json")),
         Some(ImageFormat::Hosted) => Err(wrong("The Images API cannot keep an image as a file.")),
+        Some(_) => Err(wrong("The Images API does not know this form of an image.")),
     }
 }
 

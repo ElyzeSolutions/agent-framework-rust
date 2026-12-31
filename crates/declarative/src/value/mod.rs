@@ -1,5 +1,6 @@
 //! The one value type of this crate: what a definition holds, what a formula gives, and what the state of a workflow keeps.
 
+pub(crate) mod date;
 pub(crate) mod moment;
 mod number;
 mod record;
@@ -99,6 +100,24 @@ impl Value {
         self.as_record()?.get(name)
     }
 
+    /// Writes each date of a formula as a text in the form of ISO 8601.
+    pub(crate) fn without_dates(self) -> Self {
+        match self {
+            Self::Number(number) => match number.as_moment() {
+                Some(moment) => Self::Text(moment.to_iso()),
+                None => self,
+            },
+            Self::Record(mut record) => {
+                for value in record.values_mut() {
+                    *value = std::mem::take(value).without_dates();
+                }
+                Self::Record(record)
+            }
+            Self::Table(rows) => Self::Table(rows.into_iter().map(Self::without_dates).collect()),
+            value => value,
+        }
+    }
+
     /// False for nothing, `false`, zero, and for an empty text, record or table.
     #[must_use]
     pub fn is_truthy(&self) -> bool {
@@ -113,11 +132,14 @@ impl Value {
     }
 
     /// The kind for an error message. A message never shows the value itself.
-    pub(crate) const fn kind(&self) -> &'static str {
+    pub(crate) fn kind(&self) -> &'static str {
         match self {
             Self::Blank => "blank",
             Self::Boolean(_) => "a boolean",
-            Self::Number(_) => "a number",
+            Self::Number(number) => match number.as_moment() {
+                Some(_) => "a date",
+                None => "a number",
+            },
             Self::Text(_) => "a text",
             Self::Record(_) => "a record",
             Self::Table(_) => "a table",
@@ -150,7 +172,10 @@ impl Value {
         match self {
             Self::Blank => serde_json::Value::Null,
             Self::Boolean(value) => (*value).into(),
-            Self::Number(number) => serde_json::Value::Number(number.to_json()),
+            Self::Number(number) => match number.as_moment() {
+                Some(moment) => moment.to_iso().into(),
+                None => serde_json::Value::Number(number.to_json()),
+            },
             Self::Text(text) => text.as_str().into(),
             Self::Record(record) => serde_json::Value::Object(record.to_json()),
             Self::Table(rows) => rows.iter().map(Self::to_json).collect(),
@@ -173,7 +198,10 @@ impl Serialize for Value {
         match self {
             Self::Blank => serializer.serialize_unit(),
             Self::Boolean(value) => serializer.serialize_bool(*value),
-            Self::Number(number) => number.to_json().serialize(serializer),
+            Self::Number(number) => match number.as_moment() {
+                Some(moment) => serializer.serialize_str(&moment.to_iso()),
+                None => number.to_json().serialize(serializer),
+            },
             Self::Text(text) => serializer.serialize_str(text),
             Self::Record(record) => serializer.collect_map(record.iter()),
             Self::Table(rows) => serializer.collect_seq(rows),

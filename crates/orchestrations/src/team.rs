@@ -25,21 +25,40 @@ pub struct GroupChatRequestMessage {
 
 /// Tells an executor of your own what the others said. It gives no answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GroupChatParticipantMessage {
     /// The messages.
     pub messages: Vec<Message>,
 }
 
+impl GroupChatParticipantMessage {
+    /// What the others said.
+    #[must_use]
+    pub fn new(messages: Vec<Message>) -> Self {
+        Self { messages }
+    }
+}
+
 /// The answer of an executor of your own.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GroupChatResponseMessage {
     /// The answer.
     pub message: Message,
 }
 
+impl GroupChatResponseMessage {
+    /// The answer of an executor.
+    #[must_use]
+    pub fn new(message: Message) -> Self {
+        Self { message }
+    }
+}
+
 /// The data of the event `group_chat`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum GroupChatEvent {
     /// The orchestrator gave the turn to a participant.
     RequestSent {
@@ -79,11 +98,23 @@ data_types! {
 
 /// A participant, as the one who chooses the next speaker sees it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TeamMember {
     /// The name, which is the id of the executor.
     pub name: String,
     /// What the participant is for.
     pub description: String,
+}
+
+impl TeamMember {
+    /// A participant with the text for the one who chooses.
+    #[must_use]
+    pub fn new(name: impl Into<String>, description: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            description: description.into(),
+        }
+    }
 }
 
 const NO_DESCRIPTION: &str =

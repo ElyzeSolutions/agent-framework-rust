@@ -194,7 +194,7 @@ fn value(answer: CallAnswer) -> ResumeValue {
 
 /// Python knows the usual kinds. Another one is a `RuntimeError` with the kind in its text.
 fn exception(failure: HostFailure) -> MontyException {
-    let HostFailure { kind, message } = failure;
+    let HostFailure { kind, message, .. } = failure;
     match kind.parse::<ExcType>() {
         Ok(kind) => MontyException::new(kind, Some(message)),
         Err(_) => MontyException::new(ExcType::RuntimeError, Some(format!("{kind}: {message}"))),

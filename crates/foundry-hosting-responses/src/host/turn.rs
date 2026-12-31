@@ -1,12 +1,13 @@
 //! One turn of an agent: the session, the run, and the save.
 
 use std::collections::BTreeSet;
+use std::panic::AssertUnwindSafe;
 
 use agent_framework_core::types::{Content, Error, Message};
 use agent_framework_core::{Agent, ChatOptions, Delivery, RunRequest, Session, Tool};
 use agent_framework_foundry::toolbox::consent_requests;
 use agent_framework_foundry_hosting::ParsedAgentRequest;
-use futures_util::StreamExt as _;
+use futures_util::FutureExt as _;
 
 use super::config::{BackgroundSource, Configuration, HistorySource};
 use super::history::{History, Past};
@@ -37,16 +38,17 @@ pub(super) enum Ran {
     Failed(Failure),
 }
 
-/// Runs the agent for one request. Each way out ends the connections of the request.
+/// Runs the agent for one request. Each way out ends the connections of the request, also a panic of the agent.
 pub(super) async fn turn(
     host: &Host,
     exchange: &Exchange,
     output: &mut Output,
     sink: &Sink,
 ) -> Result<End> {
-    let end = answer(host, exchange, output, sink).await;
+    let answer = AssertUnwindSafe(answer(host, exchange, output, sink));
+    let end = answer.catch_unwind().await;
     host.close_toolboxes(exchange).await;
-    end
+    end.unwrap_or_else(|_| Err(Failure::broken("The agent panicked.")))
 }
 
 async fn answer(host: &Host, exchange: &Exchange, output: &mut Output, sink: &Sink) -> Result<End> {
@@ -297,8 +299,8 @@ impl Turn<'_> {
         let (mut has_usage, mut is_silent) = (false, true);
         while let Some(update) = stream.next().await {
             let update = update?;
+            is_silent &= !update.has_answer();
             for content in &update.contents {
-                is_silent &= content.as_usage().is_some();
                 if let Some(counts) = content.as_usage()
                     && usage::has_counts(counts)
                 {

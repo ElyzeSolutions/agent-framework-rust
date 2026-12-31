@@ -143,7 +143,7 @@ impl Writer<'_> {
         }
         let mut betas = options::betas(options, self.betas)?;
         let tools = tools::write(options)?;
-        if let Some(choice) = tools::choice(options, &tools)? {
+        if let Some(choice) = tools::choice(options, &tools) {
             fields.insert("tool_choice".to_owned(), choice);
         }
         if !tools.mcp_servers.is_empty() {

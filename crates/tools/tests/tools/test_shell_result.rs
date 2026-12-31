@@ -3,14 +3,9 @@ use std::time::Duration;
 use agent_framework_tools::shell::ShellResult;
 
 fn result(stdout: &str, stderr: &str, exit_code: i32) -> ShellResult {
-    ShellResult {
-        stdout: stdout.to_owned(),
-        stderr: stderr.to_owned(),
-        exit_code,
-        duration: Duration::from_millis(1),
-        truncated: false,
-        timed_out: false,
-    }
+    let mut result = ShellResult::new(stdout, stderr, exit_code);
+    result.duration = Duration::from_millis(1);
+    result
 }
 
 fn truncated(stdout: &str, stderr: &str, exit_code: i32) -> String {

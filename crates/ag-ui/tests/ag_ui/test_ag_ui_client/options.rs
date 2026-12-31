@@ -40,12 +40,11 @@ mod test_agui_chat_client {
             response_schema: Some(object(&json!({"type": "object"}))),
             ..Interrupt::default()
         };
-        let answer = ResumeEntry {
-            interrupt_id: "approval_1".to_owned(),
-            status: ResumeStatus::Resolved,
-            payload: Some(json!({"approved": true})),
-            metadata: None,
-        };
+        let answer = ResumeEntry::new(
+            "approval_1",
+            ResumeStatus::Resolved,
+            Some(json!({"approved": true})),
+        );
         let body = sent(&json!({"available_interrupts": [interrupt], "resume": [answer]})).await;
         assert_eq!(
             body["availableInterrupts"],

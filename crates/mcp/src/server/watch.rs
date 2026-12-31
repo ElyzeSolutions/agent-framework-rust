@@ -1,12 +1,15 @@
 //! Keeps the lists new while a connection is open.
 
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::task::AbortHandle;
+
 use super::Core;
-use super::connection::{Connection, Host, Open};
+use super::connection::{Connection, Open};
+use super::host::Host;
 use crate::RemoteKind;
-use crate::link::{ListWatch, McpHost as _, McpLink};
+use crate::link::{ListWatch, McpHost as _, McpLink, Notice};
 
 /// The wait before the stream of changes opens again. It doubles up to the maximum.
 const FIRST_WAIT: Duration = Duration::from_millis(100);
@@ -18,10 +21,12 @@ const BOTH: [RemoteKind; 2] = [RemoteKind::Tool, RemoteKind::Prompt];
 
 impl Core {
     /// Loads a list in the background.
-    pub(crate) fn reload_later(self: &Arc<Self>, connection: &Arc<Connection>, kind: RemoteKind) {
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            return;
-        };
+    pub(crate) fn reload_later(
+        self: &Arc<Self>,
+        connection: &Arc<Connection>,
+        kind: RemoteKind,
+    ) -> Option<AbortHandle> {
+        let runtime = tokio::runtime::Handle::try_current().ok()?;
         self.distrust(connection, &[kind]);
         let core = Arc::clone(self);
         // The pool must see that nobody uses the connection.
@@ -38,7 +43,10 @@ impl Core {
                 );
             }
         };
-        connection.set_load(kind, runtime.spawn(load));
+        let load = runtime.spawn(load);
+        let handle = load.abort_handle();
+        connection.set_load(kind, load);
+        Some(handle)
     }
 
     /// Loads the lists that came from an older link, in the background. The call that found it does not wait.
@@ -81,8 +89,6 @@ impl Core {
         let watcher = Watcher {
             link: Arc::clone(&open.link),
             host: Arc::clone(&open.host),
-            core: Arc::downgrade(self),
-            connection: Arc::downgrade(connection),
         };
         connection.set_watch(tokio::spawn(watcher.run(first)));
     }
@@ -91,8 +97,6 @@ impl Core {
 struct Watcher {
     link: Arc<dyn McpLink>,
     host: Arc<Host>,
-    core: Weak<Core>,
-    connection: Weak<Connection>,
 }
 
 impl Watcher {
@@ -107,7 +111,7 @@ impl Watcher {
             }
             tokio::time::sleep(wait).await;
             wait = (wait * 2).min(LONGEST_WAIT);
-            if self.link.is_closed() {
+            if self.link.is_closed() || self.host.has_ended() {
                 return;
             }
             match self.link.watch().await {
@@ -128,10 +132,7 @@ impl Watcher {
 
     /// Nobody told about changes while the stream was gone.
     fn load_all(&self) {
-        if let (Some(core), Some(connection)) = (self.core.upgrade(), self.connection.upgrade()) {
-            for kind in BOTH {
-                core.reload_later(&connection, kind);
-            }
-        }
+        self.host.notice(Notice::ToolsChanged);
+        self.host.notice(Notice::PromptsChanged);
     }
 }

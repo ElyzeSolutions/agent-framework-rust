@@ -2,7 +2,6 @@
 
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, ErrorKind, Result};
 use agent_framework_core::{ChatStream, is_local_call};
-use futures_util::StreamExt as _;
 
 /// Reads an answer whose end does not confirm its calls, and checks that no reader can run one.
 ///

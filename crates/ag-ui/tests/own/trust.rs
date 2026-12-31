@@ -1,6 +1,7 @@
 //! What a screen must not reach: the identity of a person, the arguments of an approval, and the place of other people.
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agent_framework_ag_ui::{
     AgUiAgent, AgUiOptions, ApprovalError, ApprovalOwner, ApprovalStore, Conversation, Decided,
@@ -9,7 +10,7 @@ use agent_framework_ag_ui::{
 use agent_framework_core::Agent;
 use agent_framework_core::types::JsonMap;
 use agent_framework_testkit::{FakeClient, Logs, tool};
-use agent_framework_workflows::WorkflowBuilder;
+use agent_framework_workflows::{AgentExecutor, WorkflowBuilder};
 use serde_json::{Value, json};
 
 use crate::support::*;
@@ -312,7 +313,8 @@ async fn a_screen_reaches_no_session_inside_a_workflow() {
     });
     let inner: Arc<dyn Agent> = Arc::new(inner);
     let as_agent = |inner: Arc<dyn Agent>| {
-        let workflow = WorkflowBuilder::new(&inner).build().unwrap();
+        let executor = AgentExecutor::new(inner).id("inner").build().unwrap();
+        let workflow = WorkflowBuilder::new(&executor).build().unwrap();
         workflow.as_agent().build().unwrap()
     };
     let nested = as_agent(Arc::new(as_agent(Arc::clone(&inner))));
@@ -327,4 +329,12 @@ async fn a_screen_reaches_no_session_inside_a_workflow() {
     for key in ["approvals", "service handle", "own"] {
         assert!(seen.iter().all(|one| one.get(key).is_none()), "{seen:?}");
     }
+}
+
+#[test]
+fn a_session_can_be_kept_without_an_end() {
+    let store = ApprovalStore::new().uncertain_for(Duration::MAX).unwrap();
+    let state = object(&json!({"call_id": "call-1"}));
+    store.save_session(&at("thread"), state.clone()).unwrap();
+    assert_eq!(store.session(&at("thread")), Some(state));
 }

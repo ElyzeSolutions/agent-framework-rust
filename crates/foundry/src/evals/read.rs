@@ -129,20 +129,22 @@ fn dimension(json: &Value) -> Option<RubricScore> {
         Value::Number(id) => id.to_string(),
         _ => return None,
     };
-    Some(RubricScore {
+    Some(RubricScore::new(
         id,
-        score: json.get("score").and_then(whole),
-        applicable: json.get("applicable")?.as_bool()?,
-        weight: json.get("weight").and_then(whole)?,
-        reason: owned(json, "reason").unwrap_or_default(),
-    })
+        json.get("score").and_then(whole),
+        json.get("applicable")?.as_bool()?,
+        json.get("weight").and_then(whole)?,
+        owned(json, "reason").unwrap_or_default(),
+    ))
 }
 
-/// A number without its fraction.
+/// A number without its fraction. `None`: it needs more than 32 bits.
 fn whole(value: &Value) -> Option<i32> {
+    let number = value.as_f64()?.trunc();
+    let range = f64::from(i32::MIN)..=f64::from(i32::MAX);
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the fraction does not count, and a number that is too large becomes the largest one"
+        reason = "the number has no fraction and is in the range"
     )]
-    value.as_f64().map(|number| number as i32)
+    range.contains(&number).then_some(number as i32)
 }

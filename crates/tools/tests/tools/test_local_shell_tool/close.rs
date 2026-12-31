@@ -55,7 +55,7 @@ async fn test_persistent_close_rejects_queued_commands() {
 async fn test_persistent_close_during_start_does_not_dispatch_command() {
     let folder = tempdir().unwrap();
     // A shell that is slow to start.
-    let slow = "echo $$ > created; for i in $(seq 1000); do [ -e finish ] && break; sleep 0.01; done; exec sh";
+    let slow = "echo $$ > created; i=0; while [ $i -lt 1000 ]; do i=$((i + 1)); [ -e finish ] && break; sleep 0.01; done; exec sh";
     let options = SessionOptions {
         workdir: Some(folder.path().to_owned()),
         ..SessionOptions::default()

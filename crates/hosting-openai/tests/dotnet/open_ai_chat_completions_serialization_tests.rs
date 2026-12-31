@@ -208,10 +208,13 @@ fn tool_choice_round_trip_preserves_selection() {
             json!({"type": "custom", "custom": {"name": "draw_chart"}}),
             ToolChoice::function("draw_chart"),
         ),
-        (allowed("auto"), ToolChoice::AUTO.only(["lookup_weather"])),
+        (
+            allowed("auto"),
+            ToolChoice::AUTO.only(["lookup_weather"]).unwrap(),
+        ),
         (
             allowed("required"),
-            ToolChoice::REQUIRED.only(["lookup_weather"]),
+            ToolChoice::REQUIRED.only(["lookup_weather"]).unwrap(),
         ),
     ] {
         assert_eq!(

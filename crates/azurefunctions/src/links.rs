@@ -2,6 +2,8 @@ use std::net::IpAddr;
 
 use agent_framework_core::Environment;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_durable::names::public_request_id;
+use agent_framework_durable::workflow::WorkflowPlace;
 
 use crate::routes::{RoutePrefix, WorkflowRoutes};
 
@@ -33,6 +35,13 @@ impl WorkflowLinks {
             path: String::new(),
             environment: Environment::process(),
         }
+    }
+
+    /// The addresses for a question of this step. An executor reads the place with `ctx.values()?.get::<WorkflowPlace>()`. In a workflow
+    /// inside of another one, they lead to the outermost run.
+    #[must_use]
+    pub fn of(place: &WorkflowPlace) -> Self {
+        Self::new(place.workflow.as_str(), place.instance.as_str()).with_path(place.path.as_str())
     }
 
     /// The public address of the app, for example behind a gateway. Without it, `WEBSITE_HOSTNAME` counts.
@@ -97,7 +106,7 @@ impl WorkflowLinks {
     ///
     /// As [`Self::base_url`].
     pub fn respond(&self, request: &str) -> Result<String> {
-        let request = format!("{}{request}", self.path);
+        let request = format!("{}{}", self.path, public_request_id(request));
         Ok(self.routes()?.respond(&self.instance, &request))
     }
 

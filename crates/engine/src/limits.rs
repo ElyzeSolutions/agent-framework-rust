@@ -52,7 +52,7 @@ impl Run {
     /// True when the caller or a limit has turned the tools off.
     pub(crate) fn has_no_tool_choice(&self) -> bool {
         let choice = self.options.tool_choice.as_ref();
-        self.limit.is_some() || choice.is_some_and(|choice| choice.mode == ToolMode::None)
+        self.limit.is_some() || choice.is_some_and(|choice| choice.mode() == ToolMode::None)
     }
 
     /// Why the run calls the model now. It counts the call.

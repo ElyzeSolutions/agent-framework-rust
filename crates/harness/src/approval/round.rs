@@ -6,11 +6,10 @@ use agent_framework_core::Delivery;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result, Role,
 };
-use futures_util::StreamExt as _;
 
 use super::answer::without_scope;
 use super::state::{OneBudget, State, request_id};
-use super::taken::Taken;
+use super::taken::{Asked, Taken};
 use super::{ToolApproval, ToolApprovalRule};
 use crate::rounds::{Keep, Opened, Rounds, Total};
 
@@ -40,8 +39,7 @@ pub(super) async fn run(
     });
     loop {
         let mut taken = state.take(rounds.metadata().get().cloned())?;
-        let mut messages = taken.messages();
-        messages.append(&mut input);
+        let messages = taken.messages(std::mem::take(&mut input));
         let end = match rounds.open(messages).await {
             Ok(opened) => finish(&approval, &state, &mut rounds, opened, &mut taken).await,
             Err(error) => Err(error),
@@ -61,7 +59,8 @@ pub(super) async fn run(
 /// What stands beside a new answer goes into the session together with it: when the run breaks, both are there or none.
 fn take_answers(state: &State, input: Vec<Message>) -> Result<Vec<Message>> {
     let mut rest = Vec::with_capacity(input.len());
-    let (mut has_answers, mut has_new) = (false, false);
+    let mut all = Vec::new();
+    let mut has_new = false;
     for mut message in input {
         let is_answer = |content: &Content| content.as_approval_response().is_some();
         if !message.contents.iter().any(is_answer) {
@@ -71,19 +70,22 @@ fn take_answers(state: &State, input: Vec<Message>) -> Result<Vec<Message>> {
         let contents = std::mem::take(&mut message.contents);
         let (answers, others): (Vec<_>, Vec<_>) = contents.into_iter().partition(is_answer);
         for answer in &answers {
-            has_answers = true;
             has_new |= state.collect(answer)?;
         }
+        all.extend(answers);
         if !others.is_empty() {
             message.contents = others;
             rest.push(message);
         }
     }
     if has_new {
-        state.keep_input(rest)?;
+        let asked = Asked::of(&all);
+        // With the requests, the input is the whole conversation. It also has what waits from the last time.
+        let is_whole = rest.iter().any(|message| asked.is_in(message));
+        state.keep_input(rest, is_whole)?;
         return Ok(Vec::new());
     }
-    if has_answers {
+    if !all.is_empty() {
         return state.without_waiting(rest);
     }
     Ok(rest)

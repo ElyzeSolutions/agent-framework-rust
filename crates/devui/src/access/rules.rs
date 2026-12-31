@@ -12,6 +12,7 @@ pub const TOKEN_VARIABLE: &str = "DEVUI_AUTH_TOKEN";
 
 /// How a caller signs in.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub enum SignIn {
     /// With the token of [`TOKEN_VARIABLE`]. Without the variable, a server on the own computer makes a new token at each start.
     #[default]

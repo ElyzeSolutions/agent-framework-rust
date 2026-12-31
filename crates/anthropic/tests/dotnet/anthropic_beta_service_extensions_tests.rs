@@ -2,8 +2,8 @@
 //!
 //! .NET has a second client for the beta path. Rust has one client, so the test takes the other way to the service: a stream.
 
-use agent_framework_core::ChatOptions;
-use agent_framework_testkit::Play;
+use agent_framework_agent::ChatAgent;
+use agent_framework_core::{AgentExt as _, ChatOptions};
 use serde_json::json;
 
 use crate::requests::{Service, client_of, message};
@@ -16,8 +16,11 @@ async fn create_ai_agent_with_explicit_max_tokens_uses_provided_value_async() {
         max_tokens: Some(8192),
         ..ChatOptions::default()
     };
-    let play = Play::with_client(client_of(&service), options);
-    play.stream().await.end.unwrap();
+    let agent = ChatAgent::builder(client_of(&service))
+        .options(&options)
+        .build();
+    let agent = agent.unwrap();
+    agent.run("Test message").stream().finish().await.unwrap();
     let body = &service.bodies()[0];
     assert_eq!(
         (&body["max_tokens"], &body["stream"]),

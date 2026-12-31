@@ -413,6 +413,20 @@ This file lists what this version does in another way on purpose.
 - `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
 - A gateway can answer a streamed request with one JSON body. The client reads it. A stream without an event is an error, not an empty answer.
 
+## TypeSafe client
+
+- The client talks to the service itself, so no library of TypeSafe is needed. A request that failed is not sent again: this is the work of
+  the transport, as for all clients here. The library for Python tries two more times.
+- A run that asks for a stream ends with the error before a tool that a person approved runs. Python has the same rule, but only in the class
+  of this client. Here a client says it with `ClientInfo::has_no_streams`.
+- The client gives one call of a tool for each turn when the model may choose. `tool_calls` changes the number. Python changes the settings
+  of the loop for it, and here a client does not know the loop.
+- `{"$ref": …}` that points to itself is a schema that does not fit. Python follows it until its stack ends.
+- A list of constants in `oneOf` counts as an enum, and `"type": ["string", "null"]` as a type that can be empty. Schemas of Rust types have
+  these forms.
+- An error names the wrong field and not its value.
+- An address with a name and a password, or with a query, is an error when the client is made.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.

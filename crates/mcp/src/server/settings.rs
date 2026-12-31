@@ -12,8 +12,7 @@ use crate::arguments::TraceContext;
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
 use crate::{
-    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerAnswer, ServerGuard,
-    TaskOptions,
+    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerGuard, TaskOptions,
 };
 
 /// Makes the contents for the model from a result, as JSON of the protocol.
@@ -134,18 +133,6 @@ impl Settings {
             return Err(wrong_setting(text));
         }
         self.tasks.as_ref().map_or(Ok(()), TaskOptions::check)
-    }
-
-    /// Shows the guard what an answer gives.
-    pub(crate) fn guarded(
-        &self,
-        answer: ServerAnswer<'_>,
-        mut contents: Result<Vec<Content>>,
-    ) -> Result<Vec<Content>> {
-        if let Some(guard) = &self.guard {
-            guard.answer(answer, &mut contents);
-        }
-        contents
     }
 
     /// All names of tools that the settings use.

@@ -9,7 +9,7 @@ use serde_json::Value;
 
 use super::Core;
 use super::body::RemoteBody;
-use crate::link::Target;
+
 use crate::names;
 use crate::{Approval, RemoteKind, RemoteTool};
 
@@ -293,8 +293,8 @@ fn properties(core: &Core, remote: &RemoteTool) -> JsonMap {
         set(keys::IS_TOOL, true.into());
     }
     set(keys::SERVER_NAME, core.settings.name.as_str().into());
-    if let Target::Http { origin, .. } = core.connector.target() {
-        set(keys::SERVER_URL, origin.as_str().into());
+    if let Some(url) = core.url() {
+        set(keys::SERVER_URL, url.into());
     }
     properties
 }

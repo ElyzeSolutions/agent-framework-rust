@@ -28,7 +28,7 @@ use tracing::{debug, info, warn};
 use self::guarded::Guarded;
 use self::index::{Entry, Index};
 use self::loader::Limits;
-use crate::{McpError, McpServer, ServerAnswer};
+use crate::{McpError, McpServer};
 
 const INDEX: &str = "skill://index.json";
 
@@ -213,12 +213,7 @@ fn guarded(
     context: Option<&ToolContext>,
     contents: Vec<Content>,
 ) -> Result<Vec<Content>> {
-    let answer = ServerAnswer {
-        context,
-        remote: None,
-        label,
-    };
-    server.core().settings.guarded(answer, Ok(contents))
+    server.core().guarded((context, None), label, Ok(contents))
 }
 
 /// The same for the text of a skill.

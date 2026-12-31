@@ -46,11 +46,11 @@ uuid.workspace = true
 [dev-dependencies]
 # Turns the feature on for the tests of this crate, so a run of the whole workspace has them too.
 agent-framework-rust-ag-ui = { path = ".", features = ["axum", "workflows"] }
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-harness.workspace = true
-agent-framework-rust-orchestrations.workspace = true
-agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-harness = { path = "../harness" }
+agent-framework-rust-orchestrations = { path = "../orchestrations" }
+agent-framework-rust-testkit = { path = "../testkit" }
+agent-framework-rust-workflows = { path = "../workflows" }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "test-util", "time"] }
 tower-service = "0.3"

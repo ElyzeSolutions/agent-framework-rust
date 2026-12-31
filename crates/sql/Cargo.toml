@@ -34,7 +34,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-sql = { path = ".", features = ["testing"] }
-agent-framework-rust-vectors = { workspace = true, features = ["conformance"] }
+agent-framework-rust-vectors = { path = "../vectors", features = ["conformance"] }
 futures-util.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }
 

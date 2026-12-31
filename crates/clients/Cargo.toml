@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-clients"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "cache", "routing"]
+categories = ["artificial-intelligence", "caching"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_clients"
@@ -24,7 +29,7 @@ tokio = { workspace = true, features = ["sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]

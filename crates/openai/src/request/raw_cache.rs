@@ -9,9 +9,9 @@ use serde_json::value::{RawValue, to_raw_value};
 
 /// JSON that is text already. A clone shares the text.
 #[derive(Debug, Clone)]
-pub struct RawJson(Arc<RawValue>);
+pub struct JsonText(Arc<RawValue>);
 
-impl RawJson {
+impl JsonText {
     /// Writes a value.
     ///
     /// # Errors
@@ -28,7 +28,7 @@ impl RawJson {
     }
 }
 
-impl Serialize for RawJson {
+impl Serialize for JsonText {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         self.0.as_ref().serialize(serializer)
     }
@@ -45,7 +45,7 @@ pub(crate) struct RawCache<T>(Mutex<Entries<T>>);
 
 #[derive(Debug)]
 struct Entries<T> {
-    known: HashMap<usize, (Weak<T>, RawJson)>,
+    known: HashMap<usize, (Weak<T>, JsonText)>,
     /// At this size the cache looks for sources that nobody has any more.
     limit: usize,
 }
@@ -64,8 +64,8 @@ impl<T> RawCache<T> {
     pub(crate) fn get(
         &self,
         source: &Arc<T>,
-        make: impl FnOnce(&T) -> Result<RawJson>,
-    ) -> Result<RawJson> {
+        make: impl FnOnce(&T) -> Result<JsonText>,
+    ) -> Result<JsonText> {
         let address = Arc::as_ptr(source).addr();
         let lock = || self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some((_, text)) = lock().known.get(&address) {
@@ -100,7 +100,7 @@ mod tests {
     fn a_source_is_written_once_and_forgotten_after_its_end() {
         let cache = RawCache::<u32>::default();
         let kept = Arc::new(7);
-        let write = |number: &u32| RawJson::new(number);
+        let write = |number: &u32| JsonText::new(number);
         for _ in 0..3 {
             assert_eq!(cache.get(&kept, write).unwrap().get(), "7");
         }

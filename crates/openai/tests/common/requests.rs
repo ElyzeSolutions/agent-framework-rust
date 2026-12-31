@@ -40,11 +40,13 @@ impl Service {
         )
     }
 
+    /// A text goes out as it is, for example the events of a stream.
     pub fn with(status: StatusCode, answer: &Value) -> Self {
+        let text = answer.as_str().map(str::to_owned);
         Self {
             seen: Arc::default(),
             status,
-            answer: answer.to_string(),
+            answer: text.unwrap_or_else(|| answer.to_string()),
         }
     }
 

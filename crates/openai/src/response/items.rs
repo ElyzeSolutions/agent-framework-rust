@@ -75,7 +75,7 @@ impl Items {
         }
     }
 
-    /// An item of a stream when it ends. The parser itself reads a message, because its text came before.
+    /// An item of a stream when it ends. The parser itself reads a message, and it leaves out a call whose arguments came before.
     pub(super) fn ended(&mut self, item: &Arc<Value>) -> Result<Vec<Content>> {
         Ok(match item.kind() {
             "reasoning" => ended_reasoning(item).into_iter().collect(),
@@ -83,7 +83,14 @@ impl Items {
             "code_interpreter_call" => calls::code_interpreter(item, Some(MergeMode::Replace)),
             "web_search_call" | "file_search_call" => vec![calls::search_result(item)],
             "mcp_call" => vec![calls::mcp_result(item)],
-            "message" | "function_call" | "mcp_approval_request" => Vec::new(),
+            // It takes the place of a call without arguments that is out already.
+            "function_call" => {
+                let call = calls::function_call(item, self.local_shell.as_deref());
+                let is_whole = item.filled("call_id").is_some() && item.filled("name").is_some();
+                let call = is_whole.then(|| call.with_merge_mode(MergeMode::Replace));
+                call.into_iter().collect()
+            }
+            "message" | "mcp_approval_request" => Vec::new(),
             _ => self.complete(item)?,
         })
     }

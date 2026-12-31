@@ -390,3 +390,25 @@ async fn a_program_with_a_callback_does_not_wait() {
     assert_eq!(verdict(&fake.answers()[0]), "nothing");
     assert_eq!(runs.lock().unwrap().len(), 1);
 }
+
+#[tokio::test]
+#[ignore = "F7: an old decision applies to a different Claude call with a recycled id"]
+async fn review_recycled_id_does_not_reuse_a_decision() {
+    let next = Script::new([vec![
+        before("q-4", DELETE, &file("b.txt")),
+        waits(DELETE, &file("b.txt")),
+    ]]);
+    let (scene, question) = Scene::asked([
+        comes_again(&file("a.txt")),
+        next,
+        comes_again(&file("b.txt")),
+    ])
+    .await;
+    let yes = answered(&question, true);
+    scene.run(yes.clone()).await;
+    assert_eq!(scene.runs(), 1);
+    let second = scene.run("Delete b.txt").await;
+    assert_eq!(second.user_input_requests().count(), 1);
+    let _ = in_time(scene.agent.run(yes).session(&scene.session)).await;
+    assert_eq!(scene.runs(), 1, "the earlier answer was for a.txt only");
+}

@@ -219,3 +219,15 @@ async fn long_messages_in_both_directions_do_not_block() {
     assert_eq!(answer.text(), long);
     assert_eq!(fake.prompts(), [long]);
 }
+
+#[tokio::test]
+#[ignore = "F3: clean EOF before a result accepts a partial Claude answer"]
+async fn review_clean_exit_without_result_is_incomplete() {
+    let fake = FakeClaude::default().then(Script::new([vec![text_delta("Hel")]]).exit_code(0));
+    let mut stream = fake.agent().run("Hi").stream();
+    assert_eq!(in_time(stream.next()).await.unwrap().unwrap().text(), "Hel");
+    assert!(
+        in_time(stream.finish()).await.is_err(),
+        "accepted partial answer"
+    );
+}

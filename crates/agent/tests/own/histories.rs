@@ -90,14 +90,13 @@ async fn sessions_do_not_share_a_history() {
     }
 }
 
-#[cfg(unix)]
 #[tokio::test]
 async fn a_link_out_of_the_folder_is_refused() {
     let (folder, history, session) = files();
     let outside = tempdir().unwrap();
     let target = outside.path().join("other.jsonl");
     fs::write(&target, "").unwrap();
-    std::os::unix::fs::symlink(&target, history.path_of("s")).unwrap();
+    agent_framework_testkit::symlink(&target, history.path_of("s")).unwrap();
     let new = [Message::user("new")];
     for error in [
         history.load(&session).await.err(),
@@ -262,6 +261,34 @@ async fn a_history_gives_back_what_it_accepts() {
     check_history_rule(|| history.clone(), session).await;
     let (_folder, history, session) = files();
     check_history_rule(|| history.clone().skip_excluded(), session).await;
+}
+
+/// A host asks who keeps the messages.
+#[test]
+fn an_agent_tells_who_keeps_the_messages() {
+    let (_folder, files, _) = files();
+    let own = ChatOptions {
+        store: Some(true),
+        ..ChatOptions::default()
+    };
+    let build = ChatAgent::builder(FakeClient::default()).options(&own);
+    let build = build.provider(History::new(SessionHistory::new()));
+    let build = build.provider(History::new(files).write_only());
+    let setup = build.build().unwrap().setup().unwrap();
+
+    assert!(!setup.service_stores);
+    assert!(setup.service_keeps(&ChatOptions::default()));
+    let stateless = ChatOptions {
+        store: Some(false),
+        ..ChatOptions::default()
+    };
+    assert!(!setup.service_keeps(&stateless));
+    assert!(setup.saves_outside());
+    let histories = setup.histories.iter();
+    let facts: Vec<_> = histories
+        .map(|one| (one.loads, one.saves, one.in_session))
+        .collect();
+    assert_eq!(facts, [(true, true, true), (false, true, false)]);
 }
 
 /// A host can know that the service has the conversation. Then nothing is loaded, and only a copy is written.

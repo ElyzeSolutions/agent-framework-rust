@@ -48,6 +48,12 @@ impl SkillMembers {
         &self.scripts
     }
 
+    /// The bytes that the resources hold in memory now.
+    #[must_use]
+    pub fn held_bytes(&self) -> usize {
+        self.resources.iter().map(SkillResource::held_bytes).sum()
+    }
+
     /// Adds a resource.
     ///
     /// # Errors

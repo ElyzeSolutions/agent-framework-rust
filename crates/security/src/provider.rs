@@ -10,9 +10,10 @@ use agent_framework_core::{
     BoxFuture, ContextProvider, FinishedTurn, MiddlewareSet, Session, Tool, Turn,
 };
 
+use crate::host_gate::HostGate;
 use crate::memory::hashes;
 use crate::replay::Reader;
-use crate::run_watch::{RunWatch, Sources};
+use crate::run_watch::{RunWatch, Sources, own};
 use crate::{Label, LabelTracker, PolicyEnforcer, SECURITY_INSTRUCTIONS, Scope};
 
 const ID: &str = "secure_agent";
@@ -26,6 +27,13 @@ const ID: &str = "secure_agent";
 /// - Everything else from a client, a history or a store counts as a text of a stranger. A label on it can only make it stricter.
 /// - A message of another provider counts as one of the program, with the label that it has. Set
 ///   [`message_labeler`](Self::message_labeler) to decide it yourself.
+///
+/// The policy also decides about the tools that the caller runs, before the caller gets the call. It does not see a call with an unknown
+/// name, and it sees nothing when the loop is off: then the caller has to check each call itself.
+///
+/// A tool that runs another tool itself, with [`Tool::invoke`] or [`Tool::invoke_raw`], is outside of the policy: nobody checks the inner
+/// call, and only the result of the outer tool gets a label. So give the outer tool the strictest policy of all tools that it can run, or
+/// let the model call these tools. A program that calls tools without an agent puts [`middleware`](Self::middleware) around each call.
 ///
 /// Its place in the list of the providers does not matter for this. The state is in the session, under the id of the provider.
 #[derive(Clone)]
@@ -89,6 +97,8 @@ impl SecureAgent {
     /// Asks the program for the label of each message of another provider and of a history. It gets the id of the provider and the
     /// message. The answer counts, and what the message says about itself does not.
     ///
+    /// It is also asked about each message that comes while a run works. The id is `late_messages` then.
+    ///
     /// For a summary, it gets the messages that the summary took the place of. A run fails when nobody knows these.
     #[must_use]
     pub fn message_labeler(
@@ -114,7 +124,9 @@ impl SecureAgent {
     /// The tracker and the policy, for calls outside of an agent. An agent gets them with the provider.
     #[must_use]
     pub fn middleware(&self) -> MiddlewareSet {
+        let gate = HostGate::new(self.tracker.clone(), self.policy.clone());
         let set = MiddlewareSet::default().with_tool(self.tracker.clone());
+        let set = set.with_gate(gate);
         match &self.policy {
             Some(policy) => set.with_tool(policy.clone()),
             None => set,
@@ -154,6 +166,23 @@ impl SecureAgent {
         }
         scope.cover(covered)
     }
+
+    /// Reads the answer of a run. A middleware around the model can have put something into it that no reply had.
+    fn read_answer(&self, session: &Session, messages: &[Message]) -> Result<()> {
+        let scope = self.scope(session);
+        if !scope.has_label()? {
+            return Ok(());
+        }
+        let mut reader = Reader::new(&scope, session)?;
+        for message in messages {
+            own(&mut reader, message)?;
+        }
+        let news = reader.news;
+        if news.labels.is_empty() {
+            return scope.cover(news.covered);
+        }
+        scope.learn_more(news).map(drop)
+    }
 }
 
 impl ContextProvider for SecureAgent {
@@ -170,6 +199,7 @@ impl ContextProvider for SecureAgent {
         if let Some(policy) = &self.policy {
             turn.add_tool_middleware(policy.clone());
         }
+        turn.add_tool_gate(HostGate::new(self.tracker.clone(), self.policy.clone()));
         Box::pin(std::future::ready(Ok(())))
     }
 
@@ -179,14 +209,13 @@ impl ContextProvider for SecureAgent {
             scope.check_conversation(&turn.options)?;
         }
         let sources = Sources::new(self.labeler.clone());
-        let hosted = self.tracker.default_label();
-        let watch = RunWatch::start(scope, hosted, sources, turn, messages)?;
+        let watch = RunWatch::start(scope, sources, turn, messages)?;
         turn.add_chat_middleware(watch);
         Ok(())
     }
 
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
-        let end = self.remember(&turn.session, &turn.answer.messages);
+        let end = self.read_answer(&turn.session, &turn.answer.messages);
         Box::pin(std::future::ready(end))
     }
 }

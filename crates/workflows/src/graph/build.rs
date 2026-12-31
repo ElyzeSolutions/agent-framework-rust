@@ -68,6 +68,23 @@ pub struct WorkflowBuilder {
     error: Option<Error>,
 }
 
+/// Who remembers the conversation when a workflow is an agent and a session has a history, see [`WorkflowBuilder::conversation`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Conversation {
+    /// Each run gets the whole history before its new messages. The agents of the workflow also remember the runs before, so they can
+    /// see a message again. Python does the same.
+    #[default]
+    EachRun,
+    /// Each run gets the whole history, and the agents of the workflow forget the runs before it. An agent executor with a session of
+    /// the program does not forget.
+    Anew,
+    /// The workflow keeps the whole conversation itself, with its own answers. A run gets only the messages that the workflow does not
+    /// have. That is the whole history for a new workflow, for example after a restart, and nothing when its state is there. A
+    /// checkpoint knows how far its state goes. For another session, the shared state is empty again and all executors forget the
+    /// conversation, see [`ExecutorBuilder::on_forget`](crate::ExecutorBuilder::on_forget).
+    Kept,
+}
+
 /// Everything about a workflow that is not in its graph.
 #[derive(Clone)]
 pub(crate) struct Settings {
@@ -79,6 +96,7 @@ pub(crate) struct Settings {
     /// The switches for the build, and for each run without its own.
     pub(crate) telemetry: Option<Telemetry>,
     pub(crate) hidden: Hidden,
+    pub(crate) conversation: Conversation,
     feature: u8,
 }
 
@@ -100,6 +118,7 @@ impl WorkflowBuilder {
                 storage: None,
                 telemetry: None,
                 hidden: Hidden::default(),
+                conversation: Conversation::EachRun,
                 feature: features::WORKFLOW,
             },
             error: None,
@@ -184,6 +203,12 @@ impl WorkflowBuilder {
     /// Leaves out one kind of spans, for example the one of the edges in a graph with very many messages.
     pub fn hide_span(mut self, kind: WorkflowSpan) -> Self {
         self.settings.hidden = self.settings.hidden.with(kind);
+        self
+    }
+
+    /// Says who remembers the conversation when the workflow is an agent. Without it, each run gets the whole history.
+    pub const fn conversation(mut self, conversation: Conversation) -> Self {
+        self.settings.conversation = conversation;
         self
     }
 

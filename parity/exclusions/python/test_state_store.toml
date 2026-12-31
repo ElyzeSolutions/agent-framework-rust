@@ -1,0 +1,24 @@
+[[exclude]]
+reason = "Python checkpoints hold pickled objects, so they need a list of allowed types. The Rust checkpoints are plain JSON, and reading one never makes an object of a named type."
+tests = [
+  "foundry_hosting/tests/test_state_store.py::test_load_restricts_checkpoint_deserialization",
+  "foundry_hosting/tests/test_state_store.py::test_load_accepts_a_declared_checkpoint_type",
+  "foundry_hosting/tests/test_state_store.py::test_list_checkpoints_restricts_checkpoint_deserialization",
+  "foundry_hosting/tests/test_state_store.py::test_provider_forwards_allowed_checkpoint_types",
+  "foundry_hosting/tests/test_state_store.py::test_provider_restricts_by_default",
+]
+
+[[exclude]]
+reason = "Python binds a client and its lock to one event loop and closes it by hand. In Rust one `HttpStateStores` holds one transport that all threads share, and it ends when the last owner drops it."
+tests = [
+  "foundry_hosting/tests/test_state_store.py::test_hosted_store_cache_shares_credential_and_connection_pool",
+  "foundry_hosting/tests/test_state_store.py::test_store_cache_waits_for_active_store_operations_before_closing",
+  "foundry_hosting/tests/test_state_store.py::test_store_cache_shutdown_cancels_pending_resolution",
+  "foundry_hosting/tests/test_state_store.py::test_store_cache_rejects_cross_loop_use_and_close",
+]
+
+[[exclude]]
+reason = "Checks which Python base classes a class has. In Rust the compiler checks the traits."
+tests = [
+  "foundry_hosting/tests/test_state_store.py::test_storage_providers_use_public_abstraction",
+]

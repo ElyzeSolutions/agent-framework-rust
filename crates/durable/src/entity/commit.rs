@@ -12,6 +12,7 @@ use super::{HistoryMode, Settings};
 use crate::history::{Kept, TurnEnd, save, session_json, take};
 use crate::request::RunRequest;
 use crate::state::{NewMessages, Outcome, SessionState, StoredResponse, outcome_of};
+use crate::time;
 
 /// Which messages of the request the model got.
 #[derive(Debug, Serialize, Deserialize)]
@@ -96,7 +97,7 @@ impl Settings {
     ///
     /// # Errors
     ///
-    /// The state would be too large, or it cannot have a value of the run. The caller drops the state then.
+    /// The state cannot have a value of the run. The caller drops the state then.
     pub(super) fn commit(
         &self,
         state: &mut SessionState,
@@ -108,7 +109,9 @@ impl Settings {
         let stored = end.answer()?;
         let answer = stored.response()?;
         let is_good = outcome_of(&answer) == Some(Outcome::Succeeded);
-        state.record(id, &stored, self.window, now)?;
+        // The turn is done here, so a window that is too long must not lose it.
+        let window = self.window.min(time::longest(now));
+        state.record(id, &stored, window, now)?;
         match (&self.history, &end.session) {
             (HistoryMode::Session(key), Some(session)) => {
                 let kept = keep_messages(state, session, key, &answer, id, end)?;
@@ -125,8 +128,6 @@ impl Settings {
                 }
             }
         }
-        let limit = self.state_limit;
-        self.retention.enforce(state, limit, Some(id), now)?;
         Ok(())
     }
 }

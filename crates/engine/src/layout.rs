@@ -1,5 +1,7 @@
 //! The order of the messages before a model call that starts with a history.
 
+mod hidden;
+
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -16,8 +18,8 @@ enum Kind {
     Call,
     /// It has only results.
     Result,
-    /// It has only parts about approvals. A service does not get these, so the message separates nothing.
-    Approval,
+    /// It has only parts about approvals, or compaction hid its other parts. A service does not get it, so it separates nothing.
+    Unseen,
     /// It has only text and files.
     Plain,
     Other,
@@ -35,6 +37,7 @@ impl Run {
 /// to an approval makes one. It changes only what the model sees.
 pub(crate) fn arrange(conversation: &mut Transcript) {
     clean(conversation);
+    hidden::show_other_halves(conversation.entries_mut());
     split_host_results(conversation.entries_mut());
     put_results_behind_calls(conversation.entries_mut());
 }
@@ -59,9 +62,12 @@ fn kind_of(entry: &Entry) -> Kind {
     } else if !contents.is_empty() && contents.iter().all(is_result) {
         Kind::Result
     } else if contents.iter().all(is_approval) {
-        Kind::Approval
+        Kind::Unseen
     } else if contents.iter().all(is_plain) {
+        // A hidden question also shows where a new turn starts.
         Kind::Plain
+    } else if entry.is_excluded() {
+        Kind::Unseen
     } else {
         Kind::Other
     }

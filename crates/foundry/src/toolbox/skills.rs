@@ -78,7 +78,9 @@ impl ToolboxSkills {
         if let Some((_, cache)) = last.as_ref().filter(|(known, _)| *known == key) {
             return Arc::clone(cache);
         }
-        let mut cache = CachingSkillsSource::new(self.source.clone());
+        // The whole cache belongs to this caller, so it needs only one key.
+        let cache = CachingSkillsSource::new(self.source.clone());
+        let mut cache = cache.with_key(|_| Some(String::new()));
         if let Some(interval) = self.refresh_interval {
             cache = cache.with_refresh_interval(interval);
         }
@@ -100,5 +102,9 @@ impl SkillsSource for ToolboxSkills {
             let caller = self.callers.caller(&context.values)?;
             self.cache(caller.key).skills(context).await
         })
+    }
+
+    fn is_personal(&self) -> bool {
+        true
     }
 }

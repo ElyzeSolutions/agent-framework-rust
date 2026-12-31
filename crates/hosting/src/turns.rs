@@ -27,6 +27,20 @@ impl<K: Clone + Eq + Hash> Turns<K> {
         TurnGuard(self.turn(key).lock_owned().await)
     }
 
+    /// Starts the turn now, or gives nothing when other work has it or waits for it.
+    pub fn start_now(&self, key: &K) -> Option<TurnGuard> {
+        let turn = self.turn(key);
+        turn.try_lock_owned().ok().map(TurnGuard)
+    }
+
+    /// Whether work has this key or waits for it. It can change at once, so it is good only for an early answer: the work itself needs
+    /// [`start_now`](Self::start_now).
+    #[must_use]
+    pub fn is_busy(&self, key: &K) -> bool {
+        let turns = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        turns.get(key).is_some_and(|turn| turn.strong_count() > 0)
+    }
+
     /// How many keys have work now.
     #[must_use]
     pub fn busy(&self) -> usize {

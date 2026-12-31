@@ -549,6 +549,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A wrong value of a switch in the environment of the process counts as off, with a warning. It does not stop the program.
 - An embedding client tells nothing by itself. The program puts an `ObservedEmbeddingClient` around it.
+- `observes_requests` in the settings of the tool loop switches off the spans of the requests, for a client with spans of its own.
+  It comes from .NET.
 - `LoggedClient` and `LoggedAgent` come from .NET. They write private data only when the program allows it, also on the level "trace".
 - The time until the first part of a stream and between two parts is measured, as in .NET.
 

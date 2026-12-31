@@ -3,3 +3,4 @@
 
 mod feature_usage_activation_tests;
 mod feature_usage_tests;
+mod open_telemetry_agent_tests;

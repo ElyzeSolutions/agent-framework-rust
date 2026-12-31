@@ -801,6 +801,9 @@ new = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
   # chat memory: message invoking, before the call, no results, returns only input messages
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
+  # telemetry: the program switches off the spans of the requests to the model. The span of the run stays.
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_Disabled_DoesNotEmitChatSpan_Async",
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_StreamingDisabled_DoesNotEmitChatSpan_Async",
 ]
 
 # The Python test with the same behavior.

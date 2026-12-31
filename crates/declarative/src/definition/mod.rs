@@ -20,7 +20,7 @@ pub use dispatch::Definition;
 pub use model::{ModelDefinition, ModelOptions};
 pub use schema::{Property, PropertySchema};
 pub use template::{EnvironmentVariable, Format, Parser, ProtocolVersion, Template};
-pub use tool::{ApprovalMode, Binding, FileSearch, McpServer, ToolDefinition, ToolKind};
+pub use tool::{ApprovalMode, Binding, FileSearch, McpServerDefinition, ToolDefinition, ToolKind};
 
 use place::Place;
 pub(crate) use reader::plain;

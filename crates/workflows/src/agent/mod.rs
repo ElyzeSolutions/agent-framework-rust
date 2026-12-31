@@ -19,7 +19,7 @@ mod turn;
 mod values;
 mod view;
 
-pub use executor::{AgentContext, AgentExecutor};
+pub use executor::{AgentExecutor, AgentExecutorContext};
 pub use host::AgentHost;
 pub use messages::{AgentExecutorRequest, AgentExecutorResponse};
 pub use requests::{agent_answer_messages, agent_question_id};

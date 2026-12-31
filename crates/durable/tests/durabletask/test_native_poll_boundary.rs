@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{JsonMap, Result, Role};
 use agent_framework_core::{JsonSchemaFormat, ResponseFormat};
-use agent_framework_durable::{AgentSessionId, DurableSession, RunAnswer, RunRequest};
+use agent_framework_durable::{AgentSessionId, DurableRunRequest, DurableSession, RunAnswer};
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -95,7 +95,7 @@ pub async fn run_at(
         .with_clock(Arc::new(crate::state::At(at(now))));
     let polling = agent_framework_durable::Polling::every(Duration::from_millis(250), 3);
     let agent = client.with_polling(polling).agent("assistant").unwrap();
-    let mut request = RunRequest::new("question", CORRELATION).unwrap();
+    let mut request = DurableRunRequest::new("question", CORRELATION).unwrap();
     request.options = options();
     request.response_format = is_typed.then(|| {
         ResponseFormat::JsonSchema(JsonSchemaFormat {

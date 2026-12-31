@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, ApprovalStore, Conversation, MemorySnapshots, RunContext,
+    AgUiAgent, AgUiOptions, ApprovalStore, ConversationKeeper, MemorySnapshots, RequestFacts,
 };
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_testkit::in_time;
@@ -18,8 +18,8 @@ fn lost() -> Result<()> {
     ))
 }
 
-fn scoped() -> RunContext {
-    RunContext::scoped("tenant-a")
+fn scoped() -> RequestFacts {
+    RequestFacts::scoped("tenant-a")
 }
 
 fn start(thread: &str) -> Value {
@@ -183,7 +183,7 @@ async fn test_service_session_snapshot_waits_for_terminal_continuation_state() {
     let store = plain_store();
     let agent = AgUiAgent::with_options(
         agent,
-        with_store(&store).conversation(Conversation::Service),
+        with_store(&store).conversation(ConversationKeeper::Service),
     );
     play_as(&agent, &start("service-safe-point-thread"), scoped()).await;
 
@@ -259,7 +259,7 @@ async fn test_plain_async_iterable_persists_waiting_approval_snapshot() {
 #[tokio::test]
 async fn test_service_session_approval_snapshot_is_terminal_only() {
     let store = plain_store();
-    let options = with_store(&store).conversation(Conversation::ServiceThread);
+    let options = with_store(&store).conversation(ConversationKeeper::ServiceThread);
     let agent = AgUiAgent::with_options(
         asking("service-approval", "service-call", &json!([])),
         options,

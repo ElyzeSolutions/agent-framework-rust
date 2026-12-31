@@ -94,7 +94,7 @@ fn an_agent_as_a_tool_does_not_get_the_user_of_the_outer_one() {
     let mut call = calls_function(json!({}));
     call["output"][0]["arguments"] = json!(r#"{"task": "go"}"#);
     let outer = Script::new([call, answered("outer", json!({}))]);
-    let ask = inner.agent().as_tool().name("my_func").build().unwrap();
+    let ask = inner.agent().to_tool().name("my_func").build().unwrap();
     let session = of_user("alice");
     let agent = outer.agent();
     run(async { agent.run("hi").session(&session).tool(ask).await }).unwrap();

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use agent_framework_azurefunctions::{AppHandler, FunctionApp};
-use agent_framework_durable::backend::{RunFailure, RunPhase, RunStart, RunState};
+use agent_framework_durable::backend::{OrchestrationInfo, RunFailure, RunPhase, RunStart};
 use agent_framework_durable::durabletask::wire::history_event::EventType;
 use agent_framework_durable::durabletask::wire::operation_result::ResultType;
 use agent_framework_durable::durabletask::wire::{
@@ -44,7 +44,7 @@ struct Desk {
     /// What the host must do, with the run that wants it.
     todo: VecDeque<(String, Todo)>,
     /// The states that a test prepared. Each look takes the first one, and the last one stays.
-    prepared: HashMap<String, VecDeque<RunState>>,
+    prepared: HashMap<String, VecDeque<OrchestrationInfo>>,
     log: Log,
     is_offline: bool,
     /// The work that waits is done before a start or an answer returns.
@@ -108,7 +108,7 @@ impl Stage {
         self.desk().log.clone()
     }
 
-    pub fn show(&self, states: impl IntoIterator<Item = RunState>) {
+    pub fn show(&self, states: impl IntoIterator<Item = OrchestrationInfo>) {
         let mut desk = self.desk();
         for state in states {
             let queue = desk.prepared.entry(state.id.clone()).or_default();
@@ -391,7 +391,7 @@ impl Stage {
     }
 
     /// The state of a run that this host did.
-    pub fn state_of(&self, id: &str) -> Option<RunState> {
+    pub fn state_of(&self, id: &str) -> Option<OrchestrationInfo> {
         let desk = self.desk();
         let run = desk.runs.get(id)?;
         let mut state = state(id, &run.name, run.phase);

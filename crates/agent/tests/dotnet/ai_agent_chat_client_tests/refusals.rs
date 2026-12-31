@@ -109,7 +109,7 @@ async fn get_streaming_response_async_without_session_and_conversation_id_throws
 async fn get_response_async_without_session_over_service_managed_chat_client_agent_and_conversation_id_throws_before_running_async()
  {
     let model = FakeClient::new([in_conversation("svc", "first"), say("second")]);
-    let client = agent_of(&model).as_client();
+    let client = agent_of(&model).to_client();
     // The id is a real one: the service gave it in the first turn.
     try_whole(&client, ask("Hi", None)).await.unwrap();
     refused(&client, ask("Hi", Some("svc"))).await;

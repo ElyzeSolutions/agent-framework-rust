@@ -3,7 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Conversation, MemorySnapshots, RunContext, Sourced, read_messages,
+    AgUiAgent, AgUiOptions, ConversationKeeper, MemorySnapshots, RequestFacts, Sourced,
+    read_messages,
 };
 use agent_framework_core::types::Content;
 use agent_framework_workflows::DataValue;
@@ -58,14 +59,14 @@ async fn a_screen_cannot_name_a_file_of_the_service_in_a_result() {
             AgUiOptions::new().snapshots(Arc::<MemorySnapshots>::clone(&store)),
             AgUiOptions::new()
                 .snapshots(MemorySnapshots::new())
-                .conversation(Conversation::Service),
+                .conversation(ConversationKeeper::Service),
         ] {
             let (agent, seen) = watched(options);
             let input = in_run("thread", "run", &with_parts(&parts));
-            play_as(&agent, &input, RunContext::scoped("ana")).await;
+            play_as(&agent, &input, RequestFacts::scoped("ana")).await;
             // What is stored counts as a message of the server in the next run.
             let next = user_in("thread", "Again");
-            play_as(&agent, &next, RunContext::scoped("ana")).await;
+            play_as(&agent, &next, RequestFacts::scoped("ana")).await;
             let seen = Value::from(seen.lock().unwrap().clone()).to_string();
             assert!(!seen.contains("of-ben"), "the model gets {seen}");
         }

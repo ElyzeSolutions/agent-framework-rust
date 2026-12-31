@@ -10,7 +10,7 @@ use agent_framework_core::types::{
 
 use super::memory::AgentMemory;
 use super::turn::waits_for_computer;
-use super::{AgentContext, AgentHost};
+use super::{AgentExecutorContext, AgentHost};
 use crate::DataValue;
 
 /// Marks the message about a call for a computer that nobody made.
@@ -148,7 +148,7 @@ impl AgentHost {
         &self,
         questions: &[Content],
         answer: &AgentResponse,
-        ctx: &AgentContext,
+        ctx: &AgentExecutorContext,
     ) -> Result<()> {
         let has_computer = questions.iter().any(waits_for_computer);
         let mut memory = self.0.memory();
@@ -184,7 +184,7 @@ impl AgentHost {
         &self,
         question: &Content,
         answer: Content,
-        ctx: &AgentContext,
+        ctx: &AgentExecutorContext,
     ) -> Result<()> {
         let is_done = {
             let mut memory = self.0.memory();
@@ -201,7 +201,7 @@ impl AgentHost {
     }
 
     /// Nobody will answer a question. The agent learns it, but a call for a computer without a screen cannot go on.
-    pub(super) async fn cancel(&self, id: &str, ctx: &AgentContext) -> Result<()> {
+    pub(super) async fn cancel(&self, id: &str, ctx: &AgentExecutorContext) -> Result<()> {
         let is_done = {
             let mut memory = self.0.memory();
             let question = memory.requests.remove(id);
@@ -221,7 +221,7 @@ impl AgentHost {
     }
 
     /// Gives the agent the answers to all its questions.
-    async fn resume(&self, ctx: &AgentContext) -> Result<()> {
+    async fn resume(&self, ctx: &AgentExecutorContext) -> Result<()> {
         let ended = {
             let mut memory = self.0.memory();
             if memory.answers.is_empty() {

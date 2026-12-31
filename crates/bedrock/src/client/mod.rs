@@ -12,8 +12,8 @@ use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
 
 pub use agent_framework_core::Environment;
 pub use builder::{Buildable, Builder};
+pub use connection::AwsSession;
 pub(crate) use connection::Connection;
-pub use connection::Session;
 
 use crate::request::{self, RequestBody};
 

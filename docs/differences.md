@@ -54,7 +54,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - When an approved call did not start and its question opens again, the changes of the person are gone. The next yes is for the arguments
   that the screen shows. Python keeps the changed arguments.
 - A state of the client reaches the session only under a name that belongs to the program. Python protects fewer names.
-- With `Conversation::Service` the client never gets the id of the conversation at the service. It gets an id of the server.
+- With `ConversationKeeper::Service` the client never gets the id of the conversation at the service. It gets an id of the server.
 - An answer that is longer than 256 MiB ends in the client with an error. `max_answer` changes the limit. Python has none.
 
 ### Runs, approvals and snapshots

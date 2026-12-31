@@ -13,7 +13,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, Owner, StateId};
+use agent_framework_core::{Agent, OwnerMark, StateId};
 use serde_json::json;
 use tokio::sync::Mutex;
 use tracing::Span;
@@ -79,7 +79,7 @@ struct Inner {
     /// The author says that the handlers remember a caller.
     remembers: bool,
     /// To whom the conversation in the executor belongs.
-    owner: Owner,
+    owner: OwnerMark,
     lock: Mutex<()>,
     /// Names what the executor remembers between its runs.
     state: StateId,
@@ -211,7 +211,7 @@ impl Executor {
 
     /// The marks of what the executor keeps of a caller: its own memory, and its session, which others can have too. An executor
     /// without an agent and without a conversation has none.
-    pub(crate) fn owners(&self) -> Vec<Owner> {
+    pub(crate) fn owners(&self) -> Vec<OwnerMark> {
         let session = self.0.session.as_ref().map(|find| find().owner().clone());
         let remembers =
             self.0.remembers || self.agents().next().is_some() || !self.0.forget.is_empty();

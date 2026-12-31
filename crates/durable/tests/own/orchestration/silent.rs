@@ -24,7 +24,7 @@ impl Backend for Silent {
     fn start(&self, _: RunStart) -> BoxFuture<'_, Result<()>> {
         never()
     }
-    fn run<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         never()
     }
     fn raise<'a>(&'a self, _: &'a str, _: &'a str, _: Option<Value>) -> BoxFuture<'a, Result<()>> {

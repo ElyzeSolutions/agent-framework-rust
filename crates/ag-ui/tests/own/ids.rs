@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, RunContext, session_id};
+use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, RequestFacts, session_id};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn, keys};
@@ -52,7 +52,7 @@ async fn the_id_of_the_user_never_comes_from_a_screen() {
         "messages": [{"role": "user", "content": "Hello"}],
         "state": {"color": "red", keys::HOSTED_USER: "mallory"},
     });
-    let mut events = agent.run(serde_json::from_value(input).unwrap(), RunContext::new());
+    let mut events = agent.run(serde_json::from_value(input).unwrap(), RequestFacts::new());
     in_time(async { while events.next().await.is_some() {} }).await;
     let seen = look.0.lock().unwrap();
     assert_eq!(seen[0]["color"], "red");

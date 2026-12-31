@@ -14,7 +14,7 @@ use super::identity::{raw_identity, without_raw};
 use super::json::{array, object};
 use super::shared::{has_profile, message_to_shared, usage_to_shared};
 use super::{SessionState, data};
-use crate::{RunRequest, invalid, time};
+use crate::{DurableRunRequest, invalid, time};
 
 pub(super) const INGESTION: &str = "pythonIngestion";
 pub(super) const INGESTION_PROFILE: &str = "agent-framework-python.ingestion";
@@ -32,7 +32,7 @@ const RESERVED: [&str; 7] = [
 
 /// The entry of a request. `now` is its time when the caller gave none.
 fn request_entry(
-    request: &RunRequest,
+    request: &DurableRunRequest,
     messages: Vec<JsonMap>,
     now: DateTime<Utc>,
 ) -> Result<JsonMap> {
@@ -52,7 +52,7 @@ fn request_entry(
 }
 
 /// The messages of a request: its context, or its text.
-fn request_messages(request: &RunRequest) -> Result<Vec<JsonMap>> {
+fn request_messages(request: &DurableRunRequest) -> Result<Vec<JsonMap>> {
     if let Some(context) = &request.context_messages {
         for message in context {
             check_core_message(message)?;
@@ -201,13 +201,13 @@ impl SessionState {
 
     /// The messages of a request without the ones that the agent took before.
     ///
-    /// A message is known by its id in [`RunRequest::context_message_ids`], or by its own id, together with its content. So a second
+    /// A message is known by its id in [`DurableRunRequest::context_message_ids`], or by its own id, together with its content. So a second
     /// delivery of a message has no effect, and a new text under an old id is a new message.
     ///
     /// # Errors
     ///
     /// A message has a wrong form, or this program cannot read the notes about the older messages.
-    pub fn new_messages(&self, request: &RunRequest) -> Result<NewMessages> {
+    pub fn new_messages(&self, request: &DurableRunRequest) -> Result<NewMessages> {
         let mut new = NewMessages {
             messages: Vec::new(),
             notes: Vec::new(),
@@ -256,7 +256,7 @@ impl SessionState {
     /// The request has a value that the saved form does not allow.
     pub fn add_request(
         &mut self,
-        request: &RunRequest,
+        request: &DurableRunRequest,
         new: &NewMessages,
         now: DateTime<Utc>,
     ) -> Result<()> {

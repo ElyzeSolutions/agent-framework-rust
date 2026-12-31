@@ -12,7 +12,7 @@ use super::agent::{OrchestratedAgent, now};
 use super::decided::{DecidedEnd, DecidedRun, Decisions, Round, follow};
 use crate::invalid;
 use crate::names::AgentSessionId;
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::session::DurableSession;
 use crate::worker::Tasks;
 
@@ -52,12 +52,12 @@ fn run(context: &mut Orchestration<'_, '_>, input: Value) -> anyhow::Result<Valu
         .map_err(|_| invalid("The input of the run with decisions cannot be read."))?;
     let address = AgentSessionId::parse(&start.session, None, None)
         .map_err(|_| invalid("The address of the conversation cannot be read."))?;
-    let request = RunRequest::from_json(start.request)
+    let request = DurableRunRequest::from_json(start.request)
         .map_err(|_| invalid("The request for the durable agent cannot be read."))?;
     let agent = OrchestratedAgent::new(address.name.as_str())?;
     let session = DurableSession::at(&address);
     let instance = context.context.instance_id.to_owned();
-    let mut request = RunRequest {
+    let mut request = DurableRunRequest {
         orchestration_id: Some(instance.clone()),
         ..request
     };
@@ -70,8 +70,8 @@ fn run(context: &mut Orchestration<'_, '_>, input: Value) -> anyhow::Result<Valu
         rounds = rounds.saturating_add(1);
         // The ids of the SDK can come again after the history is empty, and an id that comes again gets an old answer.
         let id = format!("{instance}-{rounds}");
-        let next = RunRequest::compose(&[decided], ChatOptions::default(), id)?;
-        let next = RunRequest {
+        let next = DurableRunRequest::compose(&[decided], ChatOptions::default(), id)?;
+        let next = DurableRunRequest {
             created_at: Some(now(context)?),
             orchestration_id: Some(instance.clone()),
             ..next

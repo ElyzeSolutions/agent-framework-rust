@@ -1,6 +1,8 @@
 //! The options, and runs without a question.
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, Conversation, PredictState, RunContext};
+use agent_framework_ag_ui::{
+    AgUiAgent, AgUiOptions, ConversationKeeper, PredictState, RequestFacts,
+};
 use agent_framework_core::Tool;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap};
 use agent_framework_testkit::{FakeClient, Reply};
@@ -216,7 +218,7 @@ async fn test_message_end_event_emission() {
 #[tokio::test]
 async fn test_error_handling_with_exception() {
     let client = FakeClient::new([Error::new(ErrorKind::ChatClient, "Simulated failure")]);
-    let (_, error) = try_play(&screen(&client, NO_TOOLS), &user("Hi"), RunContext::new()).await;
+    let (_, error) = try_play(&screen(&client, NO_TOOLS), &user("Hi"), RequestFacts::new()).await;
 
     assert!(error.unwrap().to_string().contains("Simulated failure"));
 }
@@ -257,7 +259,7 @@ async fn test_agent_with_use_service_session_is_false() {
 #[tokio::test]
 async fn test_agent_with_use_service_session_is_true() {
     let (stub, input) = in_service_thread();
-    let options = AgUiOptions::new().conversation(Conversation::ServiceThread);
+    let options = AgUiOptions::new().conversation(ConversationKeeper::ServiceThread);
     play(&AgUiAgent::with_options(stub.clone(), options), &input).await;
 
     let session = stub.requests()[0].session.clone().unwrap();

@@ -3806,7 +3806,7 @@ tests = [
 ]
 
 [[skip]]
-reason = "C# only: `AsIChatClient` takes each agent and looks at run time if it is a `ChatClientAgent`. In Rust the program says it with the constructor: `ChatAgent::as_client` is only for an agent with a model, and `AgentClient::new` takes each other agent."
+reason = "C# only: `AsIChatClient` takes each agent and looks at run time if it is a `ChatClientAgent`. In Rust the program says it with the constructor: `ChatAgent::to_client` is only for an agent with a model, and `AgentClient::new` takes each other agent."
 tests = [
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithAgentNotExposingChatClientAgent_ThrowsInvalidOperationException",
   "AIAgentChatClientTests.cs::AIAgentChatClientTests::AsIChatClient_WithOptIn_DoesNotProbeAgentForChatClientAgent",

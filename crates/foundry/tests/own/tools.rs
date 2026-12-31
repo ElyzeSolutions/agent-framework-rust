@@ -3,7 +3,7 @@
 use agent_framework_core::types::{Content, ErrorKind};
 use agent_framework_core::{ChatClient as _, Tool};
 use agent_framework_foundry::tools::{
-    A2aAgent, BingGrounding, BingSettings, CodeInterpreter, McpServer, MemorySearch,
+    A2aAgent, BingGrounding, BingSettings, CodeInterpreter, HostedMcpServer, MemorySearch,
 };
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
@@ -42,12 +42,12 @@ fn a_file_is_an_id_or_a_hosted_file() {
 #[test]
 fn headers_that_are_not_sent_give_a_warning_without_their_value() {
     let logs = Logs::start();
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         name: "git hub".into(),
         project_connection_id: Some("conn".into()),
         headers: [("Authorization".to_owned(), "Bearer secret".to_owned())].into(),
         more: map(json!({"server_label": "other", "tunnel": 1})),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     };
     let tool = Tool::try_from(tool).unwrap();
     let expected = json!({
@@ -92,9 +92,9 @@ fn a_function_in_the_form_of_the_service_keeps_its_name() {
 #[test]
 fn debug_shows_no_key_and_no_person() {
     let address = || Some("https://test.example/x?key=private".to_owned());
-    let mcp = McpServer {
+    let mcp = HostedMcpServer {
         url: address(),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     };
     let agent = A2aAgent {
         base_url: address(),

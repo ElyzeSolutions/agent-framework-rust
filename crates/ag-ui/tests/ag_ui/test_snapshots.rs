@@ -3,7 +3,7 @@
 mod builder;
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, MemorySnapshots, RunContext, SnapshotStore, ThreadKey,
+    AgUiAgent, AgUiOptions, MemorySnapshots, RequestFacts, SnapshotStore, ThreadKey,
     messages_from_json, session_id,
 };
 use agent_framework_core::types::{ErrorKind, Message};
@@ -181,7 +181,7 @@ async fn test_internal_session_id_supports_deprecated_legacy_mapping() {
     play_as(
         &agent,
         &user_in("shared-thread", "Hi"),
-        RunContext::scoped("tenant-a"),
+        RequestFacts::scoped("tenant-a"),
     )
     .await;
     let requests = stub.requests();

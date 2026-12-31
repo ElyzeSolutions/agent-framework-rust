@@ -4,7 +4,7 @@ use agent_framework_core::types::{
     AgentResponse, Content, ContentKind, ErrorContent, Message, Role,
 };
 use agent_framework_durable::state::{StoredResponse, message_identity};
-use agent_framework_durable::{RunRequest, SavedState, SessionState};
+use agent_framework_durable::{DurableRunRequest, SavedState, SessionState};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::time::Duration;
@@ -245,7 +245,7 @@ fn test_prepare_for_write_rejects_opaque_python_ingestion_shadow_on_current_sche
         "message": "", "correlationId": "new", "contextMessageIds": ["one"],
         "contextMessages": [{"role": "user", "contents": [{"type": "text", "text": "hi"}]}],
     });
-    let request = RunRequest::from_json(request).unwrap();
+    let request = DurableRunRequest::from_json(request).unwrap();
     // Without these notes a message could run twice.
     let error = state.new_messages(&request).unwrap_err();
     assert!(error.to_string().contains("opaque"), "{error}");

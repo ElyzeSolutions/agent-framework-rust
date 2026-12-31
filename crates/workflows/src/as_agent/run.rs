@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::{ForRun, HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{EndScope, ForRun, Providers, SaveMode};
 use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind, Result};
 use agent_framework_core::{
     AgentStream, Delivery, Emitter, FinishedTurn, RunRequest, Session, Tool, Turn, Values,
@@ -99,9 +99,9 @@ pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> 
 }
 
 async fn after(providers: &Providers, turn: &FinishedTurn) -> Result<()> {
-    let mode = HistoryMode::AtEnd;
+    let mode = SaveMode::AtEnd;
     providers
-        .after_run(turn, mode, RunEnd::Run, &|| Ok(()))
+        .after_run(turn, mode, EndScope::Run, &|| Ok(()))
         .await
 }
 
@@ -158,7 +158,7 @@ async fn prepare<W: Hosted>(
     turn.options = request.options;
     turn.input = request.input;
     turn.values = request.values;
-    providers.before_run(&mut turn, HistoryMode::AtEnd).await?;
+    providers.before_run(&mut turn, SaveMode::AtEnd).await?;
     if let Some(talk) = &mut work.talk {
         talk.count(&turn);
     }

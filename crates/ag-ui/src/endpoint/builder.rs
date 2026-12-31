@@ -9,7 +9,7 @@ use super::detached::DetachedRuns;
 use super::turns::DirectRuns;
 use super::{Access, Caller, Endpoint, EventSource, Refusal, Resolver, Shared};
 use crate::ids::new_id;
-use crate::run::RunContext;
+use crate::run::RequestFacts;
 
 /// Builds an [`Endpoint`].
 #[must_use]
@@ -44,11 +44,11 @@ impl EndpointBuilder {
 
     /// Says who the caller is, for example from the sign-in that a layer checked.
     ///
-    /// The [scope](RunContext::scoped) of the answer divides everything: snapshots, sessions, approvals, workflows and
+    /// The [scope](RequestFacts::scoped) of the answer divides everything: snapshots, sessions, approvals, workflows and
     /// checkpoints. It must not be empty. The context can also carry values for the tools, and a stop token.
     pub fn scope<F>(mut self, resolver: impl Fn(Caller) -> F + Send + Sync + 'static) -> Self
     where
-        F: Future<Output = Result<RunContext, Refusal>> + Send + 'static,
+        F: Future<Output = Result<RequestFacts, Refusal>> + Send + 'static,
     {
         self.resolver = Some(Arc::new(move |caller| Box::pin(resolver(caller))));
         self

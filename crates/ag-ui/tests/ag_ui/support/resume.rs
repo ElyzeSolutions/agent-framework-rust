@@ -1,6 +1,6 @@
 //! `approval_resume_helpers`: a run that answers questions which the server already has.
 
-use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, ApprovalStatus, NewApproval, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, ApprovalStatus, NewApproval, RequestFacts};
 use agent_framework_core::types::Content;
 use agent_framework_core::{Tool, ToolError};
 use serde_json::{Value, json};
@@ -74,7 +74,7 @@ pub async fn approve(agent: &AgUiAgent, asked: &[Asked<'_>]) -> Value {
     decide_all(
         agent,
         &asked.iter().map(|call| (*call, true)).collect::<Vec<_>>(),
-        RunContext::new(),
+        RequestFacts::new(),
     )
     .await
 }
@@ -82,7 +82,7 @@ pub async fn approve(agent: &AgUiAgent, asked: &[Asked<'_>]) -> Value {
 pub async fn decide_all(
     agent: &AgUiAgent,
     asked: &[(Asked<'_>, bool)],
-    context: RunContext,
+    context: RequestFacts,
 ) -> Value {
     play_as(agent, &resume_input(agent, asked), context).await
 }

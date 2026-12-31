@@ -3,8 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Conversation, EventKind, MemorySnapshots, RunContext, SnapshotStore,
-    ThreadKey, ThreadSnapshot,
+    AgUiAgent, AgUiOptions, ConversationKeeper, EventKind, MemorySnapshots, RequestFacts,
+    SnapshotStore, ThreadKey, ThreadSnapshot,
 };
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::JsonMap;
@@ -94,7 +94,7 @@ impl Screen {
     }
 
     /// A screen that lets this one keep the conversation.
-    fn with(thread: &'static str, conversation: Conversation) -> Self {
+    fn with(thread: &'static str, conversation: ConversationKeeper) -> Self {
         let settings = AgUiOptions::new().conversation(conversation);
         Self::new(thread, &ChatOptions::default(), settings)
     }
@@ -103,7 +103,7 @@ impl Screen {
     async fn send(&self, messages: &[JsonMap]) -> Vec<JsonMap> {
         let input = json!({"thread_id": self.thread, "run_id": "run", "messages": messages});
         let input = serde_json::from_value(input).unwrap();
-        let mut stream = self.agent.run(input, RunContext::scoped("test"));
+        let mut stream = self.agent.run(input, RequestFacts::scoped("test"));
         in_time(async {
             let mut last = None;
             while let Some(event) = stream.next().await {
@@ -153,7 +153,10 @@ fn assert_four(messages: &[JsonMap]) {
 
 #[tokio::test]
 async fn test_agui_service_storage_conversation_mode_sends_only_incremental_provider_input() {
-    let screen = Screen::with("conv_agui_service_storage", Conversation::ServiceThread);
+    let screen = Screen::with(
+        "conv_agui_service_storage",
+        ConversationKeeper::ServiceThread,
+    );
     assert_four(&screen.talk().await);
     let bodies = screen.bodies();
     assert_only_new(&bodies);
@@ -169,7 +172,7 @@ async fn test_agui_service_storage_conversation_mode_sends_only_incremental_prov
 #[tokio::test]
 async fn test_agui_service_storage_native_uuid_uses_backend_created_conversation() {
     let settings = AgUiOptions::new()
-        .conversation(Conversation::Service)
+        .conversation(ConversationKeeper::Service)
         .start_conversation(|session| {
             Box::pin(async move {
                 session.set_service_id(Some(json!("conv_backend_created")));
@@ -188,7 +191,7 @@ async fn test_agui_service_storage_native_uuid_uses_backend_created_conversation
 
 #[tokio::test]
 async fn test_agui_service_storage_response_mode_persists_provider_continuation_for_uuid_thread() {
-    let screen = Screen::with(UUID, Conversation::Service);
+    let screen = Screen::with(UUID, ConversationKeeper::Service);
     assert_four(&screen.talk().await);
     let bodies = screen.bodies();
     for name in ["previous_response_id", "conversation"] {

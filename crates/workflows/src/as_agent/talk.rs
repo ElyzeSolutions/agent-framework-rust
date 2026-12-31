@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::host::Hosted;
-use crate::{Conversation, State};
+use crate::{HistoryKeeper, State};
 
 /// The key in the shared state of a workflow, so a checkpoint has it too.
 const MARK: &str = "_conversation";
@@ -93,12 +93,12 @@ impl Talk {
         restored: bool,
     ) -> Result<Vec<Message>> {
         let known = match workflow.conversation() {
-            Conversation::Kept => self.known(workflow, restored)?,
-            Conversation::Anew => {
+            HistoryKeeper::Kept => self.known(workflow, restored)?,
+            HistoryKeeper::Anew => {
                 workflow.forget();
                 0
             }
-            Conversation::EachRun => 0,
+            HistoryKeeper::EachRun => 0,
         };
         let context = turn.context().iter().flat_map(|(id, messages)| {
             // Only the history comes again in each turn. What other context providers add is for this turn.
@@ -176,7 +176,7 @@ impl Talk {
 
 fn kept<W: Hosted>(workflow: &W) -> Option<&State> {
     let state = workflow.shared_state();
-    state.filter(|_| workflow.conversation() == Conversation::Kept)
+    state.filter(|_| workflow.conversation() == HistoryKeeper::Kept)
 }
 
 fn read(state: Option<&State>) -> Result<Option<Mark>> {

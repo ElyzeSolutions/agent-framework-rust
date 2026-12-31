@@ -10,7 +10,7 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, Result};
 use agent_framework_core::{Agent, share};
-use agent_framework_workflows::{AgentExecutor, BoxError, Conversation, Executor, Workflow};
+use agent_framework_workflows::{AgentExecutor, BoxError, Executor, HistoryKeeper, Workflow};
 
 pub use agent::AgentManager;
 pub use manager::{GroupChatDecision, GroupChatManager, GroupChatState, RoundRobinManager};
@@ -193,7 +193,7 @@ impl GroupChatBuilder {
             (
                 features::ORCHESTRATION_GROUP_CHAT,
                 "GroupChat",
-                Conversation::Kept,
+                HistoryKeeper::Kept,
             ),
             &orchestrator,
             &executors,

@@ -3,7 +3,7 @@
 //! In .NET the search tool lists the tools that it hides. Here each tool says it itself, and a group is at the place of its first tool.
 
 use agent_framework_core::{Tool, ToolGroup};
-use agent_framework_openai::request::{CodeInterpreter, McpServer, tool_search};
+use agent_framework_openai::request::{CodeInterpreter, HostedMcpServer, tool_search};
 use serde_json::{Value, json};
 
 use crate::requests::tools;
@@ -119,10 +119,10 @@ fn tool_search_tool_same_namespace_merged_non_streaming() {
 
 #[test]
 fn tool_search_tool_mcp_tool_namespace_grouping_non_streaming() {
-    let server = Tool::from(McpServer {
+    let server = Tool::from(HostedMcpServer {
         name: "my-mcp-server".into(),
         url: "http://localhost:8000/".into(),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     });
     let server = server.with_group(ToolGroup::new("remote", "")).deferred();
     assert_eq!(

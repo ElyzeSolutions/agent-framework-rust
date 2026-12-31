@@ -9,8 +9,8 @@ use serde_json::Value;
 
 use super::payload::{self, Editing, INVALID, Said};
 use crate::approvals::{
-    Approval, ApprovalError, ApprovalOwner, ApprovalStatus, ApprovalStore, ApprovalThread, Decided,
-    Decision, Permit,
+    Approval, ApprovalDecision, ApprovalError, ApprovalOwner, ApprovalStatus, ApprovalStore,
+    ApprovalThread, Decided, Permit,
 };
 use crate::resume::{
     ResumeAnswer, ResumeCodes, ResumeProblem, StrictAnswer, check_answers, read_answers,
@@ -222,7 +222,7 @@ impl Desk<'_> {
                 editing: self.editing(&approval),
             };
             let said = payload::read(&answer.payload, &asked)?;
-            decisions.push(Decision {
+            decisions.push(ApprovalDecision {
                 interrupt_id: id.clone(),
                 is_yes: said.is_yes,
                 arguments: Some(said.canonical()),

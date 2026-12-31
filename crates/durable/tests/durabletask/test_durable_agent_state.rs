@@ -7,7 +7,7 @@
 )]
 
 use agent_framework_core::types::{AgentResponse, Message};
-use agent_framework_durable::{RunRequest, SessionState};
+use agent_framework_durable::{DurableRunRequest, SessionState};
 use serde_json::{Value, json};
 
 use crate::retention::now;
@@ -15,7 +15,7 @@ use crate::state::map;
 
 /// A state that got this request.
 fn asked(request: &Value) -> SessionState {
-    let request = RunRequest::from_json(request.clone()).unwrap();
+    let request = DurableRunRequest::from_json(request.clone()).unwrap();
     let mut state = SessionState::new();
     let new = state.new_messages(&request).unwrap();
     state.add_request(&request, &new, now()).unwrap();

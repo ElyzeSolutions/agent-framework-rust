@@ -13,7 +13,7 @@ type Decide = Arc<dyn Fn(&RemoteTool) -> Result<bool> + Send + Sync>;
 /// Which tools and prompts of a server need the yes of a person before each call.
 #[derive(Clone, Default)]
 #[non_exhaustive]
-pub enum Approval {
+pub enum ApprovalRule {
     /// None.
     #[default]
     Never,
@@ -28,7 +28,7 @@ pub enum Approval {
     Decide(Decide),
 }
 
-impl Approval {
+impl ApprovalRule {
     /// Decides with a function. `true`: a person must say yes.
     pub fn decide(decide: impl Fn(&RemoteTool) -> bool + Send + Sync + 'static) -> Self {
         Self::try_decide(move |tool| Ok(decide(tool)))
@@ -83,7 +83,7 @@ impl Approval {
     }
 }
 
-impl fmt::Debug for Approval {
+impl fmt::Debug for ApprovalRule {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Never => f.write_str("Never"),
@@ -94,7 +94,7 @@ impl fmt::Debug for Approval {
     }
 }
 
-impl From<ApprovalLists> for Approval {
+impl From<ApprovalLists> for ApprovalRule {
     fn from(lists: ApprovalLists) -> Self {
         Self::Lists(lists)
     }

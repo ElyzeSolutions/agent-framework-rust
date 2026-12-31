@@ -5,8 +5,8 @@ use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
     BoxFuture, ChatOptions, ResponseFormat, Session, Tool, ToolChoice, ToolSource, Values,
 };
-use agent_framework_foundry::definition::AgentDefinition;
-use agent_framework_foundry::tools::{McpServer, WebSearch};
+use agent_framework_foundry::definition::FoundryAgentDefinition;
+use agent_framework_foundry::tools::{HostedMcpServer, WebSearch};
 use agent_framework_foundry::{FoundryChatClient, to_prompt_agent};
 use agent_framework_openai::client::OpenAiChatClient;
 use schemars::JsonSchema;
@@ -25,7 +25,7 @@ fn agent() -> ChatAgentBuilder {
     ChatAgent::builder(foundry("gpt-4o-mini")).instructions("x")
 }
 
-fn definition(agent: ChatAgentBuilder) -> AgentDefinition {
+fn definition(agent: ChatAgentBuilder) -> FoundryAgentDefinition {
     to_prompt_agent(&agent.build().unwrap()).unwrap()
 }
 
@@ -182,10 +182,10 @@ fn test_to_prompt_agent_preserves_mixed_tool_order() {
 
 #[test]
 fn test_to_prompt_agent_passes_through_hosted_mcp_tool() {
-    let server = McpServer {
+    let server = HostedMcpServer {
         name: "github".to_owned(),
         url: Some("https://mcp.example.com".to_owned()),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     };
     let found = definition(agent().tools([Tool::try_from(server).unwrap()]));
     assert_eq!(found.tools().len(), 1);

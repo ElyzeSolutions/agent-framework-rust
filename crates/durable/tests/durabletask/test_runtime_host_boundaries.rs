@@ -6,7 +6,7 @@ use std::time::Duration;
 use agent_framework_core::Clock;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_durable::{
-    Backend, DurableAgent, DurableClient, DurableWorkflow, MemoryHub, RunRequest, Tasks,
+    Backend, DurableAgent, DurableClient, DurableRunRequest, DurableWorkflow, MemoryHub, Tasks,
     TurnListener, Worker,
 };
 use agent_framework_testkit::{FakeClient, ManualClock, in_time, say};
@@ -154,7 +154,7 @@ async fn test_worker_add_agent_registers_real_factory_and_binds_sdk_context() {
         .start_in_memory(&hub, Arc::new(tasks))
         .unwrap();
     let agent = DurableClient::new(hub.clone()).agent("review").unwrap();
-    let request = RunRequest::new("hello", "turn").unwrap();
+    let request = DurableRunRequest::new("hello", "turn").unwrap();
     let run = agent.start(&request, None).await.unwrap();
     assert_eq!(in_time(run.answer()).await.response.text(), "one");
     let entity = run.address().entity().unwrap();

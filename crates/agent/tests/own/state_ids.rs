@@ -42,7 +42,7 @@ fn a_chat_agent_names_the_memory_behind_each_of_its_parts() {
         builder().provider(filtered).build(),
         ChatAgent::builder(client).build(),
         // A model client of an agent that has such a tool.
-        ChatAgent::builder(changed.as_client()).build(),
+        ChatAgent::builder(changed.to_client()).build(),
         changed.to_builder().name("other").build(),
     ];
     for (place, agent) in agents.into_iter().enumerate() {
@@ -68,9 +68,9 @@ fn a_wrapper_names_its_providers_too() {
 /// Each request of such a client goes on with the same conversation.
 #[test]
 fn an_agent_with_a_client_of_one_conversation_is_for_one_person() {
-    let free = ChatAgent::builder(chat().as_client()).build().unwrap();
+    let free = ChatAgent::builder(chat().to_client()).build().unwrap();
     assert!(!free.keeps_state());
-    let bound = chat().as_client().with_session(Session::new());
+    let bound = chat().to_client().with_session(Session::new());
     let [one, two] = [(); 2].map(|()| ChatAgent::builder(bound.clone()).build().unwrap());
     assert!(one.keeps_state());
     assert_eq!(one.state_ids(), two.state_ids());

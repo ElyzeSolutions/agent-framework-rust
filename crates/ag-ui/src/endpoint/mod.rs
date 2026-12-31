@@ -26,7 +26,7 @@ use http::{HeaderValue, Request, Response, StatusCode, header};
 
 use crate::ownership;
 use crate::protocol::RunInput;
-use crate::run::{AgUiAgent, EventStream, RunContext};
+use crate::run::{AgUiAgent, EventStream, RequestFacts};
 
 pub use builder::EndpointBuilder;
 use detached::DetachedRuns;
@@ -37,7 +37,7 @@ use turns::DirectRuns;
 /// What an endpoint runs: an agent, or a workflow.
 pub trait EventSource: Send + Sync {
     /// Runs it for one request.
-    fn run(&self, input: RunInput, context: RunContext) -> EventStream;
+    fn run(&self, input: RunInput, context: RequestFacts) -> EventStream;
 
     /// Does it keep the conversations, so that a request without messages gets the last state?
     fn has_snapshots(&self) -> bool;
@@ -58,7 +58,7 @@ pub trait EventSource: Send + Sync {
 }
 
 impl EventSource for AgUiAgent {
-    fn run(&self, input: RunInput, context: RunContext) -> EventStream {
+    fn run(&self, input: RunInput, context: RequestFacts) -> EventStream {
         Self::run(self, input, context)
     }
 
@@ -71,7 +71,7 @@ impl EventSource for AgUiAgent {
     }
 }
 
-type Resolver = dyn Fn(Caller) -> BoxFuture<'static, Result<RunContext, Refusal>> + Send + Sync;
+type Resolver = dyn Fn(Caller) -> BoxFuture<'static, Result<RequestFacts, Refusal>> + Send + Sync;
 
 /// How the endpoint knows who calls.
 enum Access {
@@ -85,7 +85,7 @@ enum Access {
 /// With the feature `axum`, `route` gives a route for a router. In all other programs call [`handle`](Self::handle).
 ///
 /// ```no_run
-/// use agent_framework_ag_ui::{AgUiAgent, Endpoint, Refusal, RunContext};
+/// use agent_framework_ag_ui::{AgUiAgent, Endpoint, Refusal, RequestFacts};
 /// use agent_framework_core::{Agent, types::Result};
 /// use http::StatusCode;
 ///
@@ -97,7 +97,7 @@ enum Access {
 /// Endpoint::builder(AgUiAgent::new(agent))
 ///     .scope(|caller| async move {
 ///         match caller.parts.extensions.get::<Person>() {
-///             Some(Person(id)) => Ok(RunContext::scoped(id)),
+///             Some(Person(id)) => Ok(RequestFacts::scoped(id)),
 ///             None => Err(Refusal::new(StatusCode::UNAUTHORIZED, "Sign in first.")),
 ///         }
 ///     })
@@ -192,9 +192,9 @@ impl Endpoint {
         &self,
         parts: http::request::Parts,
         input: RunInput,
-    ) -> Result<(RunInput, RunContext), Refusal> {
+    ) -> Result<(RunInput, RequestFacts), Refusal> {
         let resolver = match &self.0.access {
-            Access::SingleUser(scope) => return Ok((input, RunContext::scoped(scope))),
+            Access::SingleUser(scope) => return Ok((input, RequestFacts::scoped(scope))),
             Access::Resolver(resolver) => resolver,
         };
         let input = Arc::new(input);

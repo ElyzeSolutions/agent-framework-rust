@@ -8,7 +8,7 @@ use agent_framework_transport::Transport;
 
 use super::{CosmosCheckpointStorage, Shared};
 use crate::connect::{Connected, Connection};
-use crate::{Container, CosmosClient, Credential, Environment, Owner};
+use crate::{Container, CosmosClient, Credential, DataOwner, Environment};
 
 /// Collects the settings of a [`CosmosCheckpointStorage`].
 ///
@@ -24,7 +24,7 @@ use crate::{Container, CosmosClient, Credential, Environment, Owner};
 pub struct CosmosCheckpointStorageBuilder {
     connection: Connection,
     in_container: Option<Arc<dyn Container>>,
-    owner: Option<Owner>,
+    owner: Option<DataOwner>,
 }
 
 impl Default for CosmosCheckpointStorageBuilder {
@@ -104,7 +104,7 @@ impl CosmosCheckpointStorageBuilder {
 
     /// Whose checkpoints the storage reads and writes. It sees no others. For the next person, take
     /// [`for_owner`](CosmosCheckpointStorage::for_owner) of the ready storage: it uses the same connection.
-    pub fn owner(mut self, owner: Owner) -> Self {
+    pub fn owner(mut self, owner: DataOwner) -> Self {
         self.owner = Some(owner);
         self
     }

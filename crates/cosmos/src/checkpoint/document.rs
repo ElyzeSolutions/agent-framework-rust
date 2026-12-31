@@ -8,7 +8,7 @@ use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
 use crate::limits::DOCUMENT_BYTES;
-use crate::{Owner, exact};
+use crate::{DataOwner, exact};
 
 /// The largest id of the service has 1023 bytes.
 const LONGEST_ID: usize = 1023;
@@ -18,7 +18,7 @@ pub(super) fn failed(message: impl Into<String>) -> Error {
 }
 
 /// The document of a checkpoint. What nobody could read again is refused now, and not when a workflow needs it.
-pub(super) fn write(checkpoint: &WorkflowCheckpoint, owner: Option<&Owner>) -> Result<JsonMap> {
+pub(super) fn write(checkpoint: &WorkflowCheckpoint, owner: Option<&DataOwner>) -> Result<JsonMap> {
     let refused = |why: &str| failed(format!("The checkpoint cannot be encoded: {why}"));
     let value = serde_json::to_value(checkpoint)
         .map_err(|error| refused(&error.to_string()).with_source(error))?;

@@ -5,20 +5,20 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{ErrorKind, Result};
 use agent_framework_media::stores::{
     FileCounts, NewVectorStore, StoreFile, StoreFileList, StoreList, StoreOptions, StoredFile,
-    VectorStore, VectorStoreClient, VectorStoreClientExt as _,
+    VectorStoreClient, VectorStoreClientExt as _, VectorStoreInfo,
 };
 use agent_framework_media::{Layers, ServiceInfo};
 
 /// Gives these stores to the questions, one after the other.
 #[derive(Default)]
-struct Answers(ServiceInfo, Mutex<Vec<Option<VectorStore>>>);
+struct Answers(ServiceInfo, Mutex<Vec<Option<VectorStoreInfo>>>);
 
 impl VectorStoreClient for Answers {
     fn info(&self) -> &ServiceInfo {
         &self.0
     }
 
-    fn create(&self, _: NewVectorStore, _: StoreOptions) -> BoxFuture<'_, Result<VectorStore>> {
+    fn create(&self, _: NewVectorStore, _: StoreOptions) -> BoxFuture<'_, Result<VectorStoreInfo>> {
         unreachable!("no test makes a store")
     }
 
@@ -26,7 +26,7 @@ impl VectorStoreClient for Answers {
         &'a self,
         _: &'a str,
         options: StoreOptions,
-    ) -> BoxFuture<'a, Result<Option<VectorStore>>> {
+    ) -> BoxFuture<'a, Result<Option<VectorStoreInfo>>> {
         assert_eq!(options.limit, Some(7));
         let answer = self.1.lock().unwrap().remove(0);
         Box::pin(std::future::ready(Ok(answer)))
@@ -63,8 +63,8 @@ impl VectorStoreClient for Answers {
     }
 }
 
-fn store(in_progress: u64, failed: u64) -> VectorStore {
-    VectorStore {
+fn store(in_progress: u64, failed: u64) -> VectorStoreInfo {
+    VectorStoreInfo {
         id: "vs-1".to_owned(),
         files: FileCounts {
             in_progress,
@@ -72,11 +72,11 @@ fn store(in_progress: u64, failed: u64) -> VectorStore {
             total: 2,
             ..FileCounts::default()
         },
-        ..VectorStore::default()
+        ..VectorStoreInfo::default()
     }
 }
 
-async fn wait(answers: Vec<Option<VectorStore>>) -> Result<VectorStore> {
+async fn wait(answers: Vec<Option<VectorStoreInfo>>) -> Result<VectorStoreInfo> {
     let client = Answers(ServiceInfo::default(), Mutex::new(answers));
     let client = Layers::<dyn VectorStoreClient>::new(client)
         .configure(|options| options.limit = Some(7))
@@ -96,7 +96,7 @@ async fn a_program_can_wait_until_a_store_is_ready() {
 
 #[tokio::test(start_paused = true)]
 async fn the_wait_ends_when_the_store_is_gone() {
-    let expired = VectorStore {
+    let expired = VectorStoreInfo {
         is_expired: true,
         ..store(1, 0)
     };

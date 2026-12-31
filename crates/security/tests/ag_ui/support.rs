@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, PredictState, RunContext, SnapshotStore,
+    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, PredictState, RequestFacts, SnapshotStore,
     ThreadKey, ThreadSnapshot, session_id,
 };
 use agent_framework_agent::ChatAgent;
@@ -129,7 +129,7 @@ impl Host {
         let options = options.snapshots(Arc::<MemorySnapshots>::clone(&store));
         let agent = AgUiAgent::with_options(agent, options);
         let endpoint = Endpoint::builder(agent.clone()).keepalive(None);
-        let endpoint = endpoint.scope(|_| async { Ok(RunContext::scoped(SCOPE)) });
+        let endpoint = endpoint.scope(|_| async { Ok(RequestFacts::scoped(SCOPE)) });
         Self {
             agent,
             endpoint: endpoint.build().expect("an endpoint"),

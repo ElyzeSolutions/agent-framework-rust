@@ -37,8 +37,8 @@ pub use a2ui::{
     check_a2ui_components,
 };
 pub use approvals::{
-    Approval, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner, ApprovalStatus,
-    ApprovalStore, ApprovalThread, Decided, Decision, NewApproval, Permit, QuestionState,
+    Approval, ApprovalDecision, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner,
+    ApprovalStatus, ApprovalStore, ApprovalThread, Decided, NewApproval, Permit, QuestionState,
 };
 pub use client::{
     AgUiChatClient, AgUiChatClientBuilder, AgUiConnection, EventConverter, RawEvents, RunCall,
@@ -56,7 +56,7 @@ pub use messages::{
 pub use predict::{PredictState, Prediction};
 pub use protocol::{Event, EventKind, Interrupt, Outcome, ResumeEntry, ResumeStatus, RunInput};
 pub use resume::{ResumeAnswer, StrictAnswer, find_resume, read_answers, read_answers_strictly};
-pub use run::{AgUiAgent, AgUiOptions, Conversation, EventStream, RunContext, RunFacts};
+pub use run::{AgUiAgent, AgUiOptions, ConversationKeeper, EventStream, RequestFacts, RunFacts};
 pub use snapshots::{
     MemorySnapshots, SnapshotBuilder, SnapshotStore, ThreadKey, ThreadSession, ThreadSnapshot,
     extend_history, session_id,

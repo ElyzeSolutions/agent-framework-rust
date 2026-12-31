@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, PredictState, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, PredictState, RequestFacts};
 use futures_util::StreamExt as _;
 use tokio::time::timeout;
 
@@ -60,7 +60,7 @@ async fn test_run_started_is_emitted_before_agent_updates_when_ids_are_supplied(
         "runId": "run-1",
     });
 
-    let mut stream = agent.run(run_input(&input), RunContext::new());
+    let mut stream = agent.run(run_input(&input), RequestFacts::new());
     let mut opening = Vec::new();
     for _ in 0..3 {
         let event = timeout(Duration::from_secs(5), stream.next()).await;

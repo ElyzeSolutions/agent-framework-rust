@@ -22,7 +22,7 @@ use crate::sdk::ProcessConnector;
 use crate::sdk::{ConfigureHttp, HttpConnector};
 use crate::trace::Trace;
 use crate::{
-    Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
+    ApprovalRule, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerCommand,
     ServerGuard, TaskOptions,
 };
 
@@ -108,7 +108,7 @@ impl McpServerBuilder {
     }
 
     /// Which tools need the yes of a person. The default is none.
-    pub fn approval(mut self, approval: impl Into<Approval>) -> Self {
+    pub fn approval(mut self, approval: impl Into<ApprovalRule>) -> Self {
         self.settings.approval = approval.into();
         self
     }

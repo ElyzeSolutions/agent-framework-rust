@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use agent_framework_bedrock::{BedrockEmbeddingClient, Builder, Session};
+use agent_framework_bedrock::{AwsSession, BedrockEmbeddingClient, Builder};
 use agent_framework_core::Environment;
 use agent_framework_core::embedding::{
     EmbeddingClient as _, EmbeddingOptions, Embeddings, IntoInputs,
@@ -147,7 +147,7 @@ fn test_bedrock_embedding_resolves_region_with_boto3_session() {
         }
         let opened = Arc::new(Mutex::new(Vec::new()));
         let seen = Arc::clone(&opened);
-        let session = Session::new().region(session.unwrap_or_default());
+        let session = AwsSession::new().region(session.unwrap_or_default());
         let builder = builder().environment(environment).region(region);
         let builder = builder.session(session).connect_with(move |address| {
             seen.lock().unwrap().push(address.to_owned());
@@ -170,7 +170,7 @@ fn test_bedrock_embedding_reports_boto3_default_region() {
 
 #[test]
 fn test_bedrock_embedding_ignores_boto3_session_when_runtime_client_supplied() {
-    let builder = builder().session(Session::new().region("eu-west-1"));
+    let builder = builder().session(AwsSession::new().region("eu-west-1"));
     let client = builder.transport(service()).build().unwrap();
     assert_eq!(client.region(), "us-east-1");
 }

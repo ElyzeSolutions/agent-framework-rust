@@ -13,7 +13,9 @@ use std::sync::Arc;
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Error, Result};
 use agent_framework_core::{Agent, share};
-use agent_framework_workflows::{AgentExecutor, Context, Conversation, Executor, Memory, Workflow};
+use agent_framework_workflows::{
+    AgentExecutor, Context, Executor, HistoryKeeper, Memory, Workflow,
+};
 
 pub use ledger::{MagenticProgressLedger, MagenticProgressLedgerItem};
 pub use manager::MagenticManager;
@@ -195,7 +197,7 @@ impl MagenticBuilder {
             (
                 features::ORCHESTRATION_MAGENTIC,
                 "Magentic",
-                Conversation::Kept,
+                HistoryKeeper::Kept,
             ),
             &orchestrator,
             &executors,

@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::Message;
 use agent_framework_durable::state::message_identity;
-use agent_framework_durable::{RunRequest, SessionState};
+use agent_framework_durable::{DurableRunRequest, SessionState};
 use serde_json::{Value, json};
 
 use crate::migration::{OLD_VERSIONS, apply, inputs, known, place, refused, with_turns};
@@ -61,7 +61,7 @@ fn new_messages(state: &SessionState, messages: &[&Message]) -> Vec<Message> {
     let request = json!({
         "message": "", "correlationId": "next", "contextMessages": messages,
     });
-    let request = RunRequest::from_json(request).unwrap();
+    let request = DurableRunRequest::from_json(request).unwrap();
     state.new_messages(&request).unwrap().messages().unwrap()
 }
 

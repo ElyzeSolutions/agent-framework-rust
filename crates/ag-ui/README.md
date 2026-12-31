@@ -3,7 +3,7 @@
 The AG-UI protocol: an agent for a user interface, and the client of such an agent.
 
 ```rust,no_run
-use agent_framework_ag_ui::{AgUiAgent, Endpoint, Refusal, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, Endpoint, Refusal, RequestFacts};
 use agent_framework_core::{Agent, types::Result};
 use http::StatusCode;
 
@@ -15,7 +15,7 @@ fn endpoint(agent: impl Agent + 'static) -> Result<Endpoint> {
     Endpoint::builder(AgUiAgent::new(agent))
         .scope(|caller| async move {
             match caller.parts.extensions.get::<Person>() {
-                Some(Person(id)) => Ok(RunContext::scoped(id)),
+                Some(Person(id)) => Ok(RequestFacts::scoped(id)),
                 None => Err(Refusal::new(StatusCode::UNAUTHORIZED, "Sign in first.")),
             }
         })

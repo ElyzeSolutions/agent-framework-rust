@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_ag_ui::{
-    AgUiOptions, Endpoint, EndpointBuilder, MemorySnapshots, PredictState, RunContext,
+    AgUiOptions, Endpoint, EndpointBuilder, MemorySnapshots, PredictState, RequestFacts,
 };
 use agent_framework_core::types::Result;
 use agent_framework_testkit::{FakeClient, Logs, Reply};
@@ -211,7 +211,7 @@ async fn test_endpoint_preserves_valid_snapshot_scope() {
         let agent = screen_with(&FakeClient::new([says("Reply")]), NO_TOOLS, options);
         let endpoint = Endpoint::builder(agent).scope(move |_| async move {
             tokio::task::yield_now().await;
-            Ok(RunContext::scoped(scope))
+            Ok(RequestFacts::scoped(scope))
         });
         let input = in_run("thread-1", "run-1", &user("Hello")["messages"]);
         let events = ask_endpoint(&endpoint.build().unwrap(), &input).await;

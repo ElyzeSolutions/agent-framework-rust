@@ -9,7 +9,7 @@ use agent_framework_telemetry::TelemetryConversation;
 /// Fill them from the login of the person. The body of a request, [`RunInput`](crate::RunInput), cannot set any of them.
 #[derive(Clone, Default)]
 #[non_exhaustive]
-pub struct RunContext {
+pub struct RequestFacts {
     pub(crate) scope: Option<String>,
     pub(crate) approval_scope: Option<String>,
     pub(crate) default_state: JsonMap,
@@ -18,15 +18,15 @@ pub struct RunContext {
 }
 
 /// Shows no value: it can have a secret of the caller.
-impl std::fmt::Debug for RunContext {
+impl std::fmt::Debug for RequestFacts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RunContext")
+        f.debug_struct("RequestFacts")
             .field("has_scope", &self.scope.is_some())
             .finish_non_exhaustive()
     }
 }
 
-impl RunContext {
+impl RequestFacts {
     /// No scope: every caller sees the same threads. It is right only for a program with one user.
     #[must_use]
     pub fn new() -> Self {

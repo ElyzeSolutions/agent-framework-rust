@@ -71,7 +71,7 @@ pub struct WorkflowBuilder {
 /// Who remembers the conversation when a workflow is an agent and a session has a history, see [`WorkflowBuilder::conversation`].
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
-pub enum Conversation {
+pub enum HistoryKeeper {
     /// Each run gets the whole history before its new messages. The agents of the workflow also remember the runs before, so they can
     /// see a message again. Python does the same.
     #[default]
@@ -97,7 +97,7 @@ pub(crate) struct Settings {
     /// The switches for the build, and for each run without its own.
     pub(crate) telemetry: Option<Telemetry>,
     pub(crate) hidden: Hidden,
-    pub(crate) conversation: Conversation,
+    pub(crate) conversation: HistoryKeeper,
     feature: u8,
 }
 
@@ -119,7 +119,7 @@ impl WorkflowBuilder {
                 storage: None,
                 telemetry: None,
                 hidden: Hidden::default(),
-                conversation: Conversation::EachRun,
+                conversation: HistoryKeeper::EachRun,
                 feature: features::WORKFLOW,
             },
             error: None,
@@ -208,7 +208,7 @@ impl WorkflowBuilder {
     }
 
     /// Says who remembers the conversation when the workflow is an agent. Without it, each run gets the whole history.
-    pub const fn conversation(mut self, conversation: Conversation) -> Self {
+    pub const fn conversation(mut self, conversation: HistoryKeeper) -> Self {
         self.settings.conversation = conversation;
         self
     }

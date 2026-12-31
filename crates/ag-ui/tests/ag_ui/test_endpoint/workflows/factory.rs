@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiWorkflow, RunContext};
+use agent_framework_ag_ui::{AgUiWorkflow, RequestFacts};
 
 use super::by_tenant;
 use crate::support::workflow::{alone, run_as, starts};
@@ -26,7 +26,7 @@ fn factory() -> (AgUiWorkflow, Arc<Mutex<Vec<String>>>) {
 async fn test_workflow_factory_cache_is_scoped_by_snapshot_scope() {
     async fn go(runner: &AgUiWorkflow, tenant: &str) {
         let input = user_in("thread-1", "Hello");
-        let events = run_as(runner, &input, RunContext::scoped(tenant)).await;
+        let events = run_as(runner, &input, RequestFacts::scoped(tenant)).await;
         no_error(&events);
     }
     let (runner, made) = factory();

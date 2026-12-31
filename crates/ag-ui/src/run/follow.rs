@@ -14,7 +14,7 @@ use agent_framework_core::{
 };
 use serde_json::Value;
 
-use super::context::{RunContext, run_values};
+use super::context::{RequestFacts, run_values};
 use super::payload::canonical;
 use super::permits::{Permits, Settled};
 use super::session::RunSession;
@@ -41,7 +41,7 @@ pub(super) struct Task {
     /// The questions that the decisions of this run ended.
     pub(super) closed: BTreeSet<String>,
     pub(super) facts: RunInput,
-    pub(super) context: RunContext,
+    pub(super) context: RequestFacts,
     /// The conversation before this run, for the snapshot.
     pub(super) before: Vec<JsonMap>,
     /// The stored questions that are still open.

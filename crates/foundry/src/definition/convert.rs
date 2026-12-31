@@ -8,7 +8,7 @@ use agent_framework_core::{ChatOptions, ChatRequest, ClientInfo, Instructions, T
 use agent_framework_openai::request::{Dialect, exact_arguments, write};
 use serde_json::Value;
 
-use super::{AgentDefinition, KIND, PROMPT};
+use super::{FoundryAgentDefinition, KIND, PROMPT};
 use crate::agent::HOSTED_SESSION_KEY;
 use crate::chat::PROVIDER;
 use crate::project::wrong;
@@ -42,13 +42,13 @@ const OPEN: [&str; 8] = [
 /// # Errors
 ///
 /// The client is another one, no model is set, the agent has a tool that a project cannot have, or two options contradict each other.
-pub fn to_prompt_agent(agent: &ChatAgent) -> Result<AgentDefinition> {
+pub fn to_prompt_agent(agent: &ChatAgent) -> Result<FoundryAgentDefinition> {
     let info = agent.client().info();
     check_client(info)?;
     if !agent.tool_sources().is_empty() {
         return Err(wrong(
             "The agent has a tool source, for example a local MCP server. Its tools cannot be published. Use a hosted MCP server \
-             instead: `tools::McpServer` (get_mcp_tool in Python).",
+             instead: `tools::HostedMcpServer` (get_mcp_tool in Python).",
         ));
     }
     let options = agent.options();
@@ -69,7 +69,7 @@ pub fn to_prompt_agent(agent: &ChatAgent) -> Result<AgentDefinition> {
         json.insert("instructions".to_owned(), text_of(instructions)?.into());
     }
     add_options(&mut json, options, model)?;
-    AgentDefinition::from_json(json)
+    FoundryAgentDefinition::from_json(json)
 }
 
 fn check_client(info: &ClientInfo) -> Result<()> {

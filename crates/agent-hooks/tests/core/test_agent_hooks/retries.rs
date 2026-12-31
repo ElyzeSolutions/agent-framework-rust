@@ -132,7 +132,7 @@ async fn test_tool_nested_run_inside_drained_attempt_persists_inline() {
     let session = Session::new();
     let sub = ChatAgent::builder(FakeClient::default()).name("sub");
     let sub = sub.provider(history("inner_history")).build().unwrap();
-    let tool = sub.as_tool().shares_session().build().unwrap();
+    let tool = sub.to_tool().shares_session().build().unwrap();
     let call = asks("c1", "sub", r#"{"task": "look this up"}"#);
     let client = FakeClient::new([call, say("attempt one answer")]);
     let set = hooks(deny("output", "egress_blocked")).with_agent(DrainAndRetry);

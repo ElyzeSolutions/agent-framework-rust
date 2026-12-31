@@ -40,7 +40,7 @@ use crate::{CheckpointStorage, Workflow};
 /// A workflow as an agent, see [`Workflow::as_agent`].
 ///
 /// - The messages of a run are the input of the workflow, with the history of the session before them. A workflow that keeps the
-///   conversation itself gets only the part of the history that it does not have, see [`Conversation`](crate::Conversation).
+///   conversation itself gets only the part of the history that it does not have, see [`HistoryKeeper`](crate::HistoryKeeper).
 /// - The answer has the outputs and the progress of the workflow. The reader sees only messages of the assistant, without the calls
 ///   of tools inside of the workflow.
 /// - When the workflow asks the outside, the answer has a request for the caller: the own content of an agent, for example an

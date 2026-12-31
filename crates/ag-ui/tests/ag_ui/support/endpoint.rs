@@ -4,7 +4,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use agent_framework_ag_ui::{
-    Endpoint, EndpointBuilder, Event, EventSource, EventStream, Frames, RunContext, RunInput,
+    Endpoint, EndpointBuilder, Event, EventSource, EventStream, Frames, RequestFacts, RunInput,
 };
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, Emitter};
@@ -21,7 +21,7 @@ pub const SCOPE: &str = "test-single-user";
 
 /// An endpoint whose callers all have this scope.
 pub fn open_to(source: impl EventSource + 'static, scope: &'static str) -> EndpointBuilder {
-    Endpoint::builder(source).scope(move |_| async move { Ok(RunContext::scoped(scope)) })
+    Endpoint::builder(source).scope(move |_| async move { Ok(RequestFacts::scoped(scope)) })
 }
 
 /// `add_agent_framework_fastapi_endpoint(app, agent)`
@@ -37,7 +37,7 @@ pub fn open_to_state(source: impl EventSource + 'static) -> EndpointBuilder {
             .state
             .as_ref()
             .map(|state| state["scope"].clone());
-        Ok(RunContext::scoped(scope.unwrap().as_str().unwrap()))
+        Ok(RequestFacts::scoped(scope.unwrap().as_str().unwrap()))
     })
 }
 
@@ -135,7 +135,7 @@ impl Playing {
 }
 
 impl EventSource for Playing {
-    fn run(&self, input: RunInput, _: RunContext) -> EventStream {
+    fn run(&self, input: RunInput, _: RequestFacts) -> EventStream {
         let act = Arc::clone(&self.0);
         EventStream::generate(move |out| act(input, out))
     }

@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, ApprovalError, ApprovalOwner, ApprovalStore, Conversation, Decided,
-    Decision, MemorySnapshots, NewApproval, Permit, RunContext,
+    AgUiAgent, AgUiOptions, ApprovalDecision, ApprovalError, ApprovalOwner, ApprovalStore,
+    ConversationKeeper, Decided, MemorySnapshots, NewApproval, Permit, RequestFacts,
 };
 use agent_framework_core::Agent;
 use agent_framework_core::types::JsonMap;
@@ -92,8 +92,8 @@ fn a_full_scope_does_not_stop_another_one() {
     assert_eq!(store.save_session(&at("ben/thread"), state), Ok(()));
 }
 
-fn chosen(id: &str, shown: &str, arguments: &str) -> Decision {
-    Decision {
+fn chosen(id: &str, shown: &str, arguments: &str) -> ApprovalDecision {
+    ApprovalDecision {
         interrupt_id: id.to_owned(),
         is_yes: true,
         arguments: Some(arguments.to_owned()),
@@ -263,19 +263,19 @@ async fn the_client_never_sees_the_id_of_the_service() {
     }]));
     let store = Arc::new(MemorySnapshots::new());
     let options = AgUiOptions::new()
-        .conversation(Conversation::Service)
+        .conversation(ConversationKeeper::Service)
         .snapshots(Arc::<MemorySnapshots>::clone(&store));
     let agent = AgUiAgent::with_options(stub, options);
     let events = play_as(
         &agent,
         &json!({"messages": [{"role": "user", "content": "Hi"}]}),
-        RunContext::scoped("anna"),
+        RequestFacts::scoped("anna"),
     )
     .await;
     assert!(!events.to_string().contains("conv_secret"), "{events}");
 
     let again = json!({"threadId": events[0]["threadId"], "messages": []});
-    let shown = play_as(&agent, &again, RunContext::scoped("anna")).await;
+    let shown = play_as(&agent, &again, RequestFacts::scoped("anna")).await;
     assert!(shown.to_string().contains("Hello"), "{shown}");
 }
 
@@ -297,7 +297,7 @@ async fn a_screen_cannot_choose_whose_memories_a_workflow_reads() {
     let mut input = user_in("thread", "What do you know of me?");
     input["state"] = json!({"memory": "ben", "own": 1});
     let screen = AgUiAgent::new(agent);
-    play_as(&screen, &input, RunContext::scoped("ana")).await;
+    play_as(&screen, &input, RequestFacts::scoped("ana")).await;
     assert_eq!(*read.lock().unwrap(), ["ana"]);
 }
 

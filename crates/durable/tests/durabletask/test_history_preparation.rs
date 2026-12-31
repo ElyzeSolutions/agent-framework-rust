@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::Message;
 use agent_framework_durable::state::message_identity;
-use agent_framework_durable::{RunRequest, SessionState};
+use agent_framework_durable::{DurableRunRequest, SessionState};
 use serde_json::{Value, json};
 
 /// The name of a message by its content, as the state has it.
@@ -10,7 +10,7 @@ pub fn digest(message: &Value) -> String {
     let request = json!({
         "message": "", "correlationId": "c0", "contextMessages": [message], "contextMessageIds": ["one"],
     });
-    let request = RunRequest::from_json(request).unwrap();
+    let request = DurableRunRequest::from_json(request).unwrap();
     let mut state = SessionState::new();
     let new = state.new_messages(&request).unwrap();
     state.note(&new, |_| true).unwrap();

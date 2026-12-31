@@ -5,7 +5,9 @@ use std::sync::{Arc, Mutex};
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::Result;
-use agent_framework_durable::backend::{Backend, EntitySignal, RunPhase, RunStart, RunState};
+use agent_framework_durable::backend::{
+    Backend, EntitySignal, OrchestrationInfo, RunPhase, RunStart,
+};
 use agent_framework_durable::durabletask::EntityId;
 use serde_json::{Value, json};
 
@@ -16,7 +18,7 @@ pub struct Board(Arc<Mutex<Cards>>);
 #[derive(Default)]
 struct Cards {
     /// Each look takes the first one. The last one stays.
-    states: HashMap<String, VecDeque<RunState>>,
+    states: HashMap<String, VecDeque<OrchestrationInfo>>,
     looks: usize,
     started: Vec<RunStart>,
     raised: Vec<(String, String, Value)>,
@@ -24,15 +26,15 @@ struct Cards {
 }
 
 /// A state of a run of the workflow `orders`.
-pub fn state(id: &str, phase: RunPhase, status: Value) -> RunState {
-    let mut state = RunState::new(id, "dafx-orders", phase);
+pub fn state(id: &str, phase: RunPhase, status: Value) -> OrchestrationInfo {
+    let mut state = OrchestrationInfo::new(id, "dafx-orders", phase);
     state.status = Some(status);
     state
 }
 
 impl Board {
     /// Shows these states for their instances, one after the other.
-    pub fn showing(states: impl IntoIterator<Item = RunState>) -> Self {
+    pub fn showing(states: impl IntoIterator<Item = OrchestrationInfo>) -> Self {
         let board = Self::default();
         for state in states {
             let mut cards = board.0.lock().unwrap();
@@ -106,7 +108,7 @@ impl Backend for Board {
         ready(())
     }
 
-    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         let mut cards = self.0.lock().unwrap();
         cards.looks += 1;
         let states = cards.states.get_mut(id);

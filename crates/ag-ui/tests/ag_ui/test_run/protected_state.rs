@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, MemorySnapshots, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, MemorySnapshots, RequestFacts};
 use agent_framework_core::types::{AgentResponseUpdate, Content};
 
 use crate::support::*;
@@ -50,9 +50,9 @@ async fn test_stateless_snapshot_excludes_only_provider_service_session_state() 
     input["state"] =
         json!({"provider_continuation": "client-injected", "client_value": "available"});
 
-    play_as(&agent, &input, RunContext::scoped("test")).await;
+    play_as(&agent, &input, RequestFacts::scoped("test")).await;
     let first = kept(&*store, "test", "frontend-thread").await;
-    play_as(&agent, &input, RunContext::scoped("test")).await;
+    play_as(&agent, &input, RequestFacts::scoped("test")).await;
 
     assert_eq!(first["session_state"], json!({"private": "preserved"}));
     assert_eq!(
@@ -131,7 +131,7 @@ async fn test_tool_approval_state_keys_find_server_state_whatever_the_source_id(
         "state_object": {},
         "document": {"title": "synthetic"},
     });
-    play_as(&agent, &input, RunContext::scoped("test")).await;
+    play_as(&agent, &input, RequestFacts::scoped("test")).await;
 
     let expected = joined(&[known, json!({"document": {"title": "synthetic"}})]);
     assert_eq!(*seen.lock().unwrap(), [expected]);
@@ -168,7 +168,7 @@ async fn test_standalone_fides_state_is_not_a_provider_service_session_key() {
     play_as(
         &agent,
         &user_in("thread", "Hello"),
-        RunContext::scoped("test"),
+        RequestFacts::scoped("test"),
     )
     .await;
 

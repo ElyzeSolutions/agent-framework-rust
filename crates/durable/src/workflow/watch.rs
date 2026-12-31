@@ -11,7 +11,7 @@ use serde::Serialize;
 use super::client::{WorkflowClient, ended, shown};
 use super::progress::{RoundEvent, Shown};
 use super::wire;
-use crate::backend::{RunPhase, RunState};
+use crate::backend::{OrchestrationInfo, RunPhase};
 
 /// Something new in a run.
 #[derive(Debug)]
@@ -121,7 +121,7 @@ impl WorkflowHandle {
 }
 
 /// The last news of a run that is at its end.
-fn end(state: &RunState) -> Option<RunNews> {
+fn end(state: &OrchestrationInfo) -> Option<RunNews> {
     match state.phase {
         RunPhase::Completed => Some(match wire::outputs(state.output.clone()) {
             Ok(outputs) => RunNews::Completed(outputs),
@@ -177,7 +177,7 @@ impl Reader {
     }
 
     /// The next state with its new events. `None` comes after the last state.
-    async fn next(&mut self) -> Result<Option<(RunState, Vec<RoundEvent>)>> {
+    async fn next(&mut self) -> Result<Option<(OrchestrationInfo, Vec<RoundEvent>)>> {
         if self.is_over {
             return Ok(None);
         }

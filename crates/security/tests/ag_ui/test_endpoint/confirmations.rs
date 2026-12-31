@@ -1,6 +1,6 @@
 //! A person confirms a change of the state. No model works then, but the conversation gets longer.
 
-use agent_framework_ag_ui::Conversation;
+use agent_framework_ag_ui::ConversationKeeper;
 use agent_framework_security::SecureAgent;
 use agent_framework_testkit::{FakeClient, Reply};
 use serde_json::{Value, json};
@@ -87,7 +87,7 @@ async fn test_endpoint_fides_confirm_changes_reconstructs_missing_context_label(
 async fn test_endpoint_fides_service_confirmation_does_not_reconstruct_incomplete_history() {
     let client = FakeClient::new::<Reply>([]);
     let agent = secured(&client, Vec::new(), SecureAgent::default());
-    let options = with_steps().conversation(Conversation::ServiceThread);
+    let options = with_steps().conversation(ConversationKeeper::ServiceThread);
     let host = Host::with(agent, options, "thread-fides-service-confirm-missing-state");
     let state = json!({"history_reconstruction_complete": true});
     host.keep_messages(&asks_after_result(), Some(state)).await;

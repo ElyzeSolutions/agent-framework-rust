@@ -6,12 +6,12 @@ use agent_framework_core::types::{Content, FunctionCall, JsonMap, Message, Resul
 use agent_framework_core::{
     AgentExt, BoxFuture, ChatOptions, MessageSource, MiddlewareSet, RunLimits, ToolCall, from_fn,
 };
-use agent_framework_durable::{DurableClient, MemoryHub, RunRequest};
+use agent_framework_durable::{DurableClient, DurableRunRequest, MemoryHub};
 use agent_framework_testkit::{in_time, tool};
 use serde_json::{Value, json};
 
-fn compose(input: &[Message]) -> RunRequest {
-    RunRequest::compose(input, ChatOptions::default(), "c1").unwrap()
+fn compose(input: &[Message]) -> DurableRunRequest {
+    DurableRunRequest::compose(input, ChatOptions::default(), "c1").unwrap()
 }
 
 fn extra(values: &Value) -> ChatOptions {
@@ -55,7 +55,7 @@ fn a_message_that_is_more_than_text_goes_whole() {
     for other in others {
         let input = [Message::user("text"), other];
         let sent = compose(&input).to_json().unwrap();
-        let read = RunRequest::from_json(sent).unwrap();
+        let read = DurableRunRequest::from_json(sent).unwrap();
         let messages = read.context_messages.unwrap().into_iter();
         let messages: Vec<Message> = messages
             .map(|message| serde_json::from_value(Value::Object(message)).unwrap())
@@ -68,7 +68,7 @@ fn a_message_that_is_more_than_text_goes_whole() {
 fn two_options_are_for_the_agent_and_not_for_its_model() {
     let options =
         extra(&json!({"enable_tool_calls": false, "wait_for_response": false, "speed": "fast"}));
-    let request = RunRequest::compose(&[Message::user("x")], options, "c1").unwrap();
+    let request = DurableRunRequest::compose(&[Message::user("x")], options, "c1").unwrap();
     assert!(!request.enable_tool_calls);
     assert!(!request.wait_for_response);
     assert_eq!(json!(request.options), json!({"speed": "fast"}));
@@ -79,7 +79,7 @@ fn two_options_are_for_the_agent_and_not_for_its_model() {
 
     for name in ["enable_tool_calls", "wait_for_response"] {
         let options = extra(&json!({name: "private"}));
-        let error = RunRequest::compose(&[Message::user("x")], options, "c1").unwrap_err();
+        let error = DurableRunRequest::compose(&[Message::user("x")], options, "c1").unwrap_err();
         let error = error.to_string();
         assert!(error.contains(name), "{error}");
         assert!(!error.contains("private"), "{error}");

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
     AgUiAgent, AgUiOptions, AgUiWorkflow, Endpoint, EndpointBuilder, EventSource, MemorySnapshots,
-    Refusal, RunContext,
+    Refusal, RequestFacts,
 };
 use agent_framework_agent::{ChatAgent, ChatAgentBuilder, SessionHistory};
 use agent_framework_core::types::{Result, Role};
@@ -243,7 +243,7 @@ pub fn try_app(source: impl EventSource + 'static, mode: Mode) -> Result<Endpoin
         Mode::Snapshot => endpoint.scope(|caller| async move {
             let fields = caller.input.forwarded_props.clone().unwrap();
             let name = fields["principal"].as_str().unwrap();
-            Ok(RunContext::scoped(format!("principal:{name}")))
+            Ok(RequestFacts::scoped(format!("principal:{name}")))
         }),
         Mode::SingleUser => endpoint.single_user(),
     }
@@ -255,7 +255,7 @@ fn by_header(endpoint: EndpointBuilder) -> EndpointBuilder {
         let header = caller.parts.headers.get("authorization");
         let token = header.and_then(|value| value.to_str().ok()?.strip_prefix("token-"));
         match token {
-            Some(name @ ("alice" | "bob")) => Ok(RunContext::scoped(format!("principal:{name}"))),
+            Some(name @ ("alice" | "bob")) => Ok(RequestFacts::scoped(format!("principal:{name}"))),
             _ => Err(Refusal::new(StatusCode::UNAUTHORIZED, "Who are you?")),
         }
     })

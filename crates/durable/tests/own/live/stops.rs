@@ -32,7 +32,7 @@ async fn a_stop_ends_a_turn_with_a_tool_that_never_answers_and_the_conversation_
     let model = FakeClient::new([call(), say("after").into()]);
     let room = Room::open(Arc::new(MemoryLive::new()), &model, vec![endless(&started)]);
     let session = room.agent().create_session();
-    let request = RunRequest::new("hi", "t").unwrap();
+    let request = DurableRunRequest::new("hi", "t").unwrap();
     let handle = room.agent().start(&request, Some(&session)).await.unwrap();
     in_time(started.notified()).await;
     handle.stop().await.unwrap();
@@ -66,7 +66,7 @@ async fn a_stop_before_the_turn_starts_asks_no_model() {
     let address = session.address().unwrap().unwrap();
     let handle = room.agent().handle(address, "t").unwrap();
     handle.stop().await.unwrap();
-    let request = RunRequest::new("hi", "t").unwrap();
+    let request = DurableRunRequest::new("hi", "t").unwrap();
     let handle = room.agent().start(&request, Some(&session)).await.unwrap();
     assert_eq!(code(&in_time(handle.answer()).await), Some("Cancelled"));
     assert_eq!(model.calls(), 0);
@@ -104,7 +104,7 @@ async fn a_stop_without_a_channel_says_so() {
     let room = Room::open(Arc::new(MemoryLive::new()), &model, Vec::new());
     let client = DurableClient::new(room.hub.clone());
     let agent = client.agent("poet").unwrap();
-    let request = RunRequest::new("hi", "t").unwrap();
+    let request = DurableRunRequest::new("hi", "t").unwrap();
     let handle = agent.start(&request, None).await.unwrap();
     let error = handle.stop().await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Unsupported);
@@ -122,7 +122,7 @@ async fn a_cancel_stops_the_turn_that_works_now() {
     let started = Arc::new(Notify::new());
     let model = FakeClient::new([call(), say("unused").into()]);
     let room = Room::open(Arc::new(MemoryLive::new()), &model, vec![endless(&started)]);
-    let request = RunRequest::new("hi", "t").unwrap();
+    let request = DurableRunRequest::new("hi", "t").unwrap();
     let agent = room.agent();
     let run = agent.start_decided(&request, None, Decisions::default());
     let run = run.await.unwrap();

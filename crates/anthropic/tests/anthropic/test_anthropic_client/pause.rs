@@ -3,7 +3,7 @@
 //! Some of these tests use an agent in Python. The client does all of it, so here they call the client.
 
 use agent_framework_anthropic::client::AnthropicClient;
-use agent_framework_anthropic::request::{McpServer, code_interpreter, web_search};
+use agent_framework_anthropic::request::{HostedMcpServer, code_interpreter, web_search};
 use agent_framework_core::types::{ChatResponse, Content, ContentKind, Message};
 use agent_framework_core::{ChatRequest, ResponseFormat, Tool};
 use serde_json::{Value, json};
@@ -186,7 +186,7 @@ fn test_streaming_mcp_pause_turn_is_not_auto_continued() {
         close_block(0),
     ];
     let service = Service::streams([turn("msg_mcp_pause", &events, "pause_turn")]);
-    let server = McpServer::new("docs", "https://example.com/mcp");
+    let server = HostedMcpServer::new("docs", "https://example.com/mcp");
     let found = stays_paused(&service, streamed(ask(vec![server.into()])));
     let ContentKind::McpCall(call) = &found.messages[0].contents[0].kind else {
         panic!("{found:?}")

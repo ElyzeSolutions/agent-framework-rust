@@ -6,9 +6,9 @@ use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{AgentResponse, ContentKind, Error, ErrorKind, Result};
-use agent_framework_durable::backend::{EntitySignal, RunStart, RunState};
+use agent_framework_durable::backend::{EntitySignal, OrchestrationInfo, RunStart};
 use agent_framework_durable::durabletask::EntityId;
-use agent_framework_durable::{Backend, DurableClient, Polling, RemoteAgent, RunRequest};
+use agent_framework_durable::{Backend, DurableClient, DurableRunRequest, Polling, RemoteAgent};
 use serde_json::{Value, json};
 
 /// The error of a scheduler that cannot be reached.
@@ -39,10 +39,10 @@ impl Counter {
     }
 
     /// The only request.
-    pub fn request(&self) -> RunRequest {
+    pub fn request(&self) -> DurableRunRequest {
         let signals = self.signals();
         assert_eq!(signals.len(), 1);
-        RunRequest::from_json(signals[0].input.clone().unwrap()).unwrap()
+        DurableRunRequest::from_json(signals[0].input.clone().unwrap()).unwrap()
     }
 
     pub fn reads(&self) -> Vec<EntityId> {
@@ -81,7 +81,7 @@ impl Backend for Counter {
         unused()
     }
 
-    fn run<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         unused()
     }
 

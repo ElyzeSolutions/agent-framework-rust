@@ -3,7 +3,7 @@
 use agent_framework_durable::client::{DecidedHandle, DecidedState};
 use agent_framework_durable::orchestration::{AfterWait, register_decided_runs};
 use agent_framework_durable::{
-    AgentSessionId, DurableClient, DurableSession, Polling, RemoteAgent, RunRequest,
+    AgentSessionId, DurableClient, DurableRunRequest, DurableSession, Polling, RemoteAgent,
 };
 
 use super::*;
@@ -54,7 +54,7 @@ impl Office {
     }
 
     async fn start(&self, decisions: Decisions) -> DecidedHandle {
-        let request = RunRequest::new("go", "turn-1").unwrap();
+        let request = DurableRunRequest::new("go", "turn-1").unwrap();
         let started = self.agent().start_decided(&request, None, decisions).await;
         started.unwrap()
     }
@@ -111,8 +111,8 @@ async fn a_client_starts_a_run_and_decides_after_a_restart_of_all_programs() {
 async fn a_second_start_with_the_same_id_finds_the_first_run() {
     let office = Office::open(1);
     let session = office.agent().create_session();
-    let request = RunRequest::new("go", "turn-1").unwrap();
-    let start = |request: RunRequest, session: DurableSession| {
+    let request = DurableRunRequest::new("go", "turn-1").unwrap();
+    let start = |request: DurableRunRequest, session: DurableSession| {
         let agent = office.agent();
         async move {
             let started = agent.start_decided(&request, Some(&session), Decisions::default());

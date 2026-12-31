@@ -3,8 +3,8 @@
 use agent_framework_core::types::{Content, Message};
 use agent_framework_core::{ChatOptions, ChatRequest, JsonSchemaFormat, ResponseFormat, Tool};
 use agent_framework_openai::request::{
-    CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, UserLocation, WebSearch,
-    tool_search,
+    CodeInterpreter, FileSearch, HostedMcpServer, ImageGeneration, McpApproval, UserLocation,
+    WebSearch, tool_search,
 };
 use serde_json::{Value, json};
 
@@ -345,17 +345,17 @@ fn as_open_ai_response_tool_with_hosted_image_generation_tool_with_additional_pr
     );
 }
 
-fn server() -> McpServer {
-    McpServer {
+fn server() -> HostedMcpServer {
+    HostedMcpServer {
         name: "test-server".into(),
         url: "http://localhost:8000".into(),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     }
 }
 
 #[test]
 fn as_open_ai_response_tool_with_hosted_mcp_server_tool_with_description_produces_valid_mcp_tool() {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         description: Some("A test MCP server".into()),
         ..server()
     };
@@ -366,7 +366,7 @@ fn as_open_ai_response_tool_with_hosted_mcp_server_tool_with_description_produce
 #[test]
 fn as_open_ai_response_tool_with_hosted_mcp_server_tool_with_always_require_approval_mode_produces_valid_mcp_tool()
  {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         approval: Some(McpApproval::Always),
         ..server()
     };

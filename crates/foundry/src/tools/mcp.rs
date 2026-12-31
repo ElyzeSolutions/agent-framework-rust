@@ -5,14 +5,14 @@ use std::fmt;
 
 use agent_framework_core::types::{Error, JsonMap, Result, ShownUri};
 use agent_framework_core::{Tool, ToolRunner};
-use agent_framework_openai::request::McpServer as PlainServer;
+use agent_framework_openai::request::HostedMcpServer as PlainServer;
 
 use super::{Fields, McpApproval};
 use crate::project::wrong;
 
 /// Foundry calls the tools of an MCP server. It needs an address or a connection of the project.
 #[derive(Clone, Default)]
-pub struct McpServer {
+pub struct HostedMcpServer {
     /// The name of the server. The service gets it with `_` in the place of each space.
     pub name: String,
     /// The address of the server.
@@ -32,9 +32,9 @@ pub struct McpServer {
 }
 
 /// The values of the headers and the query of the address are not shown.
-impl fmt::Debug for McpServer {
+impl fmt::Debug for HostedMcpServer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("McpServer")
+        f.debug_struct("HostedMcpServer")
             .field("name", &self.name)
             .field("url", &self.url.as_deref().map(ShownUri))
             .field("project_connection_id", &self.project_connection_id)
@@ -48,10 +48,10 @@ impl fmt::Debug for McpServer {
 }
 
 /// Fails without an address and without a connection.
-impl TryFrom<McpServer> for Tool {
+impl TryFrom<HostedMcpServer> for Tool {
     type Error = Error;
 
-    fn try_from(server: McpServer) -> Result<Self> {
+    fn try_from(server: HostedMcpServer) -> Result<Self> {
         let filled = |text: Option<String>| text.filter(|text| !text.is_empty());
         let url = filled(server.url);
         let connection = filled(server.project_connection_id);

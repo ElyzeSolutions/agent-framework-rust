@@ -1,14 +1,14 @@
 //! Port of `test_executors.py`.
 
 mod test_client_agent_executor_run {
-    use agent_framework_durable::RunRequest;
+    use agent_framework_durable::DurableRunRequest;
 
     use crate::caller::{Counter, errors};
 
     #[tokio::test(start_paused = true)]
     async fn test_client_executor_run_returns_response() {
         let agent = Counter::default().agent("test_agent", 1);
-        let request = RunRequest::new("test message", "test-123").unwrap();
+        let request = DurableRunRequest::new("test message", "test-123").unwrap();
         let answer = agent.ask(&request, None).await.unwrap();
         assert_eq!(errors(&answer.response)[0].0, "response_timeout");
     }
@@ -55,7 +55,7 @@ mod test_client_agent_executor_polling_configuration {
 mod test_client_agent_executor_fire_and_forget {
     use agent_framework_core::types::Role;
     use agent_framework_core::{AgentExt, ChatOptions};
-    use agent_framework_durable::RunRequest;
+    use agent_framework_durable::DurableRunRequest;
     use serde_json::json;
     use tokio::time::Instant;
 
@@ -80,7 +80,7 @@ mod test_client_agent_executor_fire_and_forget {
 
     #[tokio::test(start_paused = true)]
     async fn test_fire_and_forget_returns_empty_response() {
-        let mut request = RunRequest::new("test message", "test-456").unwrap();
+        let mut request = DurableRunRequest::new("test message", "test-456").unwrap();
         request.wait_for_response = false;
         let agent = Counter::default().agent("test_agent", 1);
         let answer = agent.ask(&request, None).await.unwrap().response;
@@ -99,18 +99,20 @@ mod test_client_agent_executor_fire_and_forget {
 pub mod one_call {
     use agent_framework_core::types::{AgentResponse, Error};
     use agent_framework_core::{JsonSchemaFormat, ResponseFormat};
-    use agent_framework_durable::{AgentSessionId, DurableSession, OrchestratedAgent, RunRequest};
+    use agent_framework_durable::{
+        AgentSessionId, DurableRunRequest, DurableSession, OrchestratedAgent,
+    };
     use serde_json::{Value, json};
 
     use crate::stage::{Played, play};
 
-    pub fn request(waits: bool) -> RunRequest {
-        let mut request = RunRequest::new("test", "test-789").unwrap();
+    pub fn request(waits: bool) -> DurableRunRequest {
+        let mut request = DurableRunRequest::new("test", "test-789").unwrap();
         request.wait_for_response = waits;
         request
     }
 
-    pub async fn ask(request: RunRequest, answer: Result<Value, Error>) -> Played {
+    pub async fn ask(request: DurableRunRequest, answer: Result<Value, Error>) -> Played {
         play(answer, move |context| {
             let agent = OrchestratedAgent::new("test_agent")?;
             let address = AgentSessionId::new("test_agent", "specific-key-123");
@@ -125,7 +127,7 @@ pub mod one_call {
     }
 
     /// The model must give an object with these names.
-    pub fn typed() -> RunRequest {
+    pub fn typed() -> DurableRunRequest {
         let mut request = request(true);
         request.response_format = Some(ResponseFormat::JsonSchema(JsonSchemaFormat {
             name: "Answer".to_owned(),
@@ -170,7 +172,9 @@ mod test_orchestration_agent_executor_fire_and_forget {
 
 mod test_orchestration_agent_executor_run {
     use agent_framework_core::types::Message;
-    use agent_framework_durable::{AgentSessionId, DurableSession, OrchestratedAgent, RunRequest};
+    use agent_framework_durable::{
+        AgentSessionId, DurableRunRequest, DurableSession, OrchestratedAgent,
+    };
     use serde_json::json;
 
     use super::one_call::{ask, request};
@@ -217,7 +221,7 @@ mod test_orchestration_agent_executor_run {
         let played = played.await;
         assert_eq!(played.output(), "Hello!");
         let requests = played.calls.iter().map(|call| {
-            let request = RunRequest::from_json(call.input.clone().unwrap()).unwrap();
+            let request = DurableRunRequest::from_json(call.input.clone().unwrap()).unwrap();
             assert_eq!(request.orchestration_id.as_deref(), Some("instance"));
             assert!(request.created_at.is_some());
             (request.message, request.correlation_id)

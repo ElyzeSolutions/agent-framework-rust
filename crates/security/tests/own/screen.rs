@@ -1,6 +1,6 @@
 //! The client of a screen sends its own state for the session.
 
-use agent_framework_ag_ui::{AgUiAgent, RunContext, RunInput};
+use agent_framework_ag_ui::{AgUiAgent, RequestFacts, RunInput};
 use agent_framework_core::Agent;
 use agent_framework_telemetry::LoggedAgent;
 use agent_framework_testkit::{FakeClient, in_time, say};
@@ -16,7 +16,7 @@ async fn check(client: &FakeClient, agent: impl Agent + 'static) {
         "state": {"secure_agent": "from the client"},
     });
     let input: RunInput = serde_json::from_value(input).unwrap();
-    let events = AgUiAgent::new(agent).run(input, RunContext::new());
+    let events = AgUiAgent::new(agent).run(input, RequestFacts::new());
     let events: Vec<_> = in_time(events.collect()).await;
     for event in events {
         event.unwrap();

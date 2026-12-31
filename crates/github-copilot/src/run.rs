@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_agent::{HistoryMode, finish_run};
+use agent_framework_agent::{SaveMode, finish_run};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Error, ErrorKind, FinishReason, Result, Role,
 };
@@ -214,7 +214,7 @@ impl Run<'_> {
         turn.values = request.values;
         turn.input.clone_from(&answers.messages);
         let providers = &self.agent.providers;
-        providers.before_run(&mut turn, HistoryMode::AtEnd).await?;
+        providers.before_run(&mut turn, SaveMode::AtEnd).await?;
         let middleware = turn.take_middleware();
         if !middleware.tool.is_empty() || !middleware.gates.is_empty() {
             let text = "GitHubCopilotAgent does not support function middleware contributed by context providers. Use Agent with a chat client when function middleware is required.";

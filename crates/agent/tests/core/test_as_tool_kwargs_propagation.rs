@@ -28,7 +28,7 @@ mod test_as_tool_kwargs_propagation {
         let mut middleware = MiddlewareSet::default();
         middleware.agent.push(Arc::new(capture));
         let builder = ChatAgent::builder(client).name(name).tools(tools);
-        builder.middleware(middleware).build().unwrap().as_tool()
+        builder.middleware(middleware).build().unwrap().to_tool()
     }
 
     async fn invoke(tool: AgentTool, arguments: Value, values: Value) -> Vec<Content> {

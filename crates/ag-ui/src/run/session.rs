@@ -10,7 +10,7 @@ use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Agent, Session, keys};
 use serde_json::Value;
 
-use super::{AgUiOptions, Conversation};
+use super::{AgUiOptions, ConversationKeeper};
 use crate::snapshots::ThreadSnapshot;
 
 /// The key of the snapshot with the id of the conversation at the model service.
@@ -48,20 +48,22 @@ impl RunSession {
         stored: Option<&ThreadSnapshot>,
         state: &JsonMap,
     ) -> Result<Self> {
-        let has_service = options.conversation != Conversation::Client;
+        let has_service = options.conversation != ConversationKeeper::Client;
         let session = Session::with_id(id);
         let mut known = stored
             .and_then(|it| it.session_state.clone())
             .unwrap_or_default();
         let known_id = known.remove(SERVICE_ID).filter(|id| !id.is_null());
         match options.conversation {
-            Conversation::Client => {}
-            Conversation::ServiceThread => session.set_service_id(given_thread.map(Value::from)),
-            Conversation::Service if options.snapshots.is_none() => {
+            ConversationKeeper::Client => {}
+            ConversationKeeper::ServiceThread => {
+                session.set_service_id(given_thread.map(Value::from));
+            }
+            ConversationKeeper::Service if options.snapshots.is_none() => {
                 let text = "A conversation at the model service requires snapshot persistence, or the id of the thread as its id.";
                 return Err(Error::new(ErrorKind::InvalidValue, text));
             }
-            Conversation::Service => {
+            ConversationKeeper::Service => {
                 if known_id.is_none()
                     && let Some(start) = &options.start_conversation
                 {

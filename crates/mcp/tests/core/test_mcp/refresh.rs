@@ -202,7 +202,7 @@ async fn test_failed_tool_refresh_preserves_previous_definition() {
 async fn test_tool_refresh_updates_callable_approval_policy_with_metadata() {
     let schema = || json!({"type": "object"});
     let fake = FakeServer::new().with_tools([described("search", "Old", schema())]);
-    let approval = agent_framework_mcp::Approval::decide(|tool| tool.description() == "New");
+    let approval = agent_framework_mcp::ApprovalRule::decide(|tool| tool.description() == "New");
     let server = fake.builder().approval(approval).build().unwrap();
     assert!(!tools(&server).await[0].spec().needs_approval);
 

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, Refusal, RunContext,
+    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, Refusal, RequestFacts,
 };
 use agent_framework_core::types::{AgentResponseUpdate, Content};
 use http::StatusCode;
@@ -37,7 +37,7 @@ fn open(name: &'static str, store: &Arc<MemorySnapshots>) -> Endpoint {
             .get(KEY)
             .and_then(|key| key.to_str().ok());
         let key = key.ok_or_else(|| Refusal::new(StatusCode::UNAUTHORIZED, "Unauthorized"))?;
-        Ok(RunContext::scoped(key))
+        Ok(RequestFacts::scoped(key))
     });
     endpoint.build().unwrap()
 }

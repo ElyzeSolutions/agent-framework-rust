@@ -114,7 +114,7 @@ async fn get_response_async_with_bound_session_and_service_managed_response_retu
     };
     let agent = agent_of(&FakeClient::new([reply]));
     let session = session_of("service-conversation");
-    let client = agent.as_client().with_conversation(session.clone(), OWN);
+    let client = agent.to_client().with_conversation(session.clone(), OWN);
     let answer = whole(&client.unwrap(), ask("Hi", None)).await;
     assert_eq!(answer.conversation_id.as_deref(), Some(OWN));
     assert_eq!(answer.raw.get(), Some(&Native(7)));
@@ -164,7 +164,7 @@ async fn get_response_async_without_session_and_raw_conversation_id_returns_clon
         response_id: Some("response-42".to_owned()),
         ..in_conversation("service-conversation", "ok")
     };
-    let client = agent_of(&FakeClient::new([reply])).as_client();
+    let client = agent_of(&FakeClient::new([reply])).to_client();
     let answer = whole(&client, ask("Hi", None)).await;
     assert_eq!(answer.conversation_id, None);
     assert_eq!(answer.raw.get(), Some(&Native(7)));
@@ -175,7 +175,7 @@ async fn get_response_async_without_session_and_raw_conversation_id_returns_clon
 async fn get_streaming_response_async_without_session_and_raw_conversation_ids_clears_them_on_clones_async()
  {
     let updates = service_updates(&[None, Some("svc-raw"), None, Some("svc-raw-again")]);
-    let client = agent_of(&FakeClient::new([updates])).as_client();
+    let client = agent_of(&FakeClient::new([updates])).to_client();
     let (updates, answer) = read(&client, ask("Hi", None)).await;
     assert_eq!(answer.text(), "0123");
     assert!(ids(&updates).iter().all(Option::is_none), "{updates:?}");
@@ -185,7 +185,7 @@ async fn get_streaming_response_async_without_session_and_raw_conversation_ids_c
 /// Two turns. The second one sends back what the first one said. Gives the ids that the service got.
 async fn round_trip(replies: [Reply; 2], session: Session) -> Vec<Option<String>> {
     let model = FakeClient::new(replies);
-    let client = agent_of(&model).as_client();
+    let client = agent_of(&model).to_client();
     let client = client.with_conversation(session, OWN).unwrap();
     let (updates, answer) = read(&client, ask("Hi", None)).await;
     assert!(ids(&updates).iter().all(|id| *id == Some(OWN)));
@@ -220,7 +220,7 @@ async fn get_streaming_response_async_with_session_knowing_service_conversation_
  {
     let known = "known-service-conversation";
     let updates = service_updates(&[Some(known), None, Some("some-other-conversation")]);
-    let client = agent_of(&FakeClient::new([updates])).as_client();
+    let client = agent_of(&FakeClient::new([updates])).to_client();
     let client = client.with_conversation(session_of(known), OWN).unwrap();
     let (updates, _) = read(&client, ask("Hi", None)).await;
     assert!(ids(&updates).iter().all(|id| *id == Some(OWN)));
@@ -234,7 +234,7 @@ async fn get_response_async_with_unrecognized_raw_conversation_id_reports_adapte
  {
     let reply = in_conversation("foreign-raw", "ok");
     let model = FakeClient::new([reply.clone(), reply]);
-    let client = agent_of(&model).as_client();
+    let client = agent_of(&model).to_client();
     let client = client.with_conversation(Session::new(), OWN).unwrap();
     let first = whole(&client, ask("Hi", None)).await.conversation_id;
     let second = whole(&client, ask("Again", first.as_deref())).await;
@@ -267,7 +267,7 @@ async fn get_streaming_response_async_over_chat_client_agent_streams_through_age
 {
     let model = FakeClient::new([service_updates(&[None, None])]);
     let agent = agent_of(&model).to_builder().instructions("Be brief.");
-    let client = agent.build().unwrap().as_client();
+    let client = agent.build().unwrap().to_client();
     let (updates, _) = read(&client, ask("Hi", None)).await;
     let read: String = updates.iter().map(ChatResponseUpdate::text).collect();
     assert_eq!(read, "01");

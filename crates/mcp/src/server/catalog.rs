@@ -11,7 +11,7 @@ use super::Core;
 use super::body::RemoteBody;
 
 use crate::names;
-use crate::{Approval, RemoteKind, RemoteTool};
+use crate::{ApprovalRule, RemoteKind, RemoteTool};
 
 /// The keys of facts about a tool of a server, in its `additional_properties`.
 pub(crate) mod keys {
@@ -324,7 +324,7 @@ fn update(
     let spec = old.tool.spec();
     // The lists give the same answer for the same name. Only a function can change its mind, and then the tool is another one: a run
     // that still has the old one must not call it without a yes.
-    if let Approval::Decide(decide) = &core.settings.approval
+    if let ApprovalRule::Decide(decide) = &core.settings.approval
         && decide(&remote)? != spec.needs_approval
     {
         return entry(core, remote, principal);

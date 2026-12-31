@@ -222,7 +222,7 @@ async fn test_chat_agent_as_tool_isolates_distinct_parent_provider_state() {
         if child_has_keys {
             child = child.session_key("child_provider");
         }
-        let delegate = child.build().unwrap().as_tool().name("delegate");
+        let delegate = child.build().unwrap().to_tool().name("delegate");
         let delegate = delegate.shares_session().build().unwrap();
 
         let task = r#"{"task": "Inspect the delegated session"}"#;

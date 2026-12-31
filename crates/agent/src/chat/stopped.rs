@@ -11,7 +11,7 @@ use agent_framework_core::{FinishedTurn, RunLease, Session};
 use agent_framework_engine::{StoppedRun, run_saved, stopped_messages};
 
 use super::finish::Save;
-use crate::{HistoryMode, SavedPart};
+use crate::{SaveMode, SavedPart};
 
 /// Says for one run whether the question and the half answer stay when somebody stops it. It is a value of the run, and it wins over
 /// [`ChatAgentBuilder::save_stopped_runs`](crate::ChatAgentBuilder::save_stopped_runs).
@@ -223,8 +223,8 @@ impl Save {
             return Ok(());
         };
         let has_calls = self.calls.as_ref().is_some_and(|calls| calls.has_saved());
-        let mode = if self.mode == HistoryMode::EachCall && !has_calls {
-            HistoryMode::AtEnd
+        let mode = if self.mode == SaveMode::EachCall && !has_calls {
+            SaveMode::AtEnd
         } else {
             self.mode
         };
@@ -237,7 +237,7 @@ impl Save {
             let messages = turn.context.iter().flat_map(|(_, messages)| messages);
             let messages = messages.chain(&turn.input).chain(&turn.answer.messages);
             let input_saved = || run_saved(&turn.session, messages.clone());
-            if mode == HistoryMode::EachCall {
+            if mode == SaveMode::EachCall {
                 // The history has the calls before, and with them the input.
                 let answer = turn.answer.messages.as_slice();
                 let part = SavedPart {

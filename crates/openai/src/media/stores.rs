@@ -8,7 +8,7 @@ use agent_framework_core::types::{Error, ErrorKind, JsonMap, Raw, Result};
 use agent_framework_media::ServiceInfo;
 use agent_framework_media::stores::{
     FileCounts, NewVectorStore, StoreFile, StoreFileList, StoreList, StoreOptions, StoredFile,
-    StoredFileStatus, VectorStore, VectorStoreClient,
+    StoredFileStatus, VectorStoreClient, VectorStoreInfo,
 };
 use http::Method;
 use serde_json::{Value, json};
@@ -78,7 +78,7 @@ fn no_id() -> Error {
 }
 
 impl Connection {
-    async fn create(&self, store: NewVectorStore, about: Call<'_>) -> Result<VectorStore> {
+    async fn create(&self, store: NewVectorStore, about: Call<'_>) -> Result<VectorStoreInfo> {
         let days = store.expires_after.map(days).transpose()?;
         let expires = days.map(|days| json!({"anchor": "last_active_at", "days": days}));
         let metadata = Some(store.metadata).filter(|metadata| !metadata.is_empty());
@@ -132,7 +132,7 @@ impl VectorStoreClient for OpenAiVectorStoreClient {
         &self,
         store: NewVectorStore,
         options: StoreOptions,
-    ) -> BoxFuture<'_, Result<VectorStore>> {
+    ) -> BoxFuture<'_, Result<VectorStoreInfo>> {
         Box::pin(async move {
             let work = self.0.create(store, about(&options));
             until_stop(&options.call.stop, work).await
@@ -143,7 +143,7 @@ impl VectorStoreClient for OpenAiVectorStoreClient {
         &'a self,
         id: &'a str,
         options: StoreOptions,
-    ) -> BoxFuture<'a, Result<Option<VectorStore>>> {
+    ) -> BoxFuture<'a, Result<Option<VectorStoreInfo>>> {
         Box::pin(async move {
             let work = self.0.at(Method::GET, path(id), about(&options));
             Ok(until_stop(&options.call.stop, work).await?.and_then(read))
@@ -205,10 +205,10 @@ fn pages(connection: &Arc<Connection>, path: Result<String>, options: StoreOptio
     }
 }
 
-fn read(store: Value) -> Option<VectorStore> {
+fn read(store: Value) -> Option<VectorStoreInfo> {
     let counts = store.field("file_counts").unwrap_or(&Value::Null);
     let count = |name| counts.field(name).and_then(Value::as_u64).unwrap_or(0);
-    Some(VectorStore {
+    Some(VectorStoreInfo {
         id: store.name("id")?,
         name: store.name("name"),
         files: FileCounts {

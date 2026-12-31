@@ -11,7 +11,7 @@ fn task() -> JsonMap {
 #[test]
 fn create_from_agent_returns_invokable_function() {
     let agent = ChatAgent::builder(FakeClient::default()).name("Helper");
-    let tool = agent.build().unwrap().as_tool().build().unwrap();
+    let tool = agent.build().unwrap().to_tool().build().unwrap();
     let schema = &tool.spec().parameters;
     let fields = schema["properties"].as_object().unwrap();
     assert_eq!(fields.keys().collect::<Vec<_>>(), ["task"]);
@@ -22,8 +22,8 @@ fn create_from_agent_returns_invokable_function() {
 #[test]
 fn create_from_agent_with_custom_options_overriding_null_agent_properties_uses_custom_options() {
     let agent = ChatAgent::builder(FakeClient::default()).build().unwrap();
-    assert!(agent.as_tool().build().is_err());
-    let tool = agent.as_tool().name("custom").description("Custom text");
+    assert!(agent.to_tool().build().is_err());
+    let tool = agent.to_tool().name("custom").description("Custom text");
     let tool = tool.build().unwrap();
     assert_eq!(tool.name(), "custom");
     assert_eq!(tool.spec().description, "Custom text");
@@ -36,7 +36,7 @@ async fn create_from_agent_when_function_invoked_with_cancellation_token_async_p
     for is_dropped in [false, true] {
         let client = FakeClient::new([Reply::Silent(Vec::new())]);
         let agent = ChatAgent::builder(client.clone()).name("helper");
-        let tool = agent.build().unwrap().as_tool().build().unwrap();
+        let tool = agent.build().unwrap().to_tool().build().unwrap();
         let stop = StopToken::new();
         let context = ToolContext {
             stop: stop.clone(),

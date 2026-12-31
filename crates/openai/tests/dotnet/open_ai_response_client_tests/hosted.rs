@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
 use agent_framework_core::{ChatOptions, ChatRequest, Tool};
-use agent_framework_openai::request::{McpApproval, McpServer};
+use agent_framework_openai::request::{HostedMcpServer, McpApproval};
 use serde_json::{Value, json};
 
 use super::events::{about, answer, at, completed, contents, message, stream, whole};
@@ -12,11 +12,11 @@ use crate::requests::{hello, map, with_tools};
 const ID: &str = "resp_001";
 
 fn wiki(approval: Option<McpApproval>) -> Tool {
-    let server = McpServer {
+    let server = HostedMcpServer {
         name: "deepwiki".to_owned(),
         url: "https://mcp.example.com/mcp".to_owned(),
         approval,
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     };
     server.into()
 }

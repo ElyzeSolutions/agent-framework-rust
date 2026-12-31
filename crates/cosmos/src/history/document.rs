@@ -9,7 +9,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::{Owner, PartitionKey, Query, Scope, exact};
+use crate::{DataOwner, PartitionKey, Query, Scope, exact};
 
 /// The service keeps numbers with 53 bits. A time in nanoseconds needs more, so neighbours would become equal. Numbers that divide by
 /// this one stay exact.
@@ -39,7 +39,7 @@ impl Written {
 pub(super) struct Target {
     pub(super) source_id: String,
     pub(super) session_id: String,
-    pub(super) owner: Option<Owner>,
+    pub(super) owner: Option<DataOwner>,
     pub(super) page_size: Option<u32>,
 }
 
@@ -53,7 +53,7 @@ impl Target {
 
     /// A query that sees only these documents. The partition is one border, and the filter is a second one.
     pub(super) fn query(&self, select: &str, rest: &str) -> Query {
-        let filter = self.owner.as_ref().map_or("", |_| Owner::FILTER);
+        let filter = self.owner.as_ref().map_or("", |_| DataOwner::FILTER);
         let text = format!(
             "SELECT {select} FROM c WHERE c.session_id = @session_id AND c.source_id = @source_id{filter}{rest}"
         );

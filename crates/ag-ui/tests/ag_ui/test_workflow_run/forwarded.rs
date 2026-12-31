@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiWorkflow, RunContext};
+use agent_framework_ag_ui::{AgUiWorkflow, RequestFacts};
 use agent_framework_core::Values;
 use agent_framework_core::telemetry::names;
 use agent_framework_core::types::Message;
@@ -117,7 +117,7 @@ async fn test_workflow_and_agent_spans_use_supplied_agui_thread_id() {
             None => builder,
         };
         let workflow = AgUiWorkflow::new(builder.build().unwrap());
-        let context = || RunContext::new().values(Values::new().with(telemetry.clone()));
+        let context = || RequestFacts::new().values(Values::new().with(telemetry.clone()));
         for number in 1..=2 {
             let mut input = user_in("ag-ui-workflow-thread", &format!("Turn {number}"));
             let run_id = json!(format!("run-{number}"));

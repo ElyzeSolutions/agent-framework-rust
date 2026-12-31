@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{Conversation, MemorySnapshots};
+use agent_framework_ag_ui::{ConversationKeeper, MemorySnapshots};
 use agent_framework_core::types::Content;
 use agent_framework_core::{Agent, AgentInfo, AgentStream, MiddlewareSet, RunRequest, Session};
 use agent_framework_harness::ToolApproval;
@@ -229,7 +229,7 @@ async fn test_endpoint_hidden_approval_namespace_keeps_trusted_state_object_agai
 {
     for value in other_values() {
         let options = unconfirmed()
-            .conversation(Conversation::Service)
+            .conversation(ConversationKeeper::Service)
             .start_conversation(|session: Session| {
                 Box::pin(async move {
                     let rule = ToolApprovalRule::new("gated_tool")?;

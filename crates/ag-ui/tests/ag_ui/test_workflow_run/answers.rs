@@ -77,10 +77,10 @@ struct Mystery {
 data!(Mystery, "mystery");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct Decision {
+struct ApprovalDecision {
     approved: bool,
 }
-data!(Decision, "decision");
+data!(ApprovalDecision, "decision");
 
 #[test]
 fn test_coerce_message_accepts_string_payload() {
@@ -159,11 +159,11 @@ fn test_coerce_response_for_request_skips_normalization_without_resolvable_hints
 #[test]
 fn test_coerce_response_for_request_builds_pydantic_model_from_json() {
     assert!(
-        read_own::<Decision>(&json!({"approved": true}))
+        read_own::<ApprovalDecision>(&json!({"approved": true}))
             .unwrap()
             .approved
     );
-    assert!(read_own::<Decision>(&json!({"approved": "not-a-bool"})).is_none());
+    assert!(read_own::<ApprovalDecision>(&json!({"approved": "not-a-bool"})).is_none());
 }
 
 mod test_coerce_json_value {
@@ -312,7 +312,7 @@ mod test_coerce_response_for_request {
 
     #[test]
     fn test_unknown_type_mismatch() {
-        assert!(read_own::<Decision>(&json!("not_custom")).is_none());
+        assert!(read_own::<ApprovalDecision>(&json!("not_custom")).is_none());
     }
 }
 

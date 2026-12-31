@@ -10,7 +10,7 @@ mod threads;
 
 use std::sync::Arc;
 
-use agent_framework_ag_ui::{AgUiWorkflow, MemorySnapshots, RunContext};
+use agent_framework_ag_ui::{AgUiWorkflow, MemorySnapshots, RequestFacts};
 use agent_framework_workflows::{
     ExecutorBuilder, InMemoryCheckpointStorage, Workflow, WorkflowBuilder,
 };
@@ -70,7 +70,7 @@ impl By {
         if let Some(thread) = self.1 {
             input["thread_id"] = json!(thread);
         }
-        let context = self.0.map_or_else(RunContext::new, RunContext::scoped);
+        let context = self.0.map_or_else(RequestFacts::new, RequestFacts::scoped);
         workflow::run_as(runner, &input, context).await
     }
 

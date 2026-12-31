@@ -2,7 +2,7 @@ use agent_framework_core::types::{ChatResponse, Message};
 use agent_framework_core::{ChatOptions, Tool, ToolChoice};
 use agent_framework_engine::{LoopConfig, LoopRequest, ToolLoop};
 use agent_framework_gemini::tools::{
-    FileSearch, MapsGrounding, McpServer, WebSearch, code_execution,
+    FileSearch, HostedMcpServer, MapsGrounding, WebSearch, code_execution,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -251,9 +251,9 @@ const MCP: &str = "https://mcp.example.com/sse";
 
 #[test]
 fn test_get_mcp_tool_returns_mcp_server_tool() {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         name: Some("my-mcp".into()),
-        ..McpServer::new(MCP)
+        ..HostedMcpServer::new(MCP)
     };
     let server = json!({"name": "my-mcp", "streamableHttpTransport": {"url": MCP}});
     assert_eq!(one(tool), json!({"mcpServers": [server]}));
@@ -261,10 +261,10 @@ fn test_get_mcp_tool_returns_mcp_server_tool() {
 
 #[test]
 fn test_get_mcp_tool_forwards_transport_kwargs() {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         headers: vec![("Authorization".into(), "Bearer token".into())],
         timeout: Some(std::time::Duration::from_millis(1500)),
-        ..McpServer::new(MCP)
+        ..HostedMcpServer::new(MCP)
     };
     assert!(!format!("{tool:?}").contains("Bearer token"));
     let transport = &one(tool)["mcpServers"][0]["streamableHttpTransport"];

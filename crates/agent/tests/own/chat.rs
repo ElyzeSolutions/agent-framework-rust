@@ -321,7 +321,7 @@ async fn delegated_run_cannot_consume_parent_recovery_messages() {
     use agent_framework_core::{keys, types::Message};
     let client = FakeClient::new([say("done")]);
     let tool = with_history(&client)
-        .as_tool()
+        .to_tool()
         .shares_session()
         .build()
         .unwrap();

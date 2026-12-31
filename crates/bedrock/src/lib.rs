@@ -12,7 +12,7 @@ pub mod response;
 pub use agent_framework_aws::{
     CredentialError, CredentialSource, Credentials, EnvironmentCredentials, Login,
 };
-pub use client::{BedrockChatClient, Builder, Session};
+pub use client::{AwsSession, BedrockChatClient, Builder};
 pub use embedding::BedrockEmbeddingClient;
 
 /// The name of the provider for traces.

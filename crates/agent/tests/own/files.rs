@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use agent_framework_agent::files::MoveFile;
 use agent_framework_agent::{
-    FileHistory, FileSessionStore, HistoryMode, RunEnd, SessionKey, SessionStore,
+    EndScope, FileHistory, FileSessionStore, SaveMode, SessionKey, SessionStore,
 };
 use agent_framework_core::types::{Content, ErrorKind, Message, Result};
 use agent_framework_core::{History, HistoryStore, Session};
@@ -216,7 +216,7 @@ async fn two_histories_can_use_one_folder() {
     ]);
     let session = Session::with_id("s");
     for input in ["one", "two"] {
-        run(&own, &session, input, HistoryMode::AtEnd, RunEnd::Run)
+        run(&own, &session, input, SaveMode::AtEnd, EndScope::Run)
             .await
             .unwrap();
     }

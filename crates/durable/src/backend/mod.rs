@@ -164,7 +164,7 @@ impl fmt::Debug for RunFailure {
 /// What the scheduler knows about an orchestration.
 #[derive(Clone)]
 #[non_exhaustive]
-pub struct RunState {
+pub struct OrchestrationInfo {
     /// The id of the instance.
     pub id: String,
     /// The name of the orchestration.
@@ -188,7 +188,7 @@ pub struct RunState {
 }
 
 /// Status and result are private.
-impl RunState {
+impl OrchestrationInfo {
     /// The state of an orchestration. All that it does not say is empty.
     pub fn new(id: impl Into<String>, name: impl Into<String>, phase: RunPhase) -> Self {
         Self {
@@ -206,9 +206,9 @@ impl RunState {
     }
 }
 
-impl fmt::Debug for RunState {
+impl fmt::Debug for OrchestrationInfo {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("RunState")
+        f.debug_struct("OrchestrationInfo")
             .field("id", &self.id)
             .field("name", &self.name)
             .field("version", &self.version)
@@ -233,7 +233,7 @@ pub trait Backend: Send + Sync {
     fn start(&self, start: RunStart) -> BoxFuture<'_, Result<()>>;
 
     /// Reads the state of an orchestration.
-    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<RunState>>>;
+    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>>;
 
     /// Sends an event to an orchestration.
     fn raise<'a>(
@@ -264,7 +264,7 @@ impl<B: Backend + ?Sized> Backend for std::sync::Arc<B> {
         (**self).start(start)
     }
 
-    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         (**self).run(id)
     }
 

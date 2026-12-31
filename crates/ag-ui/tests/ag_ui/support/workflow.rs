@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use agent_framework_ag_ui::{AgUiWorkflow, RunContext, WorkflowWriter};
+use agent_framework_ag_ui::{AgUiWorkflow, RequestFacts, WorkflowWriter};
 use agent_framework_core::types::{Content, Error, Message};
 use agent_framework_testkit::in_time;
 use agent_framework_workflows::{
@@ -198,15 +198,15 @@ pub async fn run(workflow: &AgUiWorkflow, input: &Value) -> Value {
     if !has(&input, "thread_id") && !has(&input, "threadId") {
         input["thread_id"] = "thread-wf".into();
     }
-    run_as(workflow, &input, RunContext::new()).await
+    run_as(workflow, &input, RequestFacts::new()).await
 }
 
 /// The same for a client that keeps no ids.
 pub async fn run_unnamed(workflow: &AgUiWorkflow, input: &Value) -> Value {
-    run_as(workflow, input, RunContext::new()).await
+    run_as(workflow, input, RequestFacts::new()).await
 }
 
-pub async fn run_as(workflow: &AgUiWorkflow, input: &Value, context: RunContext) -> Value {
+pub async fn run_as(workflow: &AgUiWorkflow, input: &Value, context: RequestFacts) -> Value {
     let (events, error) = try_run(workflow, input, context).await;
     assert!(error.is_none(), "the run failed: {error:?}\n{events}");
     events
@@ -216,7 +216,7 @@ pub async fn run_as(workflow: &AgUiWorkflow, input: &Value, context: RunContext)
 pub async fn try_run(
     workflow: &AgUiWorkflow,
     input: &Value,
-    context: RunContext,
+    context: RequestFacts,
 ) -> (Value, Option<Error>) {
     let mut stream = workflow.run(run_input(input), context);
     in_time(async {

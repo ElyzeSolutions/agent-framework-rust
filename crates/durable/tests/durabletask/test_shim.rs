@@ -1,12 +1,12 @@
 //! Port of `test_shim.py`.
 
 use agent_framework_core::{AgentExt, IntoMessages};
-use agent_framework_durable::RunRequest;
+use agent_framework_durable::DurableRunRequest;
 
 use crate::caller::Counter;
 
 /// The request that a run sends.
-async fn sent(input: impl IntoMessages) -> RunRequest {
+async fn sent(input: impl IntoMessages) -> DurableRunRequest {
     let desk = Counter::default();
     desk.agent("test_agent", 1).run(input).await.unwrap();
     assert_eq!(desk.signals()[0].entity.name(), "dafx-test_agent");

@@ -16,10 +16,12 @@ use super::{AgentExecutorRequest, AgentExecutorResponse, AgentHost};
 use crate::{Any, Context, Executor, ExecutorBuilder, WorkflowData, internal_source};
 
 /// The context of an agent executor.
-pub type AgentContext = Context<AgentExecutorResponse, (AgentResponse, AgentResponseUpdate)>;
+pub type AgentExecutorContext =
+    Context<AgentExecutorResponse, (AgentResponse, AgentResponseUpdate)>;
 
 /// What happens in place of the usual turn of an agent.
-type Turn = Arc<dyn Fn(AgentHost, AgentContext) -> BoxFuture<'static, Result<()>> + Send + Sync>;
+type Turn =
+    Arc<dyn Fn(AgentHost, AgentExecutorContext) -> BoxFuture<'static, Result<()>> + Send + Sync>;
 
 /// Makes one executor out of an agent.
 ///
@@ -118,7 +120,7 @@ impl AgentExecutor {
     /// The usual turn runs the agent and sends its answer to the next executors. The function decides both itself, see [`AgentHost`].
     pub fn on_turn<F, R>(mut self, turn: F) -> Self
     where
-        F: Fn(AgentHost, AgentContext) -> R + Send + Sync + 'static,
+        F: Fn(AgentHost, AgentExecutorContext) -> R + Send + Sync + 'static,
         R: Future<Output = Result<()>> + Send + 'static,
     {
         self.turn = Some(Arc::new(move |host, ctx| Box::pin(turn(host, ctx))));
@@ -194,7 +196,7 @@ impl AgentExecutor {
         });
         let build = build
             .on_answer(
-                move |question: Content, answer: Content, ctx: AgentContext| {
+                move |question: Content, answer: Content, ctx: AgentExecutorContext| {
                     let shared = Arc::clone(&answered);
                     async move { Ok(AgentHost(shared).answer(&question, answer, &ctx).await?) }
                 },
@@ -225,10 +227,10 @@ impl AgentExecutor {
 fn on<M: WorkflowData>(
     build: ExecutorBuilder,
     shared: &Arc<Shared>,
-    read: fn(&Shared, M, &AgentContext) -> AgentExecutorRequest,
+    read: fn(&Shared, M, &AgentExecutorContext) -> AgentExecutorRequest,
 ) -> ExecutorBuilder {
     let shared = Arc::clone(shared);
-    build.on(move |input: M, ctx: AgentContext| {
+    build.on(move |input: M, ctx: AgentExecutorContext| {
         let shared = Arc::clone(&shared);
         async move {
             let request = read(&shared, input, &ctx);
@@ -247,7 +249,7 @@ impl Shared {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn warn_about_text(&self, ctx: &AgentContext) {
+    fn warn_about_text(&self, ctx: &AgentExecutorContext) {
         let is_input = *ctx.source_ids() == [internal_source(&self.id)];
         if self.memory().cache.is_empty() && !is_input {
             warn!(

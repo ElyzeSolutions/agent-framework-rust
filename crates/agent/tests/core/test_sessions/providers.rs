@@ -1,6 +1,6 @@
 //! Context providers, and a history as one of them.
 
-use agent_framework_agent::HistoryMode;
+use agent_framework_agent::SaveMode;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, ContentKind, MergeMode, Message, Role,
 };
@@ -77,7 +77,7 @@ mod test_history_provider_base {
         let mut turn = turn(&Session::with_id("s1"), &[]);
         let providers = one(History::new(store));
         providers
-            .before_run(&mut turn, HistoryMode::AtEnd)
+            .before_run(&mut turn, SaveMode::AtEnd)
             .await
             .unwrap();
         let [(id, messages)] = turn.context() else {

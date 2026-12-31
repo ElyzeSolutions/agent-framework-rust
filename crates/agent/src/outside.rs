@@ -10,7 +10,7 @@ use agent_framework_core::{
 };
 use agent_framework_engine::{HeldTurn, SaveGate};
 
-use crate::{OwnKeys, Providers, RunEnd};
+use crate::{EndScope, OwnKeys, Providers};
 
 /// Runs the middleware of a request around `start`, which makes the stream of one run.
 ///
@@ -93,7 +93,7 @@ pub async fn finish_run(
     let mut turn = turn.finish(answer.clone());
     let gate = turn.values.typed_mut().remove::<RunSaves>();
     let gate = gate.and_then(|saves| saves.0);
-    providers.finish(turn, RunEnd::Run, gate.as_ref()).await?;
+    providers.finish(turn, EndScope::Run, gate.as_ref()).await?;
     Ok(answer)
 }
 

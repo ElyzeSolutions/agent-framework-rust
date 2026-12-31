@@ -13,7 +13,7 @@ use super::agent::{OrchestratedAgent, now};
 use super::decision::{CANCEL, DECISION, OpenRequest, Waiting};
 use crate::client::RunAnswer;
 use crate::entity::STOPPED;
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::session::DurableSession;
 use crate::time;
 
@@ -107,7 +107,7 @@ impl OrchestratedAgent {
     pub fn ask_with_decisions(
         &self,
         context: &mut Orchestration<'_, '_>,
-        request: &RunRequest,
+        request: &DurableRunRequest,
         session: &DurableSession,
         decisions: Decisions,
     ) -> anyhow::Result<DecidedRun> {
@@ -127,7 +127,7 @@ impl OrchestratedAgent {
     pub(super) fn round(
         &self,
         context: &mut Orchestration<'_, '_>,
-        request: &mut RunRequest,
+        request: &mut DurableRunRequest,
         session: &DurableSession,
         decisions: Decisions,
     ) -> anyhow::Result<Round> {
@@ -189,8 +189,8 @@ pub(super) enum Round {
 }
 
 /// The next request of a run. The options of the caller are for the whole run.
-pub(super) fn follow(last: RunRequest, next: RunRequest) -> RunRequest {
-    RunRequest {
+pub(super) fn follow(last: DurableRunRequest, next: DurableRunRequest) -> DurableRunRequest {
+    DurableRunRequest {
         options: last.options,
         response_format: last.response_format,
         enable_tool_calls: last.enable_tool_calls,

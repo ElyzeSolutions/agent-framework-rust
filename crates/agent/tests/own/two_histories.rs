@@ -237,7 +237,7 @@ async fn a_question_stays_when_only_the_answers_were_saved() {
 /// Without a history that the model reads, the session keeps the results until each history has the input.
 #[tokio::test]
 async fn two_audits_both_count() {
-    use agent_framework_agent::{HistoryMode, Providers, RunEnd};
+    use agent_framework_agent::{EndScope, Providers, SaveMode};
     use agent_framework_core::Turn;
     use agent_framework_core::types::AgentResponse;
 
@@ -255,7 +255,7 @@ async fn two_audits_both_count() {
             heard.fetch_add(1, Ordering::SeqCst);
             Ok(())
         };
-        let end = providers.after_run(&turn, HistoryMode::AtEnd, RunEnd::Run, &input_saved);
+        let end = providers.after_run(&turn, SaveMode::AtEnd, EndScope::Run, &input_saved);
         let is_good = !(first_fails || second_fails);
         assert_eq!(end.await.is_ok(), is_good);
         assert_eq!(heard.load(Ordering::SeqCst), usize::from(is_good));

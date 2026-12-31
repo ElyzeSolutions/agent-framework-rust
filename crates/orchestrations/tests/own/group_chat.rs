@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Message};
-use agent_framework_core::{Agent, OwnState as _, Owner, StopToken};
+use agent_framework_core::{Agent, OwnState as _, OwnerMark, StopToken};
 use agent_framework_orchestrations::{
     AgentManager, GROUP_CHAT_EVENT, GroupChatBuilder, GroupChatEvent, GroupChatParticipantMessage,
     GroupChatRequestMessage, GroupChatResponseMessage, RoundRobinManager,
@@ -58,8 +58,8 @@ fn a_chat_of_executors_belongs_to_the_first_one() {
         .on(|_: GroupChatRequestMessage, _: Context| async { Ok(()) });
     let builder = GroupChatBuilder::new([&mute.build().unwrap()]).manager(RoundRobinManager::new);
     let owners = builder.build().unwrap().owners();
-    assert!(Owner::claim(&owners, Some("anna")));
-    assert!(!Owner::claim(&owners, Some("ben")));
+    assert!(OwnerMark::claim(&owners, Some("anna")));
+    assert!(!OwnerMark::claim(&owners, Some("ben")));
 }
 
 /// An executor that answers three times for one request does not get three turns.

@@ -3,19 +3,19 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use agent_framework_agent::{HistoryMode, RunEnd, SavedPart, SessionHistory};
+use agent_framework_agent::{EndScope, SaveMode, SavedPart, SessionHistory};
 use agent_framework_core::types::{AgentResponse, Content, Error, ErrorKind, Message, Role};
 use agent_framework_core::{ContextProvider, History, SaveContext, Session};
 
 use crate::support::{Log, Noting, history, providers, run, texts, turn};
 
-const AT_END: HistoryMode = HistoryMode::AtEnd;
+const AT_END: SaveMode = SaveMode::AtEnd;
 
 #[tokio::test]
 async fn a_run_that_fails_does_not_change_the_history() {
     let session = Session::new();
     let agent = providers(vec![Arc::new(History::new(SessionHistory::new()))]);
-    run(&agent, &session, "one", AT_END, RunEnd::Run)
+    run(&agent, &session, "one", AT_END, EndScope::Run)
         .await
         .unwrap();
     let before = session.state().unwrap();
@@ -26,7 +26,7 @@ async fn a_run_that_fails_does_not_change_the_history() {
     drop(failed);
     assert_eq!(session.state().unwrap(), before);
 
-    run(&agent, &session, "two", AT_END, RunEnd::Run)
+    run(&agent, &session, "two", AT_END, EndScope::Run)
         .await
         .unwrap();
     let loaded = agent.load_histories(&session).await.unwrap();
@@ -47,9 +47,15 @@ async fn a_loaded_history_is_never_saved_again() {
             Arc::new(audit),
             Arc::new(Noting::new("rag", &log)),
         ];
-        run(&providers(list), &Session::new(), "in", AT_END, RunEnd::Run)
-            .await
-            .unwrap();
+        run(
+            &providers(list),
+            &Session::new(),
+            "in",
+            AT_END,
+            EndScope::Run,
+        )
+        .await
+        .unwrap();
         let mut lines = log.take();
         lines.retain(|line| line.contains("saves"));
         lines
@@ -106,7 +112,7 @@ async fn the_agent_hears_when_the_input_of_a_run_is_saved() {
         log.add("input saved".to_owned());
         Ok(())
     };
-    let end = agent.after_run(&turn, AT_END, RunEnd::Run, &input_saved);
+    let end = agent.after_run(&turn, AT_END, EndScope::Run, &input_saved);
     end.await.unwrap();
     let expected = [
         "answers saves out",
@@ -171,7 +177,7 @@ async fn the_state_of_another_version_stays_and_an_old_proof_goes() {
     });
     session.set("in_memory", old);
     let agent = providers(vec![Arc::new(History::new(SessionHistory::new()))]);
-    run(&agent, &session, "in", AT_END, RunEnd::Run)
+    run(&agent, &session, "in", AT_END, EndScope::Run)
         .await
         .unwrap();
     let state = &session.state().unwrap()["in_memory"];

@@ -7,7 +7,7 @@ use agent_framework_transport::encoded;
 use http::Method;
 use serde_json::Value;
 
-use super::AgentDefinition;
+use super::FoundryAgentDefinition;
 use crate::agent::{FoundryAgentClient, check_name};
 use crate::project::FoundryProject;
 
@@ -32,7 +32,7 @@ pub struct AgentVersion {
     /// The version, for example `3`.
     pub version: String,
     /// What the agent is.
-    pub definition: AgentDefinition,
+    pub definition: FoundryAgentDefinition,
 }
 
 impl FoundryProject {
@@ -46,7 +46,7 @@ impl FoundryProject {
     pub async fn publish_agent(
         &self,
         name: &str,
-        definition: &AgentDefinition,
+        definition: &FoundryAgentDefinition,
         notes: &AgentNotes,
     ) -> Result<AgentVersion> {
         check_name(name)?;
@@ -96,7 +96,7 @@ impl FoundryAgentClient {
     /// # Errors
     ///
     /// The project does not answer, or it has no such agent.
-    pub async fn definition(&self) -> Result<AgentDefinition> {
+    pub async fn definition(&self) -> Result<FoundryAgentDefinition> {
         if let Some(known) = self.known_definition() {
             return Ok(known.clone());
         }
@@ -119,7 +119,7 @@ fn version_of(mut json: Value) -> Result<AgentVersion> {
         let text = "The Foundry project gave a version of an agent without its name, its version or its definition.";
         return Err(Error::new(ErrorKind::IntegrationInvalidResponse, text));
     };
-    let definition = AgentDefinition::from_json(definition)?;
+    let definition = FoundryAgentDefinition::from_json(definition)?;
     Ok(AgentVersion {
         name,
         version,

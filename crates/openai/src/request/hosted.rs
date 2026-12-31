@@ -169,7 +169,7 @@ impl From<ImageGeneration> for Tool {
 
 /// The service calls the tools of an MCP server. For a server that your program calls itself, use an MCP client.
 #[derive(Clone, Default)]
-pub struct McpServer {
+pub struct HostedMcpServer {
     /// The name of the server. The service gets it with `_` in the place of each space.
     pub name: String,
     /// The address of the server. It is empty for a connector.
@@ -205,9 +205,9 @@ pub enum McpApproval {
 }
 
 /// The values of the headers are not shown.
-impl fmt::Debug for McpServer {
+impl fmt::Debug for HostedMcpServer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("McpServer")
+        f.debug_struct("HostedMcpServer")
             .field("name", &self.name)
             .field("url", &ShownUri(&self.url))
             .field("connector_id", &self.connector_id)
@@ -219,8 +219,8 @@ impl fmt::Debug for McpServer {
     }
 }
 
-impl From<McpServer> for Tool {
-    fn from(server: McpServer) -> Self {
+impl From<HostedMcpServer> for Tool {
+    fn from(server: HostedMcpServer) -> Self {
         let mut headers = server.headers;
         let mut token = None;
         if server.connector_id.is_some() {

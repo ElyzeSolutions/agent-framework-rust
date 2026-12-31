@@ -4,8 +4,8 @@ use agent_framework_core::Tool;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_foundry::tools::{
     A2aAgent, AzureAiSearch, BingCustomSearch, BingGrounding, BingSettings, CodeInterpreter,
-    ComputerUse, FileSearch, ImageGeneration, McpApproval, McpServer, MemorySearch, UserLocation,
-    WebSearch, browser_automation_preview, computer, fabric, sharepoint,
+    ComputerUse, FileSearch, HostedMcpServer, ImageGeneration, McpApproval, MemorySearch,
+    UserLocation, WebSearch, browser_automation_preview, computer, fabric, sharepoint,
 };
 use serde_json::{Value, json};
 
@@ -19,10 +19,10 @@ fn check(tool: impl Into<Tool>, expected: Value) {
     assert_eq!(sent_tool(tool).unwrap(), expected);
 }
 
-fn mcp(name: &str) -> McpServer {
-    McpServer {
+fn mcp(name: &str) -> HostedMcpServer {
+    HostedMcpServer {
         name: name.into(),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     }
 }
 
@@ -210,7 +210,7 @@ fn test_get_image_generation_tool() {
 
 #[test]
 fn test_get_mcp_tool() {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         url: Some("https://mcp.example.com".into()),
         ..mcp("my_mcp")
     };
@@ -224,7 +224,7 @@ fn test_get_mcp_tool() {
 
 #[test]
 fn test_get_mcp_tool_with_connection_id() {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         project_connection_id: Some("conn_abc123".into()),
         description: Some("GitHub MCP via Foundry".into()),
         ..mcp("github_mcp")
@@ -240,7 +240,7 @@ fn test_get_mcp_tool_with_connection_id() {
 
 #[test]
 fn test_get_mcp_tool_merges_both_approval_lists() {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         url: Some("https://mcp.example".into()),
         approval: Some(McpApproval::Tools {
             always: vec!["dangerous_tool".into()],
@@ -258,7 +258,7 @@ fn test_get_mcp_tool_merges_both_approval_lists() {
 
 #[test]
 fn test_get_mcp_tool_with_project_connection_id() {
-    let tool = McpServer {
+    let tool = HostedMcpServer {
         project_connection_id: Some("conn-123".into()),
         allowed_tools: Some(vec!["search_docs".into()]),
         ..mcp("Docs MCP")
@@ -281,7 +281,7 @@ fn test_get_mcp_tool_preserves_allowed_tools_in_request() {
             (None, Some("conn-123")),
             (Some("https://mcp.example"), Some("conn-123")),
         ] {
-            let tool = McpServer {
+            let tool = HostedMcpServer {
                 url: url.map(str::to_owned),
                 project_connection_id: connection.map(str::to_owned),
                 allowed_tools: allowed.clone(),
@@ -312,7 +312,7 @@ fn test_get_mcp_tool_preserves_allowed_tools_in_request() {
 
 #[test]
 fn test_get_mcp_tool_requires_url_or_project_connection_id() {
-    let empty = McpServer {
+    let empty = HostedMcpServer {
         url: Some(String::new()),
         ..mcp("x")
     };

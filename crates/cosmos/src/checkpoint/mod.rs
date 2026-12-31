@@ -17,7 +17,7 @@ pub use builder::CosmosCheckpointStorageBuilder;
 
 use crate::connect::Connected;
 use crate::limits::pause;
-use crate::{Container, CosmosErrorKind, Operation, Owner, PartitionKey, Query, Scope};
+use crate::{Container, CosmosErrorKind, DataOwner, Operation, PartitionKey, Query, Scope};
 use document::failed;
 
 /// So many of the newest checkpoints are read first. Nearly always the newest one is alone at its time.
@@ -31,14 +31,14 @@ const MOST_TRIES: u32 = 6;
 /// the first use.
 ///
 /// **Without an owner, everybody who can use the storage can read all checkpoints in it.** When a program works for more than one
-/// person, give the storage an [`Owner`](CosmosCheckpointStorageBuilder::owner), and take [`for_owner`](Self::for_owner) for each
+/// person, give the storage an [`DataOwner`](CosmosCheckpointStorageBuilder::owner), and take [`for_owner`](Self::for_owner) for each
 /// request. Then the owner is a part of the partition key and of each query, and an id of another person finds nothing.
 ///
 /// A copy uses the same connection.
 #[derive(Clone)]
 pub struct CosmosCheckpointStorage {
     shared: Arc<Shared>,
-    owner: Option<Owner>,
+    owner: Option<DataOwner>,
 }
 
 struct Shared {
@@ -57,7 +57,7 @@ impl CosmosCheckpointStorage {
     /// # Errors
     ///
     /// The storage was built without an owner, so its container has another form, or a part of the owner is empty.
-    pub fn for_owner(&self, owner: Owner) -> Result<Self> {
+    pub fn for_owner(&self, owner: DataOwner) -> Result<Self> {
         owner.check()?;
         if self.owner.is_none() {
             let text = "The checkpoint storage was built without an owner. Give the builder an owner first.";
@@ -122,7 +122,7 @@ impl CosmosCheckpointStorage {
     /// A query that sees only the documents of the owner. A storage without an owner does not see the ones that have one.
     fn query(&self, select: &str, condition: &str, rest: &str, scope: Scope) -> Query {
         let filter = match self.owner {
-            Some(_) => Owner::FILTER,
+            Some(_) => DataOwner::FILTER,
             None => " AND NOT IS_DEFINED(c.tenant_id)",
         };
         let text = format!("SELECT {select} FROM c WHERE {condition}{filter}{rest}");

@@ -3,7 +3,7 @@
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_durable::Backend;
-use agent_framework_durable::backend::{EntitySignal, RunStart, RunState};
+use agent_framework_durable::backend::{EntitySignal, OrchestrationInfo, RunStart};
 use agent_framework_durable::durabletask::EntityId;
 use serde_json::Value;
 
@@ -40,7 +40,7 @@ impl Backend for Stage {
         })
     }
 
-    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         if let Err(error) = self.online() {
             return ready(Err(error));
         }

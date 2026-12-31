@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, NewApproval, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, NewApproval, RequestFacts};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{ContextProvider, Tool, ToolContext, Values};
@@ -41,7 +41,7 @@ async fn test_approval_resume_with_context_provider_preserves_function_invocatio
         .provider(NoOp);
     let agent = AgUiAgent::new(agent.build().unwrap());
     let thread = "context-provider-runtime-kwargs";
-    let context = || RunContext::new().values(Values::new().with_json("user_id", "user-123"));
+    let context = || RequestFacts::new().values(Values::new().with_json("user_id", "user-123"));
 
     let events = play_as(&agent, &user_in(thread, "do it"), context()).await;
     let answer = answer_in(thread, &question_id(&events), &yes());

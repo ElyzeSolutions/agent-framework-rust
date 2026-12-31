@@ -12,7 +12,7 @@ use agent_framework_core::{
 };
 
 use crate::providers::with_additions;
-use crate::{HistoryMode, Providers, RunEnd};
+use crate::{EndScope, Providers, SaveMode};
 
 /// Gives context providers to an agent that takes none itself, for example a workflow.
 ///
@@ -139,7 +139,7 @@ impl ProvidedAgent {
         turn.continues = request.options.conversation_id.is_some()
             || request.options.continuation_token.is_some();
         self.providers
-            .before_run(&mut turn, HistoryMode::AtEnd)
+            .before_run(&mut turn, SaveMode::AtEnd)
             .await?;
         self.context_ready(&mut turn)?;
 
@@ -206,7 +206,7 @@ impl StreamWatch<AgentResponseUpdate, AgentResponse> for AfterRun {
             let turn = turn.finish(answer);
             let nothing = || Ok(());
             self.providers
-                .after_run(&turn, HistoryMode::AtEnd, RunEnd::Run, &nothing)
+                .after_run(&turn, SaveMode::AtEnd, EndScope::Run, &nothing)
                 .await?;
             Ok(turn.answer)
         })

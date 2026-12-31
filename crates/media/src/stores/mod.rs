@@ -20,7 +20,7 @@ pub use options::{NewVectorStore, StoreFile, StoreOptions};
 use crate::ServiceInfo;
 
 /// Vector stores, one after the other. A page is read only when it is needed.
-pub type StoreList = BoxStream<'static, Result<VectorStore>>;
+pub type StoreList = BoxStream<'static, Result<VectorStoreInfo>>;
 
 /// The files of a store, one after the other. A page is read only when it is needed.
 pub type StoreFileList = BoxStream<'static, Result<StoredFile>>;
@@ -44,7 +44,7 @@ pub struct FileCounts {
 /// What the provider knows about a store.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct VectorStore {
+pub struct VectorStoreInfo {
     /// The id at the provider.
     pub id: String,
     /// The name.
@@ -68,7 +68,7 @@ pub struct VectorStore {
     pub raw: Raw,
 }
 
-impl VectorStore {
+impl VectorStoreInfo {
     /// The provider works on no file. Look at [`FileCounts::failed`] too.
     #[must_use]
     pub fn is_ready(&self) -> bool {
@@ -129,14 +129,14 @@ pub trait VectorStoreClient: Send + Sync {
         &self,
         store: NewVectorStore,
         options: StoreOptions,
-    ) -> BoxFuture<'_, Result<VectorStore>>;
+    ) -> BoxFuture<'_, Result<VectorStoreInfo>>;
 
     /// What the provider knows about a store. Nothing, when it does not have the store.
     fn find<'a>(
         &'a self,
         id: &'a str,
         options: StoreOptions,
-    ) -> BoxFuture<'a, Result<Option<VectorStore>>>;
+    ) -> BoxFuture<'a, Result<Option<VectorStoreInfo>>>;
 
     /// The stores that the provider has.
     fn list(&self, options: StoreOptions) -> StoreList;
@@ -175,7 +175,7 @@ pub trait VectorStoreClientExt: VectorStoreClient {
         id: &'a str,
         pause: Duration,
         options: StoreOptions,
-    ) -> BoxFuture<'a, Result<VectorStore>> {
+    ) -> BoxFuture<'a, Result<VectorStoreInfo>> {
         Box::pin(wait::until_ready(self, id, pause, options))
     }
 }
@@ -192,7 +192,7 @@ impl<T: VectorStoreClient + ?Sized> VectorStoreClient for Arc<T> {
         &self,
         store: NewVectorStore,
         options: StoreOptions,
-    ) -> BoxFuture<'_, Result<VectorStore>> {
+    ) -> BoxFuture<'_, Result<VectorStoreInfo>> {
         (**self).create(store, options)
     }
 
@@ -200,7 +200,7 @@ impl<T: VectorStoreClient + ?Sized> VectorStoreClient for Arc<T> {
         &'a self,
         id: &'a str,
         options: StoreOptions,
-    ) -> BoxFuture<'a, Result<Option<VectorStore>>> {
+    ) -> BoxFuture<'a, Result<Option<VectorStoreInfo>>> {
         (**self).find(id, options)
     }
 

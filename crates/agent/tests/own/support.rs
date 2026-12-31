@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{EndScope, Providers, SaveMode};
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{
     BoxFuture, ContextProvider, FinishedTurn, History, HistoryStore, Session, Turn,
@@ -131,8 +131,8 @@ pub async fn run(
     providers: &Providers,
     session: &Session,
     input: &str,
-    mode: HistoryMode,
-    end: RunEnd,
+    mode: SaveMode,
+    end: EndScope,
 ) -> Result<()> {
     let mut turn = turn(session, input);
     providers.before_run(&mut turn, mode).await?;

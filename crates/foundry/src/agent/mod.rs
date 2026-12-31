@@ -31,7 +31,7 @@ pub use endpoint::AgentEndpoint;
 pub use hosted::FoundryAgent;
 pub use identity::HostedSession;
 
-use crate::definition::AgentDefinition;
+use crate::definition::FoundryAgentDefinition;
 use crate::project::{FoundryProject, call};
 
 /// The key of a session with the handle of a hosted agent. The handle names a machine of the service with files on it, so only the
@@ -77,7 +77,7 @@ struct Inner {
     version: Option<String>,
     is_preview: bool,
     /// The definition of the agent, when the program has read it already.
-    definition: Option<AgentDefinition>,
+    definition: Option<FoundryAgentDefinition>,
 }
 
 impl FoundryAgentClient {
@@ -107,7 +107,7 @@ impl FoundryAgentClient {
 
     /// The definition that the program gave, see [`FoundryAgentClientBuilder::published`].
     #[must_use]
-    pub fn known_definition(&self) -> Option<&AgentDefinition> {
+    pub fn known_definition(&self) -> Option<&FoundryAgentDefinition> {
         self.0.definition.as_ref()
     }
 

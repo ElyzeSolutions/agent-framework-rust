@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_ag_ui::{A2ui, A2uiAgent, AgUiAgent, RunContext};
+use agent_framework_ag_ui::{A2ui, A2uiAgent, AgUiAgent, RequestFacts};
 use agent_framework_agent::with_middleware;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Message, Role, UsageDetails,
@@ -57,7 +57,7 @@ fn an_agent_with_surfaces_hides_nothing_of_the_inner_one() {
 async fn check_no_warning(agent: &AgUiAgent) {
     let logs = Logs::start();
     let input = json!({"thread_id": "t", "messages": [{"role": "user", "content": "Hello"}]});
-    let mut events = agent.run(serde_json::from_value(input).unwrap(), RunContext::new());
+    let mut events = agent.run(serde_json::from_value(input).unwrap(), RequestFacts::new());
     let mut count = 0;
     in_time(async {
         while let Some(event) = events.next().await {

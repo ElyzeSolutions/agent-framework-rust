@@ -37,7 +37,7 @@ type OnUpdate =
 ///
 /// # fn example(client: impl ChatClient + Clone + 'static) -> Result<ChatAgent> {
 /// let expert = ChatAgent::builder(client.clone()).name("travel expert").build()?;
-/// let tool = expert.as_tool().description("Plans a trip.").build()?;
+/// let tool = expert.to_tool().description("Plans a trip.").build()?;
 /// assert_eq!(tool.name(), "travel_expert");
 /// ChatAgent::builder(client).tools(tool).build()
 /// # }

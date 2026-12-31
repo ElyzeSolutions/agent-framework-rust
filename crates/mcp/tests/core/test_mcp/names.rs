@@ -3,8 +3,8 @@
 use agent_framework_core::Values;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_mcp::{
-    Approval, ApprovalLists, McpServer, McpServerBuilder, OnDemand, ServerCommand, normalize_name,
-    prefixed_name,
+    ApprovalLists, ApprovalRule, McpServer, McpServerBuilder, OnDemand, ServerCommand,
+    normalize_name, prefixed_name,
 };
 use serde_json::json;
 
@@ -288,7 +288,7 @@ async fn test_allowed_tools_exact_raw_name_allows_normalized_function_name() {
 #[tokio::test]
 async fn test_approval_mode_does_not_match_normalized_colliding_name() {
     let fake = FakeServer::new().with_tools([tool("delete/file")]);
-    let approval = Approval::from(ApprovalLists::new().always(["delete-file"]));
+    let approval = ApprovalRule::from(ApprovalLists::new().always(["delete-file"]));
     let list = tools(&fake.builder().approval(approval).build().unwrap()).await;
     assert_eq!(names(&list), ["delete-file"]);
     assert!(!list[0].spec().needs_approval);

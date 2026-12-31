@@ -1,6 +1,6 @@
 //! Tools of the program and of the service, and the choice between them.
 
-use agent_framework_anthropic::request::{McpServer, code_interpreter, shell, web_search};
+use agent_framework_anthropic::request::{HostedMcpServer, code_interpreter, shell, web_search};
 use agent_framework_core::{ChatOptions, Tool, ToolChoice};
 use agent_framework_testkit::tool;
 use serde_json::{Value, json};
@@ -93,14 +93,14 @@ fn test_get_shell_tool_reuses_function_tool_instance() {
 
 #[test]
 fn test_prepare_tools_for_anthropic_mcp_tool() {
-    let sent = written_servers(McpServer::new("test-mcp", "https://example.com/mcp"));
+    let sent = written_servers(HostedMcpServer::new("test-mcp", "https://example.com/mcp"));
     let expected = json!([{"type": "url", "name": "test-mcp", "url": "https://example.com/mcp"}]);
     assert_eq!(Value::from(sent), expected);
 }
 
 #[test]
 fn test_prepare_tools_for_anthropic_mcp_with_auth() {
-    let server = McpServer::new("test-mcp", "https://example.com/mcp");
+    let server = HostedMcpServer::new("test-mcp", "https://example.com/mcp");
     let server = server.authorization_token("Bearer token123");
     let sent = written_servers(server);
     assert_eq!(sent[0]["authorization_token"], "Bearer token123");
@@ -132,7 +132,7 @@ fn test_prepare_tools_for_anthropic_none() {
 
 #[test]
 fn test_get_mcp_tool_with_allowed_tools() {
-    let server = McpServer::new("Test Server", "https://example.com/mcp");
+    let server = HostedMcpServer::new("Test Server", "https://example.com/mcp");
     let tool = Tool::from(server.allowed_tools(["tool1", "tool2"]));
     let expected = json!({
         "type": "mcp", "server_label": "Test_Server", "server_url": "https://example.com/mcp",
@@ -143,7 +143,10 @@ fn test_get_mcp_tool_with_allowed_tools() {
 
 #[test]
 fn test_get_mcp_tool_without_allowed_tools() {
-    let tool = Tool::from(McpServer::new("Test Server", "https://example.com/mcp"));
+    let tool = Tool::from(HostedMcpServer::new(
+        "Test Server",
+        "https://example.com/mcp",
+    ));
     let expected = json!({
         "type": "mcp", "server_label": "Test_Server", "server_url": "https://example.com/mcp",
     });

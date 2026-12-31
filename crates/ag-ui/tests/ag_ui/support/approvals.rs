@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use agent_framework_ag_ui::{
-    Approval, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner, ApprovalStatus,
-    ApprovalStore, ApprovalThread, Decided, Decision, NewApproval, Permit,
+    Approval, ApprovalDecision, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner,
+    ApprovalStatus, ApprovalStore, ApprovalThread, Decided, NewApproval, Permit,
 };
 use agent_framework_core::types::Content;
 use agent_framework_testkit::ManualClock;
@@ -39,24 +39,24 @@ pub fn ask(store: &ApprovalStore, place: &str, name: &str, arguments: &str) -> A
     asked.expect("the question must fit")
 }
 
-pub fn yes(name: &str, arguments: &str) -> Decision {
-    Decision::new(&format!("approval-{name}"), true, arguments)
+pub fn yes(name: &str, arguments: &str) -> ApprovalDecision {
+    ApprovalDecision::new(&format!("approval-{name}"), true, arguments)
 }
 
-pub fn no(name: &str, arguments: &str) -> Decision {
-    Decision::new(&format!("approval-{name}"), false, arguments)
+pub fn no(name: &str, arguments: &str) -> ApprovalDecision {
+    ApprovalDecision::new(&format!("approval-{name}"), false, arguments)
 }
 
 pub fn decide(
     store: &ApprovalStore,
     place: &str,
-    decisions: &[Decision],
+    decisions: &[ApprovalDecision],
 ) -> Result<Decided, ApprovalError> {
     store.decide(&at(place), decisions, &[])
 }
 
 /// One yes that gives one permission.
-pub fn claim(store: &ApprovalStore, place: &str, decision: Decision) -> Permit {
+pub fn claim(store: &ApprovalStore, place: &str, decision: ApprovalDecision) -> Permit {
     let decided = decide(store, place, &[decision]).expect("the decision must fit");
     let [permit] = <[Permit; 1]>::try_from(decided.permits).expect("one permission");
     permit

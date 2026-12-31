@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_durable::backend::RunState;
+use agent_framework_durable::backend::OrchestrationInfo;
 use agent_framework_durable::names::orchestration_name;
 use agent_framework_durable::{Backend, WorkflowClient};
 use http::StatusCode;
@@ -228,7 +228,7 @@ impl AppHandler {
         backend: &Arc<dyn Backend>,
         id: &str,
         request: &HttpRequest,
-    ) -> Result<(RunState, WorkflowClient), RequestError> {
+    ) -> Result<(OrchestrationInfo, WorkflowClient), RequestError> {
         let id = self.run_id(id, || parts_of(request))?;
         let state = if WorkflowCall::is_run_id(&id) {
             let state = backend.run(&id).await;

@@ -187,7 +187,7 @@ fn test_input_extras_remain_inert_and_raw_sdk_fields_are_not_persisted() {
         }],
     });
     let request = json!({"message": "", "correlationId": "c0", "contextMessages": [raw]});
-    let request = agent_framework_durable::RunRequest::from_json(request).unwrap();
+    let request = agent_framework_durable::DurableRunRequest::from_json(request).unwrap();
     let mut state = SessionState::new();
     let new = state.new_messages(&request).unwrap();
     state.add_request(&request, &new, old()).unwrap();

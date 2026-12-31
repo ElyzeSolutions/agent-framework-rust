@@ -1,11 +1,11 @@
 mod compose;
 
-use agent_framework_durable::{DurableSession, RunRequest, SessionState};
+use agent_framework_durable::{DurableRunRequest, DurableSession, SessionState};
 use chrono::{TimeZone, Utc};
 use serde_json::{Value, json};
 
-fn request() -> RunRequest {
-    RunRequest::new("private text", "id").unwrap()
+fn request() -> DurableRunRequest {
+    DurableRunRequest::new("private text", "id").unwrap()
 }
 
 fn refused(change: &Value) -> String {
@@ -13,12 +13,12 @@ fn refused(change: &Value) -> String {
     wire.as_object_mut()
         .unwrap()
         .extend(change.as_object().unwrap().clone());
-    RunRequest::from_json(wire).unwrap_err().to_string()
+    DurableRunRequest::from_json(wire).unwrap_err().to_string()
 }
 
 #[test]
 fn debug_shows_no_text() {
-    let request = RunRequest {
+    let request = DurableRunRequest {
         context_messages: Some(vec![
             json!({"role": "user", "contents": "private context"})
                 .as_object()
@@ -55,12 +55,12 @@ fn the_context_is_checked_on_both_ways() {
     }
     assert!(refused(&json!({"contextMessageIds": ["a"]})).contains("occurrence ID"));
 
-    let request = RunRequest {
+    let request = DurableRunRequest {
         context_message_ids: Some(vec!["a".to_owned()]),
         ..request()
     };
     assert!(request.to_json().is_err());
-    assert!(RunRequest::new("x", " ").is_err());
+    assert!(DurableRunRequest::new("x", " ").is_err());
 }
 
 #[test]
@@ -85,8 +85,8 @@ fn a_time_is_read_with_and_without_a_zone() {
         "2026-01-02T05:04:05+02:00",
         "2026-01-02T03:04:05",
     ] {
-        let read =
-            RunRequest::from_json(json!({"correlationId": "id", "created_at": text})).unwrap();
+        let read = DurableRunRequest::from_json(json!({"correlationId": "id", "created_at": text}))
+            .unwrap();
         assert_eq!(read.created_at, Some(expected), "{text}");
         assert_eq!(
             read.to_json().unwrap()["created_at"],
@@ -95,7 +95,8 @@ fn a_time_is_read_with_and_without_a_zone() {
     }
     for wrong in [json!("yesterday"), json!(5), json!(null)] {
         let read =
-            RunRequest::from_json(json!({"correlationId": "id", "created_at": wrong})).unwrap();
+            DurableRunRequest::from_json(json!({"correlationId": "id", "created_at": wrong}))
+                .unwrap();
         assert_eq!(read.created_at, None);
     }
 }
@@ -104,10 +105,10 @@ fn a_time_is_read_with_and_without_a_zone() {
 #[test]
 fn an_error_does_not_show_the_request() {
     let request = json!({"correlationId": "id", "wait_for_response": "private"});
-    let request = RunRequest::from_json(request).map(drop);
+    let request = DurableRunRequest::from_json(request).map(drop);
     let session = json!({"type": "session", "session_id": "s", "state": "private"});
     let session = serde_json::from_value::<DurableSession>(session).map(drop);
-    let mut message = RunRequest::new("", "id").unwrap();
+    let mut message = DurableRunRequest::new("", "id").unwrap();
     let context = json!({"role": "user", "contents": [{"type": "text", "text": ["private"]}]});
     message.context_messages = Some(vec![context.as_object().unwrap().clone()]);
     let message = SessionState::new().new_messages(&message).unwrap();

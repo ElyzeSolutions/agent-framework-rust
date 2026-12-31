@@ -40,7 +40,7 @@ pub enum ToolKind {
     /// A search in files, by the service of the model.
     FileSearch(FileSearch),
     /// An MCP server that the service of the model calls.
-    Mcp(McpServer),
+    Mcp(McpServerDefinition),
     /// A place where the service of the model runs code.
     CodeInterpreter {
         /// The files that the code can read.
@@ -83,7 +83,7 @@ pub struct FileSearch {
 
 /// An MCP server.
 #[derive(Clone, PartialEq, Default)]
-pub struct McpServer {
+pub struct McpServerDefinition {
     /// How to reach the server.
     pub connection: Option<ConnectionDefinition>,
     /// The name of the server.
@@ -170,7 +170,7 @@ impl ToolKind {
                     filters: fields.record("filters")?.unwrap_or_default(),
                 })
             }
-            "mcp" => Self::Mcp(McpServer {
+            "mcp" => Self::Mcp(McpServerDefinition {
                 connection: fields.part("connection")?,
                 server_name: fields.text("serverName")?,
                 server_description: fields.text("serverDescription")?,
@@ -202,7 +202,7 @@ impl std::fmt::Debug for ToolKind {
 
 show_only!(ToolDefinition: name kind);
 show_only!(FileSearch: vector_store_ids);
-show_only!(McpServer: server_name approval_mode);
+show_only!(McpServerDefinition: server_name approval_mode);
 from_value!(ToolDefinition ApprovalMode Binding);
 
 impl Part for ToolDefinition {

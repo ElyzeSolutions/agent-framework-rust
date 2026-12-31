@@ -16,7 +16,7 @@ use crate::entity::RUN;
 use crate::invalid;
 use crate::live::LiveKind;
 use crate::names::AgentSessionId;
-use crate::request::{RunRequest, check_can_travel};
+use crate::request::{DurableRunRequest, check_can_travel};
 use crate::session::{DurableSession, PLACE};
 
 /// An agent that runs on a worker. It is an [`Agent`] as each other one.
@@ -95,7 +95,7 @@ impl RemoteAgent {
     /// The request is not valid, the session belongs to another agent, or the scheduler did not take the request.
     pub async fn start(
         &self,
-        request: &RunRequest,
+        request: &DurableRunRequest,
         session: Option<&DurableSession>,
     ) -> Result<RunHandle> {
         let input = request.to_json()?;
@@ -131,14 +131,14 @@ impl RemoteAgent {
         })
     }
 
-    /// Sends a request and waits for its end. Without [`RunRequest::wait_for_response`] the answer says only `accepted`.
+    /// Sends a request and waits for its end. Without [`DurableRunRequest::wait_for_response`] the answer says only `accepted`.
     ///
     /// # Errors
     ///
     /// As for [`Self::start`]. A turn that fails and a time that is over are answers, see [`RunHandle::answer`].
     pub async fn ask(
         &self,
-        request: &RunRequest,
+        request: &DurableRunRequest,
         session: Option<&DurableSession>,
     ) -> Result<RunAnswer> {
         let handle = self.start(request, session).await?;
@@ -156,7 +156,7 @@ impl RemoteAgent {
     async fn send(&self, request: AgentRequest) -> Result<(RunHandle, bool)> {
         check_can_travel(&request)?;
         let id = uuid::Uuid::new_v4().simple().to_string();
-        let mut run = RunRequest::compose(&request.input, request.options, id)?;
+        let mut run = DurableRunRequest::compose(&request.input, request.options, id)?;
         run.created_at = Some(self.client.clock.wall().into());
         let session = request.session.map(DurableSession::from);
         let handle = self.start(&run, session.as_ref()).await?;

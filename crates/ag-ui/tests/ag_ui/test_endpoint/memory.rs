@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, Refusal, RunContext, SnapshotStore,
+    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, Refusal, RequestFacts, SnapshotStore,
 };
 use agent_framework_core::ChatRequest;
 use agent_framework_core::types::{Content, Role};
@@ -96,7 +96,7 @@ impl World {
             };
             async move {
                 if is_member {
-                    return Ok(RunContext::scoped(scope));
+                    return Ok(RequestFacts::scoped(scope));
                 }
                 let text = "Workspace access denied.";
                 Err(Refusal::new(StatusCode::FORBIDDEN, text))

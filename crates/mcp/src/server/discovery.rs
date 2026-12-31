@@ -15,7 +15,7 @@ use super::pauses::{Pauses, TooLate};
 use crate::link::{LinkFacts, McpRequest};
 use crate::result::size_within;
 use crate::trace::Subject;
-use crate::{Approval, McpError, RemoteKind};
+use crate::{ApprovalRule, McpError, RemoteKind};
 
 /// Why a load did not end.
 enum Stop {
@@ -97,7 +97,7 @@ impl Core {
     /// Lists that load again are old until they are there. With a rule of the program for approvals nobody may use the old rule then, also
     /// when the load fails or nobody waits for it.
     pub(crate) fn distrust(&self, connection: &Connection, kinds: &[RemoteKind]) {
-        if matches!(self.settings.approval, Approval::Decide(_)) {
+        if matches!(self.settings.approval, ApprovalRule::Decide(_)) {
             for kind in kinds.iter().filter(|kind| self.wants(**kind)) {
                 connection.distrust(*kind);
             }

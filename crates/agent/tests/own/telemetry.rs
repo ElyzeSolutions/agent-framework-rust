@@ -44,7 +44,7 @@ fn tokens(span: &SpanRecord) -> [Option<String>; 2] {
 async fn the_tokens_of_an_inner_agent_are_not_in_the_outer_sum() {
     let recording = Recorder::start();
     let inner = agent("inner", &FakeClient::new([costs(say("sunny"), 100)]), None);
-    let inner = inner.as_tool().build().unwrap();
+    let inner = inner.to_tool().build().unwrap();
     let replies = [
         costs(wants("inner", r#"{"task": "weather"}"#), 1),
         costs(say("It is sunny."), 2),

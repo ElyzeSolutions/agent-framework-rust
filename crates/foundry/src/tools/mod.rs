@@ -22,7 +22,7 @@ pub use connected::{
     browser_automation_preview, fabric, sharepoint,
 };
 pub use files::{CodeInterpreter, FileId, FileSearch};
-pub use mcp::McpServer;
+pub use mcp::HostedMcpServer;
 pub use openapi::{OpenApi, OpenApiLogin, StructuredOutput};
 
 /// The settings of a tool. A setting without a value is left out.

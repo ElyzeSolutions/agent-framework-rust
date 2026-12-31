@@ -1,7 +1,7 @@
 //! Checkpoints of a workflow with more than one round.
 
 use agent_framework_ag_ui::MemorySnapshots;
-use agent_framework_ag_ui::{AgUiWorkflow, RunContext};
+use agent_framework_ag_ui::{AgUiWorkflow, RequestFacts};
 use agent_framework_workflows::InMemoryCheckpointStorage;
 use agent_framework_workflows::{Context, Executor, Workflow, WorkflowBuilder};
 use std::sync::Arc;
@@ -97,7 +97,7 @@ async fn test_workflow_run_reads_checkpoint_id_from_camelcase_forwarded_props() 
 async fn test_workflow_resume_without_checkpoint_storage_raises() {
     let runner = AgUiWorkflow::new(three_rounds(None));
     let input = from_checkpoint(json!({"messages": []}), &json!("some-checkpoint"));
-    let (_, error) = try_run(&runner, &input, RunContext::new()).await;
+    let (_, error) = try_run(&runner, &input, RequestFacts::new()).await;
     let error = error.expect("an error").to_string();
     assert!(error.contains("requires a checkpoint storage"), "{error}");
 }

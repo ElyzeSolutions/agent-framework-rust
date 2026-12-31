@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
-use agent_framework_workflows::{CheckpointStorage, Conversation, Executor, WorkflowBuilder};
+use agent_framework_workflows::{CheckpointStorage, Executor, HistoryKeeper, WorkflowBuilder};
 
 use crate::{ParticipantName, invalid};
 
@@ -82,7 +82,7 @@ impl Settings {
     /// Starts the workflow with everything that is not an edge. The build counts as this feature. `extra` always gives outputs of the workflow.
     pub(crate) fn start(
         &self,
-        (feature, default_name, conversation): (u8, &str, Conversation),
+        (feature, default_name, conversation): (u8, &str, HistoryKeeper),
         start: &Executor,
         participants: &[Executor],
         default_outputs: Usual,

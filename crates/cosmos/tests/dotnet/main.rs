@@ -17,8 +17,8 @@ use std::sync::Arc;
 use agent_framework_core::types::Message;
 use agent_framework_core::{BoxFuture, HistoryStore, Session};
 use agent_framework_cosmos::{
-    CosmosCheckpointStorage, CosmosHistory, CosmosHistoryBuilder, Credential, Environment, Owner,
-    TokenCredential,
+    CosmosCheckpointStorage, CosmosHistory, CosmosHistoryBuilder, Credential, DataOwner,
+    Environment, TokenCredential,
 };
 use agent_framework_workflows::WorkflowCheckpoint;
 
@@ -72,8 +72,8 @@ fn hierarchical(fake: &Fake, user: &'static str) -> CosmosHistory {
     builder.build().unwrap()
 }
 
-fn owner(user: &str) -> Owner {
-    Owner::new("tenant", user)
+fn owner(user: &str) -> DataOwner {
+    DataOwner::new("tenant", user)
 }
 
 fn session() -> Session {

@@ -72,7 +72,7 @@ async fn test_resume_to_tool_messages_skips_cancelled_entries() {
     let (events, error) = try_play(
         &AgUiAgent::new(stub.clone()),
         &input,
-        agent_framework_ag_ui::RunContext::new(),
+        agent_framework_ag_ui::RequestFacts::new(),
     )
     .await;
 
@@ -152,8 +152,11 @@ async fn test_run_settles_server_collected_rejection_in_lifecycle() {
     let thread = "thread-server-rejection";
     let (agent, _) = asked(&[(thread, "approval_rejected", "Seattle")]);
     let store = agent.approvals();
-    let no =
-        agent_framework_ag_ui::Decision::new("approval_rejected", false, r#"{"city":"Seattle"}"#);
+    let no = agent_framework_ag_ui::ApprovalDecision::new(
+        "approval_rejected",
+        false,
+        r#"{"city":"Seattle"}"#,
+    );
     decide(store, thread, &[no]).unwrap();
     let response = json!({
         "type": "function_approval_response",

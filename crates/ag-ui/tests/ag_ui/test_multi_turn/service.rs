@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Conversation, MemorySnapshots, RunContext, SnapshotStore,
+    AgUiAgent, AgUiOptions, ConversationKeeper, MemorySnapshots, RequestFacts, SnapshotStore,
 };
 use agent_framework_testkit::{FakeClient, tool};
 
@@ -22,7 +22,7 @@ struct Service {
 fn options(store: &Arc<MemorySnapshots>) -> AgUiOptions {
     let shared: Arc<dyn SnapshotStore> = Arc::<MemorySnapshots>::clone(store);
     AgUiOptions::new()
-        .conversation(Conversation::Service)
+        .conversation(ConversationKeeper::Service)
         .snapshots(shared)
 }
 
@@ -47,7 +47,7 @@ impl Service {
 
     async fn play(&self, input: &Value) {
         let input = joined(&[json!({"threadId": THREAD, "runId": "run"}), input.clone()]);
-        play_as(&self.agent, &input, RunContext::scoped(SCOPE)).await;
+        play_as(&self.agent, &input, RequestFacts::scoped(SCOPE)).await;
     }
 
     async fn stored(&self) -> Value {
@@ -271,7 +271,7 @@ async fn test_service_session_legacy_approval_validates_against_authoritative_sn
 
     let accepted = json!({"role": "tool", "toolCallId": "provider-call-write", "content": r#"{"accepted":true}"#});
     let input = json!({"threadId": THREAD, "runId": "run", "messages": [accepted]});
-    let events = play_as(&agent, &input, RunContext::scoped(SCOPE)).await;
+    let events = play_as(&agent, &input, RequestFacts::scoped(SCOPE)).await;
 
     assert_eq!(write.call_count(), 1);
     no_error(&events);

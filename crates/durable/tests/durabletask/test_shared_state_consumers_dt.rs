@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_durable::{Polling, RunRequest};
+use agent_framework_durable::{DurableRunRequest, Polling};
 use serde_json::{Value, json};
 
 use crate::caller::{Counter, errors, offline};
@@ -274,7 +274,7 @@ async fn test_public_client_polling_controls_still_reach_the_executor() {
             .with_polling(polling)
             .agent("assistant")
             .unwrap();
-        let request = RunRequest::new("question", "c").unwrap();
+        let request = DurableRunRequest::new("question", "c").unwrap();
         let answer = agent.ask(&request, None).await.unwrap();
         assert_eq!(code(&answer), "response_timeout");
         assert_eq!((desk.signals().len(), desk.reads().len()), (1, expected));

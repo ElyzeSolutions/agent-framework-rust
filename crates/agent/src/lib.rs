@@ -39,7 +39,7 @@ pub use chat::{
 pub use history::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
 pub use outside::{finish_run, with_middleware};
 pub use provided::ProvidedAgent;
-pub use providers::{FilteredProvider, ForRun, HistoryMode, Providers, RunEnd, SavedPart};
+pub use providers::{EndScope, FilteredProvider, ForRun, Providers, SaveMode, SavedPart};
 pub use session_routes::{CurrentSession, SessionRoutes, SessionRoutesBuilder};
 pub use store::{FileSessionStore, MemorySessionStore, SessionKey, SessionStore};
 

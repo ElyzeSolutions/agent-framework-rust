@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_durable::{
-    AgentSessionId, DurableClient, DurableSession, RunHandle, RunRequest,
+    AgentSessionId, DurableClient, DurableRunRequest, DurableSession, RunHandle,
 };
 use http::StatusCode;
 use serde_json::Value;
@@ -102,7 +102,7 @@ pub(super) async fn start(
             ),
         }
     };
-    let request = RunRequest::from_json(request).map_err(refused)?;
+    let request = DurableRunRequest::from_json(request).map_err(refused)?;
     let agent = client.agent(address.name.as_str()).map_err(refused)?;
     let session = DurableSession::at(address);
     agent.start(&request, Some(&session)).await.map_err(refused)

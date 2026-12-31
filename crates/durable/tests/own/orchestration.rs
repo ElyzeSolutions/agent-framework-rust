@@ -12,7 +12,7 @@ use std::time::Duration;
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ChatResponse, Content, ErrorKind, FunctionCall, Message};
 use agent_framework_core::{ChatOptions, ChatRequest, Tool};
-use agent_framework_durable::backend::{RunPhase, RunStart, RunState};
+use agent_framework_durable::backend::{OrchestrationInfo, RunPhase, RunStart};
 use agent_framework_durable::durabletask::task_registry::Orchestration;
 use agent_framework_durable::orchestration::{
     CANCEL, DECISION, DecidedEnd, OpenRequest, RunStatus,
@@ -143,7 +143,10 @@ impl Desk {
         self.worker = Some(worker.unwrap());
     }
 
-    async fn until(&self, is_there: impl Fn(&RunState, &RunStatus) -> bool) -> RunState {
+    async fn until(
+        &self,
+        is_there: impl Fn(&OrchestrationInfo, &RunStatus) -> bool,
+    ) -> OrchestrationInfo {
         in_time(async {
             loop {
                 if let Some(state) = self.hub.run(RUN).await.unwrap()

@@ -8,12 +8,12 @@ use serde_json::{Value, json};
 
 use super::handle::READ;
 use super::{DurableClient, RemoteAgent, RunHandle};
-use crate::backend::{RunFailure, RunPhase, RunStart, RunState};
+use crate::backend::{OrchestrationInfo, RunFailure, RunPhase, RunStart};
 use crate::invalid;
 use crate::names::AgentSessionId;
 use crate::orchestration::ready::{self, NAME, Start, VERSION};
 use crate::orchestration::{CANCEL, DECISION, DecidedRun, Decision, Decisions, RunStatus};
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::session::DurableSession;
 use crate::state::text_digest;
 
@@ -57,7 +57,7 @@ impl RemoteAgent {
     /// The request is not valid, the session belongs to another agent, or the scheduler did not take the request.
     pub async fn start_decided(
         &self,
-        request: &RunRequest,
+        request: &DurableRunRequest,
         session: Option<&DurableSession>,
         decisions: Decisions,
     ) -> Result<DecidedHandle> {
@@ -247,11 +247,11 @@ impl DecidedHandle {
         Err(error)
     }
 
-    async fn state(&self) -> Result<Option<RunState>> {
+    async fn state(&self) -> Result<Option<OrchestrationInfo>> {
         self.client.backend.run(&self.run).await
     }
 
-    fn read(&self, state: RunState) -> Result<DecidedState> {
+    fn read(&self, state: OrchestrationInfo) -> Result<DecidedState> {
         match state.phase {
             RunPhase::Completed => {
                 let run = ready::read(state.output)?;

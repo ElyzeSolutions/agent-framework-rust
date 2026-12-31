@@ -26,7 +26,7 @@ use agent_framework_workflows::{CheckpointStorage, Workflow};
 use crate::endpoint::EventSource;
 use crate::ownership;
 use crate::protocol::RunInput;
-use crate::run::{EventStream, RunContext};
+use crate::run::{EventStream, RequestFacts};
 use crate::snapshots::SnapshotStore;
 
 pub use events::WorkflowWriter;
@@ -41,7 +41,7 @@ const NOT_FOUND: &str = "WORKFLOW_RESUME_NOT_FOUND";
 /// A workflow for a screen that speaks AG-UI.
 ///
 /// ```no_run
-/// use agent_framework_ag_ui::{AgUiWorkflow, Endpoint, RunContext};
+/// use agent_framework_ag_ui::{AgUiWorkflow, Endpoint, RequestFacts};
 /// use agent_framework_core::types::Result;
 /// use agent_framework_workflows::Workflow;
 ///
@@ -49,7 +49,7 @@ const NOT_FOUND: &str = "WORKFLOW_RESUME_NOT_FOUND";
 /// # fn example() -> Result<Endpoint> {
 /// let workflow = AgUiWorkflow::per_thread(|_thread_id| build_workflow());
 /// Endpoint::builder(workflow)
-///     .scope(|_caller| async move { Ok(RunContext::scoped("tenant-1/person-7")) })
+///     .scope(|_caller| async move { Ok(RequestFacts::scoped("tenant-1/person-7")) })
 ///     .build()
 /// # }
 /// ```
@@ -167,7 +167,7 @@ impl AgUiWorkflow {
     ///
     /// A failure is a `RUN_ERROR` event with a code. The log has the reason. An error of the stream says that the program is not set up
     /// well, for example a checkpoint without a storage, or that somebody stopped the run.
-    pub fn run(&self, input: RunInput, context: RunContext) -> EventStream {
+    pub fn run(&self, input: RunInput, context: RequestFacts) -> EventStream {
         let workflow = self.clone();
         let stop = StopToken::new();
         let outer = context.stop.clone();
@@ -207,7 +207,7 @@ impl From<Workflow> for AgUiWorkflow {
 }
 
 impl EventSource for AgUiWorkflow {
-    fn run(&self, input: RunInput, context: RunContext) -> EventStream {
+    fn run(&self, input: RunInput, context: RequestFacts) -> EventStream {
         Self::run(self, input, context)
     }
 

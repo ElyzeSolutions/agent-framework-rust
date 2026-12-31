@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiWorkflow, EventStream, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, AgUiWorkflow, EventStream, RequestFacts};
 use agent_framework_core::types::{Content, Message};
 use agent_framework_testkit::{ManualClock, in_time};
 use agent_framework_workflows::{ExecutorBuilder, InMemoryCheckpointStorage, WorkflowData as _};
@@ -33,7 +33,7 @@ fn waiter(gate: &Arc<Semaphore>) -> ExecutorBuilder {
 
 /// Starts a run and reads until its first step works.
 async fn started(workflow: &AgUiWorkflow) -> EventStream {
-    begun(workflow.run(run_input(&user("go")), RunContext::new())).await
+    begun(workflow.run(run_input(&user("go")), RequestFacts::new())).await
 }
 
 async fn begun(mut stream: EventStream) -> EventStream {
@@ -86,7 +86,7 @@ async fn a_dropped_run_leaves_the_workflow_free() {
 #[tokio::test]
 async fn a_question_that_nobody_saw_comes_again() {
     let workflow = show(refund());
-    let mut stream = workflow.run(run_input(&user_in("thread", "go")), RunContext::new());
+    let mut stream = workflow.run(run_input(&user_in("thread", "go")), RequestFacts::new());
     in_time(async {
         while let Some(event) = stream.next().await {
             if as_json(event.unwrap())["type"] == "TOOL_CALL_START" {
@@ -123,7 +123,7 @@ fn counted(clock: &ManualClock) -> (AgUiWorkflow, Arc<AtomicUsize>) {
 }
 
 async fn say_in(runner: &AgUiWorkflow, scope: &str, thread: &str) {
-    let events = run_as(runner, &user_in(thread, "hi"), RunContext::scoped(scope)).await;
+    let events = run_as(runner, &user_in(thread, "hi"), RequestFacts::scoped(scope)).await;
     no_error(&events);
 }
 
@@ -175,7 +175,7 @@ async fn a_scope_has_no_place_when_all_its_threads_work() {
     });
     let begin = async |scope: &str, thread: &str| {
         let input = run_input(&user_in(thread, "go"));
-        begun(runner.run(input, RunContext::scoped(scope))).await
+        begun(runner.run(input, RequestFacts::scoped(scope))).await
     };
     let mut working = Vec::new();
     for number in 0..1_000 {
@@ -183,7 +183,7 @@ async fn a_scope_has_no_place_when_all_its_threads_work() {
     }
     for thread in ["new", "newer", "t0"] {
         let input = user_in(thread, "go");
-        let events = run_as(&runner, &input, RunContext::scoped("anna")).await;
+        let events = run_as(&runner, &input, RequestFacts::scoped("anna")).await;
         assert_eq!(codes(&events), json!(["WORKFLOW_BUSY"]), "{thread}");
     }
     assert_eq!(made.load(Ordering::SeqCst), 1_000);
@@ -194,7 +194,7 @@ async fn a_scope_has_no_place_when_all_its_threads_work() {
     drop(working.pop());
     working.push(begin("anna", "new").await);
     let input = user_in("newer", "go");
-    let events = run_as(&runner, &input, RunContext::scoped("anna")).await;
+    let events = run_as(&runner, &input, RequestFacts::scoped("anna")).await;
     assert_eq!(codes(&events), json!(["WORKFLOW_BUSY"]));
     assert_eq!(made.load(Ordering::SeqCst), 1_002);
 }
@@ -226,7 +226,7 @@ async fn a_factory_that_fails_tells_the_client_nothing() {
         *count.lock().unwrap() += 1;
         Err(denied("the password is 1234"))
     });
-    let (events, error) = try_run(&runner, &user_in("thread", "hi"), RunContext::new()).await;
+    let (events, error) = try_run(&runner, &user_in("thread", "hi"), RequestFacts::new()).await;
     assert!(error.is_some());
     assert!(!events.to_string().contains("1234"), "{events}");
     assert_eq!(*calls.lock().unwrap(), 1);

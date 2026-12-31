@@ -11,7 +11,7 @@ use uuid::Uuid;
 use super::{WorkflowAgent, answers, request};
 use crate::run::{Hold, Runs};
 use crate::{
-    Conversation, DataType, DataValue, Executor, FunctionWorkflow, RequestInfo, RunState,
+    DataType, DataValue, Executor, FunctionWorkflow, HistoryKeeper, RequestInfo, RunState,
     RunValues, State, Workflow, WorkflowData as _, WorkflowRun,
 };
 
@@ -51,8 +51,8 @@ pub trait Hosted: Runs + OwnState {
     }
 
     /// Who remembers the conversation.
-    fn conversation(&self) -> Conversation {
-        Conversation::EachRun
+    fn conversation(&self) -> HistoryKeeper {
+        HistoryKeeper::EachRun
     }
 
     /// The memories that a run uses. There is always one: the workflow has its state and the open requests.
@@ -123,7 +123,7 @@ impl Hosted for Workflow {
         Hold::take(self).map(Some)
     }
 
-    fn conversation(&self) -> Conversation {
+    fn conversation(&self) -> HistoryKeeper {
         self.0.settings.conversation
     }
 

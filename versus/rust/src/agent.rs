@@ -46,7 +46,7 @@ pub(crate) fn build(spec: &Agent, url: &str, log: &ToolLog) -> Result<ChatAgent,
         let built = match &tool.agent {
             None => tools::build(tool, log)?,
             Some(inner) => {
-                let inner = build(inner, url, log)?.as_tool();
+                let inner = build(inner, url, log)?.to_tool();
                 let inner = inner.name(&tool.name).description(&tool.description);
                 inner.build().map_err(failed)?
             }

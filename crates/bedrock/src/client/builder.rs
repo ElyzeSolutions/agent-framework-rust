@@ -12,7 +12,7 @@ use agent_framework_core::{Environment, Secret, Settings};
 use agent_framework_transport::{Transport, TransportError};
 use http::HeaderMap;
 
-use super::connection::{self, Connection, Session};
+use super::connection::{self, AwsSession, Connection};
 
 /// Opens the connection to an address.
 pub(super) type Connector =
@@ -38,9 +38,9 @@ mod sealed {
 ///
 /// A setting that you do not give comes from the file of [`env_file`](Self::env_file), and then from the environment.
 ///
-/// - The region: [`region`](Self::region), the [`Session`], `BEDROCK_REGION`, `AWS_REGION`, `AWS_DEFAULT_REGION`, the profile,
+/// - The region: [`region`](Self::region), the [`AwsSession`], `BEDROCK_REGION`, `AWS_REGION`, `AWS_DEFAULT_REGION`, the profile,
 ///   `us-east-1`.
-/// - The login: the keys or the API key that you give, the [`Session`], `BEDROCK_ACCESS_KEY` with `BEDROCK_SECRET_KEY` and
+/// - The login: the keys or the API key that you give, the [`AwsSession`], `BEDROCK_ACCESS_KEY` with `BEDROCK_SECRET_KEY` and
 ///   `BEDROCK_SESSION_TOKEN`, the API key in `AWS_BEARER_TOKEN_BEDROCK`, then the usual keys in `AWS_ACCESS_KEY_ID`,
 ///   `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN`, and last the profile.
 ///
@@ -55,7 +55,7 @@ pub struct Builder<C> {
     pub(super) secret_key: Option<Secret>,
     pub(super) session_token: Option<Secret>,
     pub(super) login: Option<Login>,
-    pub(super) session: Session,
+    pub(super) session: AwsSession,
     pub(super) headers: HeaderMap,
     pub(super) transport: Option<Arc<dyn Transport>>,
     pub(super) connector: Option<Connector>,
@@ -86,7 +86,7 @@ impl<C: Buildable> Builder<C> {
             secret_key: None,
             session_token: None,
             login: None,
-            session: Session::default(),
+            session: AwsSession::default(),
             headers: HeaderMap::new(),
             transport: None,
             connector: None,
@@ -129,7 +129,7 @@ impl<C: Buildable> Builder<C> {
 
     /// The identity and the region that several clients share.
     #[must_use]
-    pub fn session(mut self, session: Session) -> Self {
+    pub fn session(mut self, session: AwsSession) -> Self {
         self.session = session;
         self
     }
@@ -209,7 +209,7 @@ impl<C> fmt::Debug for Builder<C> {
     }
 }
 
-impl From<Credentials> for Session {
+impl From<Credentials> for AwsSession {
     fn from(credentials: Credentials) -> Self {
         Self::new().credentials(credentials)
     }

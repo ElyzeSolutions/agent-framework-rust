@@ -4,7 +4,7 @@ mod test_sample_reliable_streaming {
     use std::sync::Arc;
 
     use agent_framework_core::types::Content;
-    use agent_framework_durable::RunRequest;
+    use agent_framework_durable::DurableRunRequest;
     use agent_framework_durable::client::{LiveUpdate, RunHandle};
     use agent_framework_durable::live::{LiveKind, MemoryLive};
     use agent_framework_testkit::{FakeClient, Reply, in_time, update};
@@ -25,7 +25,7 @@ mod test_sample_reliable_streaming {
         });
         town.client = town.client.with_live(live);
         let planner = town.agent("TravelPlanner");
-        let mut request = RunRequest::new("Plan a day in Seattle.", "trip").unwrap();
+        let mut request = DurableRunRequest::new("Plan a day in Seattle.", "trip").unwrap();
         request.wait_for_response = false;
         let session = planner.create_session();
         let accepted = planner.ask(&request, Some(&session)).await.unwrap();

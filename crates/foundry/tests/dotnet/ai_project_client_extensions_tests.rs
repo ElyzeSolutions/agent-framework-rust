@@ -3,7 +3,7 @@
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{Agent as _, AgentExt as _, ChatClient as _, Tool};
-use agent_framework_foundry::definition::{AgentDefinition, AgentNotes, AgentVersion};
+use agent_framework_foundry::definition::{AgentNotes, AgentVersion, FoundryAgentDefinition};
 use agent_framework_foundry::tools::{
     A2aAgent, AzureAiSearch, BingCustomSearch, BingGrounding, OpenApi, StructuredOutput,
     browser_automation, fabric, sharepoint,
@@ -229,7 +229,7 @@ fn create_ai_agent_async_with_response_tools_in_definition_creates_agent_success
 }
 
 /// Publishes a definition at a project that gives it back.
-fn publish(definition: AgentDefinition) -> AgentVersion {
+fn publish(definition: FoundryAgentDefinition) -> AgentVersion {
     let answer = json!({"name": "test-agent", "version": "1", "definition": definition.to_json()});
     let service = Service::with(StatusCode::OK, &answer);
     let notes = AgentNotes::default();

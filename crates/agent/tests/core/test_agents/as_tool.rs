@@ -18,7 +18,7 @@ fn agent(name: &str, description: &str) -> ChatAgent {
 #[test]
 fn test_chat_agent_as_tool_basic() {
     let tool = agent("TestAgent", "Test agent for as_tool");
-    let tool = tool.as_tool().build().unwrap();
+    let tool = tool.to_tool().build().unwrap();
     assert_eq!(tool.name(), "TestAgent");
     assert_eq!(tool.spec().description, "Test agent for as_tool");
     assert!(!tool.spec().needs_approval);
@@ -49,7 +49,7 @@ fn test_chat_agent_as_tool_copies_keep_pointing_at_the_wrapped_agent() {
 
 #[test]
 fn test_chat_agent_as_tool_custom_parameters() {
-    let tool = agent("TestAgent", "Original description").as_tool();
+    let tool = agent("TestAgent", "Original description").to_tool();
     let tool = tool
         .name("CustomTool")
         .description("Custom description")
@@ -71,7 +71,7 @@ fn test_chat_agent_as_tool_custom_parameters() {
 #[test]
 fn test_chat_agent_as_tool_defaults() {
     let agent = ChatAgent::builder(FakeClient::default()).name("TestAgent");
-    let tool = agent.build().unwrap().as_tool().build().unwrap();
+    let tool = agent.build().unwrap().to_tool().build().unwrap();
     assert_eq!(tool.name(), "TestAgent");
     assert_eq!(tool.spec().description, "");
     let expected = json!({
@@ -86,15 +86,15 @@ fn test_chat_agent_as_tool_defaults() {
 #[test]
 fn test_chat_agent_as_tool_no_name() {
     let agent = ChatAgent::builder(FakeClient::default()).build().unwrap();
-    let error = agent.as_tool().build().unwrap_err();
+    let error = agent.to_tool().build().unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(error.message().contains("Agent tool name cannot be None"));
-    assert!(agent.as_tool().name("named").build().is_ok());
+    assert!(agent.to_tool().name("named").build().is_ok());
 }
 
 #[tokio::test]
 async fn test_chat_agent_as_tool_function_execution() {
-    let tool = agent("TestAgent", "Test agent").as_tool().build().unwrap();
+    let tool = agent("TestAgent", "Test agent").to_tool().build().unwrap();
     let call = tool.invoke(map(json!({"task": "Hello"})), ToolContext::default());
     let result = in_time(call).await.unwrap();
     assert_eq!(only_text(&result), "test response - Hello");
@@ -108,7 +108,7 @@ async fn test_chat_agent_as_tool_with_stream_callback() {
     let agent = ChatAgent::builder(client).name("StreamingAgent");
     let seen = Arc::new(Mutex::new(Vec::new()));
     let list = Arc::clone(&seen);
-    let tool = agent.build().unwrap().as_tool();
+    let tool = agent.build().unwrap().to_tool();
     let tool = tool.on_update(move |update, _| {
         list.lock().unwrap().push(update.text());
         std::future::ready(())
@@ -122,7 +122,7 @@ async fn test_chat_agent_as_tool_with_stream_callback() {
 
 #[tokio::test]
 async fn test_chat_agent_as_tool_with_custom_arg_name() {
-    let tool = agent("CustomArgAgent", "").as_tool().argument("prompt");
+    let tool = agent("CustomArgAgent", "").to_tool().argument("prompt");
     let tool = tool.argument_description("Custom prompt input");
     let call = map(json!({"prompt": "Test prompt"}));
     let tool = tool.build().unwrap();
@@ -135,7 +135,7 @@ async fn test_chat_agent_as_tool_with_custom_arg_name() {
 async fn test_chat_agent_as_tool_with_async_stream_callback() {
     let seen = Arc::new(Mutex::new(String::new()));
     let text = Arc::clone(&seen);
-    let tool = agent("AsyncStreamingAgent", "").as_tool();
+    let tool = agent("AsyncStreamingAgent", "").to_tool();
     let tool = tool.on_update(move |update, _| {
         let text = Arc::clone(&text);
         async move {
@@ -164,7 +164,7 @@ fn test_chat_agent_as_tool_name_sanitization() {
         ("@@@", "agent"),
     ];
     for (name, expected) in names {
-        let tool = agent(name, "Test agent").as_tool().build().unwrap();
+        let tool = agent(name, "Test agent").to_tool().build().unwrap();
         assert_eq!(tool.name(), expected);
     }
 }
@@ -178,7 +178,7 @@ async fn test_as_tool_raises_on_user_input_request() {
     });
     let client = FakeClient::new([answer(vec![consent.clone()])]);
     let agent = ChatAgent::builder(client).name("OAuthAgent").build();
-    let tool = agent.unwrap().as_tool().build().unwrap();
+    let tool = agent.unwrap().to_tool().build().unwrap();
     let call = map(json!({"task": "Do something"}));
     let error = in_time(tool.invoke(call, ToolContext::default())).await;
     let Err(ToolError::NeedsInput(contents)) = error else {

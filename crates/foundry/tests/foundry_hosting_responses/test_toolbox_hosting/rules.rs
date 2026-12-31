@@ -3,7 +3,7 @@
 use agent_framework_core::Tool;
 use agent_framework_core::types::Result;
 use agent_framework_foundry::FoundryToolbox;
-use agent_framework_mcp::{Approval, ApprovalLists, McpServer};
+use agent_framework_mcp::{ApprovalLists, ApprovalRule, McpServer};
 use serde_json::{Value, json};
 
 use crate::support::{DOCS, docs, with_prompts};
@@ -101,8 +101,8 @@ async fn test_explicit_caller_policy_replaces_metadata() {
     for rule in [json!("always"), json!("never"), json!(null)] {
         remote.set_tools([docs(rule)]);
         for (approval, expected) in [
-            (Approval::Never, false),
-            (Approval::Always, true),
+            (ApprovalRule::Never, false),
+            (ApprovalRule::Always, true),
             (lists().always([DOCS]).into(), true),
             (
                 lists()
@@ -190,7 +190,7 @@ async fn test_ordinary_mcp_does_not_interpret_foundry_metadata_or_replace_custom
     let remote = Remote::start().await;
     remote.set_tools([docs("always")]);
     let server = || McpServer::http("ordinary", remote.endpoint("weather"));
-    for (approval, expected) in [(Approval::Never, false), (Approval::Always, true)] {
+    for (approval, expected) in [(ApprovalRule::Never, false), (ApprovalRule::Always, true)] {
         let server = server().approval(approval).build().unwrap();
         for _ in 0..2 {
             let tools = server.tools(&of("ann", "1"), None).await.unwrap();

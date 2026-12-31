@@ -9,7 +9,7 @@ use agent_framework_azurefunctions::{
 };
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result, Role};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, BoxFuture, RunRequest};
-use agent_framework_durable::backend::{EntitySignal, RunStart, RunState};
+use agent_framework_durable::backend::{EntitySignal, OrchestrationInfo, RunStart};
 use agent_framework_durable::durabletask::EntityId;
 use agent_framework_durable::durabletask::wire::operation_result::ResultType;
 use agent_framework_durable::durabletask::wire::{
@@ -278,7 +278,7 @@ impl Backend for Host {
         unused()
     }
 
-    fn run<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         unused()
     }
 

@@ -1,6 +1,6 @@
 //! What does not bind a workflow to a scope, and the ways to serve several people.
 
-use agent_framework_ag_ui::{AgUiWorkflow, RunContext};
+use agent_framework_ag_ui::{AgUiWorkflow, RequestFacts};
 
 use crate::support::scopes::*;
 use crate::support::workflow::{run_as, texts, yields};
@@ -34,7 +34,7 @@ async fn test_workflow_run_without_a_scope_blocks_a_later_scoped_endpoint() {
         let model = Recorded::new();
         let source = AgUiWorkflow::new(model.workflow());
         let input = user_in("thread-local", "LOCAL_ONLY");
-        is_completed(&run_as(&source, &input, RunContext::new()).await);
+        is_completed(&run_as(&source, &input, RequestFacts::new()).await);
         let app = app(source, mode);
         is_conflict(&say_as(&app, "alice", "thread-a", "ALICE_ONLY").await);
         assert_eq!(model.calls(), 1);

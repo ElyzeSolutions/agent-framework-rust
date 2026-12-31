@@ -56,7 +56,7 @@ impl FoundryAgent {
     }
 
     /// Starts a tool that gives its work to this agent.
-    pub fn as_tool(&self) -> AgentTool {
+    pub fn to_tool(&self) -> AgentTool {
         AgentTool::new(self.clone())
     }
 

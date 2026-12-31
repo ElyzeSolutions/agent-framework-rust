@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_agent::SessionHistory;
 use agent_framework_core::{ClientInfo, History};
-use agent_framework_durable::{DurableClient, MemoryHub, RunRequest, Tasks, Worker};
+use agent_framework_durable::{DurableClient, DurableRunRequest, MemoryHub, Tasks, Worker};
 use agent_framework_testkit::{FakeClient, Logs, Reply, in_time, say, tool};
 use serde_json::{Value, json};
 
@@ -49,7 +49,7 @@ async fn test_registered_durabletask_host_commits_safe_failure_and_suppresses_co
     };
     let client = DurableClient::new(hub.clone());
     let agent = client.agent("review").unwrap();
-    let request = RunRequest::from_json(request("private")).unwrap();
+    let request = DurableRunRequest::from_json(request("private")).unwrap();
     let session = agent.create_session();
     let mut answers = Vec::new();
     for _ in 0..2 {

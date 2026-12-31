@@ -22,7 +22,7 @@ use crate::{SessionHistory, remove_finished_approvals};
 /// Who saves the history of a run, and when.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
-pub enum HistoryMode {
+pub enum SaveMode {
     /// One time, after a good run.
     #[default]
     AtEnd,
@@ -35,7 +35,7 @@ pub enum HistoryMode {
 /// What ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
-pub enum RunEnd {
+pub enum EndScope {
     /// A run that nobody repeats.
     #[default]
     Run,
@@ -216,7 +216,7 @@ impl Providers {
     /// # Errors
     ///
     /// A provider failed. The later ones do not run, and nothing is saved.
-    pub async fn before_run(&self, turn: &mut Turn, mode: HistoryMode) -> Result<()> {
+    pub async fn before_run(&self, turn: &mut Turn, mode: SaveMode) -> Result<()> {
         // An agent whose work happens elsewhere has its gate in the values of the turn.
         let outside = waiting_of(turn);
         let waiting = if outside.is_empty() {
@@ -227,7 +227,7 @@ impl Providers {
         for provider in self.iter() {
             match provider.as_history() {
                 None => provider.before_run(turn).await?,
-                Some(history) if history.load && mode != HistoryMode::EachCallInService => {
+                Some(history) if history.load && mode != SaveMode::EachCallInService => {
                     let messages = self.load(history, &turn.session, waiting).await?;
                     turn.add_messages(history.store.id(), messages);
                 }
@@ -301,20 +301,20 @@ impl Providers {
     pub async fn after_run(
         &self,
         turn: &FinishedTurn,
-        mode: HistoryMode,
-        end: RunEnd,
+        mode: SaveMode,
+        end: EndScope,
         input_saved: &(dyn Fn() -> Result<()> + Sync),
     ) -> Result<()> {
         for provider in self.iter().rev() {
             let is_due = match end {
-                RunEnd::Run => true,
-                RunEnd::Iteration => !provider.once_per_turn(),
-                RunEnd::Turn => provider.once_per_turn(),
+                EndScope::Run => true,
+                EndScope::Iteration => !provider.once_per_turn(),
+                EndScope::Turn => provider.once_per_turn(),
             };
             match provider.as_history() {
                 _ if !is_due => {}
                 None => provider.after_run(turn).await?,
-                Some(history) if mode == HistoryMode::AtEnd => {
+                Some(history) if mode == SaveMode::AtEnd => {
                     let part = SavedPart {
                         context: &turn.context,
                         input: &turn.input,
@@ -350,16 +350,16 @@ impl Providers {
     pub async fn finish(
         &self,
         turn: FinishedTurn,
-        end: RunEnd,
+        end: EndScope,
         gate: Option<&SaveGate>,
     ) -> Result<()> {
         let input_saved = || Ok(());
-        let mode = HistoryMode::AtEnd;
+        let mode = SaveMode::AtEnd;
         let Some(gate) = gate else {
             return self.after_run(&turn, mode, end, &input_saved).await;
         };
         let messages = turn.answer.messages.clone();
-        let held = if end == RunEnd::Turn {
+        let held = if end == EndScope::Turn {
             HeldAnswer::sum(messages)
         } else {
             HeldAnswer::new(messages)
@@ -380,7 +380,7 @@ impl Providers {
             }
             providers.after_run(&saved, mode, end, &input_saved).await
         };
-        if end == RunEnd::Turn {
+        if end == EndScope::Turn {
             // The runs of this turn saved their messages, so here is nothing for a history.
             gate.save_answer(held, work).await
         } else {

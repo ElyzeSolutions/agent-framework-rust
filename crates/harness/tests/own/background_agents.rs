@@ -4,7 +4,7 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_agent::{ChatAgent, OwnKeys, RunEnd};
+use agent_framework_agent::{ChatAgent, EndScope, OwnKeys};
 use agent_framework_core::types::{AgentResponse, Message, Role};
 use agent_framework_core::{
     Agent, AgentInfo, AgentStream, ContextProvider as _, MiddlewareSet, RunLimits, RunRequest,
@@ -129,7 +129,7 @@ async fn a_task_can_have_the_values_of_the_program() {
     assert_eq!(request.values.json("person"), Some(&json!("p")));
     assert!(request.values.get::<OwnKeys>().is_none());
     assert!(request.values.get::<AgentInfo>().is_none());
-    assert!(request.values.get::<RunEnd>().is_none());
+    assert!(request.values.get::<EndScope>().is_none());
     assert_eq!(request.limits.as_ref().unwrap().model_calls, 3);
 }
 

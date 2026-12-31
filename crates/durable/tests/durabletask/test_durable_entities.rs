@@ -399,13 +399,13 @@ mod test_run_request_support {
 
     use agent_framework_core::types::Role;
     use agent_framework_core::{JsonSchemaFormat, ResponseFormat, ToolChoice};
-    use agent_framework_durable::RunRequest;
+    use agent_framework_durable::DurableRunRequest;
     use serde_json::{Value, json};
 
     use crate::host::{Host, Plain};
 
-    fn request(text: &str, turn: &str) -> RunRequest {
-        RunRequest::new(text, turn).unwrap()
+    fn request(text: &str, turn: &str) -> DurableRunRequest {
+        DurableRunRequest::new(text, turn).unwrap()
     }
 
     #[tokio::test]

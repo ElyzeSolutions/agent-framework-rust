@@ -16,8 +16,8 @@ use agent_framework_durable::journal::TurnKey;
 use agent_framework_durable::live::{LiveChannel, LiveEvent, LiveKind, LivePage, MemoryLive};
 use agent_framework_durable::orchestration::register_decided_runs;
 use agent_framework_durable::{
-    DurableAgent, DurableClient, DurableSession, MemoryHub, Polling, RemoteAgent, RunRequest,
-    RunningWorker, Tasks, Worker,
+    DurableAgent, DurableClient, DurableRunRequest, DurableSession, MemoryHub, Polling,
+    RemoteAgent, RunningWorker, Tasks, Worker,
 };
 use agent_framework_testkit::{FakeClient, Reply, in_time, update};
 use futures_util::StreamExt;
@@ -63,7 +63,7 @@ impl Room {
     }
 
     async fn start(&self, id: &str) -> RunHandle {
-        let request = RunRequest::new("hi", id).unwrap();
+        let request = DurableRunRequest::new("hi", id).unwrap();
         self.agent().start(&request, None).await.unwrap()
     }
 }
@@ -99,7 +99,7 @@ impl Desk {
 
     /// Now the state has the answer.
     async fn finish(&self) {
-        let request = RunRequest::new("hi", "t").unwrap();
+        let request = DurableRunRequest::new("hi", "t").unwrap();
         let agent = self.room.agent();
         let turn = agent.start(&request, Some(&self.session)).await.unwrap();
         assert!(in_time(turn.answer()).await.response.text().ends_with("hi"));

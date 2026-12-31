@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, RunContext, RunInput};
+use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, RequestFacts, RunInput};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ChatResponseUpdate, Error, Raw, Result,
@@ -237,10 +237,10 @@ pub fn in_run(thread: &str, run: &str, messages: &Value) -> Value {
 
 /// The events of a run that must not fail.
 pub async fn play(agent: &AgUiAgent, input: &Value) -> Value {
-    play_as(agent, input, RunContext::new()).await
+    play_as(agent, input, RequestFacts::new()).await
 }
 
-pub async fn play_as(agent: &AgUiAgent, input: &Value, context: RunContext) -> Value {
+pub async fn play_as(agent: &AgUiAgent, input: &Value, context: RequestFacts) -> Value {
     let (events, error) = try_play(agent, input, context).await;
     assert!(error.is_none(), "the run failed: {error:?}\n{events}");
     events
@@ -250,7 +250,7 @@ pub async fn play_as(agent: &AgUiAgent, input: &Value, context: RunContext) -> V
 pub async fn try_play(
     agent: &AgUiAgent,
     input: &Value,
-    context: RunContext,
+    context: RequestFacts,
 ) -> (Value, Option<Error>) {
     let mut stream = agent.run(run_input(input), context);
     in_time(async {

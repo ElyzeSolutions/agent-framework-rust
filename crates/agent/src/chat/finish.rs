@@ -14,7 +14,7 @@ use agent_framework_engine::{
 use super::each_call::Histories;
 use super::record::{ToolRecord, with_last_update};
 use super::stopped::{Lease, Unsaved};
-use crate::{HistoryMode, Providers, RunEnd};
+use crate::{EndScope, Providers, SaveMode};
 
 /// The author of a message when the agent has no name.
 const UNNAMED: &str = "UnnamedAgent";
@@ -49,10 +49,10 @@ pub(super) struct Save {
     pub(super) turn: Turn,
     /// How many messages at the start of the input are from earlier runs.
     pub(super) left: usize,
-    pub(super) mode: HistoryMode,
+    pub(super) mode: SaveMode,
     /// What the loop saved after each call.
     pub(super) calls: Option<Arc<Histories>>,
-    pub(super) end: RunEnd,
+    pub(super) end: EndScope,
     /// A middleware holds the saves back until it allowed the answer.
     pub(super) gate: Option<SaveGate>,
     /// The session is free again after the save.
@@ -220,11 +220,11 @@ impl Save {
         let is_paused = run_end(&turn.answer) == Some(agent_framework_engine::RunEnd::Paused);
         let is_unsaved = calls.is_some_and(|calls| !calls.has_saved());
         let mode = if is_paused && is_unsaved {
-            HistoryMode::AtEnd
+            SaveMode::AtEnd
         } else {
             mode
         };
-        let is_open = gate.is_none() && mode == HistoryMode::AtEnd;
+        let is_open = gate.is_none() && mode == SaveMode::AtEnd;
         let stopped = stopped.filter(|run| is_open && (is_paused || run.keeps_each_end()));
         let unsaved = Unsaved::new(stopped, &turn);
         let waiting = held.map(|held| HeldTurn::new(Arc::clone(&turn), Some(held)));
@@ -258,7 +258,7 @@ impl Save {
             run_saved(&saved.session, [])
         };
         let done = match (gate, waiting, answer_of_turn) {
-            (Some(gate), Some(turn), _) if mode == HistoryMode::AtEnd => {
+            (Some(gate), Some(turn), _) if mode == SaveMode::AtEnd => {
                 gate.save_turn(turn, work).await
             }
             // The loop gave the messages to the histories.

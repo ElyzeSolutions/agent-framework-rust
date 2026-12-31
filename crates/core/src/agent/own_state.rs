@@ -15,7 +15,7 @@ use crate::BoxFuture;
 /// each of them an own one. This part tells the host what there is, and to whom it belongs.
 pub trait OwnState: Send + Sync {
     /// The marks of all parts that keep something of a caller, also of the parts inside of others.
-    fn owners(&self) -> Vec<Owner>;
+    fn owners(&self) -> Vec<OwnerMark>;
 
     /// The agents that work inside.
     fn agents(&self) -> Vec<Arc<dyn Agent>>;
@@ -35,7 +35,7 @@ pub trait OwnState: Send + Sync {
 /// The first one who claims it is the owner, for as long as the thing lives. "Nobody" is an owner of its own: a host that knows no
 /// people does not get what belongs to one of them, and the other way round.
 #[derive(Clone, Default)]
-pub struct Owner {
+pub struct OwnerMark {
     name: Arc<OnceLock<Option<String>>>,
     state: StateId,
 }
@@ -43,7 +43,7 @@ pub struct Owner {
 /// Two claims at the same time must not get one half each.
 static CLAIMS: Mutex<()> = Mutex::new(());
 
-impl Owner {
+impl OwnerMark {
     /// A mark without an owner.
     #[must_use]
     pub fn new() -> Self {
@@ -72,9 +72,9 @@ impl Owner {
 }
 
 /// The owner can be the name of a person.
-impl fmt::Debug for Owner {
+impl fmt::Debug for OwnerMark {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Owner")
+        f.debug_struct("OwnerMark")
             .field("is_claimed", &self.name.get().is_some())
             .finish_non_exhaustive()
     }

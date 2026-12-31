@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Conversation, MemorySnapshots, RunContext, RunInput,
+    AgUiAgent, AgUiOptions, ConversationKeeper, MemorySnapshots, RequestFacts, RunInput,
 };
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::{ChatOptions, Session};
@@ -21,7 +21,11 @@ fn hello(thread: Option<&str>) -> Value {
 }
 
 /// The session of the agent in a run of this request.
-async fn session_of(options: AgUiOptions, input: &Value, context: RunContext) -> (Session, Value) {
+async fn session_of(
+    options: AgUiOptions,
+    input: &Value,
+    context: RequestFacts,
+) -> (Session, Value) {
     let stub = Stub::new(&json!([]));
     let agent = AgUiAgent::with_options(stub.clone(), options);
     let events = play_as(&agent, input, context).await;
@@ -29,7 +33,7 @@ async fn session_of(options: AgUiOptions, input: &Value, context: RunContext) ->
 }
 
 fn in_service_thread() -> AgUiOptions {
-    AgUiOptions::new().conversation(Conversation::ServiceThread)
+    AgUiOptions::new().conversation(ConversationKeeper::ServiceThread)
 }
 
 fn is_uuid(id: &str) -> bool {
@@ -39,7 +43,7 @@ fn is_uuid(id: &str) -> bool {
 #[tokio::test]
 async fn test_session_id_matches_thread_id() {
     let input = hello(Some("my-thread-123"));
-    let (session, _) = session_of(AgUiOptions::new(), &input, RunContext::new()).await;
+    let (session, _) = session_of(AgUiOptions::new(), &input, RequestFacts::new()).await;
     assert_eq!(session.id(), "my-thread-123");
 }
 
@@ -47,14 +51,14 @@ async fn test_session_id_matches_thread_id() {
 async fn test_session_id_matches_camel_case_thread_id() {
     let mut input = hello(None);
     input["threadId"] = "camel-thread-456".into();
-    let (session, _) = session_of(AgUiOptions::new(), &input, RunContext::new()).await;
+    let (session, _) = session_of(AgUiOptions::new(), &input, RequestFacts::new()).await;
     assert_eq!(session.id(), "camel-thread-456");
 }
 
 #[tokio::test]
 async fn test_session_id_matches_thread_id_with_service_session() {
     let input = hello(Some("service-thread-789"));
-    let (session, _) = session_of(in_service_thread(), &input, RunContext::new()).await;
+    let (session, _) = session_of(in_service_thread(), &input, RequestFacts::new()).await;
     assert_eq!(session.id(), "service-thread-789");
     assert_eq!(session.service_id(), Some(json!("service-thread-789")));
 }
@@ -63,7 +67,7 @@ async fn test_session_id_matches_thread_id_with_service_session() {
 async fn test_scoped_session_id_preserves_service_session_id_thread_compatibility() {
     let options = in_service_thread().snapshots(MemorySnapshots::new());
     let input = hello(Some("service-thread-789"));
-    let (session, events) = session_of(options, &input, RunContext::scoped("tenant-a")).await;
+    let (session, events) = session_of(options, &input, RequestFacts::scoped("tenant-a")).await;
 
     assert_ne!(session.id(), "service-thread-789");
     assert_eq!(session.service_id(), Some(json!("service-thread-789")));
@@ -77,7 +81,7 @@ async fn test_scoped_session_id_supports_deprecated_legacy_mapping() {
         .snapshots(MemorySnapshots::new())
         .thread_id_as_session_id(true);
     let input = hello(Some("legacy-thread"));
-    let (session, _) = session_of(options, &input, RunContext::scoped("tenant-a")).await;
+    let (session, _) = session_of(options, &input, RequestFacts::scoped("tenant-a")).await;
     assert_eq!(session.id(), "legacy-thread");
 }
 
@@ -86,7 +90,7 @@ async fn test_scoped_session_id_is_used_to_create_service_conversation() {
     let made = Arc::new(Mutex::new(Vec::new()));
     let log = Arc::clone(&made);
     let options = AgUiOptions::new()
-        .conversation(Conversation::Service)
+        .conversation(ConversationKeeper::Service)
         .snapshots(MemorySnapshots::new())
         .start_conversation(move |session| {
             log.lock().unwrap().push(session.id().to_owned());
@@ -94,7 +98,7 @@ async fn test_scoped_session_id_is_used_to_create_service_conversation() {
             Box::pin(async { Ok(()) })
         });
     let input = hello(Some("service-thread-789"));
-    let (session, _) = session_of(options, &input, RunContext::scoped("tenant-a")).await;
+    let (session, _) = session_of(options, &input, RequestFacts::scoped("tenant-a")).await;
 
     let made = made.lock().unwrap().clone();
     assert_eq!(made, [session.id()]);
@@ -104,22 +108,22 @@ async fn test_scoped_session_id_is_used_to_create_service_conversation() {
 
 #[tokio::test]
 async fn test_session_id_generated_when_no_thread_id() {
-    let (session, _) = session_of(AgUiOptions::new(), &hello(None), RunContext::new()).await;
+    let (session, _) = session_of(AgUiOptions::new(), &hello(None), RequestFacts::new()).await;
     assert!(is_uuid(session.id()));
 }
 
 #[tokio::test]
 async fn test_service_session_no_thread_id_generates_uuid() {
-    let (session, _) = session_of(in_service_thread(), &hello(None), RunContext::new()).await;
+    let (session, _) = session_of(in_service_thread(), &hello(None), RequestFacts::new()).await;
     assert!(is_uuid(session.id()));
     assert_eq!(session.service_id(), None);
 }
 
 #[tokio::test]
 async fn test_provider_owned_service_session_requires_snapshot_persistence() {
-    let options = AgUiOptions::new().conversation(Conversation::Service);
+    let options = AgUiOptions::new().conversation(ConversationKeeper::Service);
     let agent = AgUiAgent::with_options(Stub::new(&json!([])), options);
-    let (_, error) = try_play(&agent, &hello(Some("frontend-thread")), RunContext::new()).await;
+    let (_, error) = try_play(&agent, &hello(Some("frontend-thread")), RequestFacts::new()).await;
     raises::<(), _>(Err(error.unwrap()), "requires snapshot persistence");
 }
 
@@ -131,11 +135,11 @@ async fn test_service_session_rejects_disabled_provider_storage() {
         ..ChatOptions::default()
     });
     let options = AgUiOptions::new()
-        .conversation(Conversation::Service)
+        .conversation(ConversationKeeper::Service)
         .snapshots(MemorySnapshots::new());
     let agent = AgUiAgent::with_options(agent.build().unwrap(), options);
     let input = hello(Some("frontend-thread"));
-    let (_, error) = try_play(&agent, &input, RunContext::scoped("test")).await;
+    let (_, error) = try_play(&agent, &input, RequestFacts::scoped("test")).await;
 
     raises::<(), _>(Err(error.unwrap()), "requires provider storage");
     assert_eq!(client.calls(), 0);
@@ -143,13 +147,13 @@ async fn test_service_session_rejects_disabled_provider_storage() {
 
 #[tokio::test]
 async fn test_request_state_cannot_assign_service_session_id() {
-    for conversation in [Conversation::Client, Conversation::Service] {
+    for conversation in [ConversationKeeper::Client, ConversationKeeper::Service] {
         let options = AgUiOptions::new()
             .conversation(conversation)
             .snapshots(MemorySnapshots::new());
         let mut input = hello(Some("frontend-thread"));
         input["state"] = json!({"__ag_ui_provider_service_session_id": "victim-conversation"});
-        let (session, _) = session_of(options, &input, RunContext::scoped("test")).await;
+        let (session, _) = session_of(options, &input, RequestFacts::scoped("test")).await;
         assert_eq!(session.service_id(), None);
     }
 }

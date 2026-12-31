@@ -2,7 +2,7 @@
 
 use std::time::SystemTime;
 
-use agent_framework_durable::backend::{RunPhase, RunState};
+use agent_framework_durable::backend::{OrchestrationInfo, RunPhase};
 use agent_framework_workflows::{DataValue, RequestInfo};
 use http::StatusCode;
 use prost_types::Timestamp;
@@ -37,7 +37,7 @@ impl WorkflowReply {
     }
 
     /// The run ended while the caller waited.
-    pub(crate) fn finished(self, state: &RunState) -> HttpReply {
+    pub(crate) fn finished(self, state: &OrchestrationInfo) -> HttpReply {
         let phase = phase_name(state.phase);
         match state.phase {
             RunPhase::Completed => self.reply(
@@ -87,7 +87,11 @@ impl WorkflowReply {
 }
 
 /// How far a run is, with its open questions.
-pub(crate) fn status(state: &RunState, open: &[RequestInfo], routes: &WorkflowRoutes) -> HttpReply {
+pub(crate) fn status(
+    state: &OrchestrationInfo,
+    open: &[RequestInfo],
+    routes: &WorkflowRoutes,
+) -> HttpReply {
     let is_failed = state.phase == RunPhase::Failed;
     let mut body = json!({
         "instanceId": state.id,
@@ -105,7 +109,7 @@ pub(crate) fn status(state: &RunState, open: &[RequestInfo], routes: &WorkflowRo
     HttpReply::json(StatusCode::OK, &body)
 }
 
-fn question(state: &RunState, request: &RequestInfo, routes: &WorkflowRoutes) -> Value {
+fn question(state: &OrchestrationInfo, request: &RequestInfo, routes: &WorkflowRoutes) -> Value {
     json!({
         "requestId": request.request_id,
         "sourceExecutor": request.source_executor_id,
@@ -130,7 +134,7 @@ pub(crate) fn started_text(workflow: &str, id: &str) -> String {
 }
 
 /// The outputs as a text, each one on a line of its own. An output that is no text is JSON.
-pub(crate) fn outputs_text(state: &RunState) -> String {
+pub(crate) fn outputs_text(state: &OrchestrationInfo) -> String {
     let text = |value: Value| match value {
         Value::String(text) => text,
         other => other.to_string(),
@@ -146,7 +150,7 @@ pub(crate) fn outputs_text(state: &RunState) -> String {
 }
 
 /// Why the run failed. The text comes from the workflow, and there is no trace of the code in it.
-pub(crate) fn failure_text(state: &RunState) -> String {
+pub(crate) fn failure_text(state: &OrchestrationInfo) -> String {
     let text = state.failure.as_ref().map(|one| one.message.as_str());
     let text = text.filter(|text| !text.is_empty());
     text.unwrap_or("Unknown error").to_owned()
@@ -154,7 +158,7 @@ pub(crate) fn failure_text(state: &RunState) -> String {
 
 /// The outputs without the types that the workflow keeps with them. What is no list of outputs stays as it is, for example the reason of
 /// somebody who ended the run.
-fn output(state: &RunState) -> Value {
+fn output(state: &OrchestrationInfo) -> Value {
     let Some(output) = state.output.clone() else {
         return Value::Null;
     };

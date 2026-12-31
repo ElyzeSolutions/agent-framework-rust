@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{Environment, Values};
-use agent_framework_mcp::{Approval, McpServer, McpServerBuilder};
+use agent_framework_mcp::{ApprovalRule, McpServer, McpServerBuilder};
 use agent_framework_transport::TokenCredential;
 use http::HeaderMap;
 
@@ -26,7 +26,7 @@ pub struct FoundryToolboxBuilder {
     endpoint: Option<String>,
     in_project: Option<(String, String)>,
     name: Option<String>,
-    approval: Option<Approval>,
+    approval: Option<ApprovalRule>,
     origins: ConsentOrigins,
     own_headers: Option<OwnHeaders>,
     environment: Environment,
@@ -71,7 +71,7 @@ impl FoundryToolboxBuilder {
     }
 
     /// Which tools need the yes of a person. It takes the place of the rules of the toolbox, see [`metadata_needs_approval`].
-    pub fn approval(mut self, approval: impl Into<Approval>) -> Self {
+    pub fn approval(mut self, approval: impl Into<ApprovalRule>) -> Self {
         self.approval = Some(approval.into());
         self
     }
@@ -154,7 +154,8 @@ impl FoundryToolboxBuilder {
             server = change(server);
         }
         let approval = self.approval;
-        let approval = approval.unwrap_or_else(|| Approval::try_decide(metadata_needs_approval));
+        let approval =
+            approval.unwrap_or_else(|| ApprovalRule::try_decide(metadata_needs_approval));
         let origins = self.origins;
         let credentials = Arc::clone(&callers);
         let server = server

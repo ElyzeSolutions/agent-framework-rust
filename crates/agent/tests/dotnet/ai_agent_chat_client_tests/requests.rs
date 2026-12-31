@@ -21,7 +21,7 @@ async fn as_i_chat_client_with_opt_in_returns_chat_client() {
 
 #[tokio::test]
 async fn as_i_chat_client_over_chat_client_agent_does_not_require_opt_in() {
-    let client = agent_of(&FakeClient::new([say("ok")])).as_client();
+    let client = agent_of(&FakeClient::new([say("ok")])).to_client();
     assert_eq!(whole(&client, ask("Hi", None)).await.text(), "ok");
 }
 
@@ -35,7 +35,7 @@ async fn as_i_chat_client_over_delegating_agent_wrapping_chat_client_agent_does_
     let agent = ChatAgent::builder(model.clone())
         .middleware(MiddlewareSet::new().with_agent(around))
         .build();
-    let client = agent.unwrap().as_client();
+    let client = agent.unwrap().to_client();
     assert_eq!(whole(&client, ask("Hi", None)).await.text(), "ok");
     assert_eq!(model.requests()[0].options.temperature, Some(0.25));
 }
@@ -196,7 +196,7 @@ async fn get_response_async_over_chat_client_agent_applies_agent_instructions_an
     let agent = ChatAgent::builder(model.clone())
         .instructions("agent instructions")
         .tools(named("AgentTool"));
-    let client = agent.build().unwrap().as_client();
+    let client = agent.build().unwrap().to_client();
     let mut request = ask("Hi", None);
     request.options.instructions = Some("request instructions".into());
     request.options.tools = vec![named("RequestTool")];
@@ -219,7 +219,7 @@ struct WeatherReport {
 #[tokio::test]
 async fn get_response_async_over_chat_client_agent_supports_structured_output_async() {
     let model = FakeClient::new([say(r#"{"city":"Seattle","temperature_celsius":12}"#)]);
-    let client = agent_of(&model).as_client();
+    let client = agent_of(&model).to_client();
     let mut request = ask("What is the weather in Seattle?", None);
     let format = ResponseFormat::JsonSchema(JsonSchemaFormat::of::<WeatherReport>());
     request.options.response_format = Some(format.clone());
@@ -240,7 +240,7 @@ async fn get_response_async_without_session_over_service_managed_chat_client_age
         let mut reply = say("Response from the service.");
         reply.conversation_id = Some("svc".to_owned());
         let model = FakeClient::new([reply.clone(), reply]);
-        let client = agent_of(&model).as_client();
+        let client = agent_of(&model).to_client();
         for text in ["Hi", "Again"] {
             let request = ask(text, None).with_delivery(delivery);
             let answer = in_time(client.respond(request).finish()).await.unwrap();

@@ -28,7 +28,7 @@ const DRIFT: Duration = Duration::from_mins(30);
 /// there are more than `count`. But each one stays for an hour at least: a scheduler gives a request out again in that time.
 ///
 /// A request that is older than a proof that went gets a clear error, and the agent does not run. For that the caller must give
-/// [`RunRequest::created_at`](crate::RunRequest::created_at), as the clients of all languages do.
+/// [`DurableRunRequest::created_at`](crate::DurableRunRequest::created_at), as the clients of all languages do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ProofLimit {

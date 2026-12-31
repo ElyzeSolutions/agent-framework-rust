@@ -56,7 +56,7 @@ async fn test_chat_agent_as_tool_isolates_custom_parent_approval_state() {
         let child = child
             .tools(inspect)
             .middleware(Policy::new("child_approval").set());
-        let delegate = child.build().unwrap().as_tool().name("delegate");
+        let delegate = child.build().unwrap().to_tool().name("delegate");
         let client = FakeClient::new([delegate_call(), say("Parent completed.").into()]);
         let parent = ChatAgent::builder(client)
             .tools(delegate.shares_session().build().unwrap())
@@ -92,7 +92,7 @@ fn writer(client: &FakeClient, saw: &Arc<Mutex<Option<bool>>>) -> Tool {
     let child = child
         .tools(write)
         .middleware(Policy::new("child_approval").set());
-    let delegate = child.build().unwrap().as_tool().name("delegate");
+    let delegate = child.build().unwrap().to_tool().name("delegate");
     delegate.shares_session().build().unwrap()
 }
 
@@ -228,7 +228,7 @@ fn inspecting(times: usize) -> (ChatAgent, Arc<Mutex<Vec<bool>>>) {
     }
     let child = ChatAgent::builder(child).name("ChildAgent").tools(inspect);
     let child = child.middleware(Policy::new("child_approval").set());
-    let delegate = child.build().unwrap().as_tool().name("delegate");
+    let delegate = child.build().unwrap().to_tool().name("delegate");
     let parent = ChatAgent::builder(parent).tools(delegate.shares_session().build().unwrap());
     (parent.build().unwrap(), seen)
 }

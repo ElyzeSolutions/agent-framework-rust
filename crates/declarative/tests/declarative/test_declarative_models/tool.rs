@@ -1,7 +1,7 @@
 //! Tools, their bindings and approvals.
 
 use agent_framework_declarative::{
-    ApprovalMode, Binding, FileSearch, McpServer, Record, ToolDefinition, ToolKind,
+    ApprovalMode, Binding, FileSearch, McpServerDefinition, Record, ToolDefinition, ToolKind,
 };
 
 use crate::support::{read, text};
@@ -229,10 +229,10 @@ mod test_mcp_tool {
     use super::*;
 
     fn expected(approval_mode: Option<ApprovalMode>) -> ToolDefinition {
-        let kind = ToolKind::Mcp(McpServer {
+        let kind = ToolKind::Mcp(McpServerDefinition {
             server_name: text("test-server"),
             approval_mode,
-            ..McpServer::default()
+            ..McpServerDefinition::default()
         });
         tool("mcp_tool", "An MCP tool", kind)
     }

@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::Message;
 use agent_framework_durable::state::{Migration, message_identity};
-use agent_framework_durable::{RunRequest, SavedState, StateCapacityError};
+use agent_framework_durable::{DurableRunRequest, SavedState, StateCapacityError};
 use chrono::TimeDelta;
 use serde_json::{Value, json};
 
@@ -350,7 +350,7 @@ fn test_full_sparse_input_journal_preserves_evicted_revisions_and_delta_behavior
     let request = json!({
         "message": "", "correlationId": "next", "contextMessages": messages,
     });
-    let request = RunRequest::from_json(request).unwrap();
+    let request = DurableRunRequest::from_json(request).unwrap();
     let new = state.new_messages(&request).unwrap();
     assert_eq!(new.messages().unwrap(), [gap.clone(), changed.clone()]);
     state.add_request(&request, &new, now()).unwrap();

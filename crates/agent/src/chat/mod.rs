@@ -79,13 +79,13 @@ impl ChatAgent {
     }
 
     /// Starts a tool that gives its work to this agent.
-    pub fn as_tool(&self) -> AgentTool {
+    pub fn to_tool(&self) -> AgentTool {
         AgentTool::new(self.clone())
     }
 
     /// This agent as a model client, for a program that knows only models.
     #[must_use]
-    pub fn as_client(&self) -> AgentClient {
+    pub fn to_client(&self) -> AgentClient {
         AgentClient::of_chat_agent(self, self.0.settings.telemetry_provider.as_deref())
     }
 

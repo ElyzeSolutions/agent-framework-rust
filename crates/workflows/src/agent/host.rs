@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{Agent, Session};
 
-use super::AgentContext;
+use super::AgentExecutorContext;
 use super::executor::Shared;
 use super::memory::AgentMemory;
 
@@ -68,7 +68,7 @@ impl AgentHost {
     /// # Errors
     ///
     /// The agent failed.
-    pub async fn take_turn(&self, ctx: &AgentContext) -> Result<()> {
+    pub async fn take_turn(&self, ctx: &AgentExecutorContext) -> Result<()> {
         match &self.0.turn {
             Some(turn) => turn(self.clone(), ctx.clone()).await,
             None => self.usual_turn(ctx).await,

@@ -16,7 +16,7 @@ use std::sync::Arc;
 use agent_framework_core::types::Result;
 
 pub(crate) use build::Settings;
-pub use build::{Conversation, Switch, WorkflowBuilder};
+pub use build::{HistoryKeeper, Switch, WorkflowBuilder};
 pub use designation::{Designation, Yielded};
 pub use edge::{Edge, EdgeGroup, EdgeGroupKind, SwitchCase};
 pub use node::Node;

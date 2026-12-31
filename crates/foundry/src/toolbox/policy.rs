@@ -10,7 +10,7 @@ use serde_json::Value;
 /// without the label of their server. When both fit, `always` wins, and a tool that fits no filter needs an approval. So does a tool without
 /// a rule. A filter `never` with `read_only` frees no tool, because nobody checks whether a tool only reads.
 ///
-/// This is the default of a toolbox. Use it in [`Approval::try_decide`](agent_framework_mcp::Approval::try_decide) for a rule of your own
+/// This is the default of a toolbox. Use it in [`Approval::try_decide`](agent_framework_mcp::ApprovalRule::try_decide) for a rule of your own
 /// around it. It is made for Foundry: another server can write anything here.
 ///
 /// # Errors

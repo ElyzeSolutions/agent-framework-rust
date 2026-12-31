@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{ChatAgent, HistoryMode, Providers, RunEnd};
+use agent_framework_agent::{ChatAgent, EndScope, Providers, SaveMode};
 use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Result, Role};
 use agent_framework_core::{
     Agent, AgentInfo, AgentStream, BoxFuture, ContextProvider, History, HistoryStore, Run,
@@ -69,7 +69,7 @@ pub fn turn(session: &Session, input: &[&str]) -> Turn {
 /// Ends a run with this answer.
 pub async fn end(providers: &Providers, turn: Turn, answer: AgentResponse) {
     let turn = turn.finish(answer);
-    let end = providers.after_run(&turn, HistoryMode::AtEnd, RunEnd::Run, &|| Ok(()));
+    let end = providers.after_run(&turn, SaveMode::AtEnd, EndScope::Run, &|| Ok(()));
     end.await.unwrap();
 }
 
@@ -83,7 +83,7 @@ pub async fn run(
     let providers = one(History::new(store));
     let mut turn = turn(session, &[input]);
     providers
-        .before_run(&mut turn, HistoryMode::AtEnd)
+        .before_run(&mut turn, SaveMode::AtEnd)
         .await
         .unwrap();
     let loaded = turn.context().iter().flat_map(|(_, list)| list.clone());

@@ -145,7 +145,7 @@ async fn agents_that_share_hooks_have_their_own_sessions() {
     let inner = inner.middleware(set.clone()).build().unwrap();
     let call = asks("c1", "inner", r#"{"task": "help"}"#);
     let outer = ChatAgent::builder(FakeClient::new([call, say("done")]));
-    let outer = outer.tools(inner.as_tool().build().unwrap());
+    let outer = outer.tools(inner.to_tool().build().unwrap());
     let outer = outer.middleware(set).build().unwrap();
     let answer = play(outer.run("go"), false).await.end.unwrap();
     assert_eq!(results(&answer.messages), [("c1", "inner answer")]);

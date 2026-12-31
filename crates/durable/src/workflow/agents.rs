@@ -11,7 +11,7 @@ use super::replay::{Replay, Step, StepResult};
 use crate::entity::RUN;
 use crate::invalid;
 use crate::names::{AddressVersion, AgentSessionId, scoped_executor_id};
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::state::{Outcome, outcome_of};
 
 /// The short text of a request is only for a person who looks at the scheduler.
@@ -94,12 +94,12 @@ impl Agents {
         Ok(Some((Turn { input, seen }, step)))
     }
 
-    fn request(replay: &Replay, new: Vec<Placed>) -> Result<RunRequest> {
+    fn request(replay: &Replay, new: Vec<Placed>) -> Result<DurableRunRequest> {
         let text = new
             .last()
             .map_or_else(String::new, |one| one.message.text());
         let preview: String = text.chars().take(PREVIEW).collect();
-        let mut request = RunRequest::new(preview, replay.new_id())?;
+        let mut request = DurableRunRequest::new(preview, replay.new_id())?;
         request.created_at = Some(replay.now());
         request.orchestration_id = Some(replay.instance());
         request.context_message_ids = Some(new.iter().map(|one| one.id.clone()).collect());

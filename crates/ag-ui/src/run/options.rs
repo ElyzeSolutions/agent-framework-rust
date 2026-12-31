@@ -16,7 +16,7 @@ type StartConversation = Arc<dyn Fn(Session) -> BoxFuture<'static, Result<()>> +
 /// Who keeps the conversation that the model reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
-pub enum Conversation {
+pub enum ConversationKeeper {
     /// The client sends it, or the snapshot store has it. The server uses nothing that the model service keeps. When the client names
     /// no thread and the service gives an id for the conversation, this id is the id of the thread.
     #[default]
@@ -45,7 +45,7 @@ pub enum Conversation {
 pub struct AgUiOptions {
     pub(crate) state_schema: JsonMap,
     pub(crate) predictions: Vec<PredictState>,
-    pub(crate) conversation: Conversation,
+    pub(crate) conversation: ConversationKeeper,
     pub(crate) confirms: bool,
     pub(crate) sends_messages: bool,
     pub(crate) snapshots: Option<Arc<dyn SnapshotStore>>,
@@ -83,7 +83,7 @@ impl AgUiOptions {
         Self {
             state_schema: JsonMap::new(),
             predictions: Vec::new(),
-            conversation: Conversation::Client,
+            conversation: ConversationKeeper::Client,
             confirms: true,
             sends_messages: true,
             snapshots: None,
@@ -141,7 +141,7 @@ impl AgUiOptions {
     }
 
     /// Who keeps the conversation. The default is the client.
-    pub const fn conversation(mut self, conversation: Conversation) -> Self {
+    pub const fn conversation(mut self, conversation: ConversationKeeper) -> Self {
         self.conversation = conversation;
         self
     }

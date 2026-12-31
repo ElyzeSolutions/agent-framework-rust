@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, ApprovalStatus, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, ApprovalOwner, ApprovalStatus, RequestFacts};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{Content, JsonMap};
 use agent_framework_core::{
@@ -62,7 +62,7 @@ async fn test_approved_call_merges_function_invocation_kwargs_with_agent_default
     let events = decide_all(
         &screen(&done(), &tool),
         &[(Asked::new("call-custom", "inspect_context"), true)],
-        RunContext::new().values(values),
+        RequestFacts::new().values(values),
     )
     .await;
     let runtime = Some(json!("runtime"));
@@ -74,7 +74,7 @@ async fn test_approved_call_merges_function_invocation_kwargs_with_agent_default
 async fn test_rejected_call_does_not_execute_or_emit_live_result() {
     let weather = weather();
     let agent = screen(&done(), &weather);
-    let events = decide_all(&agent, &[(SEATTLE, false)], RunContext::new()).await;
+    let events = decide_all(&agent, &[(SEATTLE, false)], RequestFacts::new()).await;
     assert_eq!(weather.call_count(), 0);
     assert_eq!(results(&events), []);
 }
@@ -84,7 +84,7 @@ async fn test_mixed_batch_preserves_approved_result_identity_and_order() {
     let weather = weather();
     let agent = screen(&done(), &weather);
     let decisions = [(SEATTLE, true), (PORTLAND, false)];
-    let events = decide_all(&agent, &decisions, RunContext::new()).await;
+    let events = decide_all(&agent, &decisions, RequestFacts::new()).await;
     assert_eq!(weather.call_count(), 1);
     assert_eq!(results(&events), one("call-seattle", "Sunny in Seattle"));
 }
@@ -208,7 +208,7 @@ async fn test_in_run_pause_returns_to_pending_when_stream_closes_early() {
     let tool = asking_tool("request_input", &json!([more_input()]));
     let agent = screen(&done(), tool);
     let input = resume_input(&agent, &[(PAUSE, true)]);
-    let mut stream = agent.run(run_input(&input), RunContext::new());
+    let mut stream = agent.run(run_input(&input), RequestFacts::new());
     in_time(async {
         while let Some(event) = stream.next().await {
             if as_json(event.unwrap())["type"] == "TEXT_MESSAGE_CONTENT" {

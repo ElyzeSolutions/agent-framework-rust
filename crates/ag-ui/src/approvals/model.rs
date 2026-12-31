@@ -218,7 +218,7 @@ pub struct Approval {
     /// Its state.
     pub status: ApprovalStatus,
     /// What the person said.
-    pub decision: Option<Decision>,
+    pub decision: Option<ApprovalDecision>,
     /// How it ended.
     pub outcome: Option<ApprovalOutcome>,
 }
@@ -258,7 +258,7 @@ impl Approval {
 
 /// The answer of a person to one question.
 #[derive(Clone, PartialEq, Eq)]
-pub struct Decision {
+pub struct ApprovalDecision {
     /// The id of the question.
     pub interrupt_id: String,
     /// Yes or no.
@@ -271,7 +271,7 @@ pub struct Decision {
     pub original_arguments: Option<String>,
 }
 
-impl Decision {
+impl ApprovalDecision {
     /// An answer to a question with these arguments.
     #[must_use]
     pub fn new(interrupt_id: &str, is_yes: bool, arguments: &str) -> Self {
@@ -286,9 +286,9 @@ impl Decision {
 }
 
 /// Shows no arguments: they can have the words of a person.
-impl fmt::Debug for Decision {
+impl fmt::Debug for ApprovalDecision {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Decision")
+        f.debug_struct("ApprovalDecision")
             .field("interrupt_id", &self.interrupt_id)
             .field("is_yes", &self.is_yes)
             .finish_non_exhaustive()

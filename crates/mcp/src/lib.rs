@@ -60,7 +60,7 @@ mod tasks;
 mod toolset;
 mod trace;
 
-pub use approval::{Approval, ApprovalLists};
+pub use approval::{ApprovalLists, ApprovalRule};
 pub use arguments::ExtraArguments;
 pub use challenge::{Refusal, RefusalKind};
 pub use completion::{Completion, CompletionRequest, CompletionTarget};

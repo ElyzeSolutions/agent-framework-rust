@@ -6,14 +6,14 @@ use agent_framework_testkit::{FakeClient, in_time};
 
 fn tool_name(agent: &str) -> String {
     let agent = ChatAgent::builder(FakeClient::default()).name(agent);
-    let tool = agent.build().unwrap().as_tool().build().unwrap();
+    let tool = agent.build().unwrap().to_tool().build().unwrap();
     tool.name().to_owned()
 }
 
 #[test]
 fn test_sanitize_agent_name_none() {
     let agent = ChatAgent::builder(FakeClient::default()).build().unwrap();
-    assert!(agent.as_tool().build().is_err());
+    assert!(agent.to_tool().build().is_err());
 }
 
 #[test]

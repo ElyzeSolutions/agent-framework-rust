@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Conversation, Event, EventStream, MemorySnapshots, RunContext,
+    AgUiAgent, AgUiOptions, ConversationKeeper, Event, EventStream, MemorySnapshots, RequestFacts,
 };
 use agent_framework_core::types::{Error, JsonMap};
 use agent_framework_core::{StopToken, Tool};
@@ -49,7 +49,7 @@ fn silent() -> FakeClient {
 async fn a_reader_that_goes_away_ends_the_model_call() {
     let client = silent();
     let agent = screen(&client, NO_TOOLS);
-    let mut stream = agent.run(run_input(&user("Hello")), RunContext::new());
+    let mut stream = agent.run(run_input(&user("Hello")), RequestFacts::new());
     read_until(&mut stream, "TEXT_MESSAGE_CONTENT").await;
     assert_eq!(client.open_requests(), 1);
     drop(stream);
@@ -61,7 +61,7 @@ async fn a_stop_ends_the_run_and_is_no_success() {
     let client = silent();
     let agent = screen(&client, NO_TOOLS);
     let stop = StopToken::new();
-    let context = RunContext::new().stop(stop.clone());
+    let context = RequestFacts::new().stop(stop.clone());
     let mut stream = agent.run(run_input(&user("Hello")), context);
     read_until(&mut stream, "TEXT_MESSAGE_CONTENT").await;
     stop.stop("the person left");
@@ -91,7 +91,7 @@ async fn a_cut_approved_tool_does_not_run_again() {
     let question = interrupts_in(&events)[0]["id"].clone();
 
     let yes = answer_in("thread", &question, &json!({"approved": true}));
-    let mut stream = agent.run(run_input(&yes), RunContext::new());
+    let mut stream = agent.run(run_input(&yes), RequestFacts::new());
     in_time(async {
         tokio::select! {
             () = async { while stream.next().await.is_some() {} } => panic!("the tool never ends"),
@@ -103,7 +103,7 @@ async fn a_cut_approved_tool_does_not_run_again() {
 
     let id = question.as_str().unwrap();
     until(|| agent.approvals().find_open(&at("thread"), id).is_none()).await;
-    let (events, _) = in_time(try_play(&agent, &yes, RunContext::new())).await;
+    let (events, _) = in_time(try_play(&agent, &yes, RequestFacts::new())).await;
     assert_eq!(calls.load(Ordering::SeqCst), 1, "{events}");
 }
 
@@ -121,7 +121,7 @@ async fn a_screen_cannot_change_a_record_that_the_start_of_the_conversation_wrot
         async { Ok(()) }
     });
     let options = AgUiOptions::new()
-        .conversation(Conversation::Service)
+        .conversation(ConversationKeeper::Service)
         .snapshots(MemorySnapshots::new())
         .start_conversation(|session| {
             session.set("our_record", json!({"rules": [], "level": 1}));
@@ -130,7 +130,7 @@ async fn a_screen_cannot_change_a_record_that_the_start_of_the_conversation_wrot
     let agent = AgUiAgent::with_options(agent, options);
     let mut input = user_in("thread", "Hello");
     input["state"] = json!({"our_record": {"level": 9}, "own": 1});
-    play_as(&agent, &input, RunContext::scoped("anna")).await;
+    play_as(&agent, &input, RequestFacts::scoped("anna")).await;
     let state = seen.lock().unwrap().take();
     assert_eq!(state["our_record"], json!({"rules": [], "level": 1}));
     assert_eq!(state["own"], 1);

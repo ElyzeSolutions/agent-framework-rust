@@ -1,6 +1,6 @@
 //! A request that was sent, and its answer.
 
-use agent_framework_durable::{AgentSessionId, RunRequest};
+use agent_framework_durable::{AgentSessionId, DurableRunRequest};
 use agent_framework_testkit::in_time;
 
 use crate::desk::Desk;
@@ -11,10 +11,10 @@ const BLANK: [&str; 3] = ["", " ", "\t\n"];
 async fn client_rejects_invalid_correlation_before_signalling_async() {
     let desk = Desk::new();
     let agent = desk.agent();
-    let good = RunRequest::new("go", "c1").unwrap();
+    let good = DurableRunRequest::new("go", "c1").unwrap();
     for id in BLANK {
-        assert!(RunRequest::new("go", id).is_err());
-        let request = RunRequest {
+        assert!(DurableRunRequest::new("go", id).is_err());
+        let request = DurableRunRequest {
             correlation_id: id.to_owned(),
             ..good.clone()
         };

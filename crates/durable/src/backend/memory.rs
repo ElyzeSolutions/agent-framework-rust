@@ -13,7 +13,7 @@ use serde_json::Value;
 use tonic::Code;
 
 use super::scheduler::{state_of, wrong_start};
-use super::{Backend, EntitySignal, RunStart, RunState, fault, fault_of};
+use super::{Backend, EntitySignal, OrchestrationInfo, RunStart, fault, fault_of};
 use crate::names::is_event_name;
 
 /// A scheduler inside of this process, for tests and for a first try. It forgets everything when the program ends.
@@ -106,7 +106,7 @@ impl Backend for MemoryHub {
         ready(started.map_err(|code| fault_of("start an orchestration", code)))
     }
 
-    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         ready(match self.with_host(|host| host.metadata(id)) {
             Ok(state) => state_of(state).map(Some),
             Err(Code::NotFound) => Ok(None),

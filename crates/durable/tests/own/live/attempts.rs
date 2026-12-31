@@ -126,7 +126,7 @@ async fn the_end_of_a_run_whose_answer_was_not_saved_is_no_end() {
     // Without notes the clock says which run is the later one.
     tokio::time::sleep(Duration::from_millis(5)).await;
 
-    let request = RunRequest::new("hi", "t").unwrap();
+    let request = DurableRunRequest::new("hi", "t").unwrap();
     let turn = room.agent().start(&request, Some(&session)).await.unwrap();
     let answer = in_time(turn.answer()).await;
     assert_eq!(answer.response.text(), "the saved one");

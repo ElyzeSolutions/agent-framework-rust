@@ -12,9 +12,9 @@ use super::CosmosHistory;
 use crate::Environment;
 use crate::connect::{Connected, Connection};
 use crate::limits;
-use crate::{Container, CosmosClient, Credential, Owner};
+use crate::{Container, CosmosClient, Credential, DataOwner};
 
-pub(super) type OwnerOf = Arc<dyn Fn(&Session) -> Result<Owner> + Send + Sync>;
+pub(super) type OwnerOf = Arc<dyn Fn(&Session) -> Result<DataOwner> + Send + Sync>;
 
 /// Collects the settings of a [`CosmosHistory`].
 ///
@@ -126,7 +126,7 @@ impl CosmosHistoryBuilder {
     /// Says who owns a session. The owner becomes a part of the partition key and of each document. An error stops the operation.
     pub fn owner(
         mut self,
-        owner: impl Fn(&Session) -> Result<Owner> + Send + Sync + 'static,
+        owner: impl Fn(&Session) -> Result<DataOwner> + Send + Sync + 'static,
     ) -> Self {
         self.owner = Some(Arc::new(owner));
         self

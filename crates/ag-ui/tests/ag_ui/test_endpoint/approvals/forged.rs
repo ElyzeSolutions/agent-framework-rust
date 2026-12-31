@@ -1,6 +1,6 @@
 //! Answers that do not fit what the server knows.
 
-use agent_framework_ag_ui::{Endpoint, Refusal, RunContext};
+use agent_framework_ag_ui::{Endpoint, Refusal, RequestFacts};
 use agent_framework_testkit::FakeClient;
 use http::{Request, StatusCode};
 
@@ -30,7 +30,7 @@ async fn test_endpoint_agent_approval_resume_wrong_scope_emits_run_error_without
     let endpoint = Endpoint::builder(agent).scope(|caller| async move {
         let principal = caller.parts.headers["x-principal"].to_str().unwrap();
         if ["tenant-a", "tenant-b"].contains(&principal) {
-            return Ok(RunContext::scoped(principal));
+            return Ok(RequestFacts::scoped(principal));
         }
         Err(Refusal::new(StatusCode::FORBIDDEN, "Unknown principal."))
     });

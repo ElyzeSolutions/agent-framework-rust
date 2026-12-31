@@ -26,7 +26,7 @@ use super::source::{self, Sources};
 use super::stopped::{LastTry, Lease, Question, SaveStoppedRuns};
 use crate::outside::forget_outer_gate;
 use crate::providers::with_additions;
-use crate::{CurrentSession, ForRun, HistoryMode, Providers, RunEnd};
+use crate::{CurrentSession, EndScope, ForRun, Providers, SaveMode};
 
 /// The keys of the session that belong to the agent that runs. A tool finds it in the values of the run.
 ///
@@ -110,7 +110,7 @@ pub(super) async fn prepare(
     let settings = &agent.0.settings;
     let mut lease = Lease::new(request.take_session()?);
     // The end of the run says it to this run only. A tool of the run can start other agents.
-    let end = request.values.typed_mut().remove::<RunEnd>();
+    let end = request.values.typed_mut().remove::<EndScope>();
     let gate = take_gate(&mut request).await?;
     let saves_stopped = request.values.typed_mut().remove::<SaveStoppedRuns>();
     let sources = source::for_run(&settings.sources, &mut request.values);
@@ -206,7 +206,7 @@ pub(super) async fn prepare(
     let finish = Finish {
         agent: agent.info().clone(),
         save,
-        hides_response_id: mode == HistoryMode::EachCall,
+        hides_response_id: mode == SaveMode::EachCall,
         record,
         is_live: request.delivery == Delivery::Streamed,
     };
@@ -340,9 +340,9 @@ fn keep_question(
 }
 
 /// A local history of each call and an older conversation of the service do not fit together.
-fn history_mode(saves_each_call: bool, conversation: Conversation) -> Result<HistoryMode> {
+fn history_mode(saves_each_call: bool, conversation: Conversation) -> Result<SaveMode> {
     if !saves_each_call {
-        return Ok(HistoryMode::AtEnd);
+        return Ok(SaveMode::AtEnd);
     }
     let Conversation {
         service_keeps,
@@ -350,9 +350,9 @@ fn history_mode(saves_each_call: bool, conversation: Conversation) -> Result<His
     } = conversation;
     SaveEachCall::check(service_keeps, continues)?;
     Ok(if service_keeps {
-        HistoryMode::EachCallInService
+        SaveMode::EachCallInService
     } else {
-        HistoryMode::EachCall
+        SaveMode::EachCall
     })
 }
 

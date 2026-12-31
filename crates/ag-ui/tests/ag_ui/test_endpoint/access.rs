@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_ag_ui::{
-    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, Refusal, RunContext, SnapshotStore,
+    AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, Refusal, RequestFacts, SnapshotStore,
     ThreadKey, ThreadSnapshot,
 };
 use agent_framework_core::types::{ErrorKind, Result};
@@ -34,7 +34,7 @@ fn protected(seen: &Arc<Mutex<Vec<String>>>) -> Endpoint {
             }
             tokio::task::yield_now().await;
             seen.lock().unwrap().push("principal-a".to_owned());
-            Ok(RunContext::scoped("principal-a"))
+            Ok(RequestFacts::scoped("principal-a"))
         }
     });
     endpoint.build().unwrap()
@@ -127,7 +127,7 @@ async fn test_endpoint_authorization_scope_resolver_uses_fastapi_dependencies() 
 async fn test_endpoint_authorization_scope_resolver_awaits_sync_dependency_result() {
     let endpoint = Endpoint::builder(simple()).scope(|_| {
         let later = tokio::spawn(async { "tenant-a" });
-        async move { Ok(RunContext::scoped(later.await.unwrap())) }
+        async move { Ok(RequestFacts::scoped(later.await.unwrap())) }
     });
     assert_eq!(
         send(&endpoint.build().unwrap(), &user("Hello"))
@@ -225,11 +225,11 @@ async fn test_endpoint_accepts_snapshot_store_in_single_user_mode() {
 /// The types of Rust leave three wrong answers: no scope, an empty scope, and a refusal because of a failure.
 #[tokio::test]
 async fn test_endpoint_invalid_snapshot_scope_has_no_protected_side_effects() {
-    type Wrong = fn() -> Result<RunContext, Refusal>;
+    type Wrong = fn() -> Result<RequestFacts, Refusal>;
     let wrong: [Wrong; 4] = [
-        || Ok(RunContext::new()),
-        || Ok(RunContext::scoped("")),
-        || Ok(RunContext::scoped("tenant-a").approval_scope("")),
+        || Ok(RequestFacts::new()),
+        || Ok(RequestFacts::scoped("")),
+        || Ok(RequestFacts::scoped("tenant-a").approval_scope("")),
         || {
             Err(Refusal::new(
                 StatusCode::INTERNAL_SERVER_ERROR,

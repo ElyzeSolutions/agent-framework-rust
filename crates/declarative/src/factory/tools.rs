@@ -10,7 +10,8 @@ use serde_json::{Value as Json, json};
 
 use super::AgentFactory;
 use crate::definition::{
-    ApprovalMode, ConnectionKind, FileSearch, McpServer, PropertySchema, ToolDefinition, ToolKind,
+    ApprovalMode, ConnectionKind, FileSearch, McpServerDefinition, PropertySchema, ToolDefinition,
+    ToolKind,
 };
 
 impl AgentFactory {
@@ -156,7 +157,7 @@ fn add_file_search(json: &mut JsonMap, tool: &ToolDefinition, search: &FileSearc
     }
 }
 
-fn add_mcp(json: &mut JsonMap, tool: &ToolDefinition, server: &McpServer) -> Result<()> {
+fn add_mcp(json: &mut JsonMap, tool: &ToolDefinition, server: &McpServerDefinition) -> Result<()> {
     let mut add = |name: &str, value: Json| json.insert(name.to_owned(), value);
     let label = filled(tool.name.as_deref()).or(filled(server.server_name.as_deref()));
     let connection = server

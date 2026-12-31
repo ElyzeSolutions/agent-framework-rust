@@ -4,14 +4,14 @@ use agent_framework_core::types::{ContentKind, Error, ErrorKind, JsonMap, Messag
 use agent_framework_core::{ChatOptions, RunRequest as AgentRequest};
 use serde_json::Value;
 
-use super::{RunRequest, write_options};
+use super::{DurableRunRequest, write_options};
 use crate::invalid;
 
 /// Python takes these two from the options, too.
 const TOOL_CALLS: &str = "enable_tool_calls";
 const WAIT: &str = "wait_for_response";
 
-impl RunRequest {
+impl DurableRunRequest {
     /// A request with these messages and options.
     ///
     /// Texts of a person go as one text with a line for each message, as in Python. When a message has something else, for example a

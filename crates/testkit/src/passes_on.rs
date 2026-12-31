@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Result};
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, HistorySetup, HostNote, OwnState,
-    Owner, RunRequest, Session, StateId, Tool,
+    OwnerMark, RunRequest, Session, StateId, Tool,
 };
 
 use crate::tool;
@@ -14,8 +14,8 @@ use crate::tool;
 struct Kept;
 
 impl OwnState for Kept {
-    fn owners(&self) -> Vec<Owner> {
-        vec![Owner::new()]
+    fn owners(&self) -> Vec<OwnerMark> {
+        vec![OwnerMark::new()]
     }
 
     fn agents(&self) -> Vec<Arc<dyn Agent>> {

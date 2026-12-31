@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::{ForRun, HistoryMode, Providers, RunEnd, SessionHistory};
+use agent_framework_agent::{EndScope, ForRun, Providers, SaveMode, SessionHistory};
 use agent_framework_core::transcript::Origin;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{ContextProvider, History, Session, keys};
 
 use crate::support::{Log, Noting, history, providers, run, texts, turn};
 
-const AT_END: HistoryMode = HistoryMode::AtEnd;
+const AT_END: SaveMode = SaveMode::AtEnd;
 
 fn mixed(log: &Log) -> Providers {
     providers(vec![
@@ -23,7 +23,7 @@ fn mixed(log: &Log) -> Providers {
 async fn providers_run_in_order_before_and_in_the_reverse_order_after() {
     let log = Log::default();
     let session = Session::new();
-    run(&mixed(&log), &session, "in", AT_END, RunEnd::Run)
+    run(&mixed(&log), &session, "in", AT_END, EndScope::Run)
         .await
         .unwrap();
     let expected = [
@@ -43,7 +43,7 @@ async fn an_error_before_the_run_stops_the_later_providers() {
     let mut failing = Noting::new("a", &log);
     failing.fails = true;
     let providers = providers(vec![Arc::new(failing), Arc::new(history("h", &log))]);
-    let error = run(&providers, &Session::new(), "in", AT_END, RunEnd::Run).await;
+    let error = run(&providers, &Session::new(), "in", AT_END, EndScope::Run).await;
     assert_eq!(error.unwrap_err().to_string(), "refused");
     assert_eq!(log.take(), ["a before, sees []"]);
 }
@@ -80,21 +80,21 @@ async fn a_provider_can_wait_for_the_last_of_several_runs() {
         lines.drain(..3);
         lines
     };
-    let run = after(RunEnd::Run).await;
+    let run = after(EndScope::Run).await;
     assert_eq!(run, ["h saves in, answer", "each after", "once after"]);
-    let iteration = after(RunEnd::Iteration).await;
+    let iteration = after(EndScope::Iteration).await;
     assert_eq!(iteration, ["h saves in, answer", "each after"]);
-    assert_eq!(after(RunEnd::Turn).await, ["once after"]);
+    assert_eq!(after(EndScope::Turn).await, ["once after"]);
 }
 
 #[tokio::test]
 async fn a_history_that_the_loop_saves_is_not_saved_after_the_run() {
     let log = Log::default();
     for (mode, loads) in [
-        (HistoryMode::EachCall, true),
-        (HistoryMode::EachCallInService, false),
+        (SaveMode::EachCall, true),
+        (SaveMode::EachCallInService, false),
     ] {
-        run(&mixed(&log), &Session::new(), "in", mode, RunEnd::Run)
+        run(&mixed(&log), &Session::new(), "in", mode, EndScope::Run)
             .await
             .unwrap();
         let lines = log.take();
@@ -149,7 +149,7 @@ async fn a_session_is_saved_one_time_when_a_write_only_history_has_its_key() {
         });
         let session = Session::new();
         for input in ["one", "two"] {
-            run(&own, &session, input, AT_END, RunEnd::Run)
+            run(&own, &session, input, AT_END, EndScope::Run)
                 .await
                 .unwrap();
         }

@@ -11,7 +11,7 @@ use tokio::time::timeout;
 use super::{BUSY, EventSource};
 use crate::ids::new_id;
 use crate::protocol::{Event, EventKind, RunInput};
-use crate::run::{EventStream, RunContext};
+use crate::run::{EventStream, RequestFacts};
 use crate::snapshots::run_started;
 
 /// So long a request waits for the run before it. The reader of that run can have stopped to read, and its connection can look good
@@ -33,7 +33,7 @@ impl DirectRuns {
         &self,
         source: Arc<dyn EventSource>,
         input: RunInput,
-        context: RunContext,
+        context: RequestFacts,
     ) -> EventStream {
         let Some(thread) = input.thread_id.clone().filter(|id| !id.is_empty()) else {
             return source.run(input, context);

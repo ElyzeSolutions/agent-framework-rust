@@ -2,7 +2,9 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, Conversation, MemorySnapshots, RunContext};
+use agent_framework_ag_ui::{
+    AgUiAgent, AgUiOptions, ConversationKeeper, MemorySnapshots, RequestFacts,
+};
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn};
 use agent_framework_foundry::FoundryAgent;
@@ -43,7 +45,7 @@ fn ask(agent: &AgUiAgent, state: &Value) {
         "state": state,
     });
     let input = serde_json::from_value(input).unwrap();
-    let mut events = agent.run(input, RunContext::scoped("scope"));
+    let mut events = agent.run(input, RequestFacts::scoped("scope"));
     run(async {
         while let Some(event) = events.next().await {
             assert_ne!(event.unwrap().type_name(), "RUN_ERROR");
@@ -75,7 +77,7 @@ fn test_agui_request_state_cannot_overwrite_established_foundry_sandbox() {
     let service = Script::new([answered("ok", of_server.clone()), answered("ok", of_server)]);
     let look = Look::default();
     let options = AgUiOptions::new()
-        .conversation(Conversation::Service)
+        .conversation(ConversationKeeper::Service)
         .snapshots(MemorySnapshots::new());
     let agent = AgUiAgent::with_options(watched(&service, &look), options);
     ask(&agent, &json!({}));

@@ -1,7 +1,7 @@
 //! Which tools need the yes of a person, and which ones the model sees.
 
 use agent_framework_core::Tool;
-use agent_framework_mcp::{Approval, ApprovalLists, McpServer, Notice};
+use agent_framework_mcp::{ApprovalLists, ApprovalRule, McpServer, Notice};
 
 use super::{remote, settle, tools};
 use crate::support::fake::{FakeServer, prompt, tool};
@@ -15,7 +15,10 @@ fn gated(tools: &[Tool]) -> Vec<&str> {
 }
 
 /// The tools that need an approval, of these.
-async fn gated_of<const N: usize>(names: [&str; N], approval: impl Into<Approval>) -> Vec<String> {
+async fn gated_of<const N: usize>(
+    names: [&str; N],
+    approval: impl Into<ApprovalRule>,
+) -> Vec<String> {
     let fake = FakeServer::new().with_tools(names.map(tool));
     let server = fake.builder().approval(approval).build().unwrap();
     gated(&tools(&server).await)
@@ -31,9 +34,9 @@ fn lists() -> ApprovalLists {
 #[tokio::test]
 async fn test_mcp_tool_approval_mode() {
     let both = || lists().always(["tool_one"]).never(["tool_two"]);
-    let cases: [(Approval, &[&str]); 7] = [
-        (Approval::Always, &["tool_one", "tool_two"]),
-        (Approval::Never, &[]),
+    let cases: [(ApprovalRule, &[&str]); 7] = [
+        (ApprovalRule::Always, &["tool_one", "tool_two"]),
+        (ApprovalRule::Never, &[]),
         (both().default_needs_approval(false).into(), &["tool_one"]),
         (lists().always(["tool_one"]).into(), &["tool_one"]),
         (
@@ -119,7 +122,7 @@ async fn test_mcp_tool_approval_lists_take_precedence_over_default() {
 }
 
 /// The warnings when a server with this approval is built.
-fn warnings_of(approval: impl Into<Approval>) -> Vec<String> {
+fn warnings_of(approval: impl Into<ApprovalRule>) -> Vec<String> {
     let (recorder, _guard) = Recorder::start();
     let server = McpServer::http("docs", "https://example.com/mcp");
     server.approval(approval).build().unwrap();
@@ -163,10 +166,10 @@ async fn test_mcp_tool_approval_warning_is_not_repeated_during_discovery() {
 #[test]
 fn test_mcp_tool_does_not_warn_when_approval_fallback_is_explicit_or_unused() {
     let never = || lists().never(["tool_one"]);
-    let cases: [Approval; 7] = [
-        Approval::default(),
-        Approval::Always,
-        Approval::Never,
+    let cases: [ApprovalRule; 7] = [
+        ApprovalRule::default(),
+        ApprovalRule::Always,
+        ApprovalRule::Never,
         lists().into(),
         lists().always(["tool_one"]).into(),
         never().default_needs_approval(false).into(),

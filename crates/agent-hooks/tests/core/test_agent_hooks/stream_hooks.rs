@@ -52,7 +52,7 @@ async fn as_tool(middleware: MiddlewareSet) -> (Result<Vec<Content>>, String) {
     let sub = sub.middleware(middleware).build().unwrap();
     let seen = Seen::default();
     let copy = Arc::clone(&seen);
-    let tool = sub.as_tool().on_update(move |update, _| {
+    let tool = sub.to_tool().on_update(move |update, _| {
         copy.lock().unwrap().push(update.text());
         std::future::ready(())
     });

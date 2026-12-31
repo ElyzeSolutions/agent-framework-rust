@@ -1,18 +1,18 @@
 mod test_run_request {
     use agent_framework_core::ResponseFormat;
     use agent_framework_core::types::Role;
-    use agent_framework_durable::RunRequest;
+    use agent_framework_durable::DurableRunRequest;
     use serde_json::{Value, json};
 
-    fn request(id: &str) -> RunRequest {
-        RunRequest::new("Hello", id).unwrap()
+    fn request(id: &str) -> DurableRunRequest {
+        DurableRunRequest::new("Hello", id).unwrap()
     }
 
-    fn read(value: Value) -> RunRequest {
-        RunRequest::from_json(value).unwrap()
+    fn read(value: Value) -> DurableRunRequest {
+        DurableRunRequest::from_json(value).unwrap()
     }
 
-    fn round_trip(request: &RunRequest) -> RunRequest {
+    fn round_trip(request: &DurableRunRequest) -> DurableRunRequest {
         read(request.to_json().unwrap())
     }
 
@@ -44,8 +44,8 @@ mod test_run_request {
         assert!(!request.enable_tool_calls && !request.wait_for_response);
     }
 
-    fn all() -> RunRequest {
-        RunRequest {
+    fn all() -> DurableRunRequest {
+        DurableRunRequest {
             response_format: Some(structured()),
             enable_tool_calls: false,
             wait_for_response: false,
@@ -126,7 +126,7 @@ mod test_run_request {
 
     #[test]
     fn test_from_dict_missing_correlation_id_raises() {
-        let error = RunRequest::from_json(json!({"message": "Test"})).unwrap_err();
+        let error = DurableRunRequest::from_json(json!({"message": "Test"})).unwrap_err();
         assert!(error.to_string().contains("correlationId is required"));
     }
 
@@ -143,7 +143,7 @@ mod test_run_request {
             ResponseFormat::JsonObject,
             ResponseFormat::Other(json!({"type": "grammar"}).as_object().unwrap().clone()),
         ] {
-            let request = RunRequest {
+            let request = DurableRunRequest {
                 response_format: Some(format),
                 ..request("corr-012")
             };
@@ -154,7 +154,7 @@ mod test_run_request {
     #[test]
     fn test_round_trip_with_options() {
         let options = json!({"custom": "value", "nested": {"n": [1, null]}});
-        let request = RunRequest {
+        let request = DurableRunRequest {
             options: options.as_object().unwrap().clone(),
             ..all()
         };
@@ -188,8 +188,8 @@ mod test_run_request {
         assert_eq!(round_trip(&request), request);
     }
 
-    fn orchestrated(id: &str) -> RunRequest {
-        RunRequest {
+    fn orchestrated(id: &str) -> DurableRunRequest {
+        DurableRunRequest {
             orchestration_id: Some(id.to_owned()),
             ..request("corr-125")
         }

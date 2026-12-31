@@ -103,7 +103,7 @@ async fn test_chat_agent_as_tool_auto_approves_child_tool_with_middleware() {
     let agent = agent
         .tools(weather.needs_approval())
         .middleware(policy.set());
-    let tool = agent.build().unwrap().as_tool().build().unwrap();
+    let tool = agent.build().unwrap().to_tool().build().unwrap();
     let task = map(json!({"task": "Check Amsterdam weather"}));
     let result = in_time(tool.invoke(task, ToolContext::default()))
         .await
@@ -123,7 +123,7 @@ async fn test_chat_agent_as_tool_fails_closed_for_unresolved_child_approval() {
     let agent = agent
         .tools(delete.needs_approval())
         .middleware(Policy::new("tool_approval").set());
-    let tool = agent.build().unwrap().as_tool().build().unwrap();
+    let tool = agent.build().unwrap().to_tool().build().unwrap();
     let task = map(json!({"task": "Delete weather data"}));
     let error = in_time(tool.invoke(task, ToolContext::default())).await;
     let error = text_of(error.unwrap_err());
@@ -148,7 +148,7 @@ async fn test_chat_agent_as_tool_child_approval_does_not_dispatch_same_named_par
         let requests: Arc<Mutex<Vec<Content>>> = Arc::default();
         let seen = Arc::clone(&requests);
         let mut delegate = child
-            .as_tool()
+            .to_tool()
             .name("delegate")
             .on_update(move |update, _| {
                 let asked = update.contents.into_iter();
@@ -201,7 +201,7 @@ async fn test_chat_agent_as_tool_preserves_non_approval_requests_from_mixed_chil
         ])]);
         let child = ChatAgent::builder(child).name("ChildAgent");
         let child = child.tools(write.needs_approval()).build().unwrap();
-        let delegate = child.as_tool().name("delegate").shares_session();
+        let delegate = child.to_tool().name("delegate").shares_session();
         let parent = ChatAgent::builder(FakeClient::new([delegate_call()]));
         let parent = parent.tools(delegate.build().unwrap()).build().unwrap();
         let session = Session::new();
@@ -253,7 +253,7 @@ async fn test_chat_agent_as_tool_approved_delegation_does_not_confuse_framework_
         let child_client = FakeClient::new([say("Child completed.")]);
         let child = ChatAgent::builder(child_client.clone()).name("ChildAgent");
         let child = child.middleware(Policy::new("tool_approval").set());
-        let delegate = child.build().unwrap().as_tool().name("delegate");
+        let delegate = child.build().unwrap().to_tool().name("delegate");
         let delegate = delegate.needs_approval().shares_session().build().unwrap();
         let client = FakeClient::new([delegate_call(), say("Parent completed.").into()]);
         let parent = ChatAgent::builder(client).tools(delegate).build().unwrap();
@@ -290,7 +290,7 @@ async fn test_chat_agent_as_tool_does_not_restore_custom_approval_queue_on_fresh
     let tool = child
         .build()
         .unwrap()
-        .as_tool()
+        .to_tool()
         .shares_session()
         .build()
         .unwrap();

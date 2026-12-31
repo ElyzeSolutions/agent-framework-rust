@@ -9,12 +9,12 @@ use agent_framework_core::{AgentStream, Delivery, RunRequest, Session, keys};
 use tracing::{info, warn};
 
 use super::operations::{self, Operations};
-use super::{AgentContext, AgentExecutorResponse, AgentHost};
+use super::{AgentExecutorContext, AgentExecutorResponse, AgentHost};
 use crate::DataValue;
 
 impl AgentHost {
     /// The usual turn: runs the agent, and sends its answer to the next executors.
-    pub(super) async fn usual_turn(&self, ctx: &AgentContext) -> Result<()> {
+    pub(super) async fn usual_turn(&self, ctx: &AgentExecutorContext) -> Result<()> {
         let Some(answer) = self.run(ctx).await? else {
             let mut guard = self.0.memory();
             let memory = &mut *guard;
@@ -44,7 +44,7 @@ impl AgentHost {
     /// # Errors
     ///
     /// The agent failed, or its questions have no good ids.
-    pub async fn run(&self, ctx: &AgentContext) -> Result<Option<AgentResponse>> {
+    pub async fn run(&self, ctx: &AgentExecutorContext) -> Result<Option<AgentResponse>> {
         let shared = &self.0;
         let input = shared.input();
         if input.is_empty() {
@@ -124,7 +124,7 @@ fn speak_for_itself(role: &mut Role) {
 /// A question to the outside is not an output: the workflow asks it. A service can say later in the same stream that it made a call for
 /// a computer itself. So from the first such call on, the updates wait for the whole answer. An agent can also give its answer without
 /// any update. Then the reader gets it at the end.
-async fn show(mut stream: AgentStream, ctx: &AgentContext) -> Result<AgentResponse> {
+async fn show(mut stream: AgentStream, ctx: &AgentExecutorContext) -> Result<AgentResponse> {
     let mut known = Operations::default();
     let mut held = Vec::new();
     let mut has_updates = false;
@@ -170,7 +170,7 @@ fn show_held(
     held: Vec<(AgentResponseUpdate, operations::Place)>,
     answer: &AgentResponse,
     known: &mut Operations,
-    ctx: &AgentContext,
+    ctx: &AgentExecutorContext,
 ) {
     let contents = answer.messages.iter().flat_map(|one| &one.contents);
     let done: HashSet<(&str, &str)> = contents

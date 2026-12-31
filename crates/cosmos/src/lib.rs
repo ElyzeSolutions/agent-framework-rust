@@ -45,7 +45,7 @@ pub use memory::{
     FoundryEmbedder, Memory, MemoryClient, MemoryConnection, MemoryJob, MemoryKind,
     MemoryProcessor, MemorySearch, MemoryStep, MemoryStore, MemoryTurn, format_memories,
 };
-pub use owner::Owner;
+pub use owner::DataOwner;
 pub use rest::{
     AccountKey, COSMOS_SCOPE, Credential, RestClient, SignedTransport, TokenCredential,
 };

@@ -10,14 +10,14 @@ use crate::{PartitionKey, Query};
 /// finds nothing, also when somebody guesses it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
-pub struct Owner {
+pub struct DataOwner {
     /// The tenant.
     pub tenant_id: String,
     /// The person in the tenant.
     pub user_id: String,
 }
 
-impl Owner {
+impl DataOwner {
     /// The person of a tenant.
     #[must_use]
     pub fn new(tenant_id: impl Into<String>, user_id: impl Into<String>) -> Self {

@@ -7,7 +7,7 @@ use agent_framework_compaction::SlidingWindowStrategy;
 use agent_framework_core::{ChatOptions, Compaction, Environment, Tool};
 use agent_framework_foundry::chat::FoundryChatClient;
 use agent_framework_foundry::project::FoundryProject;
-use agent_framework_foundry::tools::{McpApproval, McpServer};
+use agent_framework_foundry::tools::{HostedMcpServer, McpApproval};
 use agent_framework_testkit::{FakeTransport, HttpReply};
 use http::StatusCode;
 use serde_json::{Value, json};
@@ -93,12 +93,12 @@ async fn test_second_turn_replays_mcp_call_with_encrypted_reasoning() {
         .environment(Environment::empty())
         .project(FoundryProject::from_transport(service.clone()))
         .model("gpt-5.4");
-    let learn = McpServer {
+    let learn = HostedMcpServer {
         name: "Microsoft Learn".to_owned(),
         url: Some("https://learn.microsoft.com/api/mcp".to_owned()),
         allowed_tools: Some(vec!["microsoft_docs_search".to_owned()]),
         approval: Some(McpApproval::Never),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     };
     let options = ChatOptions {
         store: Some(false),

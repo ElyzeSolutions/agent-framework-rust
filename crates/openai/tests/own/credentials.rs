@@ -148,7 +148,7 @@ fn a_client_names_itself_and_the_program() {
 fn debug_shows_no_credential_of_a_server_or_an_address() {
     let secret = "private-value";
     let address = format!("https://user:{secret}@mcp.example/api?key={secret}");
-    let server = agent_framework_openai::request::McpServer {
+    let server = agent_framework_openai::request::HostedMcpServer {
         name: "crm".into(),
         url: address.clone(),
         ..Default::default()

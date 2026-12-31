@@ -21,7 +21,7 @@ fn sub_agent(middleware: MiddlewareSet) -> ChatAgent {
 }
 
 fn as_tool(agent: &ChatAgent) -> Tool {
-    agent.as_tool().shares_session().build().unwrap()
+    agent.to_tool().shares_session().build().unwrap()
 }
 
 fn asks_sub(id: &str, task: &str) -> agent_framework_core::types::ChatResponse {

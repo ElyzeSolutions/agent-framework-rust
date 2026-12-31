@@ -28,7 +28,7 @@ mod work;
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{Agent, Owner, ResponseStream, StopToken, share};
+use agent_framework_core::{Agent, OwnerMark, ResponseStream, StopToken, share};
 
 use crate::approvals::ApprovalStore;
 use crate::ownership::{self, Refused};
@@ -36,10 +36,10 @@ use crate::protocol::{Event, RunInput};
 
 #[cfg(feature = "workflows")]
 pub(crate) use context::run_values;
-pub use context::{RunContext, RunFacts};
+pub use context::{RequestFacts, RunFacts};
 #[cfg(feature = "workflows")]
 pub(crate) use input::without_decisions;
-pub use options::{AgUiOptions, Conversation};
+pub use options::{AgUiOptions, ConversationKeeper};
 pub(crate) use watch::Watch;
 
 /// The events of one run. The stream has no other answer.
@@ -48,12 +48,12 @@ pub type EventStream = ResponseStream<Event, ()>;
 /// An agent for a screen that speaks AG-UI.
 ///
 /// ```no_run
-/// use agent_framework_ag_ui::{AgUiAgent, RunContext, RunInput};
+/// use agent_framework_ag_ui::{AgUiAgent, RequestFacts, RunInput};
 /// use agent_framework_core::{Agent, types::Result};
 ///
 /// # async fn show(agent: impl Agent + 'static, input: RunInput) -> Result<()> {
 /// let agent = AgUiAgent::new(agent);
-/// let mut events = agent.run(input, RunContext::scoped("tenant-1/person-7"));
+/// let mut events = agent.run(input, RequestFacts::scoped("tenant-1/person-7"));
 /// while let Some(event) = events.next().await {
 ///     println!("{}", event?.type_name());
 /// }
@@ -70,7 +70,7 @@ struct Parts {
     options: AgUiOptions,
     approvals: Arc<ApprovalStore>,
     /// To whom the agent belongs, when it keeps something and cannot say it itself.
-    owner: Owner,
+    owner: OwnerMark,
 }
 
 impl std::fmt::Debug for AgUiAgent {
@@ -110,7 +110,7 @@ impl AgUiAgent {
             agent: share(agent, |it| it),
             options,
             approvals,
-            owner: Owner::new(),
+            owner: OwnerMark::new(),
         }))
     }
 
@@ -137,7 +137,7 @@ impl AgUiAgent {
     ///
     /// A failure of the agent is an error of the stream. A request that does not fit, for example an answer to a question that
     /// nobody asked, is a `RUN_ERROR` event with a code.
-    pub fn run(&self, input: RunInput, context: RunContext) -> EventStream {
+    pub fn run(&self, input: RunInput, context: RequestFacts) -> EventStream {
         let agent = self.clone();
         let stop = StopToken::new();
         let outer = context.stop.clone();
@@ -157,10 +157,10 @@ impl AgUiAgent {
 
     /// The server keeps the id of the conversation at the service, and the client has only an id of the server.
     fn hides_service_id(&self) -> bool {
-        self.0.options.conversation == Conversation::Service
+        self.0.options.conversation == ConversationKeeper::Service
     }
 
     fn has_service(&self) -> bool {
-        self.0.options.conversation != Conversation::Client
+        self.0.options.conversation != ConversationKeeper::Client
     }
 }

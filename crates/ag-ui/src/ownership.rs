@@ -7,7 +7,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Agent, OwnState, Owner, Tool};
+use agent_framework_core::{Agent, OwnState, OwnerMark, Tool};
 
 /// Why a request cannot run: the text and the code for the client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,8 +36,8 @@ pub(crate) fn claim(name: &str, state: &dyn OwnState, scope: Option<&str>) -> Re
     claim_marks(name, &state.owners(), scope)
 }
 
-fn claim_marks(name: &str, marks: &[Owner], scope: Option<&str>) -> Result<(), Refused> {
-    if Owner::claim(marks, scope) {
+fn claim_marks(name: &str, marks: &[OwnerMark], scope: Option<&str>) -> Result<(), Refused> {
+    if OwnerMark::claim(marks, scope) {
         return Ok(());
     }
     tracing::error!(
@@ -55,7 +55,7 @@ fn claim_marks(name: &str, marks: &[Owner], scope: Option<&str>) -> Result<(), R
 /// `mark` is for an agent that keeps something but has no marks of its own.
 pub(crate) fn claim_agent(
     agent: &Arc<dyn Agent>,
-    mark: &Owner,
+    mark: &OwnerMark,
     scope: Option<&str>,
 ) -> Result<(), Refused> {
     let name = agent.info().name.as_deref().unwrap_or("agent");

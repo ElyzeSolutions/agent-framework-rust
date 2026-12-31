@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{Emitter, Owner, ResponseStream};
+use agent_framework_core::{Emitter, OwnerMark, ResponseStream};
 use serde_json::json;
 use tracing::Instrument as _;
 
@@ -77,7 +77,7 @@ impl FunctionWorkflowBuilder {
             signature: sha256(&canonical(&signature)),
             settings: self,
             progress: Mutex::default(),
-            owner: Owner::new(),
+            owner: OwnerMark::new(),
         }))
     }
 }
@@ -129,7 +129,7 @@ struct Inner {
     signature: String,
     progress: Mutex<Progress>,
     /// To whom the open question and the results of the steps belong.
-    owner: Owner,
+    owner: OwnerMark,
 }
 
 #[derive(Default)]
@@ -208,7 +208,7 @@ impl FunctionWorkflow {
         &self.0.settings.name
     }
 
-    pub(crate) fn owner(&self) -> &Owner {
+    pub(crate) fn owner(&self) -> &OwnerMark {
         &self.0.owner
     }
 

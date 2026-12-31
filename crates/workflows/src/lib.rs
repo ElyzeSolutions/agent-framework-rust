@@ -31,7 +31,8 @@ mod state;
 mod workflow;
 
 pub use agent::{
-    AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, RunValues,
+    AgentExecutor, AgentExecutorContext, AgentExecutorRequest, AgentExecutorResponse, AgentHost,
+    RunValues,
 };
 pub use as_agent::{
     RequestInfoArguments, RunCheckpoints, ShowSteps, WorkflowAgent, WorkflowAgentBuilder,
@@ -49,7 +50,7 @@ pub use executor::{
 };
 pub use function::{FunctionOutput, FunctionWorkflow, FunctionWorkflowBuilder, RunContext, Step};
 pub use graph::{
-    Condition, Conversation, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, Node,
+    Condition, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, HistoryKeeper, Node,
     Selection, Switch, SwitchCase, WorkflowBuilder, WorkflowGraph, Yielded,
 };
 pub use message::{MessageKind, RequestInfo, WorkflowMessage};

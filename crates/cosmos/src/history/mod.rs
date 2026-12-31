@@ -19,7 +19,7 @@ pub use builder::CosmosHistoryBuilder;
 
 use crate::connect::Connected;
 use crate::limits::pause;
-use crate::{Container, CosmosErrorKind, Operation, Owner, Query, Scope};
+use crate::{Container, CosmosErrorKind, DataOwner, Operation, Query, Scope};
 use builder::OwnerOf;
 use document::Target;
 
@@ -170,9 +170,9 @@ impl CosmosHistory {
     /// # Errors
     ///
     /// The owner is not possible, or the service did not answer the query.
-    pub async fn sessions_of(&self, owner: &Owner) -> Result<Vec<String>> {
+    pub async fn sessions_of(&self, owner: &DataOwner) -> Result<Vec<String>> {
         owner.check()?;
-        self.sessions_where(Owner::FILTER, |query| owner.add_to(query))
+        self.sessions_where(DataOwner::FILTER, |query| owner.add_to(query))
             .await
     }
 

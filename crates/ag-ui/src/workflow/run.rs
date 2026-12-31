@@ -23,7 +23,7 @@ use crate::messages::{Sourced, clean_sent, read_messages, remove_duplicates};
 use crate::ownership::{self, Refused};
 use crate::protocol::{Event, RunInput};
 use crate::resume::{ResumeCodes, ResumeProblem, check_answers, read_answers};
-use crate::run::{RunContext, RunFacts, run_values, without_decisions};
+use crate::run::{RequestFacts, RunFacts, run_values, without_decisions};
 use crate::snapshots::{SnapshotBuilder, ThreadSession, extend_history};
 
 const CODES: ResumeCodes = ResumeCodes {
@@ -77,7 +77,7 @@ fn nothing_here() -> Halt {
 pub(super) async fn run(
     source: AgUiWorkflow,
     input: RunInput,
-    context: RunContext,
+    context: RequestFacts,
     out: Emitter<Event>,
     stop: StopToken,
 ) -> Result<()> {
@@ -138,7 +138,7 @@ struct Request<'a> {
     /// The answers in their place in the request, not those in messages.
     answers: Option<Value>,
     input: RunInput,
-    context: RunContext,
+    context: RequestFacts,
     stop: StopToken,
 }
 

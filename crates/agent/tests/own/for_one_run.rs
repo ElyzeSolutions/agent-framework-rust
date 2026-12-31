@@ -85,7 +85,7 @@ async fn a_client_with_an_unknown_handle_is_refused() {
 async fn an_agent_below_does_not_get_them() {
     let inner_model = FakeClient::default();
     let inner = ChatAgent::builder(inner_model.clone()).name("inner");
-    let inner = inner.build().unwrap().as_tool().build().unwrap();
+    let inner = inner.build().unwrap().to_tool().build().unwrap();
     let call =
         agent_framework_core::types::Content::function_call("c1", "inner", r#"{"task": "Work"}"#);
     let other = FakeClient::new([answer(vec![call]), say("First"), say("Second")]);

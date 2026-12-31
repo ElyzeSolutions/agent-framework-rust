@@ -1,6 +1,6 @@
 //! `ag-ui/tests/ag_ui/test_run.py`.
 
-use agent_framework_ag_ui::{AgUiAgent, RunContext, RunInput};
+use agent_framework_ag_ui::{AgUiAgent, RequestFacts, RunInput};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{Content, FunctionCall};
 use agent_framework_core::{Agent, AgentInfo, AgentStream, MiddlewareSet, RunRequest};
@@ -36,7 +36,7 @@ async fn test_standalone_fides_default_state_key_matches_core() {
         "state": {"__agent_framework_fides_security__": "from the client"},
     });
     let input: RunInput = serde_json::from_value(input).unwrap();
-    let events = AgUiAgent::new(Silent(agent)).run(input, RunContext::new());
+    let events = AgUiAgent::new(Silent(agent)).run(input, RequestFacts::new());
     let events: Vec<_> = in_time(events.collect()).await;
     assert!(events.iter().all(Result::is_ok));
     assert_eq!(read.call_count(), 1);

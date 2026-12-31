@@ -14,7 +14,7 @@ async fn get_response_async_over_service_managed_chat_client_agent_reports_confi
  {
     for id in [Some("dev-conversation"), None] {
         let session = Session::new();
-        let client = agent_of(&FakeClient::new([in_conversation("svc", "ok")])).as_client();
+        let client = agent_of(&FakeClient::new([in_conversation("svc", "ok")])).to_client();
         let client = match id {
             Some(id) => client.with_conversation(session.clone(), id).unwrap(),
             None => client.with_session(session.clone()),
@@ -32,7 +32,7 @@ async fn get_response_async_over_service_managed_chat_client_agent_continues_the
  {
     let reply = in_conversation("svc", "Response from the service.");
     let (model, session) = (FakeClient::new([reply.clone(), reply]), Session::new());
-    let client = agent_of(&model).as_client();
+    let client = agent_of(&model).to_client();
     let client = client.with_conversation(session.clone(), OWN).unwrap();
     let first = whole(&client, ask("Hi", None)).await.conversation_id;
     let second = whole(&client, ask("Again", first.as_deref())).await;
@@ -57,10 +57,10 @@ fn saving_each_call() -> (ChatAgent, FakeClient) {
 async fn get_response_async_over_agent_persisting_history_per_service_call_never_reports_local_history_sentinel_async()
  {
     let (agent, _) = saving_each_call();
-    let own = agent.as_client().with_conversation(Session::new(), OWN);
+    let own = agent.to_client().with_conversation(Session::new(), OWN);
     let own = whole(&own.unwrap(), ask("Hi", None)).await;
     assert_eq!(own.conversation_id.as_deref(), Some(OWN));
-    let made = agent.as_client().with_session(Session::new());
+    let made = agent.to_client().with_session(Session::new());
     let made = whole(&made, ask("Hi", None)).await.conversation_id;
     assert_ne!(made.unwrap(), LOCAL_HISTORY_CONVERSATION);
 }
@@ -69,7 +69,7 @@ async fn get_response_async_over_agent_persisting_history_per_service_call_never
 async fn get_streaming_response_async_over_agent_persisting_history_per_service_call_never_reports_local_history_sentinel_async()
  {
     let (agent, _) = saving_each_call();
-    let client = agent.as_client().with_conversation(Session::new(), OWN);
+    let client = agent.to_client().with_conversation(Session::new(), OWN);
     let (updates, answer) = read(&client.unwrap(), ask("Hi", None)).await;
     assert!(ids(&updates).iter().all(|id| *id == Some(OWN)));
     assert_eq!(answer.conversation_id.as_deref(), Some(OWN));
@@ -80,7 +80,7 @@ async fn get_streaming_response_async_over_agent_persisting_history_per_service_
 async fn get_response_async_without_session_over_agent_persisting_history_per_service_call_never_reports_local_history_sentinel_async()
  {
     let (agent, _) = saving_each_call();
-    let answer = whole(&agent.as_client(), ask("Hi", None)).await;
+    let answer = whole(&agent.to_client(), ask("Hi", None)).await;
     assert_eq!(answer.conversation_id, None);
 }
 
@@ -88,7 +88,7 @@ async fn get_response_async_without_session_over_agent_persisting_history_per_se
 async fn get_streaming_response_async_without_session_over_agent_persisting_history_per_service_call_never_reports_local_history_sentinel_async()
  {
     let (agent, _) = saving_each_call();
-    let (updates, answer) = read(&agent.as_client(), ask("Hi", None)).await;
+    let (updates, answer) = read(&agent.to_client(), ask("Hi", None)).await;
     assert_ne!(updates, []);
     assert!(ids(&updates).iter().all(Option::is_none), "{updates:?}");
     assert_eq!(answer.conversation_id, None);
@@ -111,7 +111,7 @@ fn outer(client: agent_framework_agent::AgentClient) -> ChatAgent {
 async fn as_ai_agent_over_stateless_client_runs_two_turns_without_rejecting_the_raw_id_async() {
     let reply = in_conversation("svc", "Response from the service.");
     let (model, session) = (FakeClient::new([reply.clone(), reply]), Session::new());
-    let outer = outer(agent_of(&model).as_client());
+    let outer = outer(agent_of(&model).to_client());
     // The outer agent keeps the conversation, and sends it again.
     assert_eq!(two_turns(&outer, &session, &model).await, [1, 3]);
     assert_eq!(session.service_id(), None);
@@ -125,7 +125,7 @@ async fn as_ai_agent_over_stateless_client_with_per_service_call_persistence_run
  {
     let (agent, model) = saving_each_call();
     let session = Session::new();
-    let sent = two_turns(&outer(agent.as_client()), &session, &model).await;
+    let sent = two_turns(&outer(agent.to_client()), &session, &model).await;
     assert_eq!(sent, [1, 3]);
     assert_eq!(session.service_id(), None);
 }
@@ -133,7 +133,7 @@ async fn as_ai_agent_over_stateless_client_with_per_service_call_persistence_run
 #[tokio::test]
 async fn as_ai_agent_over_bound_client_continues_the_inner_session_across_turns_async() {
     let model = FakeClient::new([say("one"), say("two")]);
-    let client = agent_of(&model).as_client();
+    let client = agent_of(&model).to_client();
     let client = client.with_conversation(Session::new(), OWN).unwrap();
     let session = Session::new();
     // The inner session has the first two messages, and the outer agent sends one new message each time.

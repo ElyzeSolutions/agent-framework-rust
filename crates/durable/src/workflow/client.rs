@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::progress::{RoundEvent, Shown};
 use super::watch::{self, WorkflowHandle};
 use super::wire;
-use crate::backend::{Backend, RunPhase, RunStart, RunState};
+use crate::backend::{Backend, OrchestrationInfo, RunPhase, RunStart};
 use crate::client::Polling;
 use crate::invalid;
 use crate::names::{
@@ -207,7 +207,7 @@ impl WorkflowClient {
     }
 
     /// The open requests in this state and below it.
-    pub(super) async fn open(&self, state: RunState) -> Result<Vec<RequestInfo>> {
+    pub(super) async fn open(&self, state: OrchestrationInfo) -> Result<Vec<RequestInfo>> {
         let mut found = Vec::new();
         let mut open = VecDeque::from([(state, String::new())]);
         while let Some((state, path)) = open.pop_front() {
@@ -285,14 +285,14 @@ impl WorkflowClient {
     }
 
     /// The state of a run of this workflow.
-    async fn find(&self, id: &str) -> Result<Option<RunState>> {
+    async fn find(&self, id: &str) -> Result<Option<OrchestrationInfo>> {
         let name = orchestration_name(&self.workflow, self.address)?;
         let state = self.backend.run(id).await?;
         Ok(state.filter(|state| state.name.eq_ignore_ascii_case(&name)))
     }
 
     /// The error does not say whether another workflow has the instance.
-    pub(super) async fn known(&self, id: &str) -> Result<RunState> {
+    pub(super) async fn known(&self, id: &str) -> Result<OrchestrationInfo> {
         self.find(id).await?.ok_or_else(|| {
             invalid(format!(
                 "Instance '{id}' does not belong to the targeted workflow."
@@ -303,10 +303,10 @@ impl WorkflowClient {
     /// The state of an inner workflow. Its id is computed and not read, so a status can never lead to the run of somebody else.
     async fn child(
         &self,
-        parent: &RunState,
+        parent: &OrchestrationInfo,
         executor: &str,
         number: u64,
-    ) -> Result<Option<RunState>> {
+    ) -> Result<Option<OrchestrationInfo>> {
         let id = child_instance_id(&parent.id, executor, number)?;
         let state = self.backend.run(&id).await?;
         Ok(state.filter(|state| {
@@ -317,12 +317,12 @@ impl WorkflowClient {
 }
 
 /// A status that has another form counts as empty.
-pub(super) fn shown(state: &RunState) -> Shown {
+pub(super) fn shown(state: &OrchestrationInfo) -> Shown {
     let status = state.status.clone().unwrap_or(Value::Null);
     Shown::deserialize(status).unwrap_or_default()
 }
 
-pub(super) fn ended(state: &RunState) -> Error {
+pub(super) fn ended(state: &OrchestrationInfo) -> Error {
     let reason = state
         .failure
         .as_ref()

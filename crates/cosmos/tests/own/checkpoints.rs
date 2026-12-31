@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::ErrorKind;
 use agent_framework_cosmos::{
-    CosmosCheckpointStorage, CosmosCheckpointStorageBuilder, Environment, Owner,
+    CosmosCheckpointStorage, CosmosCheckpointStorageBuilder, DataOwner, Environment,
 };
 use agent_framework_workflows::{
     CheckpointStorage, Context, Executor, Workflow, WorkflowBuilder, WorkflowCheckpoint,
@@ -19,8 +19,8 @@ fn builder(fake: &Fake) -> CosmosCheckpointStorageBuilder {
     builder.database("db1").container("checkpoints")
 }
 
-fn owner(user: &str) -> Owner {
-    Owner::new("t", user)
+fn owner(user: &str) -> DataOwner {
+    DataOwner::new("t", user)
 }
 
 fn checkpoint(workflow: &str, id: &str) -> WorkflowCheckpoint {
@@ -69,7 +69,7 @@ async fn another_person_never_sees_a_checkpoint() {
     assert_eq!(secret_of(&ann).await, "of ann");
 
     // Another tenant with the same name of a person is another person.
-    let other = Owner::new("t2", "ann");
+    let other = DataOwner::new("t2", "ann");
     let other = ann.for_owner(other).unwrap();
     other.load("cp-1").await.unwrap_err();
 

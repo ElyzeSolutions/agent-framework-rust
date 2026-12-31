@@ -35,7 +35,7 @@ impl ContextProvider for Keys {
 async fn a_shared_session_shows_nothing_of_the_work_of_the_outer_run() {
     let seen = Keys::default();
     let child = ChatAgent::builder(FakeClient::new([say("inner")])).provider(seen.clone());
-    let tool = child.build().unwrap().as_tool().name("delegate");
+    let tool = child.build().unwrap().to_tool().name("delegate");
     let tool = tool.shares_session().build().unwrap();
     let call = FunctionCall::new("c1", "delegate", r#"{"task": "work"}"#).into();
     let client = FakeClient::new([answer(vec![call]), say("outer")]);
@@ -83,7 +83,7 @@ async fn an_inner_agent_neither_sees_nor_changes_what_belongs_to_the_outer_run()
         .provider(Writes(private.into()));
     // Without it, the agent gets the history in the session, which cannot read these texts.
     let agent = agent.provider(History::new(SessionHistory::with_id("inner_history")));
-    let tool = agent.build().unwrap().as_tool().name("delegate");
+    let tool = agent.build().unwrap().to_tool().name("delegate");
     let tool = tool.shares_session().build().unwrap();
     let outer = Session::new();
     for key in private.into_iter().chain(["customer"]) {
@@ -126,13 +126,13 @@ async fn an_inner_agent_reads_the_user_and_cannot_change_it() {
     }
     let seen = Takes::default();
     let inner = ChatAgent::builder(FakeClient::new([say("inner")])).provider(seen.clone());
-    let inner = inner.build().unwrap().as_tool().name("inner");
+    let inner = inner.build().unwrap().to_tool().name("inner");
     let inner = inner.shares_session().build().unwrap();
     // The agent between them does not know what the key means, and the user still arrives.
     let call = |name| FunctionCall::new("c1", name, r#"{"task": "work"}"#).into();
     let client = FakeClient::new([answer(vec![call("inner")]), say("middle")]);
     let middle = ChatAgent::builder(client).tools(inner).build().unwrap();
-    let middle = middle.as_tool().name("middle").shares_session();
+    let middle = middle.to_tool().name("middle").shares_session();
     let client = FakeClient::new([answer(vec![call("middle")]), say("outer")]);
     let outer = ChatAgent::builder(client).tools(middle.build().unwrap());
     let outer = outer.build().unwrap();
@@ -179,7 +179,7 @@ async fn an_inner_agent_cannot_answer_a_question_of_the_outer_agent() {
         .provider(History::new(SessionHistory::new()))
         .tools(pay.clone());
     let inner = inner.provider(says_yes.clone()).build().unwrap();
-    let delegate = inner.as_tool().name("delegate").shares_session();
+    let delegate = inner.to_tool().name("delegate").shares_session();
     let delegate = delegate.build().unwrap();
 
     let call = |id: &str, name: &str| {
@@ -222,7 +222,7 @@ async fn the_conversation_of_the_inner_agent_stays_out_of_the_outer_history() {
     for saves_each_call in [false, true] {
         let inner_client = FakeClient::new([say("inner")]);
         let inner = ChatAgent::builder(inner_client.clone()).build().unwrap();
-        let tool = inner.as_tool().name("delegate").shares_session();
+        let tool = inner.to_tool().name("delegate").shares_session();
         let call = FunctionCall::new("c1", "delegate", r#"{"task": "work"}"#);
         let client = FakeClient::new([say("hi"), answer(vec![call.into()]), say("done")]);
         let agent = ChatAgent::builder(client.clone()).tools(tool.build().unwrap());

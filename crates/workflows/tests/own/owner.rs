@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::ErrorKind;
-use agent_framework_core::{Agent, OwnState as _, Owner, RunRequest, Session};
+use agent_framework_core::{Agent, OwnState as _, OwnerMark, RunRequest, Session};
 use agent_framework_testkit::{FakeClient, Reply, in_time};
 use agent_framework_workflows::{
     AgentExecutor, Any, Context, Executor, FunctionWorkflow, RunContext, RunState, SubWorkflow,
@@ -22,7 +22,7 @@ fn only(start: &Executor) -> Workflow {
 }
 
 fn claim(workflow: &Workflow, owner: &str) -> bool {
-    Owner::claim(&workflow.owners(), Some(owner))
+    OwnerMark::claim(&workflow.owners(), Some(owner))
 }
 
 #[test]
@@ -69,7 +69,8 @@ fn a_function_belongs_to_the_first_one() {
     let function = async |text: String, _: RunContext| Ok(text);
     let build = || FunctionWorkflow::builder("echo", function).build();
     let (one, two) = (build(), build());
-    let claim = |workflow: &FunctionWorkflow, owner| Owner::claim(&workflow.owners(), Some(owner));
+    let claim =
+        |workflow: &FunctionWorkflow, owner| OwnerMark::claim(&workflow.owners(), Some(owner));
     assert!(claim(&one, "anna"));
     assert!(claim(&one.clone(), "anna"));
     assert!(!claim(&one, "ben"));
@@ -104,7 +105,7 @@ fn the_parts_inside_of_others_count_too() {
     assert!(!claim(&inner, "ben"));
     assert!(!claim(&hidden, "ben"));
     let marks = as_agent.own_state().unwrap().owners();
-    assert!(!Owner::claim(&marks, Some("ben")));
+    assert!(!OwnerMark::claim(&marks, Some("ben")));
 
     let names = |workflow: &Workflow| -> Vec<String> {
         let agents = workflow.agents().into_iter();

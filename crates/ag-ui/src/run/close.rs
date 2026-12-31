@@ -12,7 +12,7 @@ use super::input::Input;
 use super::notes::tell_added;
 use super::session::RunSession;
 use super::work::Work;
-use super::{RunContext, confirm, record};
+use super::{RequestFacts, confirm, record};
 use crate::ids::new_id;
 use crate::protocol::{Event, EventKind, RunInput};
 
@@ -21,7 +21,7 @@ pub(super) async fn cancel_requests(
     work: &Work,
     answered: &Answered,
     input: &RunInput,
-    context: &RunContext,
+    context: &RequestFacts,
     state: &JsonMap,
     tools: &[Tool],
     stop: &StopToken,

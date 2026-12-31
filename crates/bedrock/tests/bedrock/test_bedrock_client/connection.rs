@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_bedrock::{BedrockChatClient, BedrockEmbeddingClient, Credentials, Session};
+use agent_framework_bedrock::{AwsSession, BedrockChatClient, BedrockEmbeddingClient, Credentials};
 use agent_framework_core::embedding::{EmbeddingClientExt as _, EmbeddingOptions};
 use agent_framework_core::{AgentExt as _, Environment, Secret};
 use agent_framework_transport::{Transport, TransportRequest};
@@ -55,7 +55,7 @@ fn test_init_uses_boto3_session_when_runtime_client_not_supplied() {
     let builder = BedrockChatClient::builder().environment(Environment::empty());
     let builder = builder.model("amazon.titan-text").region("us-west-2");
     let builder = builder
-        .session(Session::new())
+        .session(AwsSession::new())
         .connect_with(move |address| {
             seen.lock().unwrap().push(address.to_owned());
             Ok(Service::json(says_hi()))
@@ -83,7 +83,7 @@ fn test_init_resolves_region_with_boto3_session() {
         if let Some(variable) = variable {
             environment = environment.with("BEDROCK_REGION", variable);
         }
-        let session = Session::new().region(session.unwrap_or_default());
+        let session = AwsSession::new().region(session.unwrap_or_default());
         let builder = BedrockChatClient::builder().environment(environment);
         let builder = builder.model("amazon.titan-text").region(region);
         let client = builder.session(session).build().unwrap();
@@ -96,7 +96,7 @@ fn test_init_resolves_region_with_boto3_session() {
 #[test]
 fn test_init_ignores_boto3_session_region_when_runtime_client_supplied() {
     let builder = BedrockChatClient::builder().environment(Environment::empty());
-    let builder = builder.session(Session::new().region("eu-west-1"));
+    let builder = builder.session(AwsSession::new().region("eu-west-1"));
     let client = builder.transport(Service::json(says_hi())).build().unwrap();
     assert_eq!(client.region(), "us-east-1");
     let url = "https://bedrock-runtime.us-east-1.amazonaws.com";
@@ -161,7 +161,7 @@ async fn test_constructor_unwraps_session_credentials() {
 async fn test_create_session_uses_secret_values() {
     let secret = Secret::from("secret");
     let keys = Credentials::new("access", secret.clone()).with_session_token("token");
-    let session = Session::from(keys).region("eu-west-1");
+    let session = AwsSession::from(keys).region("eu-west-1");
     assert!(!format!("{session:?}").contains("secret"));
     let service = Service::json(says_hi());
     let own = service.clone();

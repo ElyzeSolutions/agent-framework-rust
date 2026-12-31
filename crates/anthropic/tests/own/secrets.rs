@@ -3,7 +3,7 @@
 use std::fmt::Write as _;
 
 use agent_framework_anthropic::client::{AnthropicClient, AwsKeys, Environment, ExtraHeaders};
-use agent_framework_anthropic::request::McpServer;
+use agent_framework_anthropic::request::HostedMcpServer;
 use agent_framework_anthropic::response::AnswerContext;
 use agent_framework_core::Tool;
 use agent_framework_core::types::ErrorKind;
@@ -21,7 +21,7 @@ fn headers() -> HeaderMap {
 
 #[test]
 fn debug_shows_no_secret() {
-    let server = McpServer::new(
+    let server = HostedMcpServer::new(
         "crm",
         format!("https://user:{SECRET}@crm.example/?key={SECRET}"),
     );

@@ -7,6 +7,7 @@
 
 mod batch;
 mod book;
+mod check;
 mod kept;
 mod model;
 
@@ -20,8 +21,8 @@ use agent_framework_core::{Clock, SystemClock};
 use book::Book;
 pub(crate) use kept::has_answer;
 pub use model::{
-    Approval, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner, ApprovalStatus,
-    ApprovalThread, Decided, Decision, NewApproval, Permit, QuestionState,
+    Approval, ApprovalDecision, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner,
+    ApprovalStatus, ApprovalThread, Decided, NewApproval, Permit, QuestionState,
 };
 
 /// The text for the model when a person said no.

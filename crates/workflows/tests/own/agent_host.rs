@@ -8,12 +8,12 @@ use agent_framework_core::types::{
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 use agent_framework_testkit::{AgentReply, ScriptedAgent, in_time};
 use agent_framework_workflows::{
-    AgentContext, AgentExecutor, AgentExecutorRequest, AgentHost, CheckpointStorage as _,
+    AgentExecutor, AgentExecutorContext, AgentExecutorRequest, AgentHost, CheckpointStorage as _,
     InMemoryCheckpointStorage, Workflow, WorkflowBuilder, WorkflowEvent,
 };
 
 /// Runs the agent until it says "done". Each other answer goes back to it.
-async fn until_done(host: AgentHost, ctx: AgentContext) -> Result<()> {
+async fn until_done(host: AgentHost, ctx: AgentExecutorContext) -> Result<()> {
     while let Some(answer) = host.run(&ctx).await? {
         host.remember(host.take_waiting());
         host.remember(answer.messages.iter().cloned());
@@ -79,7 +79,7 @@ async fn an_own_handler_resets_the_agent() {
     let inner: Arc<ScriptedAgent> = Arc::clone(&agent);
     let (build, host) = AgentExecutor::new(inner).parts().unwrap();
     let own = host.clone();
-    let build = build.on(move |forget: bool, _: AgentContext| {
+    let build = build.on(move |forget: bool, _: AgentExecutorContext| {
         let host = own.clone();
         async move {
             if forget {

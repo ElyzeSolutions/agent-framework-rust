@@ -1,6 +1,6 @@
 //! Citations of files and addresses.
 
-use agent_framework_ag_ui::{AgUiAgent, EventKind, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, EventKind, RequestFacts};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{Annotation, ChatResponse, ChatResponseUpdate, Content};
 use agent_framework_openai::response::read_events;
@@ -427,7 +427,7 @@ async fn test_completed_sharepoint_citations_reach_agui_stream() {
             "run_id": "run-citations",
             "messages": [{"role": "user", "content": "Find the document."}],
         });
-        let run = agent.run(serde_json::from_value(input).unwrap(), RunContext::new());
+        let run = agent.run(serde_json::from_value(input).unwrap(), RequestFacts::new());
         let events: Vec<_> = in_time(run.collect::<Vec<_>>()).await;
         let events: Vec<_> = events
             .into_iter()

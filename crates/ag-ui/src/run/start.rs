@@ -17,7 +17,7 @@ use super::permits::Permits;
 use super::session::RunSession;
 use super::work::{Work, join_questions, open_thread, result_event, result_message};
 use super::{
-    AgUiAgent, AgUiOptions, RunContext, cleaning, confirm, follow, legacy, record, shared_state,
+    AgUiAgent, AgUiOptions, RequestFacts, cleaning, confirm, follow, legacy, record, shared_state,
 };
 use crate::a2ui::Plan;
 use crate::approvals::ApprovalThread;
@@ -36,7 +36,7 @@ fn given(id: Option<&String>) -> Option<&str> {
 pub(super) async fn run(
     agent: AgUiAgent,
     input: RunInput,
-    context: RunContext,
+    context: RequestFacts,
     out: Emitter<Event>,
     stop: StopToken,
 ) -> Result<()> {
@@ -146,7 +146,7 @@ pub(super) async fn run(
 fn first_state(
     work: &Work,
     input: &RunInput,
-    context: &RunContext,
+    context: &RequestFacts,
     options: &AgUiOptions,
 ) -> JsonMap {
     let snapshots = &work.snapshots;
@@ -206,7 +206,7 @@ async fn send_results(work: &mut Work, answered: &Answered) {
 async fn open_work(
     agent: &AgUiAgent,
     input: &RunInput,
-    context: &RunContext,
+    context: &RequestFacts,
     out: Emitter<Event>,
 ) -> Result<Work> {
     let given_thread = given(input.thread_id.as_ref());
@@ -308,7 +308,7 @@ fn open_calls(work: &Work, answered: &Answered) -> BTreeSet<String> {
 async fn open_session(
     work: &Work,
     input: &RunInput,
-    context: &RunContext,
+    context: &RequestFacts,
     state: &JsonMap,
 ) -> Result<RunSession> {
     let parts = &work.agent.0;

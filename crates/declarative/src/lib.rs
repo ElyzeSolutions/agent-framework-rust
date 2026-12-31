@@ -22,7 +22,7 @@ pub use action::{
 };
 pub use definition::{
     AgentDefinition, AgentManifest, AllowedValues, ApprovalMode, Binding, ConnectionDefinition,
-    ConnectionKind, Definition, EnvironmentVariable, FileSearch, Format, McpServer,
+    ConnectionKind, Definition, EnvironmentVariable, FileSearch, Format, McpServerDefinition,
     ModelDefinition, ModelOptions, Parser, Property, PropertySchema, ProtocolVersion, Resource,
     ResourceKind, Template, ToolDefinition, ToolKind,
 };

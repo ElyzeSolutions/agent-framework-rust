@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use agent_framework_core::types::ErrorKind;
-use agent_framework_durable::backend::{RunFailure, RunPhase, RunState};
+use agent_framework_durable::backend::{OrchestrationInfo, RunFailure, RunPhase};
 use agent_framework_durable::client::Polling;
 use agent_framework_durable::{RunNews, WorkflowClient, WorkflowHandle};
 use agent_framework_testkit::in_time;
@@ -26,19 +26,19 @@ fn halted(executor: &str) -> Value {
     json!({"iteration": 0, "event": {"type": "halted", "executor_id": executor}})
 }
 
-fn running(status: Value) -> RunState {
+fn running(status: Value) -> OrchestrationInfo {
     state(ID, RunPhase::Running, status)
 }
 
 /// A run that has these events and is at its end with one text.
-fn completed(output: &str, events: &[Value]) -> RunState {
+fn completed(output: &str, events: &[Value]) -> OrchestrationInfo {
     let mut state = state(ID, RunPhase::Completed, json!({"events": events}));
     state.output = Some(json!([{"type": "string", "value": output}]));
     state
 }
 
 /// A short text for each news.
-async fn news(states: impl IntoIterator<Item = RunState>) -> Vec<String> {
+async fn news(states: impl IntoIterator<Item = OrchestrationInfo>) -> Vec<String> {
     let board = Board::showing(states);
     let news = handle(&board).watch().try_collect::<Vec<_>>();
     let news = in_time(news).await.unwrap();

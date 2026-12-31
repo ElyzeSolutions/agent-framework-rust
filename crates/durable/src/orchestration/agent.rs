@@ -12,7 +12,7 @@ use crate::client::{RunAnswer, accepted};
 use crate::entity::RUN;
 use crate::invalid;
 use crate::names::{AddressVersion, AgentSessionId};
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::session::DurableSession;
 use crate::state::has_types;
 
@@ -92,9 +92,9 @@ impl OrchestratedAgent {
         context: &mut Orchestration<'_, '_>,
         input: &[Message],
         options: ChatOptions,
-    ) -> anyhow::Result<RunRequest> {
+    ) -> anyhow::Result<DurableRunRequest> {
         let id = context.context.new_uuid()?;
-        let mut request = RunRequest::compose(input, options, id)?;
+        let mut request = DurableRunRequest::compose(input, options, id)?;
         request.created_at = Some(now(context)?);
         request.orchestration_id = Some(context.context.instance_id.to_owned());
         Ok(request)
@@ -117,7 +117,7 @@ impl OrchestratedAgent {
         Ok(self.ask(context, &request, session)?.response)
     }
 
-    /// Runs one turn with this request. Without [`RunRequest::wait_for_response`] the answer says only `accepted`.
+    /// Runs one turn with this request. Without [`DurableRunRequest::wait_for_response`] the answer says only `accepted`.
     ///
     /// # Errors
     ///
@@ -125,7 +125,7 @@ impl OrchestratedAgent {
     pub fn ask(
         &self,
         context: &mut Orchestration<'_, '_>,
-        request: &RunRequest,
+        request: &DurableRunRequest,
         session: &DurableSession,
     ) -> anyhow::Result<RunAnswer> {
         let entity = self.entity(session)?;
@@ -160,7 +160,7 @@ pub(super) fn now(context: &Orchestration<'_, '_>) -> anyhow::Result<DateTime<Ut
 }
 
 /// The answer to this request.
-pub(super) fn read_for(request: &RunRequest, answer: Value) -> Result<RunAnswer> {
+pub(super) fn read_for(request: &DurableRunRequest, answer: Value) -> Result<RunAnswer> {
     let answer = read(answer)?.with_value(request.response_format.as_ref(), true);
     answer.ok_or_else(|| invalid("The answer of the durable agent has another form."))
 }

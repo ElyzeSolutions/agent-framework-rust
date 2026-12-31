@@ -3,7 +3,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_bedrock::{
-    BedrockChatClient, Builder, CredentialError, CredentialSource, Credentials, Session,
+    AwsSession, BedrockChatClient, Builder, CredentialError, CredentialSource, Credentials,
 };
 use agent_framework_core::Environment;
 use agent_framework_core::types::ErrorKind;
@@ -50,7 +50,7 @@ async fn the_nearest_login_wins() {
         ("BEDROCK_SECRET_KEY", "private"),
     ];
     let key = ("AWS_BEARER_TOKEN_BEDROCK", "service-key");
-    let session = || Session::from(Credentials::new("session", "private"));
+    let session = || AwsSession::from(Credentials::new("session", "private"));
 
     assert_eq!(login(builder(&[])).await, "usual");
     assert_eq!(login(builder(&[key])).await, "Bearer service-key");
@@ -163,7 +163,7 @@ fn no_text_about_a_client_shows_a_secret() {
         let builder = builder.base_url(url);
         builder.headers(headers.clone())
     };
-    let session = Session::from(Credentials::new("id", "hidden").with_session_token("hidden"));
+    let session = AwsSession::from(Credentials::new("id", "hidden").with_session_token("hidden"));
     let texts = [
         format!("{:?}", builder()),
         format!("{:?}", builder().build().unwrap()),

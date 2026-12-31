@@ -12,7 +12,9 @@ use crate::arguments::{ArgumentRules, TraceContext};
 use crate::credentials::Credentials;
 use crate::elicitation::Elicitation;
 use crate::error::wrong_setting;
-use crate::{Approval, McpError, RemoteTool, ResultContent, Sampling, ServerGuard, TaskOptions};
+use crate::{
+    ApprovalRule, McpError, RemoteTool, ResultContent, Sampling, ServerGuard, TaskOptions,
+};
 
 /// Makes the contents for the model from a result, as JSON of the protocol.
 pub(crate) type ParseResult = Arc<dyn Fn(&JsonMap) -> Result<Vec<Content>> + Send + Sync>;
@@ -61,7 +63,7 @@ pub(crate) struct Settings {
     pub(crate) load_prompts: bool,
     pub(crate) prefix: Option<String>,
     pub(crate) allowed: Option<BTreeSet<String>>,
-    pub(crate) approval: Approval,
+    pub(crate) approval: ApprovalRule,
     pub(crate) request_timeout: Option<Duration>,
     pub(crate) discovery_timeout: Option<Duration>,
     pub(crate) max_pages: Option<usize>,
@@ -98,7 +100,7 @@ impl Settings {
             load_prompts: true,
             prefix: None,
             allowed: None,
-            approval: Approval::default(),
+            approval: ApprovalRule::default(),
             request_timeout: Some(Duration::from_secs(30)),
             discovery_timeout: Some(Duration::from_secs(120)),
             max_pages: Some(100),

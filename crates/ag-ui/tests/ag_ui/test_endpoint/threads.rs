@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_ag_ui::{AgUiOptions, Endpoint, MemorySnapshots, PredictState, RunContext};
+use agent_framework_ag_ui::{AgUiOptions, Endpoint, MemorySnapshots, PredictState, RequestFacts};
 use agent_framework_core::Values;
 use agent_framework_core::telemetry::names;
 use agent_framework_core::types::{Error, ErrorKind};
@@ -68,7 +68,7 @@ async fn test_agent_endpoint_hydrates_snapshots_by_scope_and_thread() {
     let agent = screen_with(&client, NO_TOOLS, options);
     let endpoint = Endpoint::builder(agent).scope(|caller| async move {
         let props = caller.input.forwarded_props.as_ref().unwrap();
-        Ok(RunContext::scoped(props["tenant"].as_str().unwrap()))
+        Ok(RequestFacts::scoped(props["tenant"].as_str().unwrap()))
     });
     let endpoint = endpoint.build().unwrap();
     let of = |tenant: &str, mut input: Value| {
@@ -237,7 +237,7 @@ async fn test_agent_endpoint_correlates_gen_ai_spans_with_supplied_thread_id() {
     let telemetry = recording.telemetry(&[]).unwrap();
     let endpoint = Endpoint::builder(screen(&client, NO_TOOLS)).scope(move |_| {
         let values = Values::new().with(telemetry.clone());
-        async move { Ok(RunContext::scoped(SCOPE).values(values)) }
+        async move { Ok(RequestFacts::scoped(SCOPE).values(values)) }
     });
     let endpoint = endpoint.build().unwrap();
     for run in ["run-1", "run-2"] {

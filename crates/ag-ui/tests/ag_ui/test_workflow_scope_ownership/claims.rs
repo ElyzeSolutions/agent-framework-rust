@@ -3,7 +3,7 @@
 use std::sync::{Arc, Barrier};
 
 use agent_framework_ag_ui::{A2ui, A2uiAgent};
-use agent_framework_core::{Agent, OwnState as _, Owner, Session};
+use agent_framework_core::{Agent, OwnState as _, OwnerMark, Session};
 use agent_framework_testkit::{FakeClient, Reply};
 use agent_framework_workflows::{AgentExecutor, SubWorkflow, Workflow, WorkflowBuilder};
 
@@ -11,13 +11,13 @@ use crate::support::scopes::*;
 
 /// `claim_agent_executors(workflow, scope)`
 fn claim(workflow: &Workflow, scope: impl Into<Option<&'static str>>) -> bool {
-    Owner::claim(&workflow.owners(), scope.into())
+    OwnerMark::claim(&workflow.owners(), scope.into())
 }
 
 /// `claim_workflow_agent(agent, scope)`. An agent without an own state is free for all.
 fn claim_agent(agent: &dyn Agent, scope: impl Into<Option<&'static str>>) -> bool {
     let state = agent.own_state();
-    state.is_none_or(|state| Owner::claim(&state.owners(), scope.into()))
+    state.is_none_or(|state| OwnerMark::claim(&state.owners(), scope.into()))
 }
 
 fn workflow() -> Workflow {
@@ -133,7 +133,7 @@ fn test_claim_is_atomic_across_threads() {
             let (workflow, start) = (&workflow, &start);
             scope.spawn(move || {
                 start.wait();
-                Owner::claim(&workflow.owners(), Some(&format!("scope-{index}")))
+                OwnerMark::claim(&workflow.owners(), Some(&format!("scope-{index}")))
             })
         };
         let threads: Vec<_> = (0..THREADS).map(one).collect();

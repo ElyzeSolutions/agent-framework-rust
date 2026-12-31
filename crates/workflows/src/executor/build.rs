@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{Agent, BoxFuture, Owner, Session, StateId};
+use agent_framework_core::{Agent, BoxFuture, OwnerMark, Session, StateId};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
@@ -56,7 +56,7 @@ impl ExecutorBuilder {
                 held_state: Vec::new(),
                 session: None,
                 remembers: false,
-                owner: Owner::new(),
+                owner: OwnerMark::new(),
                 lock: Mutex::new(()),
                 state: StateId::new(),
             },
@@ -119,7 +119,7 @@ impl ExecutorBuilder {
     }
 
     /// Calls a function when a new conversation begins and the executor must forget the old one, see
-    /// [`Conversation`](crate::Conversation). It runs before the first message. The executor for an agent does it by itself.
+    /// [`HistoryKeeper`](crate::HistoryKeeper). It runs before the first message. The executor for an agent does it by itself.
     pub fn on_forget(mut self, forget: impl Fn() + Send + Sync + 'static) -> Self {
         self.inner.forget.push(Box::new(forget));
         self

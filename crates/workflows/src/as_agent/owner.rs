@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
-use agent_framework_core::{Agent, BoxFuture, OwnState, Owner, RunRequest};
+use agent_framework_core::{Agent, BoxFuture, OwnState, OwnerMark, RunRequest};
 use tracing::warn;
 
 use super::run::take_run_values;
@@ -15,7 +15,7 @@ const MOST_ROUNDS: usize = 3;
 
 /// Some executors keep a conversation, for example those with an agent. A workflow without one belongs to nobody.
 impl OwnState for Workflow {
-    fn owners(&self) -> Vec<Owner> {
+    fn owners(&self) -> Vec<OwnerMark> {
         let mut owners = Vec::new();
         for executor in self.graph().executors() {
             owners.extend(executor.owners());
@@ -77,7 +77,7 @@ fn open_ids(workflow: &Workflow) -> impl Iterator<Item = String> {
 /// Nobody can see which agents a function uses, and it gets the sessions for them from its author. Its open question and the results of
 /// its steps belong to one caller: the ids of the questions are easy to guess, and the answer of another one would show what is there.
 impl OwnState for FunctionWorkflow {
-    fn owners(&self) -> Vec<Owner> {
+    fn owners(&self) -> Vec<OwnerMark> {
         vec![self.owner().clone()]
     }
 

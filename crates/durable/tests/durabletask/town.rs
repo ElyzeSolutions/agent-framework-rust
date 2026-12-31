@@ -6,10 +6,10 @@ use std::time::{Duration, SystemTime};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::Tool;
 use agent_framework_core::types::AgentResponse;
-use agent_framework_durable::backend::{RunPhase, RunStart, RunState};
+use agent_framework_durable::backend::{OrchestrationInfo, RunPhase, RunStart};
 use agent_framework_durable::{
-    Backend, DurableAgent, DurableClient, DurableSession, MemoryHub, Polling, RemoteAgent,
-    RunRequest, RunningWorker, SessionState, Tasks, Worker,
+    Backend, DurableAgent, DurableClient, DurableRunRequest, DurableSession, MemoryHub, Polling,
+    RemoteAgent, RunningWorker, SessionState, Tasks, Worker,
 };
 use agent_framework_testkit::{FakeClient, in_time};
 use serde_json::Value;
@@ -69,7 +69,11 @@ impl Town {
     }
 
     /// Waits until an orchestration is as the test wants it.
-    pub async fn until(&self, id: &str, is_there: impl Fn(&RunState) -> bool) -> RunState {
+    pub async fn until(
+        &self,
+        id: &str,
+        is_there: impl Fn(&OrchestrationInfo) -> bool,
+    ) -> OrchestrationInfo {
         in_time(async {
             loop {
                 let state = self.hub.run(id).await.unwrap().unwrap();
@@ -83,7 +87,7 @@ impl Town {
         .await
     }
 
-    pub async fn end(&self, id: &str) -> RunState {
+    pub async fn end(&self, id: &str) -> OrchestrationInfo {
         self.until(id, |state| state.phase.is_final()).await
     }
 
@@ -107,7 +111,7 @@ impl Town {
 
 /// One turn. It must succeed.
 pub async fn ask(agent: &RemoteAgent, session: &DurableSession, text: &str) -> AgentResponse {
-    let request = RunRequest::new(text, uuid::Uuid::new_v4().to_string()).unwrap();
+    let request = DurableRunRequest::new(text, uuid::Uuid::new_v4().to_string()).unwrap();
     let answer = in_time(agent.ask(&request, Some(session))).await;
     let answer = answer.unwrap().response;
     assert_eq!(crate::service::codes(&answer), Vec::<String>::new());

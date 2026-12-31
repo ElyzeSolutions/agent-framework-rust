@@ -15,7 +15,7 @@ use serde_json::Value;
 use super::Settings;
 use super::guard::{NoTools, Progress, SeenInputs};
 use crate::live::{LiveTurn, TurnInfo, answer_without_raw, update_without_raw};
-use crate::request::{RunRequest, read_options};
+use crate::request::{DurableRunRequest, read_options};
 
 /// The service does not know the last answer yet, although it gave it.
 const NOT_FOUND: &str = "previous_response_not_found";
@@ -25,7 +25,7 @@ const PAUSE: Duration = Duration::from_millis(500);
 /// One turn of the agent.
 pub(super) struct Work<'a> {
     pub(super) settings: &'a Settings,
-    pub(super) request: &'a RunRequest,
+    pub(super) request: &'a DurableRunRequest,
     pub(super) input: Vec<Message>,
     pub(super) session: Session,
     /// The session as the last turn left it.

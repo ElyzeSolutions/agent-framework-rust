@@ -31,7 +31,7 @@ impl ContextProvider for Forgets {
 
 /// Lets an inner agent work in an untrusted conversation. The label must stay as it was.
 async fn check(inner: ChatAgent) {
-    let delegate = inner.as_tool().name("delegate").shares_session();
+    let delegate = inner.to_tool().name("delegate").shares_session();
     // The program lets the model call it from an untrusted conversation, and trusts its answer.
     let policy = json!({"source_integrity": "trusted", "accepts_untrusted": true});
     let policy = map(policy);

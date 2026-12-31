@@ -9,7 +9,7 @@ mod owners;
 mod requests;
 mod snapshots;
 
-use agent_framework_ag_ui::{AgUiWorkflow, Endpoint, EventSource, RunContext};
+use agent_framework_ag_ui::{AgUiWorkflow, Endpoint, EventSource, RequestFacts};
 
 use crate::support::*;
 
@@ -22,7 +22,7 @@ fn choose(airline: &str) -> Value {
 fn by_tenant(source: impl EventSource + 'static) -> Endpoint {
     let builder = Endpoint::builder(source).scope(|caller| async move {
         let fields = caller.input.forwarded_props.clone().unwrap();
-        Ok(RunContext::scoped(fields["tenant"].as_str().unwrap()))
+        Ok(RequestFacts::scoped(fields["tenant"].as_str().unwrap()))
     });
     builder.build().unwrap()
 }

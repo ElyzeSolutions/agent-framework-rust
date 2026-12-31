@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, MemorySnapshots, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, MemorySnapshots, RequestFacts};
 use agent_framework_core::{AgentInfo, AgentStream, OwnState, Tool};
 use agent_framework_testkit::tool;
 
@@ -111,7 +111,7 @@ async fn test_a2ui_agent_preserves_provider_state_authority_boundary() {
     );
     let mut input = user_in("thread", "Hello");
     input["state"] = json!({"provider_session": "client-injected"});
-    play_as(&agent, &input, RunContext::scoped("test")).await;
+    play_as(&agent, &input, RequestFacts::scoped("test")).await;
     assert_eq!(*seen.lock().unwrap(), [json!({"private": "preserved"})]);
     let kept = kept(&*store, "test", "thread").await;
     assert_eq!(kept["session_state"], json!({"private": "preserved"}));

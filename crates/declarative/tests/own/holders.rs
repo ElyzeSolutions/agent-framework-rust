@@ -1,7 +1,7 @@
 //! What a workflow from a definition holds: a server asks for it before two people use it.
 
 use agent_framework_agent::AgentTool;
-use agent_framework_core::{Agent as _, OwnState as _, Owner, StateId};
+use agent_framework_core::{Agent as _, OwnState as _, OwnerMark, StateId};
 use agent_framework_declarative::WorkflowFactory;
 use agent_framework_testkit::ActingAgent;
 use agent_framework_workflows::Workflow;
@@ -42,6 +42,6 @@ fn a_workflow_names_the_memory_of_the_agents_and_tools_that_it_calls() {
 fn a_workflow_from_a_definition_belongs_to_the_first_one() {
     let end = json!({"kind": "EndWorkflow"});
     let owners = workflow(&ActingAgent::saying("ok"), &end).owners();
-    assert!(Owner::claim(&owners, Some("anna")));
-    assert!(!Owner::claim(&owners, Some("ben")));
+    assert!(OwnerMark::claim(&owners, Some("anna")));
+    assert!(!OwnerMark::claim(&owners, Some("ben")));
 }

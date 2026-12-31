@@ -3,7 +3,7 @@
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{ChatOptions, Instructions, Tool, ToolGroup};
-use agent_framework_foundry::definition::{AgentDefinition, AgentNotes};
+use agent_framework_foundry::definition::{AgentNotes, FoundryAgentDefinition};
 use agent_framework_foundry::to_prompt_agent;
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::foundry::{client, given};
 use crate::requests::{Service, map, run};
 
-fn definition(tools: Vec<Tool>) -> AgentDefinition {
+fn definition(tools: Vec<Tool>) -> FoundryAgentDefinition {
     let agent = ChatAgent::builder(client()).tools(tools).build();
     to_prompt_agent(&agent.unwrap()).unwrap()
 }
@@ -144,5 +144,5 @@ fn an_answer_without_a_definition_is_an_error() {
     }
     let project = given(&Service::with(StatusCode::OK, &no_kind));
     assert!(run(project.agent_version("guide", Some("3"))).is_err());
-    assert!(AgentDefinition::from_json(map(json!({"kind": ""}))).is_err());
+    assert!(FoundryAgentDefinition::from_json(map(json!({"kind": ""}))).is_err());
 }

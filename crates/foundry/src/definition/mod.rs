@@ -23,9 +23,9 @@ const PROMPT: &str = "prompt";
 ///
 /// It is the JSON of the service, so a field that this crate does not know stays in it.
 #[derive(Clone, PartialEq)]
-pub struct AgentDefinition(JsonMap);
+pub struct FoundryAgentDefinition(JsonMap);
 
-impl AgentDefinition {
+impl FoundryAgentDefinition {
     /// Reads the JSON of the service.
     ///
     /// # Errors
@@ -96,10 +96,10 @@ impl AgentDefinition {
 }
 
 /// Instructions and tools can hold what nobody else may read, so only the kind, the model and the names of the fields are shown.
-impl fmt::Debug for AgentDefinition {
+impl fmt::Debug for FoundryAgentDefinition {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let fields: Vec<_> = self.0.keys().collect();
-        f.debug_struct("AgentDefinition")
+        f.debug_struct("FoundryAgentDefinition")
             .field("kind", &self.kind())
             .field("model", &self.model())
             .field("fields", &fields)

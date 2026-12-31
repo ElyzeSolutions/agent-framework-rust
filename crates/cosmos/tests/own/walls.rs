@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{ErrorKind, Message};
 use agent_framework_core::{HistoryStore, Session};
-use agent_framework_cosmos::{CosmosHistory, CosmosHistoryBuilder, Environment, Owner};
+use agent_framework_cosmos::{CosmosHistory, CosmosHistoryBuilder, DataOwner, Environment};
 use serde_json::json;
 
 use crate::support::Fake;
@@ -75,8 +75,8 @@ async fn two_stores_share_a_session_and_do_not_see_each_other() {
     );
 }
 
-fn owner(user: &str) -> Owner {
-    Owner::new("t", user)
+fn owner(user: &str) -> DataOwner {
+    DataOwner::new("t", user)
 }
 
 #[tokio::test]

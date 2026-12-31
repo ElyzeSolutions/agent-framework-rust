@@ -2,7 +2,7 @@
 //!
 //! - [`AgentSessionId`]: the address of one conversation.
 //! - [`DurableSession`]: a session that knows its address.
-//! - [`RunRequest`]: what a caller sends to a durable agent.
+//! - [`DurableRunRequest`]: what a caller sends to a durable agent.
 //! - [`state`]: what the program saves for one conversation.
 //! - [`Backend`]: the scheduler, or [`MemoryHub`] inside of this process.
 //! - [`history`]: brings the conversation from the state to the agent and back.
@@ -39,7 +39,7 @@ pub use journal::{FileJournal, Journal, MemoryJournal};
 pub use live::{LiveChannel, TurnInfo, TurnListener};
 pub use names::{AddressVersion, AgentSessionId};
 pub use orchestration::{Decision, Decisions, OrchestratedAgent};
-pub use request::RunRequest;
+pub use request::DurableRunRequest;
 pub use retention::{Retention, RetentionMode, StateBudget, StateCapacityError};
 pub use session::DurableSession;
 pub use state::{ProofLimit, SavedState, SessionState};

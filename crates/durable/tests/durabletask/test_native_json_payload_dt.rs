@@ -7,7 +7,7 @@ use agent_framework_durable::durabletask::wire::operation_result::ResultType;
 use agent_framework_durable::durabletask::wire::{
     EntityBatchRequest, EntityBatchResult, OperationRequest,
 };
-use agent_framework_durable::{RunRequest, Runner, Tasks, WorkflowClient};
+use agent_framework_durable::{DurableRunRequest, Runner, Tasks, WorkflowClient};
 use agent_framework_testkit::{FakeClient, Reply, in_time};
 use agent_framework_workflows::{Context, Executor, SubWorkflow};
 use serde_json::{Value, json};
@@ -92,7 +92,7 @@ async fn test_native_worker_offloads_agent_state_and_preserves_duplicate_results
 async fn test_registered_agent_input_and_native_entity_completion() {
     for is_marked in [false, true] {
         let value = marked(is_marked);
-        let mut request: RunRequest = one_call::request(true);
+        let mut request: DurableRunRequest = one_call::request(true);
         request.options = map(json!({"metadata": value}));
         let played = one_call::ask(request, Ok(carrying(&value))).await;
         let input = played.calls[0].input.clone().unwrap();

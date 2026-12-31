@@ -1,5 +1,5 @@
 [[exclude]]
-reason = "The list of owners with weak references does not exist in Rust. Each executor and each session has its own mark, which lives as long as they do (see `Owner` in core and its tests)."
+reason = "The list of owners with weak references does not exist in Rust. Each executor and each session has its own mark, which lives as long as they do (see `OwnerMark` in core and its tests)."
 tests = [
     "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_find_an_object_by_identity",
     "ag-ui/tests/ag_ui/test_identity_owners.py::test_identity_owners_forget_an_object_when_it_is_collected",

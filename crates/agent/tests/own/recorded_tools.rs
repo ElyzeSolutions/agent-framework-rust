@@ -30,7 +30,7 @@ async fn only_a_run_that_is_asked_writes_them() {
     let inner = ChatAgent::builder(inner).name("inner").tools(named("deep"));
     let (inner, seen) = (inner.build().unwrap(), std::sync::Arc::default());
     let copy: std::sync::Arc<std::sync::Mutex<Vec<bool>>> = std::sync::Arc::clone(&seen);
-    let inner = inner.as_tool().on_update(move |update, _| {
+    let inner = inner.to_tool().on_update(move |update, _| {
         let properties = update.additional_properties.unwrap_or_default();
         copy.lock().unwrap().push(names(&properties).is_some());
         std::future::ready(())

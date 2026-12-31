@@ -79,7 +79,7 @@ impl From<WebSearch> for Tool {
 
 /// The model uses the tools of an MCP server. Google connects to it.
 #[derive(Clone, Default)]
-pub struct McpServer {
+pub struct HostedMcpServer {
     /// The address of the server.
     pub url: String,
     /// A name for people.
@@ -94,7 +94,7 @@ pub struct McpServer {
     pub terminate_on_close: Option<bool>,
 }
 
-impl McpServer {
+impl HostedMcpServer {
     /// A server without any other setting.
     pub fn new(url: impl Into<String>) -> Self {
         Self {
@@ -105,10 +105,10 @@ impl McpServer {
 }
 
 /// A header and the address can hold a key, so only the names and the plain address are shown.
-impl fmt::Debug for McpServer {
+impl fmt::Debug for HostedMcpServer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let names: Vec<_> = self.headers.iter().map(|(name, _)| name).collect();
-        f.debug_struct("McpServer")
+        f.debug_struct("HostedMcpServer")
             .field("url", &ShownUri(&self.url))
             .field("name", &self.name)
             .field("headers", &names)
@@ -116,8 +116,8 @@ impl fmt::Debug for McpServer {
     }
 }
 
-impl From<McpServer> for Tool {
-    fn from(server: McpServer) -> Self {
+impl From<HostedMcpServer> for Tool {
+    fn from(server: HostedMcpServer) -> Self {
         // The JSON of Google writes a time as seconds with an `s`.
         let time = |time: Option<Duration>| time.map(|it| format!("{}s", it.as_secs_f64()).into());
         let headers = server.headers.into_iter();

@@ -6,8 +6,8 @@ use agent_framework_core::BoxFuture;
 use agent_framework_core::types::Result;
 
 use super::{
-    NewVectorStore, StoreFile, StoreFileList, StoreList, StoreOptions, StoredFile, VectorStore,
-    VectorStoreClient,
+    NewVectorStore, StoreFile, StoreFileList, StoreList, StoreOptions, StoredFile,
+    VectorStoreClient, VectorStoreInfo,
 };
 use crate::{Layers, ServiceInfo};
 
@@ -44,7 +44,7 @@ impl<F: Fn(&mut StoreOptions) + Send + Sync> VectorStoreClient for Configured<F>
         &self,
         store: NewVectorStore,
         options: StoreOptions,
-    ) -> BoxFuture<'_, Result<VectorStore>> {
+    ) -> BoxFuture<'_, Result<VectorStoreInfo>> {
         self.next.create(store, self.changed(options))
     }
 
@@ -52,7 +52,7 @@ impl<F: Fn(&mut StoreOptions) + Send + Sync> VectorStoreClient for Configured<F>
         &'a self,
         id: &'a str,
         options: StoreOptions,
-    ) -> BoxFuture<'a, Result<Option<VectorStore>>> {
+    ) -> BoxFuture<'a, Result<Option<VectorStoreInfo>>> {
         self.next.find(id, self.changed(options))
     }
 

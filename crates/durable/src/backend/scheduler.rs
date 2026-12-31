@@ -10,7 +10,7 @@ use durabletask::wire::{OrchestrationState, OrchestrationStatus};
 use durabletask::{Client, EntityId, SignalEntityOptions, reuse_policy, start_request};
 use serde_json::Value;
 
-use super::{Backend, EntitySignal, RunFailure, RunPhase, RunStart, RunState, fault};
+use super::{Backend, EntitySignal, OrchestrationInfo, RunFailure, RunPhase, RunStart, fault};
 
 /// The Durable Task Scheduler or its emulator. A clone uses the same connection.
 #[derive(Clone)]
@@ -93,7 +93,7 @@ impl Backend for Scheduler {
         })
     }
 
-    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<RunState>>> {
+    fn run<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<Option<OrchestrationInfo>>> {
         Box::pin(async move {
             let found = self.0.clone().get(id, true).await;
             let found = found.map_err(|error| fault("read an orchestration", &error))?;
@@ -142,7 +142,7 @@ pub(super) fn wrong_start() -> Error {
 }
 
 /// Reads the answer of the service.
-pub(super) fn state_of(state: OrchestrationState) -> Result<RunState> {
+pub(super) fn state_of(state: OrchestrationState) -> Result<OrchestrationInfo> {
     let phase = match state.orchestration_status() {
         OrchestrationStatus::Pending => RunPhase::Pending,
         OrchestrationStatus::Running | OrchestrationStatus::ContinuedAsNew => RunPhase::Running,
@@ -153,7 +153,7 @@ pub(super) fn state_of(state: OrchestrationState) -> Result<RunState> {
         OrchestrationStatus::Canceled => RunPhase::Cancelled,
     };
     let time = |time: Option<_>| time.and_then(|time| SystemTime::try_from(time).ok());
-    Ok(RunState {
+    Ok(OrchestrationInfo {
         id: state.instance_id,
         name: state.name,
         version: state.version.unwrap_or_default(),

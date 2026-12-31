@@ -3,7 +3,7 @@
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{ErrorKind, Result};
 use agent_framework_core::{ChatOptions, Tool};
-use agent_framework_foundry::definition::AgentDefinition;
+use agent_framework_foundry::definition::FoundryAgentDefinition;
 use agent_framework_foundry::to_prompt_agent;
 use agent_framework_foundry::tools::WebSearch;
 use agent_framework_transport::ServiceError;
@@ -30,7 +30,7 @@ fn newest() -> Value {
 }
 
 /// The definition of an agent of the project, and the one request for it.
-fn read(service: &Service, pinned: Option<&str>) -> (Result<AgentDefinition>, String) {
+fn read(service: &Service, pinned: Option<&str>) -> (Result<FoundryAgentDefinition>, String) {
     let mut client = named(service);
     if let Some(version) = pinned {
         client = client.agent_version(version);

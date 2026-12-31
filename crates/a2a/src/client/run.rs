@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use a2a::{SendMessageRequest, StreamResponse, TaskState};
-use agent_framework_agent::{HistoryMode, Providers, finish_run};
+use agent_framework_agent::{Providers, SaveMode, finish_run};
 use agent_framework_core::types::{
     AgentResponse, AgentResponseJoiner, AgentResponseUpdate, Error, ErrorKind, Result,
 };
@@ -40,7 +40,7 @@ pub(super) async fn run(
     turn.input = request.input;
     turn.values = request.values;
     let providers: &Providers = &agent.providers;
-    providers.before_run(&mut turn, HistoryMode::AtEnd).await?;
+    providers.before_run(&mut turn, SaveMode::AtEnd).await?;
     // The model and the tools are on the other side. Middleware can protect something, so a run without it must not start.
     if !turn.take_middleware().is_empty() {
         let text = "An A2A agent has no place for the middleware of a context provider. The other agent runs the model and the tools.";

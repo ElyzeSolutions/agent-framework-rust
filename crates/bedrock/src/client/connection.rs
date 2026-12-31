@@ -19,12 +19,12 @@ const DEFAULT_REGION: &str = "us-east-1";
 
 /// An identity and a region that several clients share. Each part can be missing.
 #[derive(Debug, Clone, Default)]
-pub struct Session {
+pub struct AwsSession {
     region: Option<String>,
     login: Option<Login>,
 }
 
-impl Session {
+impl AwsSession {
     /// A session without a region and without an identity.
     #[must_use]
     pub fn new() -> Self {

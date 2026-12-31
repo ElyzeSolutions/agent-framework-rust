@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_foundry::FoundryToolbox;
 use agent_framework_foundry::toolbox::metadata_needs_approval;
-use agent_framework_mcp::{Approval, McpServer};
+use agent_framework_mcp::{ApprovalRule, McpServer};
 
 use crate::support::{DOCS, docs, echo, named, with_prompts};
 use crate::toolboxes::{Remote, invoke, of, ruled, rules};
@@ -21,7 +21,7 @@ async fn test_callable_approval_policy_is_composable_without_a_subclass() {
     let (notes, answer) = (Arc::clone(&seen), Arc::clone(&is_needed));
     let server = McpServer::http("ordinary", remote.endpoint("weather"));
     let server = server.load_prompts(true).tool_name_prefix("local");
-    let server = server.approval(Approval::decide(move |tool| {
+    let server = server.approval(ApprovalRule::decide(move |tool| {
         notes.lock().unwrap().push(tool.remote_name().to_owned());
         answer.load(Ordering::Relaxed)
     }));
@@ -51,12 +51,14 @@ async fn test_callable_approval_errors_preserve_previous_snapshot() {
         remote.set_tools([docs("never"), second]);
         let fails = Arc::new(AtomicBool::new(false));
         let is_broken = Arc::clone(&fails);
-        let toolbox = remote.builder().approval(Approval::try_decide(move |tool| {
-            if tool.remote_name() == name && is_broken.load(Ordering::Relaxed) {
-                return Err(Error::new(ErrorKind::InvalidValue, "policy failed"));
-            }
-            Ok(false)
-        }));
+        let toolbox = remote
+            .builder()
+            .approval(ApprovalRule::try_decide(move |tool| {
+                if tool.remote_name() == name && is_broken.load(Ordering::Relaxed) {
+                    return Err(Error::new(ErrorKind::InvalidValue, "policy failed"));
+                }
+                Ok(false)
+            }));
         let toolbox = toolbox.server(|server| server.load_prompts(true));
         let toolbox = toolbox.build().unwrap();
         let ann = of("ann", "1");
@@ -86,10 +88,12 @@ async fn test_caller_can_wrap_the_foundry_metadata_policy() {
     let count = Arc::new(AtomicUsize::new(0));
     for is_strict in [false, true] {
         let count = Arc::clone(&count);
-        let toolbox = remote.builder().approval(Approval::try_decide(move |tool| {
-            count.fetch_add(1, Ordering::Relaxed);
-            Ok(metadata_needs_approval(tool)? || is_strict)
-        }));
+        let toolbox = remote
+            .builder()
+            .approval(ApprovalRule::try_decide(move |tool| {
+                count.fetch_add(1, Ordering::Relaxed);
+                Ok(metadata_needs_approval(tool)? || is_strict)
+            }));
         let toolbox = toolbox.server(|server| server.load_prompts(true));
         let toolbox = toolbox.build().unwrap();
         assert_eq!(both(&toolbox).await, [is_strict; 2]);

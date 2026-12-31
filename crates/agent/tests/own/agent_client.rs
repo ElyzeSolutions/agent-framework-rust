@@ -29,7 +29,7 @@ fn work() -> Tool {
 async fn two_requests_at_the_same_time_cannot_share_a_session() {
     let wait = FakeClient::new([Reply::Silent(Vec::new())]);
     let agent = ChatAgent::builder(wait.clone()).build().unwrap();
-    let client = agent.as_client().with_session(Session::new());
+    let client = agent.to_client().with_session(Session::new());
     let first = tokio::spawn(client.respond(ask("one")).finish());
     in_time(async {
         while wait.open_requests() == 0 {
@@ -105,8 +105,8 @@ async fn no_other_option_continues_a_conversation_of_the_service() {
         ..ClientInfo::default()
     });
     let agent = ChatAgent::builder(model.clone()).build().unwrap();
-    let bound = agent.as_client().with_session(Session::new());
-    for client in [agent.as_client(), bound] {
+    let bound = agent.to_client().with_session(Session::new());
+    for client in [agent.to_client(), bound] {
         assert_eq!(client.info().continuation_options, ["continuation_token"]);
         let with = |value| {
             let mut request = ask("Hi");
@@ -137,7 +137,7 @@ fn the_facts_come_from_the_model_of_the_agent() {
         ..ClientInfo::default()
     });
     let agent = ChatAgent::builder(model).build().unwrap();
-    let client = agent.as_client();
+    let client = agent.to_client();
     assert_eq!(client.info().provider, "openai");
     assert_eq!(client.info().model.as_deref(), Some("large"));
     assert!(client.info().has_no_streams);
@@ -146,7 +146,7 @@ fn the_facts_come_from_the_model_of_the_agent() {
     let bound = client.with_session(Session::new());
     assert!(bound.info().stores_by_default);
     let named = agent.to_builder().telemetry_provider("birds");
-    let client = named.build().unwrap().as_client();
+    let client = named.build().unwrap().to_client();
     assert_eq!(client.info().provider, "birds");
 }
 
@@ -161,7 +161,7 @@ async fn an_agent_around_the_client_runs_no_tool_a_second_time() {
             (vec![work.clone()], vec![other()])
         };
         let inner = ChatAgent::builder(model.clone()).tools(inner).build();
-        let client = inner.unwrap().as_client();
+        let client = inner.unwrap().to_client();
         let outer = ChatAgent::builder(client).tools(outer).build().unwrap();
         let session = Session::new();
         let end = in_time(outer.run("Hi").session(&session)).await.unwrap();
@@ -191,7 +191,7 @@ async fn a_person_can_answer_a_question_of_the_agent() {
     for approved in [true, false] {
         let (model, work) = (calling("work"), work());
         let agent = ChatAgent::builder(model.clone()).tools(work.clone().needs_approval());
-        let client = agent.build().unwrap().as_client();
+        let client = agent.build().unwrap().to_client();
         let client = client.with_session(Session::new());
         let asked = in_time(client.respond(ask("Hi")).finish()).await.unwrap();
         let contents = asked.messages.iter().flat_map(|message| &message.contents);

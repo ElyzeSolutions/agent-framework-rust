@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, RunContext};
+use agent_framework_ag_ui::{AgUiAgent, AgUiOptions, Endpoint, MemorySnapshots, RequestFacts};
 use agent_framework_agent::{ChatAgent, SessionHistory};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{BoxFuture, History, HistoryStore, Session};
@@ -126,7 +126,7 @@ fn scoped_by_props(agent: ChatAgent) -> Endpoint {
         AgUiAgent::with_options(agent, AgUiOptions::new().snapshots(MemorySnapshots::new()));
     let endpoint = Endpoint::builder(agent).scope(|caller| async move {
         let props = caller.input.forwarded_props.as_ref().unwrap();
-        Ok(RunContext::scoped(props["scope"].as_str().unwrap()))
+        Ok(RequestFacts::scoped(props["scope"].as_str().unwrap()))
     });
     endpoint.keepalive(None).build().unwrap()
 }

@@ -4,7 +4,7 @@ use agent_framework_core::ChatOptions;
 use agent_framework_core::types::{
     Content, ContentKind, ErrorContent, FunctionResult, HostedFile, Message, Role,
 };
-use agent_framework_openai::request::{McpApproval, McpServer};
+use agent_framework_openai::request::{HostedMcpServer, McpApproval};
 use serde_json::json;
 
 use crate::requests::{Service, builder, hello, one_tool, send, stateless, user};
@@ -162,12 +162,12 @@ fn mcp_tool_call_with_case_insensitive_bearer_token_extracts_token() {
         "  Bearer test-token  ",
         "Bearer   test-token",
     ] {
-        let tool = McpServer {
+        let tool = HostedMcpServer {
             name: "my-connector".into(),
             connector_id: Some("connector-id-123".into()),
             approval: Some(McpApproval::Never),
             headers: [("Authorization".to_owned(), value.to_owned())].into(),
-            ..McpServer::default()
+            ..HostedMcpServer::default()
         };
         assert_eq!(
             one_tool(tool),

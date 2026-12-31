@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_durable::backend::{EntitySignal, RunPhase, RunState};
+use agent_framework_durable::backend::{EntitySignal, OrchestrationInfo, RunPhase};
 use agent_framework_durable::durabletask::EntityId;
 use agent_framework_durable::worker::{EntityCall, EntityReply, Fault, StateWrite};
 use agent_framework_durable::{Backend, MemoryHub, RunningWorker, Tasks, Worker};
@@ -73,7 +73,11 @@ async fn until_state(backend: &dyn Backend, key: &str, wanted: Option<&str>) {
 }
 
 /// Waits until the orchestration is where the test wants it.
-async fn until(backend: &dyn Backend, run: &str, is_there: impl Fn(&RunState) -> bool) -> RunState {
+async fn until(
+    backend: &dyn Backend,
+    run: &str,
+    is_there: impl Fn(&OrchestrationInfo) -> bool,
+) -> OrchestrationInfo {
     in_time(async {
         loop {
             if let Some(state) = backend.run(run).await.unwrap()
@@ -87,11 +91,11 @@ async fn until(backend: &dyn Backend, run: &str, is_there: impl Fn(&RunState) ->
     .await
 }
 
-async fn until_end(backend: &dyn Backend, run: &str) -> RunState {
+async fn until_end(backend: &dyn Backend, run: &str) -> OrchestrationInfo {
     until(backend, run, |state| state.phase.is_final()).await
 }
 
-async fn until_status(backend: &dyn Backend, run: &str, status: Value) -> RunState {
+async fn until_status(backend: &dyn Backend, run: &str, status: Value) -> OrchestrationInfo {
     let state = until(backend, run, |state| state.status.as_ref() == Some(&status)).await;
     assert_eq!(state.phase, RunPhase::Running);
     state

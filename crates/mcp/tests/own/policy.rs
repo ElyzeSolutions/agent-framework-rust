@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{BoxFuture, Tool, ToolContext, ToolError, Values};
 use agent_framework_mcp::{
-    Approval, CallHeaders, Credentials, McpError, McpServer, McpServerBuilder,
+    ApprovalRule, CallHeaders, Credentials, McpError, McpServer, McpServerBuilder,
 };
 use serde_json::{Value, json};
 
@@ -21,8 +21,8 @@ fn ruled(name: &str, rule: &str) -> Value {
 }
 
 /// `always`, `never`, or an error.
-fn rule() -> Approval {
-    Approval::try_decide(|tool| {
+fn rule() -> ApprovalRule {
+    ApprovalRule::try_decide(|tool| {
         let rule = tool.meta().and_then(|meta| meta.get("rule"));
         match rule.and_then(Value::as_str) {
             Some("always") => Ok(true),

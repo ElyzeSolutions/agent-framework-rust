@@ -140,7 +140,7 @@ async fn an_agent_inside_of_the_code_uses_the_same_turn() {
     let client = FakeClient::new([answer(vec![call.into()]), say("the helper is done")]);
     let helper = ChatAgent::builder(client.clone()).name("helper");
     let helper = helper.provider(Arc::clone(&provider));
-    let helper = helper.build().unwrap().as_tool().build().unwrap();
+    let helper = helper.build().unwrap().to_tool().build().unwrap();
     provider.add_tools([helper]);
     let contents = in_time(execute(&provider.tool(), "outer")).await;
     assert_eq!(texts(&contents), ["\"the helper is done\""]);

@@ -21,7 +21,7 @@ use crate::result::{
 };
 use crate::trace::Subject;
 use crate::{
-    Approval, Completion, CompletionRequest, McpError, RemoteKind, RemoteTool, arguments,
+    ApprovalRule, Completion, CompletionRequest, McpError, RemoteKind, RemoteTool, arguments,
     questions, tasks,
 };
 
@@ -180,7 +180,7 @@ impl Core {
         }
         // When only tools are left, no list is kept, and the tool stays as the program got it.
         if listed.needs_approval
-            || !matches!(self.settings.approval, Approval::Decide(_))
+            || !matches!(self.settings.approval, ApprovalRule::Decide(_))
             || self.is_abandoned.load(Ordering::Acquire)
         {
             return Ok(());

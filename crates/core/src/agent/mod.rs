@@ -16,7 +16,7 @@ use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result}
 
 pub use input::IntoMessages;
 pub use note::HostNote;
-pub use own_state::{OwnState, Owner};
+pub use own_state::{OwnState, OwnerMark};
 pub use run::{AgentExt, Run};
 pub use setup::{AgentSetup, HistorySetup};
 pub use state::StateId;

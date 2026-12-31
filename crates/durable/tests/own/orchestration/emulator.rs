@@ -2,7 +2,7 @@
 
 use agent_framework_durable::client::{DecidedHandle, DecidedState};
 use agent_framework_durable::orchestration::{AgentCall, ask_all, register_decided_runs};
-use agent_framework_durable::{DurableClient, Polling, RunRequest, Scheduler};
+use agent_framework_durable::{DurableClient, DurableRunRequest, Polling, Scheduler};
 
 use super::*;
 
@@ -49,7 +49,7 @@ async fn a_long_run_with_decisions_and_two_agents_at_once_on_the_emulator() {
     let polling = Polling::every(Duration::from_millis(20), 3_000);
     let client = DurableClient::new(scheduler.clone()).with_polling(polling);
     let agent = client.agent("clerk").unwrap();
-    let request = RunRequest::new("go", "turn-1").unwrap();
+    let request = DurableRunRequest::new("go", "turn-1").unwrap();
     let session = agent.create_session();
     let start = || agent.start_decided(&request, Some(&session), Decisions::default());
     let run = start().await.unwrap();

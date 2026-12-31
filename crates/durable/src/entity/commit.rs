@@ -10,7 +10,7 @@ use serde_json::Value;
 
 use super::{HistoryMode, Settings};
 use crate::history::{Kept, TurnEnd, save, session_json, take};
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::state::{NewMessages, Outcome, SessionState, StoredResponse, outcome_of};
 use crate::time;
 
@@ -87,7 +87,7 @@ impl Finished {
 /// The turn that a run belongs to.
 #[derive(Clone, Copy)]
 pub(super) struct Turn<'a> {
-    pub(super) request: &'a RunRequest,
+    pub(super) request: &'a DurableRunRequest,
     pub(super) new: &'a NewMessages,
 }
 

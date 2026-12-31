@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use agent_framework_agent::{
-    ChatAgent, HistoryMode, Providers, SessionHistory, finish_run, with_middleware,
+    ChatAgent, Providers, SaveMode, SessionHistory, finish_run, with_middleware,
 };
 use agent_framework_core::types::{AgentResponse, ErrorKind, JsonMap, Message};
 use agent_framework_core::{
@@ -52,7 +52,7 @@ impl Agent for Remote {
                 turn.session = request.session.unwrap_or_default();
                 turn.input = request.input;
                 turn.values = request.values;
-                let mode = HistoryMode::AtEnd;
+                let mode = SaveMode::AtEnd;
                 providers.before_run(&mut turn, mode).await?;
                 let history = turn.context().iter().flat_map(|(_, list)| list);
                 seen.lock().unwrap().push(describe(history));

@@ -26,7 +26,7 @@ const NO_CONTEXT: &str = "contextMessages must be a list of message objects.";
 /// class, and this version sends the JSON schema. `Debug` shows no text of the conversation.
 #[derive(Clone, PartialEq, Deserialize)]
 #[serde(try_from = "Wire")]
-pub struct RunRequest {
+pub struct DurableRunRequest {
     /// The text for the agent.
     pub message: String,
     /// The caller's name for this request. The agent answers one id only once: a second request with it gets the first answer.
@@ -53,7 +53,7 @@ pub struct RunRequest {
     pub context_message_ids: Option<Vec<String>>,
 }
 
-impl RunRequest {
+impl DurableRunRequest {
     /// A request of a user, with tools, whose caller waits.
     ///
     /// # Errors
@@ -119,13 +119,13 @@ impl RunRequest {
     ///
     /// # Errors
     ///
-    /// The request is not valid, see [`RunRequest::check`].
+    /// The request is not valid, see [`DurableRunRequest::check`].
     pub fn to_json(&self) -> Result<Value> {
         self.check()?;
         serde_json::to_value(self).map_err(Error::other)
     }
 
-    /// Reads the JSON of [`RunRequest::to_json`].
+    /// Reads the JSON of [`DurableRunRequest::to_json`].
     ///
     /// # Errors
     ///
@@ -196,7 +196,7 @@ fn text() -> String {
     "text".to_owned()
 }
 
-impl Serialize for RunRequest {
+impl Serialize for DurableRunRequest {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let messages = self.context_messages.clone();
         let wire = Wire {
@@ -218,7 +218,7 @@ impl Serialize for RunRequest {
     }
 }
 
-impl TryFrom<Wire> for RunRequest {
+impl TryFrom<Wire> for DurableRunRequest {
     type Error = Error;
 
     fn try_from(wire: Wire) -> Result<Self> {
@@ -261,10 +261,10 @@ impl TryFrom<Wire> for RunRequest {
     }
 }
 
-impl fmt::Debug for RunRequest {
+impl fmt::Debug for DurableRunRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let context = self.context_messages.as_ref().map(Vec::len);
-        f.debug_struct("RunRequest")
+        f.debug_struct("DurableRunRequest")
             .field("correlation_id", &self.correlation_id)
             .field("role", &self.role)
             .field("message_bytes", &self.message.len())

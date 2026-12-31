@@ -1,6 +1,6 @@
 //! Streams with calls of tools.
 
-use agent_framework_anthropic::request::{McpServer, shell};
+use agent_framework_anthropic::request::{HostedMcpServer, shell};
 use agent_framework_core::types::{
     Arguments, ChatResponse, ChatResponseJoiner, ChatResponseUpdate, Content, ErrorKind,
     FunctionCall, Message, Role,
@@ -221,7 +221,7 @@ async fn test_concurrent_streams_isolate_tool_state_when_peer_fails() {
         .unwrap();
     let own = local_shell("run_primary_shell");
     let mut one = client.respond(request("primary", vec![own]));
-    let server = McpServer::new("hosted-search", "https://example.com/mcp");
+    let server = HostedMcpServer::new("hosted-search", "https://example.com/mcp");
     let tools = vec![local_shell("run_peer_shell"), server.into()];
     let mut other = client.respond(request("hosted", tools));
 

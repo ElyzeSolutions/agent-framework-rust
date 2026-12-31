@@ -15,7 +15,7 @@ use super::dialect::Bound;
 use super::hook::AgentHook;
 use super::{AgentEndpoint, FoundryAgentClient, HOSTED_SESSION_KEY, Inner, USER_IDENTITY_KEY};
 use crate::chat::{FOLDER, PROVIDER};
-use crate::definition::{AgentDefinition, AgentVersion};
+use crate::definition::{AgentVersion, FoundryAgentDefinition};
 use crate::project::{FoundryProject, FoundryProjectBuilder, Route, setting, settings, wrong};
 
 /// Makes a [`FoundryAgentClient`].
@@ -28,7 +28,7 @@ pub struct FoundryAgentClientBuilder {
     version: Option<String>,
     is_preview: bool,
     endpoint: Option<String>,
-    definition: Option<AgentDefinition>,
+    definition: Option<FoundryAgentDefinition>,
     given: Option<FoundryProject>,
     project: FoundryProjectBuilder,
     headers: HeaderMap,
@@ -185,7 +185,10 @@ impl FoundryAgentClientBuilder {
             client = client.timeout(silence);
         }
         let client = client.build()?;
-        let model = self.definition.as_ref().and_then(AgentDefinition::model);
+        let model = self
+            .definition
+            .as_ref()
+            .and_then(FoundryAgentDefinition::model);
         let info = ClientInfo {
             session_keys: &[HOSTED_SESSION_KEY, USER_IDENTITY_KEY],
             model: model.map(Into::into),

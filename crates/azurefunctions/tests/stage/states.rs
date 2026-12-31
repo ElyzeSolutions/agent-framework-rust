@@ -2,7 +2,7 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use agent_framework_durable::backend::{RunPhase, RunState};
+use agent_framework_durable::backend::{OrchestrationInfo, RunPhase};
 use serde_json::{Value, json};
 
 /// The time that each run shows.
@@ -40,8 +40,8 @@ pub fn child(parent: &str, executor: &str, number: u64) -> String {
 }
 
 /// A prepared state of a run.
-pub fn state(id: &str, name: &str, phase: RunPhase) -> RunState {
-    let mut state = RunState::new(id, name, phase);
+pub fn state(id: &str, name: &str, phase: RunPhase) -> OrchestrationInfo {
+    let mut state = OrchestrationInfo::new(id, name, phase);
     state.created = Some(new_year());
     state.updated = Some(new_year());
     state

@@ -31,8 +31,8 @@ use serde_json::Value;
 
 pub use dialect::{Dialect, OpenAi};
 pub use hosted::{
-    CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, UserLocation, WebSearch,
-    computer, hosted_shell, local_shell, tool_search,
+    CodeInterpreter, FileSearch, HostedMcpServer, ImageGeneration, McpApproval, UserLocation,
+    WebSearch, computer, hosted_shell, local_shell, tool_search,
 };
 pub(crate) use options::stored_conversation;
 pub use raw_cache::JsonText;

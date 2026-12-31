@@ -65,7 +65,7 @@ async fn test_custom_run_loop_agent_nested_sub_agent_persists_inline() {
             id: "outer".into(),
             ..AgentInfo::default()
         },
-        tool: sub.as_tool().shares_session().build().unwrap(),
+        tool: sub.to_tool().shares_session().build().unwrap(),
         providers: Providers::new(vec![Arc::new(history("outer_history"))]).unwrap(),
         middleware: hooks(deny("output", "egress_blocked")),
     };

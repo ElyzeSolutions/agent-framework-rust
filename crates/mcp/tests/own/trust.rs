@@ -7,7 +7,7 @@ use agent_framework_core::types::{
     Content, FunctionCall, JsonMap, Message, Role, SET_BY_THE_PROGRAM,
 };
 use agent_framework_core::{Agent, RunRequest, Session, ToolContext, Values, keys};
-use agent_framework_mcp::{Approval, ExtraArguments, McpError, TaskOptions};
+use agent_framework_mcp::{ApprovalRule, ExtraArguments, McpError, TaskOptions};
 use agent_framework_testkit::{FakeClient, answer, in_time, say};
 use serde_json::{Value, json};
 
@@ -282,7 +282,7 @@ fn shown(question: &Content) -> Value {
 async fn a_person_sees_that_the_program_sets_a_forced_value() {
     let fake = FakeServer::new().with_tools([tool_with("orders", declares(&["city", "tenant"]))]);
     let builder = fake.builder().force_values(["tenant", "not_declared"]);
-    let server = builder.approval(Approval::Always).build().unwrap();
+    let server = builder.approval(ApprovalRule::Always).build().unwrap();
     for is_changed in [false, true] {
         let call = FunctionCall::new("c1", "orders", r#"{"city":"Basel","tenant":"t-2"}"#);
         let client = FakeClient::new([answer(vec![call.into()]), say("done")]);

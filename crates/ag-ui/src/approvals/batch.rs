@@ -1,26 +1,15 @@
 //! Decisions of a person, and the steps of an approved call.
 
-use std::collections::HashSet;
-
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::Content;
 
 use super::book::Book;
+use super::check::{Checked, check_all, check_cancelled, check_once, pending, refuse};
 use super::model::{
-    Approval, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner, ApprovalStatus,
-    ApprovalThread, Decided, Decision, Permit, QuestionState,
+    Approval, ApprovalDecision, ApprovalError, ApprovalId, ApprovalOutcome, ApprovalOwner,
+    ApprovalStatus, ApprovalThread, Decided, Permit, QuestionState,
 };
 use super::{ApprovalStore, rejection};
-
-/// One checked decision.
-enum Checked<'a> {
-    New(&'a Decision, ApprovalId),
-    Again(ApprovalId, Box<ApprovalOutcome>),
-}
-
-fn refuse(text: impl Into<String>) -> ApprovalError {
-    ApprovalError::Refused(text.into())
-}
 
 impl ApprovalStore {
     /// Takes the decisions and the closed questions of one answer. All are right, or nothing changes.
@@ -33,7 +22,7 @@ impl ApprovalStore {
     pub fn decide(
         &self,
         thread: &ApprovalThread,
-        decisions: &[Decision],
+        decisions: &[ApprovalDecision],
         cancelled: &[String],
     ) -> Result<Decided, ApprovalError> {
         let mut book = self.open();
@@ -71,7 +60,7 @@ impl ApprovalStore {
         &self,
         book: &mut Book,
         id: ApprovalId,
-        decision: &Decision,
+        decision: &ApprovalDecision,
         decided: &mut Decided,
     ) -> Result<(), ApprovalError> {
         let approval = book.get_mut(id)?;
@@ -380,14 +369,6 @@ impl ApprovalStore {
     }
 }
 
-fn pending(approval: &Approval) -> Result<ApprovalId, ApprovalError> {
-    if approval.status == ApprovalStatus::Pending {
-        Ok(approval.id)
-    } else {
-        Err(ApprovalError::NotPending(approval.status))
-    }
-}
-
 fn executing<'a>(book: &'a Book, permit: &Permit) -> Result<&'a Approval, ApprovalError> {
     let approval = book.get(permit.approval)?;
     if approval.status == ApprovalStatus::Executing {
@@ -395,106 +376,4 @@ fn executing<'a>(book: &'a Book, permit: &Permit) -> Result<&'a Approval, Approv
     } else {
         Err(ApprovalError::NotExecuting(approval.status))
     }
-}
-
-fn check_once<'a>(ids: impl Iterator<Item = &'a str>) -> Result<(), ApprovalError> {
-    let mut seen = HashSet::new();
-    for id in ids {
-        if !seen.insert(id) {
-            return Err(refuse(format!("Approval batch repeats interrupt: {id}.")));
-        }
-    }
-    Ok(())
-}
-
-type Closed = (Vec<ApprovalId>, Vec<QuestionState>);
-
-/// The open questions to close, and those that were closed before.
-fn check_cancelled(
-    book: &Book,
-    thread: &ApprovalThread,
-    ids: &[String],
-) -> Result<Closed, ApprovalError> {
-    check_once(ids.iter().map(String::as_str))?;
-    let (mut open, mut before) = Closed::default();
-    for id in ids {
-        if let Some(approval) = book.open(thread, id) {
-            open.push(pending(approval)?);
-            continue;
-        }
-        let approval = book.find(thread, id).ok_or(ApprovalError::Missing)?;
-        if approval.status != ApprovalStatus::Cancelled {
-            let text = "Approval cancellation conflicts with the retained terminal decision.";
-            return Err(refuse(text));
-        }
-        before.push(approval.state());
-    }
-    Ok((open, before))
-}
-
-fn check_all<'a>(
-    book: &Book,
-    thread: &ApprovalThread,
-    decisions: &'a [Decision],
-) -> Result<Vec<Checked<'a>>, ApprovalError> {
-    check_once(decisions.iter().map(|it| it.interrupt_id.as_str()))?;
-    let check = |decision: &'a Decision| {
-        if let Some(approval) = book.open(thread, &decision.interrupt_id) {
-            return check_new(approval, decision).map(|id| Checked::New(decision, id));
-        }
-        let approval = book
-            .find(thread, &decision.interrupt_id)
-            .ok_or(ApprovalError::Missing)?;
-        let outcome = check_again(approval, decision)?;
-        Ok(Checked::Again(approval.id, Box::new(outcome)))
-    };
-    decisions.iter().map(check).collect()
-}
-
-fn check_new(approval: &Approval, decision: &Decision) -> Result<ApprovalId, ApprovalError> {
-    let id = pending(approval)?;
-    let is_other_tool = |name: &String| *name != approval.question.name;
-    if decision.name.as_ref().is_some_and(is_other_tool) {
-        return Err(refuse(
-            "Approval decision tool name does not match the registered occurrence.",
-        ));
-    }
-    let Some(arguments) = &decision.arguments else {
-        return Err(refuse(
-            "A pending approval decision must include canonical arguments.",
-        ));
-    };
-    let shown = decision.original_arguments.as_ref().unwrap_or(arguments);
-    if *shown != approval.question.arguments {
-        return Err(refuse(
-            "Approval decision arguments do not match the registered occurrence.",
-        ));
-    }
-    Ok(id)
-}
-
-fn check_again(approval: &Approval, decision: &Decision) -> Result<ApprovalOutcome, ApprovalError> {
-    match approval.status {
-        ApprovalStatus::Indeterminate => return Err(ApprovalError::Uncertain),
-        ApprovalStatus::Expired => return Err(refuse("Approval authority has expired.")),
-        _ => {}
-    }
-    let is_same = approval.decision.as_ref().is_some_and(|before| {
-        let same = |now: &Option<String>, before: &Option<String>| now.is_none() || now == before;
-        before.is_yes == decision.is_yes
-            && same(&decision.name, &before.name)
-            && same(&decision.arguments, &before.arguments)
-            && same(&decision.original_arguments, &before.original_arguments)
-    });
-    if !is_same {
-        return Err(refuse(
-            "Approval decision conflicts with the retained terminal decision.",
-        ));
-    }
-    approval.outcome.clone().ok_or_else(|| {
-        let status = approval.status;
-        refuse(format!(
-            "Approval occurrence has no replayable terminal outcome: {status}."
-        ))
-    })
 }

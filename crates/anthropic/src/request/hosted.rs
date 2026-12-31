@@ -44,14 +44,14 @@ pub fn shell(tool: Tool) -> Result<Tool> {
 
 /// A server with tools that the service calls itself (the MCP connector).
 #[derive(Clone)]
-pub struct McpServer {
+pub struct HostedMcpServer {
     name: String,
     url: String,
     allowed_tools: Vec<String>,
     authorization_token: Option<String>,
 }
 
-impl McpServer {
+impl HostedMcpServer {
     /// A server at this address. Spaces in the name become `_`.
     pub fn new(name: impl Into<String>, url: impl Into<String>) -> Self {
         Self {
@@ -77,8 +77,8 @@ impl McpServer {
     }
 }
 
-impl From<McpServer> for Tool {
-    fn from(server: McpServer) -> Self {
+impl From<HostedMcpServer> for Tool {
+    fn from(server: HostedMcpServer) -> Self {
         let allowed = Some(server.allowed_tools).filter(|names| !names.is_empty());
         let token = server.authorization_token;
         let headers = token.map(|token| serde_json::json!({"authorization": token}));
@@ -92,9 +92,9 @@ impl From<McpServer> for Tool {
 }
 
 /// The token is a secret, so it is not shown.
-impl std::fmt::Debug for McpServer {
+impl std::fmt::Debug for HostedMcpServer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("McpServer")
+        f.debug_struct("HostedMcpServer")
             .field("name", &self.name)
             .field("url", &ShownUri(&self.url))
             .field("allowed_tools", &self.allowed_tools)

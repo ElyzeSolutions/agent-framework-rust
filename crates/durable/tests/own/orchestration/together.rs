@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::Error;
 use agent_framework_core::{BoxFuture, Tool, types::JsonMap};
-use agent_framework_durable::RunRequest;
+use agent_framework_durable::DurableRunRequest;
 use agent_framework_durable::orchestration::{AgentCall, ask_all};
 use agent_framework_durable::worker::{EntityCall, EntityHandler, EntityReply, Fault};
 use tokio::sync::Barrier;
@@ -60,7 +60,7 @@ fn code(
         for name in names {
             let agent = OrchestratedAgent::new(*name)?;
             let session = agent.create_session(context)?;
-            let mut request = RunRequest::new("hi", format!("turn of {name}"))?;
+            let mut request = DurableRunRequest::new("hi", format!("turn of {name}"))?;
             // It has no meaning here, because the caller always waits.
             request.wait_for_response = false;
             calls.push(AgentCall::new(agent, request, session));
@@ -72,7 +72,7 @@ fn code(
     }
 }
 
-async fn end(hub: &MemoryHub) -> RunState {
+async fn end(hub: &MemoryHub) -> OrchestrationInfo {
     in_time(async {
         loop {
             let state = hub.run(RUN).await.unwrap().unwrap();
@@ -149,7 +149,7 @@ async fn two_calls_for_one_session_run_in_their_order() {
         let agent = OrchestratedAgent::new("one")?;
         let session = agent.create_session(context)?;
         let call = |id: &str| {
-            let request = RunRequest::new("hi", id)?;
+            let request = DurableRunRequest::new("hi", id)?;
             anyhow::Ok(AgentCall::new(agent.clone(), request, session.clone()))
         };
         let answers = ask_all(context, &[call("a")?, call("b")?])?;

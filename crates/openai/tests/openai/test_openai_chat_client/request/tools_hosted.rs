@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use agent_framework_core::{ChatOptions, ToolChoice};
 use agent_framework_openai::request::{
-    CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, UserLocation, WebSearch,
-    computer,
+    CodeInterpreter, FileSearch, HostedMcpServer, ImageGeneration, McpApproval, UserLocation,
+    WebSearch, computer,
 };
 use serde_json::{Value, json};
 
@@ -15,11 +15,11 @@ fn texts(texts: &[&str]) -> Vec<String> {
     texts.iter().map(|&text| text.to_owned()).collect()
 }
 
-fn server(name: &str) -> McpServer {
-    McpServer {
+fn server(name: &str) -> HostedMcpServer {
+    HostedMcpServer {
         name: name.into(),
         url: "https://mcp.example".into(),
-        ..McpServer::default()
+        ..HostedMcpServer::default()
     }
 }
 
@@ -98,7 +98,7 @@ fn test_get_computer_tool_uses_non_preview_type() {
 #[test]
 fn test_prepare_tools_for_openai_with_mcp() {
     let names = || texts(&["tool_a", "tool_b"]);
-    let sent = one_tool(McpServer {
+    let sent = one_tool(HostedMcpServer {
         allowed_tools: Some(names()),
         headers: BTreeMap::from([("X-Test".into(), "yes".into())]),
         approval: Some(McpApproval::Tools {
@@ -122,7 +122,7 @@ fn test_prepare_tools_for_openai_with_mcp() {
 
 #[test]
 fn test_get_mcp_tool_merges_both_approval_lists() {
-    let sent = one_tool(McpServer {
+    let sent = one_tool(HostedMcpServer {
         approval: Some(McpApproval::Tools {
             always: texts(&["dangerous_tool"]),
             never: texts(&["safe_tool"]),
@@ -141,7 +141,7 @@ fn test_get_mcp_tool_merges_both_approval_lists() {
 #[test]
 fn test_get_mcp_tool_preserves_allowed_tools_in_request() {
     for allowed in [None, Some(Vec::new()), Some(texts(&["read_only"]))] {
-        let tool = McpServer {
+        let tool = HostedMcpServer {
             allowed_tools: allowed.clone(),
             headers: BTreeMap::from([("Authorization".into(), "Bearer test-token".into())]),
             approval: Some(McpApproval::Never),

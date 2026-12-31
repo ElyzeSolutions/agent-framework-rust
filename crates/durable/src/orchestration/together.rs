@@ -6,14 +6,14 @@ use durabletask::task_registry::Orchestration;
 use super::agent::{OrchestratedAgent, read_for};
 use crate::client::RunAnswer;
 use crate::entity::RUN;
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::session::DurableSession;
 
 /// One question of [`ask_all`].
 #[derive(Debug, Clone)]
 pub struct AgentCall {
     agent: OrchestratedAgent,
-    request: RunRequest,
+    request: DurableRunRequest,
     session: DurableSession,
 }
 
@@ -21,10 +21,14 @@ impl AgentCall {
     /// A question for this agent in this session. Make the request with [`OrchestratedAgent::request`]. The caller always waits for
     /// the answer, also when the request says something else.
     #[must_use]
-    pub fn new(agent: OrchestratedAgent, request: RunRequest, session: DurableSession) -> Self {
+    pub fn new(
+        agent: OrchestratedAgent,
+        request: DurableRunRequest,
+        session: DurableSession,
+    ) -> Self {
         Self {
             agent,
-            request: RunRequest {
+            request: DurableRunRequest {
                 wait_for_response: true,
                 ..request
             },

@@ -28,7 +28,7 @@ use serde::ser::{Serialize, SerializeMap, Serializer};
 use serde_json::Value;
 
 pub(crate) use calls::EDITOR_RESULT;
-pub use hosted::{McpServer, code_interpreter, shell, web_search, web_search_version};
+pub use hosted::{HostedMcpServer, code_interpreter, shell, web_search, web_search_version};
 pub(crate) use item::wrong;
 pub(crate) use tools::{has_tool, shell_name};
 

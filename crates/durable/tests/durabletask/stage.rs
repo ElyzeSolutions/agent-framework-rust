@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::Error;
-use agent_framework_durable::backend::{RunPhase, RunStart, RunState};
+use agent_framework_durable::backend::{OrchestrationInfo, RunPhase, RunStart};
 use agent_framework_durable::durabletask::task_registry::Orchestration;
 use agent_framework_durable::worker::{EntityCall, EntityReply, Fault};
 use agent_framework_durable::{Backend, MemoryHub, Tasks, Worker};
@@ -14,7 +14,7 @@ use serde_json::Value;
 
 /// The end of the orchestration, and what the agent got.
 pub struct Played {
-    pub state: RunState,
+    pub state: OrchestrationInfo,
     pub calls: Vec<EntityCall>,
 }
 

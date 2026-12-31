@@ -20,7 +20,7 @@ use crate::history::{fill, load, mark_inputs};
 use crate::invalid;
 use crate::journal::{Claim, JournalObserver, Left, TurnJournal, TurnKey};
 use crate::live::{LiveTurn, TurnInfo};
-use crate::request::RunRequest;
+use crate::request::DurableRunRequest;
 use crate::retention::{End, Watch};
 use crate::state::{SessionState, StoredResponse, is_readable};
 use crate::worker::{EntityCall, EntityReply, Fault};
@@ -37,7 +37,7 @@ const TOO_DEEP: &str = "A message of this turn has JSON that is nested too deep 
 /// The parts of a turn that stay the same while it runs.
 struct Open<'a> {
     call: &'a EntityCall,
-    request: &'a RunRequest,
+    request: &'a DurableRunRequest,
     /// The state before the turn.
     state: &'a SessionState,
     input: Vec<Message>,
@@ -380,13 +380,15 @@ fn is_visible(message: &Message) -> bool {
 }
 
 /// Python can send the request as a text, too.
-fn read(input: Value) -> Result<RunRequest> {
+fn read(input: Value) -> Result<DurableRunRequest> {
     match input {
         Value::String(text) => {
             let input = serde_json::from_str(&text);
-            RunRequest::from_json(input.map_err(|_| invalid("RunRequest is not valid JSON."))?)
+            DurableRunRequest::from_json(
+                input.map_err(|_| invalid("RunRequest is not valid JSON."))?,
+            )
         }
-        other => RunRequest::from_json(other),
+        other => DurableRunRequest::from_json(other),
     }
 }
 

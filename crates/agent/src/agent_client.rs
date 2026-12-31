@@ -41,7 +41,7 @@ const LONGEST_ID: usize = 80;
 ///
 /// # fn example(model: impl ChatClient + 'static) -> Result<()> {
 /// let expert = ChatAgent::builder(model).instructions("You know all birds.").build()?;
-/// let client = expert.as_client().with_session(Session::new());
+/// let client = expert.to_client().with_session(Session::new());
 /// let guide = ChatAgent::builder(client).name("guide").build()?;
 /// # Ok(())
 /// # }
@@ -66,7 +66,7 @@ struct Bound {
 impl AgentClient {
     /// A client of any agent. The agent decides what it does with the options of a request: one on another machine can ignore them.
     ///
-    /// For a [`ChatAgent`], [`ChatAgent::as_client`] also passes on what its model can do.
+    /// For a [`ChatAgent`], [`ChatAgent::to_client`] also passes on what its model can do.
     pub fn new(agent: impl Agent + 'static) -> Self {
         let agent: Arc<dyn Agent> = share(agent, |it| it);
         let info = ClientInfo {

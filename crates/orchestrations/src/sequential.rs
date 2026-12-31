@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::telemetry::features;
 use agent_framework_core::types::{Message, Result};
-use agent_framework_workflows::{AgentExecutor, Context, Conversation, Executor, Workflow};
+use agent_framework_workflows::{AgentExecutor, Context, Executor, HistoryKeeper, Workflow};
 
 use crate::approval::{AgentApproval, Approvals, approval_settings};
 use crate::input::on_input;
@@ -107,7 +107,7 @@ impl SequentialBuilder {
             (
                 features::ORCHESTRATION_SEQUENTIAL,
                 "Sequential",
-                Conversation::Anew,
+                HistoryKeeper::Anew,
             ),
             &input,
             &executors,

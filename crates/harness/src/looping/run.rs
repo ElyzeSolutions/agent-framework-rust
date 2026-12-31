@@ -1,6 +1,6 @@
 //! The rounds of one run.
 
-use agent_framework_agent::{OwnKeys, Providers, RunEnd};
+use agent_framework_agent::{EndScope, OwnKeys, Providers};
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
@@ -76,9 +76,9 @@ pub(super) async fn run(setup: AgentLoop, mut rounds: Rounds) -> Result<AgentRes
     round.input.clone_from(&input);
     round.original_input = input;
     // A loop around this one ends the turn, not this one.
-    let is_inside = rounds.request.values.get::<RunEnd>() == Some(&RunEnd::Iteration);
+    let is_inside = rounds.request.values.get::<EndScope>() == Some(&EndScope::Iteration);
     let values = std::mem::take(&mut rounds.request.values);
-    rounds.request.values = values.with(RunEnd::Iteration);
+    rounds.request.values = values.with(EndScope::Iteration);
     let mut run = Run {
         snapshot: snapshot.transpose()?,
         total: Total::new(if setup.is_only_last || is_streamed {
@@ -424,7 +424,7 @@ impl Run {
         }
         let mut values = self.rounds.request.values.clone();
         // A provider can start an agent with these values, and that run has an end and saves of its own.
-        values.typed_mut().remove::<RunEnd>();
+        values.typed_mut().remove::<EndScope>();
         let gate = values.typed_mut().remove::<SaveGate>();
         let turn = FinishedTurn::new(
             self.round.agent.clone(),
@@ -434,7 +434,7 @@ impl Run {
             self.round.original_input.clone(),
             answer.clone(),
         );
-        let work = providers.finish(turn, RunEnd::Turn, gate.as_ref());
+        let work = providers.finish(turn, EndScope::Turn, gate.as_ref());
         self.rounds.until_stopped(work).await?
     }
 

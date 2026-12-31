@@ -46,6 +46,8 @@ async fn one_call(run: &mut Run, out: &Out) -> Result<RunEnd> {
 /// One round is: ask the model, run its calls, give the results back.
 async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
     run.setup.check_stop()?;
+    // Before the tools that a person approved: the model could not answer after them.
+    run.setup.check_delivery()?;
     // A limit that is reached already must also stop a call that a person approved.
     run.check_limits();
     // On the heap: the state of approvals is large, and most runs have none.

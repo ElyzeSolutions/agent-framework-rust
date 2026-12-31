@@ -68,7 +68,7 @@ pub(super) fn write(place: &Place, note: JournalNote) -> Result<JsonMap> {
     let bytes = serde_json::to_vec(&document)?.len();
     if bytes > DOCUMENT_BYTES {
         return Err(Error::new(
-            ErrorKind::Storage,
+            ErrorKind::InvalidValue,
             format!(
                 "The notes about a durable turn have {bytes} bytes, and a document in Azure Cosmos DB can have {DOCUMENT_BYTES}. Let \
                  the tools keep large results in another place, and give the model only their names."

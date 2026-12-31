@@ -96,7 +96,7 @@ async fn a_note_that_is_too_large_says_so_and_sends_nothing() {
     let store = store(&fake);
     let written = store.write(&key(), None, note(&clock, &text, HOUR)).await;
     let error = written.unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::Storage);
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(error.message().contains("2093056"), "{error}");
     assert_eq!(fake.seen().len(), 0);
 }

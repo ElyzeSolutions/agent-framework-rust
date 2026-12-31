@@ -7,7 +7,7 @@ use std::path::Path;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use serde_json::Value;
 
-use super::new_messages;
+use super::overlap::{new_messages, new_messages_of_visible};
 use crate::files::{failed, json};
 
 /// Reads all messages. A missing file has none.
@@ -18,14 +18,20 @@ pub(super) fn read(path: &Path) -> Result<Vec<Message>> {
 }
 
 /// Adds the messages that the file does not have. After an error the file is as before.
-pub(super) fn append(path: &Path, messages: &[Message]) -> Result<()> {
+///
+/// With `skip_excluded` the callers of the history do not see the messages that compaction took out.
+pub(super) fn append(path: &Path, messages: &[Message], skip_excluded: bool) -> Result<()> {
     let old = bytes_of(path)?;
     let stored = messages_of(&old, path)?;
     let mut lines = Vec::new();
     if old.last().is_some_and(|last| *last != b'\n') {
         lines.push(b'\n');
     }
-    let new = new_messages(&stored, messages);
+    let new = if skip_excluded {
+        new_messages_of_visible(&stored, messages)
+    } else {
+        new_messages(&stored, messages)
+    };
     for message in new {
         lines.extend(json::write(&serde_json::to_value(message)?)?);
         lines.push(b'\n');

@@ -123,6 +123,9 @@ impl HistoryStore for FileHistory {
             return Box::pin(std::future::ready(Ok(())));
         }
         let messages = messages.to_vec();
-        self.work(session, move |path| lines::append(path, &messages))
+        let skip_excluded = self.skip_excluded;
+        self.work(session, move |path| {
+            lines::append(path, &messages, skip_excluded)
+        })
     }
 }

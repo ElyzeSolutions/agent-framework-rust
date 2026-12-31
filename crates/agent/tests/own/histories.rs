@@ -175,29 +175,75 @@ async fn a_long_session_does_not_make_a_save_slower() {
     assert_eq!(history.load(&session).await.unwrap().len(), 20_000);
 }
 
-#[tokio::test]
-#[ignore = "finding 2"]
-async fn replay_of_visible_history_does_not_duplicate_a_compacted_turn() {
-    let (_folder, file, session) = files();
-    let initial = [
-        Message::user("question"),
-        Message::assistant("draft").with_property("_excluded", true),
-        Message::assistant("answer"),
-    ];
-    let mut duplicated = Vec::new();
+/// The two stores that can hide what compaction took out.
+fn hiding() -> (TempDir, Session, [Box<dyn HistoryStore>; 2]) {
+    let (folder, file, session) = files();
     let stores: [Box<dyn HistoryStore>; 2] = [
         Box::new(SessionHistory::new().skip_excluded()),
         Box::new(file.skip_excluded()),
     ];
+    (folder, session, stores)
+}
+
+fn taken_out(text: &str) -> Message {
+    Message::assistant(text).with_property("_excluded", true)
+}
+
+#[tokio::test]
+async fn a_replay_of_the_visible_history_adds_only_the_new_messages() {
+    let (_folder, session, stores) = hiding();
+    let first = [
+        Message::user("question"),
+        taken_out("draft"),
+        Message::assistant("answer"),
+        taken_out("late draft"),
+    ];
     for store in stores {
-        store.save(&session, &initial).await.unwrap();
-        let mut replay = store.load(&session).await.unwrap();
-        replay.push(Message::user("next"));
-        store.save(&session, &replay).await.unwrap();
-        let actual = store.load(&session).await.unwrap();
-        if actual != replay {
-            duplicated.push((store.id().to_owned(), texts(&actual)));
+        store.save(&session, &first).await.unwrap();
+        for text in ["next", "last"] {
+            let mut replay = store.load(&session).await.unwrap();
+            replay.push(Message::user(text));
+            store.save(&session, &replay).await.unwrap();
+            assert_eq!(store.load(&session).await.unwrap(), replay);
         }
+        // Only the end of the visible history.
+        let end = ["next".into(), "last".into(), Message::assistant("done")];
+        store.save(&session, &end).await.unwrap();
+        let loaded = store.load(&session).await.unwrap();
+        assert_eq!(
+            texts(&loaded),
+            ["question", "answer", "next", "last", "done"]
+        );
     }
-    assert!(duplicated.is_empty(), "{duplicated:?}");
+}
+
+#[tokio::test]
+async fn a_replay_of_the_complete_history_adds_only_the_new_messages() {
+    let (_folder, session, stores) = hiding();
+    let mut all = vec![
+        Message::user("question"),
+        taken_out("draft"),
+        Message::assistant("answer"),
+    ];
+    for store in stores {
+        store.save(&session, &all).await.unwrap();
+        let old = all.len();
+        all.push(Message::user("next"));
+        store.save(&session, &all).await.unwrap();
+        all.truncate(old);
+        let loaded = store.load(&session).await.unwrap();
+        assert_eq!(texts(&loaded), ["question", "answer", "next"]);
+    }
+}
+
+#[tokio::test]
+async fn a_repeated_word_of_a_person_stays_when_the_answer_before_it_is_hidden() {
+    let (_folder, session, stores) = hiding();
+    for store in stores {
+        let first = [Message::user("yes"), taken_out("ok")];
+        store.save(&session, &first).await.unwrap();
+        store.save(&session, &["yes".into()]).await.unwrap();
+        let loaded = store.load(&session).await.unwrap();
+        assert_eq!(texts(&loaded), ["yes", "yes"]);
+    }
 }

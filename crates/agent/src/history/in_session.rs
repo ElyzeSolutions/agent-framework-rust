@@ -4,7 +4,8 @@ use agent_framework_core::types::{JsonMap, Message, Result};
 use agent_framework_core::{BoxFuture, HistoryStore, Session, keys};
 use serde::{Deserialize, Serialize};
 
-use super::{is_excluded, new_messages};
+use super::is_excluded;
+use super::overlap::{new_messages, new_messages_of_visible};
 
 /// The Python version proves with it that the history has all messages of a conversation at the service. After a save of this version
 /// the proof is old.
@@ -55,7 +56,11 @@ impl SessionHistory {
             return Ok(());
         }
         session.update(&self.id, |saved: &mut Saved| {
-            let new = new_messages(&saved.messages, messages);
+            let new = if self.skip_excluded {
+                new_messages_of_visible(&saved.messages, messages)
+            } else {
+                new_messages(&saved.messages, messages)
+            };
             saved.messages.extend_from_slice(new);
             saved.unknown.remove(COVERAGE);
         })

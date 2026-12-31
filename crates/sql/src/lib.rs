@@ -1,0 +1,36 @@
+//! What the vector stores for SQL databases share.
+//!
+//! A program uses one of the store crates, for example `agent-framework-rust-postgres`. This crate is for the author of such a store:
+//!
+//! - [`SqlStore`]: a complete [`VectorStore`](agent_framework_vectors::store::VectorStore). It writes the statements, reads the rows, and
+//!   keeps the rules for null, order, pages and scores.
+//! - [`Dialect`]: what is different in the text of one database.
+//! - [`Database`] and [`Transaction`]: the driver. They are small, so a test needs no database.
+//! - [`Pool`]: open connections for a driver that has no pool.
+//!
+//! No value ever gets into the text of a statement: only [`Writer::bind`] takes values, and it gives back a placeholder.
+
+mod client;
+mod collection;
+mod database;
+mod decode;
+mod dialect;
+mod encode;
+mod filter;
+mod number;
+mod pool;
+mod statement;
+mod store;
+mod table;
+#[cfg(feature = "testing")]
+pub mod testing;
+mod value;
+
+pub use database::{Database, Transaction, driver_error};
+pub use dialect::{Comparison, Dialect, Scored, SearchPlan, Slot, Step, Upsert, no_options};
+pub use filter::translate;
+pub use pool::{Connector, Lease, Pool};
+pub use statement::{Statement, Writer};
+pub use store::SqlStore;
+pub use table::{Column, Table};
+pub use value::{Row, SqlValue};

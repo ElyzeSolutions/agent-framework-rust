@@ -2,7 +2,7 @@
 
 use serde_json::{Value as Json, json};
 
-use crate::support::flow::{refused, run};
+use crate::support::flow::{after, refused, run};
 
 /// The texts of the branches that ran. A condition that is `null` is not there.
 async fn said(conditions: &[Json], or_else: bool) -> Vec<String> {
@@ -46,4 +46,18 @@ async fn condition_group_second_condition_true_async() {
     assert_eq!(said(&[json!(true), json!(true)], true).await, ["0"]);
     assert_eq!(said(&[json!(false), json!(false)], true).await, ["else"]);
     assert_eq!(said(&[json!(false)], false).await, [""; 0]);
+}
+
+#[tokio::test]
+async fn condition_group_allows_non_sensitive_condition_async() {
+    for (setting, branch) in [("enabled", "item"), ("disabled", "else")] {
+        let say = |text| json!([{"kind": "SendActivity", "activity": text}]);
+        let group = json!({
+            "kind": "ConditionGroup",
+            "conditions": [{"condition": "=Left(Local.Setting, 2) = \"en\"", "actions": say("item")}],
+            "elseActions": say("else"),
+        });
+        let ran = run(after(json!({"Local.Setting": setting}), json!([group])));
+        assert_eq!(ran.await.outputs(), [branch]);
+    }
 }

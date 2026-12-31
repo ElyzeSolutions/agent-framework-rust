@@ -34,6 +34,12 @@ pub(crate) fn to_value(message: &Message) -> Result<Value> {
 ///
 /// The value is no message.
 pub(crate) fn from_value(value: &Value) -> Result<Message> {
+    // A formula turns a table of values into rows with the one field `Value`.
+    if let Value::Record(row) = value
+        && let (1, Some(value)) = (row.len(), row.get("Value"))
+    {
+        return from_value(value);
+    }
     let has_parts = value.get("contents").and_then(Value::as_table);
     if has_parts.is_some_and(|parts| parts.iter().all(|part| part.get("type").is_some())) {
         let mut json = value.to_json();
@@ -46,8 +52,8 @@ pub(crate) fn from_value(value: &Value) -> Result<Message> {
     let role = match value {
         Value::Text(_) => Role::USER,
         Value::Record(record) => match record.get("role").or_else(|| record.get("Role")) {
-            Some(role) => Role::from(role.to_text().to_lowercase()),
-            None => Role::USER,
+            Some(role) if role.is_truthy() => Role::from(role.to_text().to_lowercase()),
+            _ => Role::USER,
         },
         other => {
             let text = format!(
@@ -57,6 +63,61 @@ pub(crate) fn from_value(value: &Value) -> Result<Message> {
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
     };
-    let parts = vec![Content::text(text_of_message(value))];
+    let parts = match value.get("content").and_then(Value::as_table) {
+        Some(parts) if parts.iter().all(|part| part.get("value").is_some()) => {
+            parts.iter().map(part).collect::<Result<_>>()?
+        }
+        _ => vec![Content::text(text_of_message(value))],
+    };
     Ok(Message::new(role, parts))
+}
+
+/// A part in the form of an author: `type` and `value`.
+fn part(part: &Value) -> Result<Content> {
+    let field = |name: &str| part.get(name).map(|value| value.to_text().into_owned());
+    let value = field("value").unwrap_or_default();
+    let kind = field("type").unwrap_or_default();
+    match kind.to_lowercase().as_str() {
+        "" | "text" => Ok(Content::text(value)),
+        "imageurl" => image(value, field("mediaType").as_deref()),
+        "imagefile" => Ok(Content::hosted_file(value)),
+        _ => {
+            let text = format!("The content type '{kind}' of a message is not supported");
+            Err(Error::new(ErrorKind::InvalidValue, text))
+        }
+    }
+}
+
+/// An image at an address, or in a data URI, which has its type in itself.
+///
+/// # Errors
+///
+/// The address is not valid.
+pub(crate) fn image(address: String, media_type: Option<&str>) -> Result<Content> {
+    let is_data = address
+        .get(..5)
+        .is_some_and(|start| start.eq_ignore_ascii_case("data:"));
+    let kind = match media_type {
+        None if is_data => None,
+        None => Some(kind_of_image(&address)),
+        given => given,
+    };
+    let kind = kind.map(str::to_owned);
+    Content::uri(address, kind.as_deref())
+}
+
+/// The type of an image from the end of its address.
+fn kind_of_image(address: &str) -> &'static str {
+    let path = address.split(['?', '#']).next().unwrap_or_default();
+    let name = path.rsplit('/').next().unwrap_or_default();
+    let end = name.rsplit_once('.').map_or("", |(_, end)| end);
+    match end.to_ascii_lowercase().as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "bmp" => "image/bmp",
+        "svg" => "image/svg+xml",
+        _ => "image/*",
+    }
 }

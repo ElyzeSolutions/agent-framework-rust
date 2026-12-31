@@ -230,17 +230,8 @@ fn request(info: &HttpRequestInfo, url: &Url) -> Result<Request<Bytes>> {
         value.set_sensitive(true);
         headers.insert(parsed, value);
     }
-    let length = info.body.as_ref().map_or(0, String::len).to_string();
-    let is_wrong_length = |value: &HeaderValue| value.as_bytes() != length.as_bytes();
-    // `Host` would choose another server behind the same address, past the list of the program. The other two would let the server
-    // read the end of a request at another place than the client.
-    if headers.contains_key(HOST)
-        || headers.contains_key(TRANSFER_ENCODING)
-        || headers.get(CONTENT_LENGTH).is_some_and(is_wrong_length)
-    {
-        let text = "A definition cannot set the headers Host and Transfer-Encoding, or a wrong Content-Length";
-        return Err(wrong(text.to_owned()));
-    }
+    let length = info.body.as_ref().map_or(0, String::len);
+    check_headers(&headers, Some(length))?;
     if info.body.is_some() && !headers.contains_key(CONTENT_TYPE) {
         let kind = info.body_content_type.as_deref().unwrap_or("text/plain");
         let kind = HeaderValue::from_str(kind);
@@ -253,6 +244,25 @@ fn request(info: &HttpRequestInfo, url: &Url) -> Result<Request<Bytes>> {
     *request.uri_mut() = uri;
     *request.headers_mut() = headers;
     Ok(request)
+}
+
+/// Refuses the headers that a definition must not choose. The length is the one of the body, when the caller knows it.
+///
+/// # Errors
+///
+/// `Host` would name another server behind the same address, past the list of the program. The other two would let the server read
+/// the end of a request at another place than the client.
+pub(crate) fn check_headers(headers: &HeaderMap, length: Option<usize>) -> Result<()> {
+    let length = length.map(|length| length.to_string());
+    let is_length = |value: &HeaderValue| length.as_ref().is_some_and(|length| value == length);
+    let has_wrong_length = headers
+        .get(CONTENT_LENGTH)
+        .is_some_and(|value| !is_length(value));
+    if headers.contains_key(HOST) || headers.contains_key(TRANSFER_ENCODING) || has_wrong_length {
+        let text = "A definition cannot set the headers Host and Transfer-Encoding, or a wrong Content-Length";
+        return Err(Error::new(ErrorKind::InvalidValue, text));
+    }
+    Ok(())
 }
 
 fn failed(error: TransportError) -> Error {

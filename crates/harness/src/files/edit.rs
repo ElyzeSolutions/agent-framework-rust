@@ -18,7 +18,8 @@ static LOCKS: Locks<(Place, String)> = Locks::new();
 /// Some file systems treat two spellings as one name, for example `A` and `a`, or `é` as one letter and as two. They share a lock
 /// here. On other systems two such directories only wait for each other.
 ///
-/// The change always runs to its end, also when somebody drops this future. A write that comes late would else destroy the next change.
+/// A change that started always runs to its end, also when somebody drops this future. A write that comes late would else destroy the
+/// next change. A change that still waits for the others does not start then.
 pub(crate) async fn change<T: Send + 'static>(
     store: &Arc<dyn FileStore>,
     directory: &str,
@@ -28,10 +29,11 @@ pub(crate) async fn change<T: Send + 'static>(
     let key = (Place::of(store), name);
     // The store must live as long as the lock, because its address can be the key.
     let store = Arc::clone(store);
+    // Taken here and not in the work, because a task that starts later could else come first.
+    let held = LOCKS.hold(key).await;
     let work = async move {
-        let _held = LOCKS.hold(key).await;
         let result = change.await;
-        drop(store);
+        drop((held, store));
         result
     };
     to_end(work).await.map_err(io::Error::other)?

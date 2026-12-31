@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.1.0
+
+Released on 2026-12-31.
+
 - First version.
 - The package `agent-framework-rust` has all parts behind features, so a program needs one dependency. Without a feature it has agents, tools and sessions, and no HTTP client.
 - `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.

@@ -1,6 +1,7 @@
 //! Makes an executor out of functions.
 
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Agent, BoxFuture};
@@ -47,6 +48,7 @@ impl ExecutorBuilder {
                 nested: None,
                 agent: None,
                 lock: Mutex::new(()),
+                is_reserved: AtomicBool::new(false),
             },
             error,
         }

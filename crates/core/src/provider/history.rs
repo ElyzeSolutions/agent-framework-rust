@@ -17,6 +17,11 @@ pub trait HistoryStore: Send + Sync {
     /// The key of the store in an agent.
     fn id(&self) -> &str;
 
+    /// True when the messages are only in the session. A host that may keep nothing can use such a store, because it drops the session.
+    fn is_in_session(&self) -> bool {
+        false
+    }
+
     /// All messages of a session, the oldest one first.
     fn load<'a>(&'a self, session: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>>;
 

@@ -56,10 +56,10 @@ impl Runs for Workflow {
 }
 
 /// A workflow has one run at a time. The turn ends also when the run is dropped.
-struct Turn(Workflow);
+pub(crate) struct Turn(Workflow);
 
 impl Turn {
-    fn take(workflow: &Workflow) -> Result<Self> {
+    pub(crate) fn take(workflow: &Workflow) -> Result<Self> {
         let mut progress = workflow.0.engine.progress();
         if progress.running {
             return Err(Error::new(
@@ -105,6 +105,7 @@ impl Drive {
             streaming,
             tools: run.tools.clone(),
             values: run.values.clone(),
+            options: run.options.clone(),
             designation: Arc::clone(&inner.designation),
             sensitive: inner.settings.sensitive,
             live: true,
@@ -303,32 +304,10 @@ impl Drive {
                 Error::new(ErrorKind::InvalidValue, text)
             })?;
             let answer = fit_answer(answer, &request.response_type);
-            let message = WorkflowMessage::answer(request.clone(), answer);
-            self.check_answer(id, &message)?;
-            messages.push(message);
+            self.workflow().check_reply(request, &answer)?;
+            messages.push(WorkflowMessage::answer(request.clone(), answer));
         }
         Ok(messages)
-    }
-
-    fn check_answer(&self, id: &str, message: &WorkflowMessage) -> Result<()> {
-        let Some(request) = &message.request else {
-            return Ok(());
-        };
-        let (found, wanted) = (message.data.data_type(), &request.response_type);
-        let graph = self.workflow().graph();
-        let readable = match graph.executor(&request.source_executor_id) {
-            Some(executor) if executor.can_answer(request.data.data_type(), wanted) => {
-                executor.can_handle(message)
-            }
-            // Nobody reads the answer, so only its type counts.
-            _ => true,
-        };
-        if found.can_fit(wanted) && readable {
-            return self.workflow().check_answer(request, &message.data);
-        }
-        let text =
-            format!("Response type mismatch for request ID {id}: expected {wanted}, got {found}");
-        Err(Error::new(ErrorKind::InvalidValue, text))
     }
 
     /// The requests to take back. A model cannot go on when one of its calls for a computer has no screen, so the other requests of the

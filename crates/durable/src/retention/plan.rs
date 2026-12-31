@@ -8,6 +8,7 @@ use serde_json::Value;
 
 use super::record::{self, Cost};
 use super::remove::{is_bare, remove, size};
+use super::watch::{Finding, Gone, Mechanism, Watch};
 use super::{Place, StateCapacityError, candidates};
 use crate::invalid;
 use crate::state::SessionState;
@@ -16,13 +17,18 @@ use crate::state::SessionState;
 pub(super) fn enforce(
     state: &mut SessionState,
     budget: u64,
-    high: f64,
-    low: f64,
+    (high, low): (f64, f64),
     now: DateTime<Utc>,
+    watch: &mut Watch,
 ) -> Result<usize> {
     let now_size = size(state.json())?;
     let high = part_of(budget, high);
+    let mut tell = |finding, after, gone| {
+        let sizes = Some((now_size, after));
+        watch.record(Mechanism::Pressure, finding, sizes, Some(budget), gone);
+    };
     if now_size < high {
+        tell(Finding::BelowThreshold, now_size, Gone::default());
         return Ok(0);
     }
     let groups = candidates::groups(state, now)?;
@@ -35,14 +41,18 @@ pub(super) fn enforce(
         target,
     };
     if floor >= high {
+        tell(Finding::ProtectedFloor, now_size, Gone::default());
         return Err(error(high.saturating_sub(1)).into());
     }
     let target = part_of(budget, low).max(floor);
-    let Some(last) = sizes.iter().position(|size| *size <= target) else {
+    let found = sizes.iter().enumerate().find(|(_, size)| **size <= target);
+    let Some((last, bytes)) = found.map(|(last, size)| (last, *size)) else {
+        tell(Finding::UnreachableTarget, now_size, Gone::default());
         return Err(error(target).into());
     };
     let places: HashSet<Place> = groups.into_iter().take(last + 1).flatten().collect();
     let removed = places.len();
+    let entries = state.history().len();
     state.change(|data| {
         let history = data
             .get_mut("conversationHistory")
@@ -51,9 +61,14 @@ pub(super) fn enforce(
         remove(history, &places);
         record::write(data, removed, now)
     })?;
+    let gone = Gone {
+        messages: removed,
+        entries: entries - state.history().len(),
+    };
+    tell(Finding::Staged, bytes, gone);
     tracing::warn!(
         removed,
-        bytes = sizes.get(last).copied(),
+        bytes,
         budget,
         "The oldest messages of a conversation were removed, because its state came near to the budget."
     );
@@ -106,7 +121,7 @@ fn sizes(
             bytes -= saved;
             removed += 1;
         }
-        sizes.push(bytes + cost.bytes(removed));
+        sizes.push(cost.size_of(bytes, removed));
     }
     Ok(sizes)
 }

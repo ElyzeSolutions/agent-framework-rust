@@ -1282,6 +1282,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
 - The size of a state is the length of its compact JSON in UTF-8.
 - Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
+- The numbers about retention have the names, the units and the meter of Python, and no other switch than the one of the telemetry. An
+  operation with an answer always says `returned` and `unknown`: the scheduler saves the state after the answer, and the entity never
+  sees that this failed. The hidden messages go at the end of the turn, so the sizes contain the new turn. Python removes them before it.
 - There is no setting for the retention of one provider and no common setting for all agents of a worker. Each agent has its own rules.
 - `Retention::default()` has no limit. `DurableAgent::new` sets the limit of the scheduler, because a larger state cannot be saved.
 - An empty object as the saved state is a new conversation.

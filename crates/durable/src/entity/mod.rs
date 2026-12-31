@@ -19,6 +19,7 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Agent, BoxFuture, Clock, SystemClock, keys};
 use chrono::{DateTime, Utc};
@@ -99,6 +100,7 @@ struct Settings {
     check_pause: Duration,
     /// The entity looks at the end of each answer, and not only at the next turn.
     cleans_results: bool,
+    telemetry: Option<Telemetry>,
     journal: Option<Journal>,
     notes: OpenNotes,
     listener: Option<Arc<dyn TurnListener>>,
@@ -141,6 +143,7 @@ impl DurableAgent {
             time_to_live: None,
             check_pause: Duration::from_mins(5),
             cleans_results: false,
+            telemetry: None,
             journal: None,
             notes: OpenNotes::default(),
             listener: None,
@@ -245,6 +248,13 @@ impl DurableAgent {
         self.with(|settings| settings.listener = Some(listener))
     }
 
+    /// Measures with these switches and this sink, and not with the ones of the process. It counts for what the entity does to its
+    /// state. The agent has its own.
+    #[must_use]
+    pub fn with_telemetry(self, telemetry: Telemetry) -> Self {
+        self.with(|settings| settings.telemetry = Some(telemetry))
+    }
+
     /// Uses this clock.
     #[must_use]
     pub fn with_clock(self, clock: Arc<dyn Clock>) -> Self {
@@ -280,6 +290,11 @@ impl DurableAgent {
 }
 
 impl Settings {
+    fn telemetry(&self) -> &Telemetry {
+        let own = self.telemetry.as_ref();
+        own.unwrap_or_else(|| Telemetry::process())
+    }
+
     fn check(&self) -> Result<()> {
         self.retention.check()?;
         let is_second = self.version == AddressVersion::V2;

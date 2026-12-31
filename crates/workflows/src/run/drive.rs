@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Emitter, ResponseStream};
+use serde_json::Value;
 use tracing::warn;
 
-use super::{Runs, WorkflowResult, WorkflowRun, WorkflowStream};
+use super::{Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error};
@@ -169,6 +170,10 @@ impl Drive {
             ));
         }
         let open = board.requests().len();
+        if open > 0 && self.run.checkpoint_id.is_none() {
+            let owner = self.workflow().0.engine.progress().owner.clone();
+            self.run.caller.check(owner.as_deref())?;
+        }
         if open > 0 && (has_message || self.run.checkpoint_id.is_some()) {
             let what = if has_message {
                 "a fresh message"
@@ -194,6 +199,12 @@ impl Drive {
             .progress()
             .restored
             .clone_from(&self.run.checkpoint_id);
+        if self.run.checkpoint_id.is_none() {
+            let mut progress = engine.progress();
+            let before = progress.owner.take();
+            let before = before.filter(|_| !self.context.requests().is_empty());
+            progress.owner = self.run.caller.owner(before);
+        }
         if let Some(message) = &self.run.message {
             self.take_values()?;
             engine.progress().iteration = 0;
@@ -286,12 +297,14 @@ impl Drive {
         };
         let loaded = storage.load(id).await;
         let checkpoint = loaded.map_err(|error| restore_error(id, error))?;
-        let inner = &self.workflow().0;
-        let (graph, signature) = (&inner.graph, &inner.signature_hash);
-        inner
-            .engine
-            .restore(checkpoint, graph, signature, &self.context)
-            .await
+        let owner = checkpoint.metadata.get(SESSION);
+        let owner = owner.and_then(Value::as_str).map(str::to_owned);
+        if !checkpoint.pending_request_info_events.is_empty() {
+            self.run.caller.check(owner.as_deref())?;
+        }
+        self.workflow().apply(checkpoint, &self.context).await?;
+        self.workflow().0.engine.progress().owner = self.run.caller.owner(owner);
+        Ok(())
     }
 
     /// Checks all answers. One wrong answer refuses all of them, so nothing is lost.

@@ -43,7 +43,42 @@ pub struct WorkflowRun<W = Workflow> {
     tools: Vec<Tool>,
     run_values: Option<RunValues>,
     values: Values,
+    pub(crate) caller: Caller,
     pub(crate) stop: Option<StopToken>,
+}
+
+/// The place of the session in the facts of a checkpoint.
+pub(crate) const SESSION: &str = "session_id";
+
+/// Who starts a run.
+#[derive(Debug, Clone, Default)]
+pub(crate) enum Caller {
+    /// The program itself. It can answer every question.
+    #[default]
+    Program,
+    /// The user of an agent, in the session with this id. Only the session that got a question can answer it.
+    Session(Option<String>),
+}
+
+impl Caller {
+    /// Refuses a caller when the open questions belong to another session.
+    pub(crate) fn check(&self, owner: Option<&str>) -> Result<()> {
+        match self {
+            Self::Session(own) if own.as_deref() != owner => Err(Error::new(
+                ErrorKind::AgentInvalidRequest,
+                "The workflow waits for the answer to a question of another session. Use an agent of its own for each session.",
+            )),
+            Self::Program | Self::Session(_) => Ok(()),
+        }
+    }
+
+    /// The session that gets the next questions.
+    pub(crate) fn owner(&self, before: Option<String>) -> Option<String> {
+        match self {
+            Self::Program => before,
+            Self::Session(own) => own.clone(),
+        }
+    }
 }
 
 /// The kinds of workflow that can run. Only this crate has them.
@@ -102,6 +137,7 @@ impl<W: Runs> WorkflowRun<W> {
             tools: Vec::new(),
             run_values: None,
             values: Values::new(),
+            caller: Caller::Program,
             stop: None,
         }
     }
@@ -142,6 +178,12 @@ impl<W: Runs> WorkflowRun<W> {
     /// Runs and gives the events. Without `streaming`, each agent gives its answer in one piece.
     pub(crate) fn events(self, streaming: bool) -> WorkflowStream {
         W::start(self, streaming)
+    }
+
+    /// Says who starts the run.
+    pub(crate) fn caller(mut self, caller: Caller) -> Self {
+        self.caller = caller;
+        self
     }
 
     pub(crate) fn check(&self) -> Result<()> {

@@ -1,11 +1,13 @@
 //! How the kept result of a step is found again.
 
 use std::any::TypeId;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::place::Kept;
 use crate::graph::{canonical, sha256};
 
 const PREFIX: &str = "v2::";
@@ -26,22 +28,38 @@ pub(super) struct Calls {
     kept: HashMap<Call, Vec<String>>,
     names: HashMap<String, (TypeId, String)>,
     times: HashMap<String, usize>,
+    /// The keys of the author, and all calls inside of steps that are kept.
     used: HashSet<String>,
+    questions: HashSet<String>,
+}
+
+/// What a step did inside. It does not run again when its result is kept, so nobody else can get these results and answers.
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Inside {
+    pub(super) steps: Vec<String>,
+    pub(super) questions: Vec<String>,
 }
 
 type Call = (String, String, Option<usize>);
 
 impl Calls {
     /// Starts with the results of an earlier run.
-    pub(super) fn after<'a>(kept: impl Iterator<Item = &'a String>) -> Self {
+    pub(super) fn after(steps: &BTreeMap<String, Kept>) -> Self {
         let mut calls = Self::default();
-        for Parts {
-            kind,
-            name,
-            version,
-            times,
-        } in kept.filter_map(|key| decode(key))
-        {
+        for (key, step) in steps {
+            calls.used.extend(step.inside.steps.iter().cloned());
+            let questions = step.inside.questions.iter();
+            calls.questions.extend(questions.cloned());
+            let Some(Parts {
+                kind,
+                name,
+                version,
+                times,
+            }) = decode(key)
+            else {
+                continue;
+            };
             let versions = calls.kept.entry((kind, name, times)).or_default();
             versions.push(version);
         }
@@ -89,9 +107,23 @@ impl Calls {
         }
         let parts = ["auto", name, version, &sha256(&canonical(input))];
         let times = self.times.entry(encode(&parts, None)).or_default();
-        let key = encode(&parts, Some(*times));
-        *times += 1;
-        Ok(key)
+        loop {
+            let key = encode(&parts, Some(*times));
+            *times += 1;
+            if !self.used.contains(&key) {
+                return Ok(key);
+            }
+        }
+    }
+
+    /// Remembers a question of this run. Each one needs an id of its own, or the answer to one would count for another one.
+    pub(super) fn ask(&mut self, id: &str) -> Result<()> {
+        if self.questions.insert(id.to_owned()) {
+            return Ok(());
+        }
+        Err(invalid(format!(
+            "The function asked another question with the ID '{id}'. Each question needs an ID of its own."
+        )))
     }
 }
 

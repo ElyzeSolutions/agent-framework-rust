@@ -154,7 +154,7 @@ impl Shared {
         for question in questions {
             let id = id_of(question)
                 .ok_or_else(|| invalid("User input requests must have non-empty IDs."))?;
-            if !seen.insert(id) {
+            if !seen.insert(id) || ctx.is_open_request(id) {
                 return Err(invalid(format!("Duplicate user input request ID: {id}")));
             }
             named.push((id.to_owned(), question));

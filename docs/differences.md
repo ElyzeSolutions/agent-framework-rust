@@ -537,6 +537,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A checkpoint is JSON without code and without names of classes. It names the types of messages in words that the program chose. Python
   stores other values as pickle with a list of allowed classes. A checkpoint of Python that has pickle in it is refused.
 - A value that the program stores under a name of the runner cannot damage a checkpoint.
+- A workflow with a name refuses a checkpoint of a workflow with another name, also when both graphs are equal. Python compares only the
+  graphs. A workflow without a name takes each checkpoint of an equal graph, as in Python.
+- The order of the sources of a join, and the order of the targets of a selection, belong to the signature of the graph.
 - A checkpoint that cannot be read is always the same kind of error, and it has the reason.
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
@@ -548,6 +551,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When one answer of several is wrong, none of them is used, and no request is taken back. A wrong answer of a sub-workflow is refused
   before anything runs.
 - One run cannot answer a request and take it back.
+- A second question with the ID of an open one is an error, and the first question stays open. In Python the second one takes its place,
+  so an answer to the first question counts for the second one.
+- An answer reaches a sub-workflow only when its question is still the open one, not another question with the same ID.
 - The error of a sub-workflow that fails keeps its kind in the outer workflow. Python makes a new general error with the text.
 
 **Graph**
@@ -565,6 +571,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **A workflow as an agent**
 
 - Only the new input answers open requests. Python also reads old messages of the session.
+- Only the session that got a question can answer it, also after a restore from a checkpoint. In Python each caller of the agent can. The
+  ID of the session is in the facts of the checkpoint (`session_id`). A run without a session counts as a caller of its own.
 - The outputs of a restored run reach the caller. A restore without input shows the open requests again.
 - A whole answer has the id of the agent, the finish reason, the token to continue and the properties, as a stream has.
 - When the first executor does not take text, a text that is JSON is read as its type.
@@ -576,6 +584,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A step has a name and a version that the program gives. Python finds a step by its code, so a small change of the code loses the
   progress. Two different steps with the same name are an error.
 - A function can ask several questions at the same time. Answers of earlier runs stay known.
+- An answer counts only for a question that was asked. Python also takes an answer next to it that nobody asked for, so a person
+  could agree before the question exists. An answer that was given does not change, but the same one can come again.
+- Each question of a run needs an ID of its own, and an answer does not count when the question has changed since. Python compares only
+  the ID.
+- The results of steps inside of a step belong to it. A later call with the same input runs, also after a restart. In Python it gets the
+  result from the inside.
 - Events reach the reader while the function works.
 - Work outside of a step stops at a pause. What must happen one time belongs into a step.
 - A checkpoint that cannot be saved is an error, because a step with an effect could run again.

@@ -1,0 +1,279 @@
+//! Follows the messages of one run: the ones that it starts with, the ones that come later, and the replies of the model.
+
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use agent_framework_core::transcript::{Entry, MessageKey, MessageList, Origin};
+use agent_framework_core::types::{
+    ChatResponse, ChatResponseUpdate, Content, ContentKind, Error, ErrorKind, Message, Result,
+};
+use agent_framework_core::{
+    BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next, Session, StreamWatch, Turn, keys,
+};
+
+use crate::memory::{News, all_hashes, hashes, of_conversation, of_token};
+use crate::provider::Labeler;
+use crate::replay::Reader;
+use crate::{Label, Scope};
+
+const NO_ORIGIN: &str =
+    "Cannot label a compacted message without verified context provider inputs.";
+
+/// Knows which labels the messages of the providers have.
+pub(crate) struct Sources {
+    labeler: Option<Labeler>,
+    /// The messages that the program was asked about in this run, with their source. The input of the run has none.
+    asked: HashSet<(Option<String>, Vec<String>)>,
+}
+
+impl Sources {
+    pub(crate) fn new(labeler: Option<Labeler>) -> Self {
+        Self {
+            labeler,
+            asked: HashSet::new(),
+        }
+    }
+
+    /// A history can save the input of the run, and give it to the next call.
+    fn add_input(&mut self, message: &Message) -> Result<()> {
+        if self.labeler.is_some() {
+            self.asked.insert((None, all_hashes(message)?));
+        }
+        Ok(())
+    }
+
+    /// Asks the program about a message, one time in a run. `None`: there is nobody to ask.
+    fn ask(&mut self, source: &str, message: &Message) -> Result<Option<Label>> {
+        let Some(labeler) = &self.labeler else {
+            return Ok(None);
+        };
+        let name = all_hashes(message)?;
+        let is_input = self.asked.contains(&(None, name.clone()));
+        let is_new = self.asked.insert((Some(source.to_owned()), name));
+        Ok(Some(if is_new && !is_input {
+            labeler(source, message)
+        } else {
+            // This answer is in the label already.
+            Label::default()
+        }))
+    }
+}
+
+/// Reads the messages of a run in the order of the list.
+struct Round<'a> {
+    reader: Reader<'a>,
+    sources: &'a mut Sources,
+    /// The notebook of the run. The loop has none any more.
+    turn: Option<&'a Turn>,
+    /// The messages that count as the ones of a stranger. They are read together: a question and its call can be in two of them.
+    strangers: Vec<&'a Message>,
+}
+
+impl<'a> Round<'a> {
+    fn read(&mut self, entry: &'a Entry, is_restored: bool) -> Result<()> {
+        let message = &*entry.message;
+        match &entry.origin {
+            // A middleware of the program adds it, and it is gone after the call.
+            Origin::ThisCall => Ok(()),
+            Origin::Run => self.reader.cover([message]),
+            // The loop has it already, so the start of the run read it.
+            Origin::Input if self.turn.is_none() => self.reader.cover([message]),
+            // What a failed run of this session left. Its label was written before.
+            Origin::History(id) if **id == *keys::SETTLEMENT && is_restored => {
+                self.reader.cover([message])
+            }
+            Origin::Input => {
+                self.strangers.push(message);
+                self.sources.add_input(message)
+            }
+            Origin::History(id) => self.provided(id, message, true),
+            Origin::Context(id) => self.provided(id, message, false),
+        }
+    }
+
+    fn provided(&mut self, id: &Arc<str>, message: &'a Message, is_history: bool) -> Result<()> {
+        let originals = self.turn.and_then(|turn| turn.replaced(id, message));
+        if self.sources.labeler.is_some() {
+            if self.turn.is_none() && self.reader.is_known(message)? {
+                return Ok(());
+            }
+            return self.asked(id, message, originals);
+        }
+        match originals {
+            None if !is_history => self.reader.provided(message),
+            None | Some([]) => {
+                self.strangers.push(message);
+                Ok(())
+            }
+            Some(originals) => {
+                let originals = originals.iter().map(|(_, message)| &**message);
+                self.strangers.extend(originals);
+                self.reader.cover([message])
+            }
+        }
+    }
+
+    fn asked(
+        &mut self,
+        id: &str,
+        message: &Message,
+        originals: Option<&[(Arc<str>, Arc<Message>)]>,
+    ) -> Result<()> {
+        let labels = &mut self.reader.news.labels;
+        match originals {
+            None => labels.extend(self.sources.ask(id, message)?),
+            Some([]) => return Err(Error::new(ErrorKind::MiddlewareFailure, NO_ORIGIN)),
+            Some(originals) => {
+                for (id, original) in originals {
+                    labels.extend(self.sources.ask(id, original)?);
+                }
+                self.reader
+                    .cover(originals.iter().map(|(_, message)| &**message))?;
+            }
+        }
+        self.reader.cover([message])
+    }
+
+    fn end(mut self) -> Result<News> {
+        self.reader.strangers(self.strangers)?;
+        Ok(self.reader.news)
+    }
+}
+
+/// Chat middleware for one run.
+pub(crate) struct RunWatch {
+    scope: Scope,
+    session: Session,
+    /// The label of what a service did itself.
+    hosted: Label,
+    seen: Mutex<Seen>,
+}
+
+struct Seen {
+    keys: HashSet<MessageKey>,
+    sources: Sources,
+}
+
+impl RunWatch {
+    /// Reads the messages that the run starts with.
+    pub(crate) fn start(
+        scope: Scope,
+        hosted: Label,
+        mut sources: Sources,
+        turn: &Turn,
+        messages: &MessageList,
+    ) -> Result<Self> {
+        let is_restored = scope.has_label()?;
+        let mut round = Round {
+            reader: Reader::new(&scope, &turn.session)?,
+            sources: &mut sources,
+            turn: Some(turn),
+            strangers: Vec::new(),
+        };
+        for entry in messages.entries() {
+            round.read(entry, is_restored)?;
+        }
+        let news = round.end()?;
+        scope.learn(news)?;
+        let keys = messages.entries().iter().filter_map(Entry::key).collect();
+        Ok(Self {
+            scope,
+            session: turn.session.clone(),
+            hosted,
+            seen: Mutex::new(Seen { keys, sources }),
+        })
+    }
+
+    /// Reads the messages that are new since the last call of the model.
+    fn look(&self, messages: &MessageList) -> Result<()> {
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let Seen { keys, sources } = &mut *seen;
+        let mut round = Round {
+            reader: Reader::new(&self.scope, &self.session)?,
+            sources,
+            turn: None,
+            strangers: Vec::new(),
+        };
+        let mut new = Vec::new();
+        for entry in messages.entries() {
+            if entry.key().is_some_and(|key| keys.contains(&key)) {
+                continue;
+            }
+            new.extend(entry.key());
+            let replaced = entry.stands_for();
+            if !replaced.is_empty() && replaced.iter().all(|key| keys.contains(key)) {
+                // A summary of messages that are in the label.
+                round.reader.cover([&*entry.message])?;
+                continue;
+            }
+            round.read(entry, true)?;
+        }
+        let news = round.end()?;
+        self.scope.learn_more(news)?;
+        keys.extend(new);
+        Ok(())
+    }
+}
+
+impl Middleware<ChatContext> for RunWatch {
+    fn handle<'a>(
+        &'a self,
+        context: &'a mut ChatContext,
+        next: Next<'a, ChatContext>,
+    ) -> MiddlewareFuture<'a, ChatContext> {
+        Box::pin(async move {
+            self.look(&context.request.messages)?;
+            next.run(context).await?;
+            let watch = ReplyWatch {
+                scope: self.scope.clone(),
+                hosted: self.hosted.clone(),
+            };
+            context.change_reply(|reply| reply.watch(watch));
+            Ok(())
+        })
+    }
+}
+
+/// Reads a reply before a tool of it can start.
+struct ReplyWatch {
+    scope: Scope,
+    hosted: Label,
+}
+
+impl ReplyWatch {
+    fn read(&self, response: &ChatResponse) -> Result<()> {
+        let mut news = News::default();
+        for message in &response.messages {
+            news.covered.extend(hashes(message)?);
+        }
+        let mut contents = response.messages.iter().flat_map(|one| &one.contents);
+        if contents.any(is_hosted) {
+            news.labels.push(self.hosted.clone());
+        }
+        let id = response.conversation_id.as_deref().map(of_conversation);
+        let token = response.continuation_token.as_ref().map(of_token);
+        news.conversations.extend(id.into_iter().chain(token));
+        self.scope.learn_more(news).map(drop)
+    }
+}
+
+impl StreamWatch<ChatResponseUpdate, ChatResponse> for ReplyWatch {
+    fn end(&mut self, end: Result<ChatResponse>) -> BoxFuture<'_, Result<ChatResponse>> {
+        let end = end.and_then(|response| self.read(&response).map(|()| response));
+        Box::pin(std::future::ready(end))
+    }
+}
+
+/// Work that the service did itself. The model read its result, and nobody here could hide it.
+fn is_hosted(content: &Content) -> bool {
+    match &content.kind {
+        ContentKind::FunctionCall(call) => call.hosted,
+        ContentKind::McpResult(_)
+        | ContentKind::SearchCall(_)
+        | ContentKind::SearchResult(_)
+        | ContentKind::CodeInterpreterResult(_)
+        | ContentKind::ShellResult(_)
+        | ContentKind::ComputerResult(_) => true,
+        _ => false,
+    }
+}

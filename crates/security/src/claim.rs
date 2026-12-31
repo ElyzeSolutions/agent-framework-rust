@@ -47,6 +47,13 @@ pub(crate) fn restrict(label: &Label, claim: &Value) -> Label {
     joined
 }
 
+/// Reads a claim on a message that comes back. The session wrote it, or a stranger, and nobody can see who. So it makes a label only
+/// stricter, but its persons count: they say who may read the content.
+pub(crate) fn stored(claim: &Value) -> Label {
+    let label = Label::deserialize(claim).unwrap_or_else(|_| restrict(&Label::default(), claim));
+    label.only_facts()
+}
+
 /// All complete claims at any depth of the arguments of a call.
 pub(crate) fn in_arguments(arguments: &JsonMap) -> Vec<Label> {
     let mut found = Vec::new();

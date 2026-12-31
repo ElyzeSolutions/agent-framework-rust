@@ -15,7 +15,7 @@ use crate::{Label, VariableStore, combine};
 pub(crate) const STANDALONE_KEY: &str = "__agent_framework_fides_security__";
 
 const SCOPE_ID: &str = "scope_id";
-const CONTEXT_LABEL: &str = "context_label";
+pub(crate) const CONTEXT_LABEL: &str = "context_label";
 const AUDIT_LOG: &str = "audit_log";
 
 /// The security state of one session. A copy is the same state.
@@ -178,12 +178,12 @@ impl Scope {
     }
 }
 
-fn label_of(state: &JsonMap) -> Result<Label> {
+pub(crate) fn label_of(state: &JsonMap) -> Result<Label> {
     let label = state.get(CONTEXT_LABEL);
     label.map_or_else(|| Ok(Label::default()), read_label)
 }
 
-fn put_label(state: &mut JsonMap, label: &Label) -> Result<()> {
+pub(crate) fn put_label(state: &mut JsonMap, label: &Label) -> Result<()> {
     state.insert(CONTEXT_LABEL.to_owned(), encode(label)?);
     Ok(())
 }

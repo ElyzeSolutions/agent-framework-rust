@@ -28,6 +28,7 @@ use crate::{
 ///
 /// The state is in the session. Install it outside of all middleware that must not see a result without a label, and before the
 /// policy.
+#[derive(Clone)]
 pub struct LabelTracker {
     key: Arc<str>,
     /// The state of calls without a session.
@@ -120,6 +121,11 @@ impl LabelTracker {
     #[must_use]
     pub fn security_tools(&self) -> Vec<Tool> {
         self.tools.to_vec()
+    }
+
+    /// The label of a content that nobody says anything about.
+    pub(crate) fn default_label(&self) -> Label {
+        Label::new(self.integrity, self.confidentiality)
     }
 
     /// Looks at the call, and publishes what the policy and the tool need. The answer is the label of a result without a claim.

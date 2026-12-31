@@ -47,6 +47,8 @@ enum Answer {
 pub struct PolicyEnforcer {
     key: Arc<str>,
     allowed: BTreeSet<String>,
+    /// The two tools of the tracker may always run. A tool with the same name is not one of them.
+    allows_own_tools: bool,
     answer: Answer,
     has_log: bool,
     limits: Limits,
@@ -78,6 +80,7 @@ impl PolicyEnforcer {
         Self {
             key: STANDALONE_KEY.into(),
             allowed: BTreeSet::new(),
+            allows_own_tools: false,
             answer: Answer::Block,
             has_log: true,
             limits: Limits {
@@ -92,6 +95,12 @@ impl PolicyEnforcer {
     #[must_use]
     pub fn allow_untrusted<T: Into<String>>(mut self, tools: impl IntoIterator<Item = T>) -> Self {
         self.allowed.extend(tools.into_iter().map(Into::into));
+        self
+    }
+
+    /// Lets the tools for hidden contents always run. They protect the contents themselves.
+    pub(crate) fn allow_own_tools(mut self) -> Self {
+        self.allows_own_tools = true;
         self
     }
 
@@ -163,7 +172,9 @@ impl PolicyEnforcer {
             let error = format!("Invalid FIDES tool policy: {reason}");
             return Err(block(call, &preflight, &error, Some("invalid_policy"), &[]));
         }
-        let accepts_untrusted = preflight.policy.accepts_untrusted || self.allowed.contains(&tool);
+        let accepts_untrusted = preflight.policy.accepts_untrusted
+            || self.allowed.contains(&tool)
+            || (self.allows_own_tools && preflight.is_security_tool);
         let violations = find(&preflight, &tool, accepts_untrusted);
         let [first, ..] = violations.as_slice() else {
             return Ok(true);

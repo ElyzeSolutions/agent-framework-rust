@@ -11,17 +11,24 @@
 
 mod approval;
 mod claim;
+mod digest;
 mod enforcer;
 mod facts;
+mod instructions;
 mod label;
+mod memory;
 mod message;
 mod policy;
 mod preflight;
 mod principals;
+mod provider;
 mod reference;
 mod references;
+mod replay;
 mod result;
+mod run_watch;
 mod scope;
+mod strict_json;
 mod tools;
 mod tracker;
 mod variables;
@@ -29,9 +36,11 @@ mod violation;
 
 pub use enforcer::PolicyEnforcer;
 pub use facts::{CallLabels, ResultLabels, Security};
+pub use instructions::SECURITY_INSTRUCTIONS;
 pub use label::{Confidentiality, Integrity, Label, combine};
 pub use message::LabeledMessage;
 pub use principals::{PRINCIPALS, Principals};
+pub use provider::SecureAgent;
 pub use reference::VariableReference;
 pub use references::{Rewritten, RewrittenArguments};
 pub use scope::Scope;

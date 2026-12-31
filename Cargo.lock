@@ -316,6 +316,8 @@ dependencies = [
 name = "agent-framework-rust-security"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-compaction",
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
  "agent-framework-rust-testkit",

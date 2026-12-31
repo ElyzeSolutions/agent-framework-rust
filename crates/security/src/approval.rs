@@ -1,14 +1,13 @@
 //! What a person saw when the program asked about a call that is against the rules.
 
-use std::fmt::Write as _;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agent_framework_core::ToolCall;
 use agent_framework_core::types::{JsonMap, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
+use crate::digest::Digest;
 use crate::preflight::Preflight;
 use crate::scope::{section, section_mut};
 use crate::violation::{Violation, destination};
@@ -92,58 +91,12 @@ fn label_key(label: &Label) -> Option<String> {
 
 /// A hash, so the session does not keep a second copy of a hidden content.
 fn signature(name: &str, parts: &[&JsonMap]) -> String {
-    let mut hash = Sha256::new();
-    text(&mut hash, name);
+    let mut digest = Digest::default();
+    digest.text(name);
     for part in parts {
-        map(&mut hash, part);
+        digest.map(part);
     }
-    let mut hex = String::new();
-    for byte in hash.finalize() {
-        // Writing to a text never fails.
-        let _ = write!(hex, "{byte:02x}");
-    }
-    hex
-}
-
-/// Two different values never give the same bytes: each one starts with its kind, and each text and list with its length.
-fn value(hash: &mut Sha256, value_: &Value) {
-    match value_ {
-        Value::Null => hash.update(b"n"),
-        Value::Bool(value) => hash.update(if *value { b"t" } else { b"f" }),
-        // The text of a number shows its kind: `1` and `1.0`, `0.0` and `-0.0`.
-        Value::Number(number) => {
-            hash.update(b"d");
-            text(hash, &number.to_string());
-        }
-        Value::String(own) => {
-            hash.update(b"s");
-            text(hash, own);
-        }
-        Value::Array(items) => {
-            hash.update(b"a");
-            hash.update(items.len().to_be_bytes());
-            for item in items {
-                value(hash, item);
-            }
-        }
-        Value::Object(own) => map(hash, own),
-    }
-}
-
-fn map(hash: &mut Sha256, own: &JsonMap) {
-    hash.update(b"o");
-    hash.update(own.len().to_be_bytes());
-    let mut entries: Vec<(&String, &Value)> = own.iter().collect();
-    entries.sort_unstable_by_key(|(name, _)| *name);
-    for (name, item) in entries {
-        text(hash, name);
-        value(hash, item);
-    }
-}
-
-fn text(hash: &mut Sha256, own: &str) {
-    hash.update(own.len().to_be_bytes());
-    hash.update(own);
+    digest.hex()
 }
 
 /// Uses an answer up. The answer is true one time, and only for the question that the person saw.

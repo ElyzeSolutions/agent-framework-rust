@@ -1,0 +1,879 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # tools: a parameter with a default has the default in its schema and is not in `required`. The description of a parameter is in the schema.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_OptionalParameters",
+  # tools: the whole schema of one typed argument struct in one comparison: description of the type and of a field, a closed set with its values, an optional field with a default, and the right `required` list. Compare without `title`.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_DefaultParameters_GeneratesExpectedJsonSchema",
+  # tools: a struct inside the arguments has its own `required` list. When the model leaves out such an inner field, the call is refused before the function runs.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_RequiredAttribute_MarksNestedPropertyAsRequired",
+  # tools: an optional closed set lists its values with type string, and allows null. A comment on a value of the Rust enum must not make the list of values disappear.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_NullableEnum_IncludesTypeKeyword",
+  # tools: every whole-number type has the schema type `integer` and `f32` and `f64` have `number`, also when the tool accepts the text "3" for a number. The schema does not offer text to the model. A decimal type stays out: Python offers number or text for it.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_TreatsIntegralTypesAsInteger_EvenWithAllowReadingFromString",
+  # tools: the limits of an argument (smallest and largest number, shortest and longest text) are in the schema. As in Python, a value outside of the limits is refused before the function runs.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ReadsParameterDataAnnotationAttributes",
+  # tools: dates, times and UUIDs have their `format` in the schema, and lists have their limits. An optional field keeps both. Only the types that Rust supports; duration and the special C# annotations stay out.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_IncorporatesTypesAndAnnotations_Net",
+  # tools: the approval mode changes nothing that the model sees. Name, description and schema are the same as without it, and the mode is not in the JSON for the provider.
+  "Functions/ApprovalRequiredAIFunctionTests.cs::ApprovalRequiredAIFunctionTests::DelegatesToInnerFunction_Properties",
+  # tools: a direct `invoke` of a tool that needs approval runs it. Only the loop asks for approval.
+  "Functions/ApprovalRequiredAIFunctionTests.cs::ApprovalRequiredAIFunctionTests::InvokeAsync_DelegatesToInnerFunction",
+  # tools: a tool schema that is a number or a list is an error when the tool is built (`_resolve_input_model` in `_tools.py`). Three of the five .NET cases stay out: null means "no schema" in Python, and Python does not check inner schemas.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_InvalidInput_ThrowsArgumentException",
+  # openai: the client changes only its own copy of a tool schema. Two requests send the same schema, and the schema of the tool stays as it was. (Python changes the shared map by accident, see 2.4 in contracts/tools.md.)
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::FunctionSchema_ReturnsExpectedResults",
+  # openai: a typed answer format is sent as a strict schema. Each object at each depth, also in `$defs`, gets `additionalProperties: false`. An object that has the key already keeps its value. In Python the OpenAI library does this, and no Python test looks at it.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_DisallowAdditionalProperties",
+  # openai: a typed answer format lists each property at each depth in `required`, also the optional ones.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_RequireAllProperties",
+  # tools: a field that takes any JSON value has an empty object as its schema, never the bare value `true` that `schemars` writes. Python sends an object too. A schema that the caller wrote stays unchanged.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_ConvertBooleanSchemas",
+  # tools: a list of any JSON values has `"items": {}`, not the bare value `true` that `schemars` writes there.
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_TrivialArray_GeneratesExpectedJsonSchema",
+  # openai: the client takes `title` out of an answer schema and adds `additionalProperties: false`, but only in its own copy. The schema of the caller stays as it was, and a second request sends the same format with the same name.
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::ChatResponseFormat_ReturnsExpectedResults",
+  # types: a new message starts when the message id or the role changes, also with an unknown role such as "human". An update without a role stays in the message.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_RoleOrIdOrAuthorNameChangeDictatesMessageChange",
+  # types: one stream changes only the author, then only the id, then only the role, then all three. Each change starts exactly one message.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_AuthorNameWithOtherBoundaries",
+  # types: an unknown role starts a message like a known one, also with the same message id, and the role text is kept.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_CustomRoleChangesCreateBoundary",
+  # types: a message that starts without a role is from the assistant. A later explicit "assistant" does not split it, another role does.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_RoleNullToNonNullDoesNotCreateBoundary",
+  # types: a message that starts without an id takes the first id that comes. Only a second, different id starts a message.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_MessageIdNullToNonNullDoesNotCreateBoundary",
+  # types: an empty message id is the same as no id. It starts no message and does not remove the id that is there.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_EmptyMessageIdDoesNotCreateBoundary",
+  # types: another author starts a message, also without a role, and also when an earlier author comes back. An empty author name starts no message. The Rust tests follow Python in one value: the empty name replaces the name of the message (.NET keeps the earlier name).
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_AuthorNameChangeDictatesMessageBoundary",
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_EmptyOrNullAuthorNameDoesNotCreateBoundary",
+  # types: one realistic stream gives one message, all response fields, the sum of two usage parts and all properties on the response. The date in the Rust test follows Python: the last date wins (.NET: the first one).
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_SuccessfullyCreatesResponse",
+  # types: a usage content goes to the usage of the response and never stays in the message. The Python tests check only the sum.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_UsageContentExtractedFromContents",
+  # types: to join the same updates twice gives the same answer twice, and the updates do not change. The function loop joins them, then the caller joins them again. The Rust test follows Python: two search calls with one id stay two contents. Python clears the merge mode of a function call in the update of the caller. Rust must not do this.
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_CoalescesWebSearchToolCallContent_CallingToChatResponseTwiceOnSameUpdates",
+  # types: the text of an update has only its text contents, without a separator. Data, calls and results are not in it.
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Text_Get_UsesAllTextContent",
+  # types: the text of a message has only its text contents, in order. A text file, a call and a result are not in it. The Rust test follows Python: one space is between two texts (.NET: nothing).
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Text_ConcatsAllTextContent",
+  # types: all fields of an update survive JSON, with the order of mixed contents (text, image, call, text file, text), and with the continuation token.
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::JsonSerialization_Roundtrips",
+  # types: the ids, conversation id, date, finish reason, usage and continuation token of a response survive JSON. As in Python, the properties of the response are not written.
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::JsonSerialization_Roundtrips",
+  # types (wire format): a fixed JSON text of a response and of an update is read with all fields: ids, conversation id, author, date, finish reason, token. The Rust tests use the JSON that Python 1.29.0 writes. A round trip alone does not notice a wrong field name, and no Python test fixes all names.
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::JsonDeserialization_KnownPayload",
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::JsonDeserialization_KnownPayload",
+  # types (saved history): a message with six mixed contents survives JSON: author, properties of the message, properties of each content, bytes, arguments and result. The Rust test follows Python: a media type that the caller gives goes to "media_type", and the text of the data URI does not change (.NET writes it into the URI).
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::ItCanBeSerializeAndDeserialized",
+  # types (saved history): a fixed JSON text of a message is read with all fields. The Rust test uses the JSON that Python 1.29.0 writes, not the .NET names.
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::JsonDeserialization_KnownPayload",
+  # types (wire format): the four known roles have exactly the texts system, user, assistant, tool.
+  "ChatCompletion/ChatRoleTests.cs::ChatRoleTests::Singletons_UseKnownValues",
+  # types (wire format): the four known finish reasons have exactly the texts stop, length, tool_calls, content_filter.
+  "ChatCompletion/ChatFinishReasonTests.cs::ChatFinishReasonTests::Singletons_UseKnownValues",
+  # types: a count that is in neither part stays absent after an addition and after JSON. It never becomes 0. (A count that is there with the value null on both sides is another case: Python gives 0 for it.)
+  "UsageDetailsTests.cs::UsageDetailsTests::Add_WithNullValues_HandlesCorrectly",
+  "UsageDetailsTests.cs::UsageDetailsTests::Serialization_WithNullProperties_Roundtrips",
+  # types (saved data): the exact JSON of a data content (from a URI, from bytes, with a file name) and of a URI content. The Rust tests expect the JSON of Python 1.29.0: "type", "uri", "media_type", "name", "additional_properties". The Python tests only write and read again.
+  "Contents/DataContentTests.cs::DataContentTests::Serialize_MatchesExpectedJson",
+  "Contents/UriContentTests.cs::UriContentTests::Serialize_MatchesExpectedJson",
+  # types (saved data): a data content is read from a fixed JSON text with its URI, media type, file name and properties, and gives the same bytes. The Rust tests use the JSON of Python with "media_type". Without this field Python leaves the media type empty, and an unknown field is an error.
+  "Contents/DataContentTests.cs::DataContentTests::Deserialize_MatchesExpectedData",
+  "Contents/DataContentTests.cs::DataContentTests::JsonDeserialization_KnownPayload",
+  # types: an empty URI, a text without a scheme, a data URI without a comma and a parameter without a value are errors. The other rows follow Python: http makes a URI content, a media type is not checked, and bad base64 is an error only when the bytes are read.
+  "Contents/DataContentTests.cs::DataContentTests::Ctor_InvalidUri_Throws",
+  # types: the check of the kind of a file (image, audio) ignores upper and lower case on both sides, and an argument with a slash never matches.
+  "Contents/DataContentTests.cs::DataContentTests::HasMediaTypePrefix_ReturnsTrue",
+  "Contents/DataContentTests.cs::DataContentTests::HasMediaTypePrefix_ReturnsFalse",
+  # agents: the format from a Rust type carries the name and the description of the type and the descriptions of its fields. The caller can replace name and description.
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::ForJsonSchema_ComplexType_Succeeds",
+  # openai (wire format): a format with a JSON schema reaches the request with the schema, the name and the description unchanged. The Python test checks only the description.
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Serialization_ForJsonSchemaRoundtrips",
+  # middleware: a wrapper around a model client that changes nothing hands on the same messages, the same options and the whole answer.
+  "ChatCompletion/DelegatingChatClientTests.cs::DelegatingChatClientTests::ChatAsyncDefaultsToInnerClientAsync",
+  # middleware: the same for a stream: each update arrives unchanged, in order, one for each pull.
+  "ChatCompletion/DelegatingChatClientTests.cs::DelegatingChatClientTests::ChatStreamingAsyncDefaultsToInnerClientAsync",
+  # types: `raw_representation` (the object of the provider) is never written to JSON and is absent after reading. The additional properties stay.
+  "Contents/AIContentTests.cs::AIContentTests::Serialization_Roundtrips",
+  # types: one message with every kind of content goes through JSON, and each content comes back with its own kind and in its place. This includes tool calls and tool results that have only an id: MCP, code interpreter, image and search.
+  "Contents/AIContentTests.cs::AIContentTests::Serialization_DerivedTypes_Roundtrips",
+  "Contents/ToolCallContentTests.cs::ToolCallContentTests::Serialization_DerivedTypes_Roundtrips",
+  "Contents/ToolResultContentTests.cs::ToolResultContentTests::Serialization_DerivedTypes_Roundtrips",
+  # types: an annotation keeps all its fields through JSON: title, address, file id, tool name, snippet, text regions and additional properties. An annotation without a type is kept too. .NET also drops the object of the provider here; the Rust annotation holds only JSON values, so it has no such object.
+  "Contents/AIAnnotationTests.cs::AIAnnotationTests::Serialization_Roundtrips",
+  "Contents/CitationAnnotationTests.cs::CitationAnnotationTests::Serialization_Roundtrips",
+  "Contents/CitationAnnotationTests.cs::CitationAnnotationTests::JsonDeserialization_KnownPayload",
+  # types: reasoning keeps `protected_data` through JSON. Without it a saved conversation cannot be sent to the model again.
+  "Contents/TextReasoningContentTests.cs::TextReasoningContentTests::Serialization_Roundtrips",
+  "Contents/TextReasoningContentTests.cs::TextReasoningContentTests::JsonDeserialization_KnownPayload",
+  # types: an error keeps its message, code and details through JSON (`error_details` in Python), and its additional properties.
+  "Contents/ErrorContentTests.cs::ErrorContentTests::JsonSerialization_ShouldSerializeAndDeserializeCorrectly",
+  "Contents/ErrorContentTests.cs::ErrorContentTests::JsonDeserialization_KnownPayload",
+  # types: a code interpreter call keeps its id and its inputs through JSON; the result keeps its outputs. A text and a file in the list come back as typed contents, in order.
+  "Contents/CodeInterpreterToolCallContentTests.cs::CodeInterpreterToolCallContentTests::Serialization_Roundtrips",
+  "Contents/CodeInterpreterToolCallContentTests.cs::CodeInterpreterToolCallContentTests::JsonDeserialization_KnownPayload",
+  "Contents/CodeInterpreterToolResultContentTests.cs::CodeInterpreterToolResultContentTests::Serialization_Roundtrips",
+  "Contents/CodeInterpreterToolResultContentTests.cs::CodeInterpreterToolResultContentTests::JsonDeserialization_KnownPayload",
+  # types: an image generation call and its result keep `image_id` through JSON. A list of outputs with image data and a link comes back typed, in order, with the media types.
+  "Contents/ImageGenerationToolCallContentTests.cs::ImageGenerationToolCallContentTests::Serialization_Roundtrips",
+  "Contents/ImageGenerationToolCallContentTests.cs::ImageGenerationToolCallContentTests::JsonDeserialization_KnownPayload",
+  "Contents/ImageGenerationToolResultContentTests.cs::ImageGenerationToolResultContentTests::Serialization_Roundtrips",
+  "Contents/ImageGenerationToolResultContentTests.cs::ImageGenerationToolResultContentTests::JsonDeserialization_KnownPayload",
+  # types: a web search is `search_tool_call` and `search_tool_result` in Python. Through JSON the call keeps its id, tool name and queries (in `arguments`), and the result keeps its links in `items` with address, media type and title.
+  "Contents/WebSearchToolCallContentTests.cs::WebSearchToolCallContentTests::Serialization_Roundtrips",
+  "Contents/WebSearchToolCallContentTests.cs::WebSearchToolCallContentTests::JsonDeserialization_KnownPayload",
+  "Contents/WebSearchToolResultContentTests.cs::WebSearchToolResultContentTests::Serialization_Roundtrips",
+  "Contents/WebSearchToolResultContentTests.cs::WebSearchToolResultContentTests::JsonDeserialization_KnownPayload",
+  # types: an MCP call keeps its id, tool name, server name, arguments and additional properties through JSON.
+  "Contents/McpServerToolCallContentTests.cs::McpServerToolCallContentTests::Serialization_Roundtrips",
+  "Contents/McpServerToolCallContentTests.cs::McpServerToolCallContentTests::JsonDeserialization_KnownPayload",
+  # types: a hosted file keeps media type, name and additional properties through JSON. Size, date, purpose and scope do not exist in Python, so the Rust test leaves them out.
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::JsonDeserialization_KnownPayload",
+  # types: saved JSON of a call, a result and a vector store loads with all fields together, additional properties included. A number in the arguments stays a number.
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::JsonDeserialization_KnownPayload",
+  "Contents/FunctionResultContentTests.cs::FunctionResultContentTests::JsonDeserialization_KnownPayload",
+  "Contents/HostedVectorStoreContentTests.cs::HostedVectorStoreContentTests::JsonDeserialization_KnownPayload",
+  # types: `informational_only` says that nobody must run the call. In saved JSON, true loads as true, and false or no field loads as false. For a function call, the Python tests load only true.
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::InformationalOnly_Deserialization",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::InformationalOnly_Roundtrip",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::InformationalOnly_DeserializedToFalseWhenMissing",
+  # types: usage keeps the input, output, total, cached and reasoning counts through JSON, with the Python names (`cache_read_input_token_count`, `reasoning_output_token_count`). No Python test saves a usage content with these two keys.
+  "Contents/UsageContentTests.cs::UsageContentTests::Serialization_Roundtrips",
+  "Contents/UsageContentTests.cs::UsageContentTests::JsonDeserialization_KnownPayload",
+  # types: the check of the kind of a hosted file (image, audio) ignores upper and lower case on both sides, and an argument with a slash (`audio/`, `audio/mpeg`) never matches.
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::HasTopLevelMediaType_ReturnsExpected",
+  # types: arguments that arrive as JSON text keep the kind of each value (object, list, number, boolean). A key with null stays in the map with null.
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::CreateFromParsedArguments_ObjectJsonInput_ReturnsElementArgumentDictionary",
+  # tools: a typed tool gets a list of enum values, a number, a UUID and a map of texts from plain JSON arguments, each in its own Rust type.
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::AIFunctionFactory_JsonElementValues_ValuesDeserialized",
+  # tools: a tool with a schema that names no properties gets all arguments unchanged: text, number, booleans, list and null.
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::TypelessAIFunction_JsonElementValues_AcceptsArguments",
+  # approvals: the answer made from a request has the id of the request and exactly its call, for a function, MCP, code interpreter and image call. Python tests check the answer only for a function call.
+  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::CreateResponse_ReturnsExpectedResponse",
+  # approvals: a request and an answer keep the kind and the id of the call inside them through JSON, also for a call that the provider runs (MCP, code interpreter, image). The Rust test has no reason text, because Python has no such field.
+  "Contents/InputRequestContentTests.cs::InputRequestContentTests::Serialization_DerivedTypes_Roundtrips",
+  "Contents/InputResponseContentTests.cs::InputResponseContentTests::Serialization_DerivedTypes_Roundtrips",
+  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::Serialization_Roundtrips",
+  "Contents/ToolApprovalResponseContentTests.cs::ToolApprovalResponseContentTests::Serialization_Roundtrips",
+  # approvals: a saved yes loads as yes and a saved no loads as no, with the request id, the call and the additional properties. The reason text is left out here too.
+  "Contents/InputResponseContentTests.cs::InputResponseContentTests::JsonDeserialization_KnownPayload",
+  "Contents/ToolApprovalResponseContentTests.cs::ToolApprovalResponseContentTests::JsonDeserialization_KnownPayload",
+  # openai: approval for every tool of a hosted MCP server is written as `require_approval: "always"`. Python tests prove only `never` and the lists. One Rust check can hold this name and AsOpenAIResponseTool_WithHostedMcpServerToolWithAlwaysRequireApprovalMode_ProducesValidMcpTool of OpenAIConversionTests.
+  "HostedMcpServerToolApprovalModeTests.cs::HostedMcpServerToolApprovalModeTests::Serialization_AlwaysRequire_Roundtrips",
+]
+
+# The Python test with the same behavior.
+[same]
+"ChatCompletion/ChatFinishReasonTests.cs::ChatFinishReasonTests::JsonSerialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+"ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Constructor_RoleString_PropsRoundtrip" = "core/tests/core/test_types.py::test_chat_message_with_single_string_contents"
+"ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Serialization_JsonRoundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_response_format_json_object_type"
+"ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Serialization_TextRoundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_response_format_text_type"
+"ChatCompletion/ChatResponseTests.cs::ChatResponseTests::ToString_OutputsText" = "core/tests/core/test_types.py::test_chat_response"
+"ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_AuthorNameNullToNonNullDoesNotCreateBoundary" = "core/tests/core/test_types.py::test_from_updates_keeps_one_message_when_author_is_first_set"
+"ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_CoalescesTextContentAndTextReasoningContentSeparately" = "core/tests/core/test_types.py::test_chat_response_updates_to_chat_response_multiple_multiple"
+"ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_Coalescing_VariousSequenceAndGapLengths" = "core/tests/core/test_types.py::test_coalesce_matches_repeated_add"
+"ChatCompletion/ChatRoleTests.cs::ChatRoleTests::JsonSerialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+"ChatCompletion/ChatToolModeTests.cs::ChatToolModeTests::Serialization_AutoRoundtrips" = "core/tests/core/test_types.py::test_chat_options_tool_choice_validation"
+"ChatCompletion/ChatToolModeTests.cs::ChatToolModeTests::Serialization_NoneRoundtrips" = "core/tests/core/test_types.py::test_chat_options_tool_choice_validation"
+"ChatCompletion/ChatToolModeTests.cs::ChatToolModeTests::Serialization_RequireAnyRoundtrips" = "core/tests/core/test_types.py::test_chat_options_tool_choice_validation"
+"ChatCompletion/ChatToolModeTests.cs::ChatToolModeTests::Serialization_RequireSpecificRoundtrips" = "core/tests/core/test_types.py::test_chat_options_tool_choice_validation"
+"Contents/DataContentTests.cs::DataContentTests::Ctor_NoMediaType_Roundtrips" = "core/tests/core/test_types.py::test_data_uri_readers_agree_on_the_base64_marker"
+"Contents/DataContentTests.cs::DataContentTests::Ctor_OmittedMediaType_CanBeOverridden" = "core/tests/core/test_data_uri_media_detection.py::TestDataUriParameters::test_explicit_media_type_wins_over_uri"
+"Contents/DataContentTests.cs::DataContentTests::Data_Roundtrips" = "core/tests/core/test_types.py::test_get_data_bytes_decodes_base64"
+"Contents/FunctionCallContentTests.cs::FunctionCallContentTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_content_from_dict_roundtrip_via_json"
+"Contents/FunctionResultContentTests.cs::FunctionResultContentTests::Constructor_String_PropsRoundtrip" = "core/tests/core/test_types.py::test_from_function_result_with_string"
+"Contents/FunctionResultContentTests.cs::FunctionResultContentTests::ItShouldBeSerializableAndDeserializable" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+"Contents/FunctionResultContentTests.cs::FunctionResultContentTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+"Contents/HostedFileContentTests.cs::HostedFileContentTests::Constructor_String_PropsDefault" = "core/tests/core/test_types.py::test_hosted_file_content_minimal"
+"Contents/HostedFileContentTests.cs::HostedFileContentTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+"Contents/HostedVectorStoreContentTests.cs::HostedVectorStoreContentTests::Constructor_String_PropsDefault" = "core/tests/core/test_types.py::test_hosted_vector_store_content_minimal"
+"Contents/HostedVectorStoreContentTests.cs::HostedVectorStoreContentTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+"Contents/InputRequestContentTests.cs::InputRequestContentTests::JsonDeserialization_KnownPayload" = "core/tests/core/test_types.py::test_function_approval_serialization_roundtrip"
+"Contents/McpServerToolResultContentTests.cs::McpServerToolResultContentTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_tool_result_nested_content_roundtrips"
+"Contents/TextContentTests.cs::TextContentTests::Constructor_String_PropsDefault" = "core/tests/core/test_types.py::test_text_content_without_text_stores_empty_string"
+"Contents/TextContentTests.cs::TextContentTests::JsonDeserialization_KnownPayload" = "core/tests/core/test_types.py::test_comprehensive_serialization_methods"
+"Contents/TextContentTests.cs::TextContentTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+"Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::JsonDeserialization_KnownPayload" = "core/tests/core/test_types.py::test_function_approval_serialization_roundtrip"
+"Contents/UriContentTests.cs::UriContentTests::JsonDeserialization_KnownPayload" = "core/tests/core/test_types.py::test_content_from_dict_data_matches_other_types_on_metadata"
+"HostedMcpServerToolApprovalModeTests.cs::HostedMcpServerToolApprovalModeTests::Serialization_NeverRequire_Roundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_preserves_allowed_tools_in_request"
+"HostedMcpServerToolApprovalModeTests.cs::HostedMcpServerToolApprovalModeTests::Serialization_RequireSpecific_Roundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_merges_both_approval_lists"
+"Tools/HostedCodeInterpreterToolTests.cs::HostedCodeInterpreterToolTests::Constructor_Roundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_openai_chat_client_tool_methods_return_dict"
+"Tools/HostedImageGenerationToolTests.cs::HostedImageGenerationToolTests::Constructor_Roundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_tools_for_openai_with_image_generation_options"
+"Tools/HostedImageGenerationToolTests.cs::HostedImageGenerationToolTests::Options_Roundtrip" = "openai/tests/openai/test_openai_chat_client.py::test_prepare_tools_for_openai_with_image_generation_options"
+"Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_WithHeaders_Uri_Roundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_get_mcp_tool_preserves_allowed_tools_in_request"
+"Tools/HostedWebSearchToolTests.cs::HostedWebSearchToolTests::Constructor_Roundtrips" = "openai/tests/openai/test_openai_chat_client.py::test_openai_chat_client_tool_methods_return_dict"
+"UsageDetailsTests.cs::UsageDetailsTests::Add_AdditionalCounts_MergesCorrectly" = "core/tests/core/test_types.py::test_usage_details_addition"
+"UsageDetailsTests.cs::UsageDetailsTests::Add_FromNullToValue_SetsValue" = "core/tests/core/test_types.py::test_usage_details_iadd_edge_cases"
+"UsageDetailsTests.cs::UsageDetailsTests::Add_SumsAllProperties" = "core/tests/core/test_types.py::test_usage_details_addition"
+"UsageDetailsTests.cs::UsageDetailsTests::Serialization_Roundtrips" = "core/tests/core/test_types.py::test_content_roundtrip_serialization"
+
+[[skip]]
+reason = "Another .NET test in the `new` list of this file already proves the rule. This one repeats it for another C# type or another C# annotation."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::ClassWithNullableMaxLengthProperty_ReturnsExpectedSchema",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_AIParameterNameAttribute_UsedForPropertyName",
+]
+
+[[skip]]
+reason = "Python differs: it refuses the values true and false as the schema of a tool with a type error (`_resolve_input_model` in `_tools.py`, checked by run). .NET accepts them and turns them into objects."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_BooleanSchemas_Success",
+]
+
+[[skip]]
+reason = "The arguments are a normal JSON map in Rust. The test checks the C# dictionary class: its constructors, its interfaces, and whether it copies or shares the map of the caller."
+tests = [
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::Constructor_CreateNewDictionary_WhenDifferentComparer",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::Constructor_ReusesDictionaryInstance_WhenIsDictionaryWithoutComparerProvided",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::Constructor_ReusesDictionaryInstance_WhenSameComparer",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::EmptyArg_RoundtripsAsEmpty",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::IDictionary_ImplementsInterface",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::IReadOnlyDictionary_ImplementsInterface",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::NonEmptyArg_RoundtripsAsEmpty",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::NullArg_RoundtripsAsEmpty",
+]
+
+[[skip]]
+reason = "In Python the names of arguments are case-sensitive, and there is no option to change this."
+tests = [
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::Constructor_WithComparerAndArguments_CopiesArguments",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::Constructor_WithComparerAndNullArguments_CreatesEmptyDictionary",
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::Constructor_WithComparer_CreatesEmptyDictionary",
+]
+
+[[skip]]
+reason = "C# dependency injection: a service container fills a parameter, or creates and disposes the object of the method. A Rust function holds its own objects, and data of one run comes through the context."
+tests = [
+  "Functions/AIFunctionArgumentsTests.cs::AIFunctionArgumentsTests::Services_Roundtrips",
+]
+
+[[skip]]
+reason = "C# only: a null check or another check of the arguments of a C# constructor, attribute or helper method. The Rust types make these calls impossible."
+tests = [
+  "Functions/ApprovalRequiredAIFunctionTests.cs::ApprovalRequiredAIFunctionTests::Constructor_NullFunction_ThrowsArgumentNullException",
+  "Functions/DelegatingAIFunctionTests.cs::DelegatingAIFunctionTests::Constructor_NullInnerFunction_ThrowsArgumentNullException",
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::NullFunction_ThrowsArgumentNullException",
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::NullOptions_ThrowsArgumentNullException",
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::NullResponseFormat_ThrowsArgumentNullException",
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::EmptyOptions_ThrowsArgumentException",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_InvalidOptions_ThrowsArgumentException",
+]
+
+[[skip]]
+reason = "C# attributes for names. The test wants an error for a null or blank name. Python accepts a blank tool name and a blank argument name (checked by run)."
+tests = [
+  "Functions/AINameAttributesTests.cs::AINameAttributesTests::AIFunctionNameAttribute_InvalidArguments_Throw",
+  "Functions/AINameAttributesTests.cs::AINameAttributesTests::AIParameterNameAttribute_InvalidArguments_Throw",
+]
+
+[[skip]]
+reason = "Python differs: two parameters with the same outer name give no error when the schema is built, and `required` has the name twice (checked by run). .NET refuses the function."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_AIParameterNameAttribute_DuplicateNamesThrow",
+]
+
+[[skip]]
+reason = "Trivial: a default value, a getter, or an equality check of a plain options object."
+tests = [
+  "Functions/AIFunctionTests.cs::AIFunctionTests::ToString_ReturnsName",
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::TransformOptions_ReturnsExpectedValue",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AIJsonSchemaCreateOptions_DefaultInstance_ReturnsExpectedValues",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AIJsonSchemaCreateOptions_UsesStructuralEquality",
+]
+
+[[skip]]
+reason = "The answer format \"any JSON\" has no schema, so there is nothing to change. Python sends only `{\"type\": \"json_object\"}` for it."
+tests = [
+  "Utilities/AIJsonSchemaTransformCacheTests.cs::AIJsonSchemaTransformCacheTests::ChatResponseFormat_NullFormatReturnsNullSchema",
+]
+
+[[skip]]
+reason = "Settings and type lookup of the C# JSON library. Rust uses serde."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::DefaultOptions_HasExpectedConfiguration",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::DefaultOptions_UsesReflectionWhenDefault",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_AcceptsOptionsWithoutResolver",
+]
+
+[[skip]]
+reason = "Python differs: it writes characters outside of ASCII as `\\u` codes when it turns a tool result into JSON (`parse_result` in `_tools.py` calls `json.dumps` with its defaults). .NET keeps most of them as they are. What Rust does is an open question in contracts/tools.md."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::DefaultOptions_UsesExpectedEscaping",
+]
+
+[[skip]]
+reason = "In .NET a program can add its own C# class as a new kind of content and give it a type name in the JSON. Python has one fixed list of content kinds, and own data goes into the additional properties."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_BuiltInAIContent_ThrowsArgumentException",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_ChainWalksThroughBuiltInBaseTypes",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_ConflictingIdentifier_ThrowsInvalidOperationException",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_DerivedAIContent",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_DoesNotRegisterIntermediateTypes",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_LeafContent_RegistersInChain",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_NonAIContent_ThrowsArgumentException",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_NullArguments_ThrowsArgumentNullException",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_OverlappingChains_RegistersBothCorrectly",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::AddAIContentType_ReadOnlyJsonSerializerOptions_ThrowsInvalidOperationException",
+]
+
+[[skip]]
+reason = "C# callbacks and options that change a schema while it is built from a method. In Python the description is on the parameter, and a caller who wants another schema gives the finished schema."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_InvokesIncludeParameterCallbackForEveryParameter",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ParameterDescriptionProvider_AddsDescriptionWhenAttributeMissing",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ParameterDescriptionProvider_NullValue_UsesAttributeDescriptions",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ParameterDescriptionProvider_OnlyCalledForActualParameters",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ParameterDescriptionProvider_OverridesDescriptionAttribute",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ParameterDescriptionProvider_ReturnsNull_UsesAttributeDescriptions",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_UserDefinedTransformer",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_OverriddenParameters_GeneratesExpectedJsonSchema",
+]
+
+[[skip]]
+reason = "The C# attribute `[Required]` makes a parameter or a property required although it has a default or can be empty. Python has no such mark on a parameter: a parameter is required when it has no default."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_RequiredAttribute_MarksParameterAsRequired",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_RequiredAttribute_MarksPropertyAsRequired",
+]
+
+[[skip]]
+reason = "The `title` of a tool schema and the C# attributes that set it. A title has no meaning for the model, and the Rust tests compare schemas without it."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_AIFunctionNameAttribute_NotUsedForTitle",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_DisplayNameAttribute_CanBeOverridden",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_DisplayNameAttribute_UsedForTitle",
+]
+
+[[skip]]
+reason = ".NET writes a type that contains itself with a reference that goes through the parameter name, so it must escape this name. Python puts such types under `$defs` with the type name, so a parameter name is never in a reference."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_AIParameterNameAttribute_EscapesJsonPointerSegment",
+]
+
+[[skip]]
+reason = "Python writes an empty object, not `true`, as the schema of a value of any type."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_CanBeBoolean",
+]
+
+[[skip]]
+reason = "A test of the schema generator itself, with many C# types. In Rust the library `schemars` makes the schema and has its own tests."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_ValidateWithTestData",
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::TransformJsonSchema_ValidateWithTestData",
+]
+
+[[skip]]
+reason = "The same schema can be built in two ways in .NET, and the test compares them. In Rust and Python there is one way."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateFunctionJsonSchema_ReturnsExpectedValue",
+]
+
+[[skip]]
+reason = "Only for the old .NET Framework, which knows fewer annotations."
+tests = [
+  "Utilities/AIJsonUtilitiesTests.cs::AIJsonUtilitiesTests::CreateJsonSchema_IncorporatesTypesAndAnnotations_NetFx",
+]
+
+[[skip]]
+reason = "C# only: the test passes null for a required argument. Rust does not compile such a call."
+tests = [
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetRequiredService_InvalidArgs_Throws",
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetResponseAsync_InvalidArgs_Throws",
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetService_InvalidArgs_Throws",
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetStreamingResponseAsync_InvalidArgs_Throws",
+  "ChatCompletion/DelegatingChatClientTests.cs::DelegatingChatClientTests::GetServiceThrowsForNullType",
+  "ChatCompletion/DelegatingChatClientTests.cs::DelegatingChatClientTests::RequiresInnerChatClient",
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::ForJsonSchema_NullType_Throws",
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::InvalidArgs_Throws",
+]
+
+[[skip]]
+reason = "C# only: GetService finds an object by its .NET type through a chain of wrappers. Python has no such lookup."
+tests = [
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetService_ValidService_Returned",
+  "ChatCompletion/DelegatingChatClientTests.cs::DelegatingChatClientTests::GetServiceDelegatesToInnerIfKeyIsNotNull",
+  "ChatCompletion/DelegatingChatClientTests.cs::DelegatingChatClientTests::GetServiceDelegatesToInnerIfNotCompatibleWithRequest",
+  "ChatCompletion/DelegatingChatClientTests.cs::DelegatingChatClientTests::GetServiceReturnsSelfIfCompatibleWithRequestAndKeyIsNull",
+]
+
+[[skip]]
+reason = "The model client of Python takes a list of messages, not a text. A text as input exists on the agent, and Python tests cover it there."
+tests = [
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetResponseAsync_CreatesTextMessageAsync",
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetStreamingResponseAsync_CreatesTextMessageAsync",
+]
+
+[[skip]]
+reason = "The test only proves that a test client gets the options object that the test gave to it. The way of a continuation token from the agent to the client is covered by the .NET tests ChatClientAgent_BackgroundResponsesTests::RunAsync_PropagatesBackgroundResponsesPropertiesToChatClientAsync and its streaming twin, which are written in Rust."
+tests = [
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetResponseAsync_UsesProvidedContinuationToken",
+  "ChatCompletion/ChatClientExtensionsTests.cs::ChatClientExtensionsTests::GetStreamingResponseAsync_UsesProvidedContinuationToken",
+]
+
+[[skip]]
+reason = "Trivial: a property returns the value that was set, or its empty default."
+tests = [
+  "ChatCompletion/ChatClientMetadataTests.cs::ChatClientMetadataTests::Constructor_NullValues_AllowedAndRoundtrip",
+  "ChatCompletion/ChatClientMetadataTests.cs::ChatClientMetadataTests::Constructor_Value_Roundtrips",
+  "ChatCompletion/ChatFinishReasonTests.cs::ChatFinishReasonTests::Constructor_Value_Roundtrips",
+  "ChatCompletion/ChatRoleTests.cs::ChatRoleTests::Constructor_Value_Roundtrips",
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::AdditionalProperties_Roundtrips",
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Constructor_NullEmptyArgs_Valid",
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Constructor_Parameterless_PropsDefaulted",
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Contents_Roundtrips",
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::RawRepresentation_Roundtrips",
+  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::Constructor_Parameterless_PropsDefaulted",
+  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::Properties_Roundtrip",
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Constructor_PropsDefaulted",
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Constructor_PropsRoundtrip",
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::Constructor_Messages_Roundtrips",
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::Constructor_NullEmptyArgs_Valid",
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::Properties_Roundtrip",
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Constructor_PropsDefaulted",
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Properties_Roundtrip",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::Constructor_Default_PropertiesAreNull",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::Effort_Roundtrips",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::Output_Roundtrips",
+  "Contents/DataContentTests.cs::DataContentTests::FileName_Roundtrips",
+  "Contents/DataContentTests.cs::DataContentTests::MediaType_Roundtrips",
+  "Contents/UriContentTests.cs::UriContentTests::MediaType_Roundtrips",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_ValidMediaType_Roundtrips",
+  "UsageDetailsTests.cs::UsageDetailsTests::Constructor_PropsDefault",
+  "UsageDetailsTests.cs::UsageDetailsTests::Properties_Roundtrip",
+]
+
+[[skip]]
+reason = "C# only: the test is about object identity, the kind of list inside, or class inheritance of options."
+tests = [
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Contents_InitializesToList",
+  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::CopyConstructor_Null_Valid",
+  "ChatCompletion/ChatOptionsTests.cs::ChatOptionsTests::CopyConstructors_EnableHierarchyCloning",
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::Singletons_Idempotent",
+  "ChatCompletion/ChatToolModeTests.cs::ChatToolModeTests::Singletons_Idempotent",
+]
+
+[[skip]]
+reason = "C# only: equality and hash codes that are written by hand. In Python a tool mode is plain data, and Rust derives the comparison."
+tests = [
+  "ChatCompletion/ChatToolModeTests.cs::ChatToolModeTests::Equality_ComparersProduceExpectedResults",
+]
+
+[[skip]]
+reason = "Python behaves differently: it accepts any text as a role or a finish reason, .NET refuses an empty or blank one."
+tests = [
+  "ChatCompletion/ChatRoleTests.cs::ChatRoleTests::Constructor_NullOrWhiteSpace_Throws",
+  "ChatCompletion/ChatFinishReasonTests.cs::ChatFinishReasonTests::Constructor_NullOrWhiteSpace_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: roles and finish reasons are plain texts, so \"abc\" and \"ABC\" are different. .NET ignores the case."
+tests = [
+  "ChatCompletion/ChatRoleTests.cs::ChatRoleTests::Equality_UsesOrdinalIgnoreCaseComparison",
+  "ChatCompletion/ChatFinishReasonTests.cs::ChatFinishReasonTests::Equality_UsesOrdinalIgnoreCaseComparison",
+]
+
+[[skip]]
+reason = "Python behaves differently: a missing finish reason stays missing. The empty value of .NET means \"stop\"."
+tests = [
+  "ChatCompletion/ChatFinishReasonTests.cs::ChatFinishReasonTests::Value_NormalizesToStopped",
+]
+
+[[skip]]
+reason = "Python behaves differently: it keeps a blank author name as it is. .NET turns it into no name."
+tests = [
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::AuthorName_InvalidArg_UsesNull",
+]
+
+[[skip]]
+reason = "The names are .NET names: \"Int32\" and \"DataContent\" as the name of a schema. That a number needs an object around it is covered by AIAgentStructuredOutputTests::RunAsyncGeneric_WithPrimitiveType_WrapsSchemaAsync, which is written in Rust."
+tests = [
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::ForJsonSchema_PrimitiveType_Succeeds",
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::ForJsonSchema_IncludedType_Succeeds",
+]
+
+[[skip]]
+reason = "C# only: an attribute on a class gives the name of the schema. The rule that the caller can choose the name is in ForJsonSchema_ComplexType_Succeeds, which is written in Rust."
+tests = [
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::ForJsonSchema_DisplayNameAttribute_UsedForSchemaName",
+  "ChatCompletion/ChatResponseFormatTests.cs::ChatResponseFormatTests::ForJsonSchema_DisplayNameAttribute_CanBeOverridden",
+]
+
+[[skip]]
+reason = "The same statement as JsonSerialization_Roundtrips of the same class, with other settings of the .NET serializer. The continuation token, the only extra field, is in the Rust test of that name."
+tests = [
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::JsonSerialization_Roundtrips_DefaultOptions",
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::JsonSerialization_Roundtrips_DefaultOptions",
+]
+
+[[skip]]
+reason = "The test fixes the JSON names of .NET (\"inputTokenCount\"). In Python the counts are a plain map with the names of Python, and Python tests read and write these names."
+tests = [
+  "UsageDetailsTests.cs::UsageDetailsTests::JsonDeserialization_KnownPayload",
+]
+
+[[skip]]
+reason = "Python behaves differently: finish reason, usage and properties are on the update of the last message. .NET adds one more update for the properties and repeats the finish reason on each message. A Python test covers the way there and back."
+tests = [
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::ToChatResponseUpdates_MultipleMessages",
+  "ChatCompletion/ChatResponseTests.cs::ChatResponseTests::ToChatResponseUpdates_SingleMessage",
+]
+
+[[skip]]
+reason = "Python behaves differently: properties of an update always go to the response. .NET puts them on the message when the update has a message id."
+tests = [
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_AdditionalPropertiesGoToMessages",
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_AdditionalPropertiesRoutingBasedOnMessageId",
+]
+
+[[skip]]
+reason = "Python behaves differently: the last date wins, and a date of 1970 counts like any other. .NET keeps the first date after 1970."
+tests = [
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_AlternativeTimestamps",
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_TimestampFolding",
+]
+
+[[skip]]
+reason = "The borders between messages are covered by other tests of this class that are written in Rust. The rest is about the date of each message, and a Python message has no date."
+tests = [
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_UpdatesProduceMultipleResponseMessages",
+]
+
+[[skip]]
+reason = "Python behaves differently: it joins neighboring reasoning without ids into one content and keeps only the last signature. .NET stops at each signature."
+tests = [
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_CoalescesTextReasoningContentUpToProtectedData",
+]
+
+[[skip]]
+reason = "Python behaves differently: it joins texts that have citations and collects the citations. .NET keeps such texts apart."
+tests = [
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_DoesNotCoalesceAnnotatedContent",
+]
+
+[[skip]]
+reason = "Python behaves differently: it keeps each image result and each search call as it came, also with the same id. .NET replaces the earlier image and joins the queries of a search."
+tests = [
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_CoalescesImageGenerationToolResultContent",
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_CoalescesWebSearchToolCallContent",
+  "ChatCompletion/ChatResponseUpdateExtensionsTests.cs::ChatResponseUpdateExtensionsTests::ToChatResponse_CoalescesWebSearchToolCallContent_NullQueriesFirst",
+]
+
+[[skip]]
+reason = "C# only: the tests prove that a clone and its original share one list and one map. A shallow copy in Python does the same, but a Rust clone has its own values, and no other behavior needs the sharing."
+tests = [
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Clone_CreatesShallowCopy",
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Clone_ModifyingSharedReferences_AffectsBothInstances",
+]
+
+[[skip]]
+reason = "Trivial in Rust: the compiler writes the clone, and it always has all fields and its own values."
+tests = [
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Clone_ModifyingClone_DoesNotAffectOriginal",
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Clone_WithDefaultConstructor_CopiesCorrectly",
+  "ChatCompletion/ChatResponseUpdateTests.cs::ChatResponseUpdateTests::Clone_WithNullProperties_CopiesCorrectly",
+]
+
+[[skip]]
+reason = "Python behaves differently: it does not check the form of a media type. .NET refuses a text such as \"image\" or \"type/subtype;key=\". That a text without a scheme is no URI is an error in Python too, and it is in DataContentTests::Ctor_InvalidUri_Throws, which is written in Rust."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::Ctor_InvalidMediaType_Throws",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_InvalidMediaType_Throws",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_InvalidUriMediaType_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: it reads a data content without a URI from JSON and leaves the URI empty. .NET refuses it."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::Deserialize_MissingUriString_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: an unknown field in the JSON of a content is an error. .NET ignores the field and drops it."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::Serialize_Deserialize_Roundtrips",
+]
+
+[[skip]]
+reason = "Python behaves differently: it keeps a data URI without base64 as it is and gives an error when the bytes are read. .NET decodes the percent signs and writes the data again as base64."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::NonBase64Data_Normalized",
+  "Contents/DataContentTests.cs::DataContentTests::NonBase64Data_PercentDecodedToOctets",
+]
+
+[[skip]]
+reason = "Python behaves differently: a URI without a media type stays without one and gives a warning, and a relative URI is an error. .NET guesses the type from the file extension or uses \"application/octet-stream\"."
+tests = [
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_ExplicitMediaType_OverridesInference",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_NullMediaType_InfersFromExtension_AbsoluteUri",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_NullMediaType_InfersFromExtension_RelativeUri",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_NullMediaType_InfersFromExtension_StringUri",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_NullMediaType_NoOrUnknownExtension_DefaultsToOctetStream",
+  "Contents/UriContentTests.cs::UriContentTests::Ctor_NullMediaType_RelativeUri_NoOrUnknownExtension_DefaultsToOctetStream",
+]
+
+[[skip]]
+reason = "The same statement as DataContentTests::HasMediaTypePrefix_ReturnsTrue and DataContentTests::HasMediaTypePrefix_ReturnsFalse, which are written in Rust. Python has one function for both kinds of content."
+tests = [
+  "Contents/UriContentTests.cs::UriContentTests::HasMediaTypePrefix_ReturnsFalse",
+  "Contents/UriContentTests.cs::UriContentTests::HasMediaTypePrefix_ReturnsTrue",
+]
+
+[[skip]]
+reason = "Python behaves differently: a missing usage counts as empty in an addition. .NET refuses it."
+tests = [
+  "UsageDetailsTests.cs::UsageDetailsTests::Add_NullUsage_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: the text of a message has one space between two texts. .NET joins them without a separator. That a list of contents stays in order is in the Python test test_chat_message_contents."
+tests = [
+  "ChatCompletion/ChatMessageTests.cs::ChatMessageTests::Constructor_RoleList_PropsRoundtrip",
+]
+
+[[skip]]
+reason = "Python behaves differently: a media type that is read from a data URI has no parameters (\"type/subtype;key=value\" becomes \"type/subtype\"). .NET keeps them. That a given media type wins over the URI is in the Python test test_explicit_media_type_wins_over_uri."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::Ctor_ValidMediaType_Roundtrips",
+]
+
+[[skip]]
+reason = "Python behaves differently: the media type of a data URI without one is \"text/plain\", not \"text/plain;charset=US-ASCII\", and data without base64 cannot be read as bytes. The Python test test_empty_media_type_defaults_to_text_plain covers the default."
+tests = [
+  "Contents/DataContentTests.cs::DataContentTests::Ctor_OmittedMediaType_DefaultsToTextPlain",
+]
+
+[[skip]]
+reason = "Python behaves differently: the keys of additional properties are case-sensitive, so `key1` and `KEY1` are two entries. .NET treats them as one."
+tests = [
+  "AdditionalPropertiesDictionaryTests.cs::AdditionalPropertiesDictionaryTests::Comparer_OrdinalIgnoreCase",
+]
+
+[[skip]]
+reason = "C# only: a dictionary class of its own, with constructors, TryAdd, an enumerator and reads that convert the value to the asked type. Rust uses an ordinary JSON map."
+tests = [
+  "AdditionalPropertiesDictionaryTests.cs::AdditionalPropertiesDictionaryTests::Constructor_Roundtrips",
+  "AdditionalPropertiesDictionaryTests.cs::AdditionalPropertiesDictionaryTests::Enumerator_EnumeratesAllItems",
+  "AdditionalPropertiesDictionaryTests.cs::AdditionalPropertiesDictionaryTests::TryAdd_AddsOnlyIfNonExistent",
+  "AdditionalPropertiesDictionaryTests.cs::AdditionalPropertiesDictionaryTests::TryGetValue_Typed_ExtractsExpectedValue",
+]
+
+[[skip]]
+reason = "Trivial property test: a field returns the value that it got, or its empty default."
+tests = [
+  "Contents/AIAnnotationTests.cs::AIAnnotationTests::Constructor_PropsDefault",
+  "Contents/AIAnnotationTests.cs::AIAnnotationTests::Constructor_PropsRoundtrip",
+  "Contents/AIContentTests.cs::AIContentTests::Constructor_PropsDefault",
+  "Contents/AIContentTests.cs::AIContentTests::Constructor_PropsRoundtrip",
+  "Contents/CitationAnnotationTests.cs::CitationAnnotationTests::Constructor_PropsDefault",
+  "Contents/CitationAnnotationTests.cs::CitationAnnotationTests::Constructor_PropsRoundtrip",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::Constructor_PropsDefault",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::Constructor_PropsRoundtrip",
+  "Contents/McpServerToolCallContentTests.cs::McpServerToolCallContentTests::Constructor_PropsDefault",
+  "Contents/McpServerToolCallContentTests.cs::McpServerToolCallContentTests::Constructor_PropsRoundtrip",
+  "Contents/McpServerToolResultContentTests.cs::McpServerToolResultContentTests::Constructor_PropsDefault",
+  "Contents/McpServerToolResultContentTests.cs::McpServerToolResultContentTests::Constructor_PropsRoundtrip",
+  "Contents/ToolCallContentTests.cs::ToolCallContentTests::Constructor_PropsDefault",
+  "Contents/ToolCallContentTests.cs::ToolCallContentTests::Constructor_PropsRoundtrip",
+  "Contents/ToolResultContentTests.cs::ToolResultContentTests::Constructor_PropsDefault",
+  "Contents/ToolResultContentTests.cs::ToolResultContentTests::Constructor_PropsRoundtrip",
+  "Contents/CodeInterpreterToolCallContentTests.cs::CodeInterpreterToolCallContentTests::Constructor_PropsDefault",
+  "Contents/CodeInterpreterToolCallContentTests.cs::CodeInterpreterToolCallContentTests::Properties_Roundtrip",
+  "Contents/CodeInterpreterToolResultContentTests.cs::CodeInterpreterToolResultContentTests::Constructor_PropsDefault",
+  "Contents/CodeInterpreterToolResultContentTests.cs::CodeInterpreterToolResultContentTests::Properties_Roundtrip",
+  "Contents/ImageGenerationToolCallContentTests.cs::ImageGenerationToolCallContentTests::Constructor_PropsDefault",
+  "Contents/ImageGenerationToolCallContentTests.cs::ImageGenerationToolCallContentTests::Properties_Roundtrip",
+  "Contents/ImageGenerationToolResultContentTests.cs::ImageGenerationToolResultContentTests::Constructor_PropsDefault",
+  "Contents/ImageGenerationToolResultContentTests.cs::ImageGenerationToolResultContentTests::Properties_Roundtrip",
+  "Contents/WebSearchToolCallContentTests.cs::WebSearchToolCallContentTests::Constructor_PropsDefault",
+  "Contents/WebSearchToolCallContentTests.cs::WebSearchToolCallContentTests::Properties_Roundtrip",
+  "Contents/WebSearchToolResultContentTests.cs::WebSearchToolResultContentTests::Constructor_PropsDefault",
+  "Contents/WebSearchToolResultContentTests.cs::WebSearchToolResultContentTests::Properties_Roundtrip",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::Constructor_ArgumentsRoundtrip",
+  "Contents/FunctionResultContentTests.cs::FunctionResultContentTests::Constructor_PropsRoundtrip",
+  "Contents/ErrorContentTests.cs::ErrorContentTests::Constructor_ShouldInitializeProperties",
+  "Contents/TextContentTests.cs::TextContentTests::Constructor_PropsRoundtrip",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::MediaType_Roundtrips",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::MediaType_ValidValue_Roundtrips",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Name_Roundtrips",
+  "Contents/InputRequestContentTests.cs::InputRequestContentTests::Constructor_Roundtrips",
+  "Contents/InputResponseContentTests.cs::InputResponseContentTests::Constructor_Roundtrips",
+  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::Constructor_Roundtrips",
+  "Contents/ToolApprovalResponseContentTests.cs::ToolApprovalResponseContentTests::Constructor_Roundtrips",
+  "Contents/UsageContentTests.cs::UsageContentTests::Constructor_Parameterless_PropsDefault",
+  "Contents/UsageContentTests.cs::UsageContentTests::Constructor_UsageDetails_PropsRoundtrip",
+]
+
+[[skip]]
+reason = "The test only puts several contents into a list and reads the list again. That such a list survives saving is tested in Rust with the JSON tests of the same classes."
+tests = [
+  "Contents/CodeInterpreterToolCallContentTests.cs::CodeInterpreterToolCallContentTests::Inputs_SupportsMultipleContentTypes",
+  "Contents/CodeInterpreterToolResultContentTests.cs::CodeInterpreterToolResultContentTests::Output_SupportsMultipleContentTypes",
+  "Contents/ImageGenerationToolResultContentTests.cs::ImageGenerationToolResultContentTests::Outputs_SupportsMultipleContentTypes",
+  "Contents/WebSearchToolResultContentTests.cs::WebSearchToolResultContentTests::Outputs_SupportsMultipleItems",
+]
+
+[[skip]]
+reason = "The test repeats Serialization_Roundtrips of the same class through the C# base class. Rust has one content type and so only one way through JSON."
+tests = [
+  "Contents/ImageGenerationToolCallContentTests.cs::ImageGenerationToolCallContentTests::Serialization_PolymorphicAsAIContent_Roundtrips",
+  "Contents/ImageGenerationToolResultContentTests.cs::ImageGenerationToolResultContentTests::Serialization_PolymorphicAsAIContent_Roundtrips",
+  "Contents/WebSearchToolCallContentTests.cs::WebSearchToolCallContentTests::Serialization_AsAIContent_Roundtrips",
+  "Contents/WebSearchToolResultContentTests.cs::WebSearchToolResultContentTests::Serialization_AsAIContent_Roundtrips",
+]
+
+[[skip]]
+reason = "C# only: a check for null arguments. In Rust these values cannot be null."
+tests = [
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::CreateFromParsedArguments_NullInput_ThrowsArgumentNullException",
+  "Contents/ToolCallContentTests.cs::ToolCallContentTests::Constructor_NullCallId_Throws",
+  "Contents/ToolResultContentTests.cs::ToolResultContentTests::Constructor_NullCallId_Throws",
+  "Contents/UsageContentTests.cs::UsageContentTests::Constructor_InvalidArg_Throws",
+  "Contents/UsageContentTests.cs::UsageContentTests::Details_SetNull_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: it accepts an empty or blank id for files, vector stores, MCP calls, requests and answers, and a Python test requires this for the MCP call. .NET refuses it."
+tests = [
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Constructor_InvalidInput_Throws",
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::Constructor_PropsRoundtrip",
+  "Contents/HostedVectorStoreContentTests.cs::HostedVectorStoreContentTests::Constructor_InvalidInput_Throws",
+  "Contents/HostedVectorStoreContentTests.cs::HostedVectorStoreContentTests::Constructor_PropsRoundtrip",
+  "Contents/McpServerToolCallContentTests.cs::McpServerToolCallContentTests::Constructor_Throws",
+  "Contents/McpServerToolResultContentTests.cs::McpServerToolResultContentTests::Constructor_Throws",
+  "Contents/InputRequestContentTests.cs::InputRequestContentTests::Constructor_InvalidArguments_Throws",
+  "Contents/InputResponseContentTests.cs::InputResponseContentTests::Constructor_InvalidArguments_Throws",
+  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::Constructor_InvalidArguments_Throws",
+  "Contents/ToolApprovalResponseContentTests.cs::ToolApprovalResponseContentTests::Constructor_InvalidArguments_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: a missing message of an error and a missing text of reasoning stay null. .NET makes an empty text."
+tests = [
+  "Contents/ErrorContentTests.cs::ErrorContentTests::Constructor_NormalizesNullToEmpty",
+  "Contents/TextReasoningContentTests.cs::TextReasoningContentTests::Constructor_String_PropsDefault",
+  "Contents/TextReasoningContentTests.cs::TextReasoningContentTests::Constructor_PropsRoundtrip",
+]
+
+[[skip]]
+reason = "Python behaves differently: a function result without a value becomes an empty text. .NET keeps null."
+tests = [
+  "Contents/FunctionResultContentTests.cs::FunctionResultContentTests::Constructor_PropsDefault",
+]
+
+[[skip]]
+reason = "Python behaves differently: an error on a call or a result is saved as the fixed text `FunctionInvocationError`, so that the failure stays visible. .NET saves nothing."
+tests = [
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::ItShouldBeSerializableAndDeserializableWithException",
+  "Contents/FunctionResultContentTests.cs::FunctionResultContentTests::ItShouldBeSerializableAndDeserializableWithException",
+]
+
+[[skip]]
+reason = "Python behaves differently: arguments that are not valid JSON become `{\"raw\": text}`, which Python tests prove. .NET leaves them empty and stores the exception."
+tests = [
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::CreateFromParsedArguments_ParseException_HasExpectedHandling",
+]
+
+[[skip]]
+reason = "Python behaves differently: it writes `informational_only` to JSON only when it is true. .NET always writes it."
+tests = [
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::InformationalOnly_Serialization",
+]
+
+[[skip]]
+reason = "C# only: C# has several types for a JSON value, and the test repeats a JsonElement test with another one, or with C# objects. Rust has one JSON value type."
+tests = [
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::AIFunctionFactory_JsonDocumentValues_ValuesDeserialized",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::AIFunctionFactory_JsonNodeValues_ValuesDeserialized",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::AIFunctionFactory_ObjectValues_Converted",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::TypelessAIFunction_JsonDocumentValues_AcceptsArguments",
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::TypelessAIFunction_JsonNodeValues_AcceptsArguments",
+]
+
+[[skip]]
+reason = "C# only: type information that the JSON source generator makes. The Rust compiler checks this."
+tests = [
+  "Contents/FunctionCallContentTests.cs::FunctionCallContentTests::AIFunctionFactory_WhenTypesUnknownByContext_Throws",
+  "ResponseContinuationTokenTests.cs::ResponseContinuationTokenTests::DefaultOptions_ContainsMetadataForResponseContinuationToken",
+]
+
+[[skip]]
+reason = "Python behaves differently: it does not check the form of a media type on a hosted file. .NET refuses a wrong one."
+tests = [
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::MediaType_InvalidValue_Throws",
+]
+
+[[skip]]
+reason = "Python behaves differently: the question for the top-level media type is an error when there is no media type, which a Python test proves. .NET answers false."
+tests = [
+  "Contents/HostedFileContentTests.cs::HostedFileContentTests::HasTopLevelMediaType_NullMediaType_ReturnsFalse",
+]
+
+[[skip]]
+reason = "Python behaves differently: a text in the output of an MCP result becomes a content only if it is written in the full saved form. The short form of this test stays plain tool JSON, which a Python test requires."
+tests = [
+  "Contents/McpServerToolResultContentTests.cs::McpServerToolResultContentTests::JsonDeserialization_KnownPayload",
+]
+
+[[skip]]
+reason = "Python behaves differently: an approval answer has no reason field, and JSON with an unknown field on a content is refused. Python keeps a reason only in the additional properties of an answer that approves a tool for always. That has its own Rust tests, the two SetsCorrectFlags tests of ToolApprovalAgentTests."
+tests = [
+  "Contents/ToolApprovalRequestContentTests.cs::ToolApprovalRequestContentTests::CreateResponse_WithReason_ReturnsExpectedResponse",
+  "Contents/ToolApprovalResponseContentTests.cs::ToolApprovalResponseContentTests::Serialization_WithReason_Roundtrips",
+]
+
+[[skip]]
+reason = "C# only: one shared object for each approval mode, and hand-written equality and hash code. Rust derives equality for an enum."
+tests = [
+  "HostedMcpServerToolApprovalModeTests.cs::HostedMcpServerToolApprovalModeTests::Singletons_Idempotent",
+  "HostedMcpServerToolApprovalModeTests.cs::HostedMcpServerToolApprovalModeTests::Equality_RequireSpecific_WorksAsExpected",
+]
+
+[[skip]]
+reason = "Python behaves differently: a continuation token is a JSON object of the provider. .NET has raw bytes and writes them as base64 text. That a token survives JSON is proven by the Python test test_continuation_token_json_serializable."
+tests = [
+  "ResponseContinuationTokenTests.cs::ResponseContinuationTokenTests::Bytes_Roundtrip",
+  "ResponseContinuationTokenTests.cs::ResponseContinuationTokenTests::JsonSerialization_Roundtrips",
+]
+
+[[skip]]
+reason = "C# only: a base class for tools whose default name is the name of the C# class, and the lookup of an object by its type at run time."
+tests = [
+  "Tools/AIToolTests.cs::AIToolTests::Constructor_Roundtrips",
+  "Tools/AIToolTests.cs::AIToolTests::GetService_ReturnsExpectedObject",
+]
+
+[[skip]]
+reason = "C# only: a class for each hosted tool, with a separate map for additional properties. In Python and Rust a hosted tool is an open JSON object, so extra keys stand in the object itself."
+tests = [
+  "Tools/HostedCodeInterpreterToolTests.cs::HostedCodeInterpreterToolTests::Constructor_AdditionalProperties_Roundtrips",
+  "Tools/HostedCodeInterpreterToolTests.cs::HostedCodeInterpreterToolTests::Constructor_NullAdditionalProperties_UsesEmpty",
+  "Tools/HostedFileSearchToolTests.cs::HostedFileSearchToolTests::Constructor_AdditionalProperties_Roundtrips",
+  "Tools/HostedFileSearchToolTests.cs::HostedFileSearchToolTests::Constructor_NullAdditionalProperties_UsesEmpty",
+  "Tools/HostedImageGenerationToolTests.cs::HostedImageGenerationToolTests::Constructor_AdditionalProperties_Roundtrips",
+  "Tools/HostedImageGenerationToolTests.cs::HostedImageGenerationToolTests::Constructor_NullAdditionalProperties_UsesEmpty",
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Constructor_AdditionalProperties_Roundtrips",
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Constructor_NullAdditionalProperties_UsesEmpty",
+  "Tools/HostedWebSearchToolTests.cs::HostedWebSearchToolTests::Constructor_AdditionalProperties_Roundtrips",
+  "Tools/HostedWebSearchToolTests.cs::HostedWebSearchToolTests::Constructor_NullAdditionalProperties_UsesEmpty",
+  "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_AdditionalProperties_String_Roundtrips",
+  "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_AdditionalProperties_Uri_Roundtrips",
+  "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_NullAdditionalProperties_UsesEmpty",
+]
+
+[[skip]]
+reason = "Trivial property test of a C# class for a hosted tool. The tests of the OpenAI client check the JSON that goes to the service."
+tests = [
+  "Tools/HostedCodeInterpreterToolTests.cs::HostedCodeInterpreterToolTests::Properties_Roundtrip",
+  "Tools/HostedFileSearchToolTests.cs::HostedFileSearchToolTests::Constructor_Roundtrips",
+  "Tools/HostedFileSearchToolTests.cs::HostedFileSearchToolTests::Properties_Roundtrip",
+  "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_PropsDefault",
+  "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_Roundtrips",
+]
+
+[[skip]]
+reason = "Python behaves differently: its OpenAI builder for a hosted MCP tool does not check for an empty name or address. Its Foundry builder refuses only a tool with neither an address nor a project connection, which a Python test proves. .NET refuses an empty name and an empty address."
+tests = [
+  "Tools/HostedMcpServerToolTests.cs::HostedMcpServerToolTests::Constructor_Throws",
+]

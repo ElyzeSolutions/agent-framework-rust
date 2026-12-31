@@ -4,11 +4,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use agent_framework_core::transcript::{Change, CharacterEstimate, MessageList, Tokenizer};
-use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, Result};
+use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, Result, UsageDetails};
 use agent_framework_core::{
-    ChatContext, ChatOptions, ClientInfo, CompactionStrategy, Endpoint, Halt, MiddlewareFuture,
-    RunEvent,
+    ChatContext, ChatOptions, ClientInfo, CompactionContext, CompactionStrategy, Endpoint, Halt,
+    Instructions, MiddlewareFuture, RunEvent,
 };
+use serde::Serialize;
 
 use super::identity::with_identity;
 use crate::LOCAL_HISTORY_CONVERSATION;
@@ -17,6 +18,7 @@ use crate::run::Setup;
 /// Sends one request. A middleware can call it again, for example for a second try.
 pub(super) struct ModelEnd<'r> {
     pub(super) setup: &'r Setup,
+    pub(super) last_usage: Option<&'r UsageDetails>,
     /// What compaction decided. The run takes it over.
     pub(super) changes: Mutex<Vec<Change>>,
     pub(super) was_called: AtomicBool,
@@ -67,28 +69,33 @@ impl ModelEnd<'_> {
             .clone()
             .or_else(|| strategy.tokenizer());
         let tokenizer = tokenizer.as_deref().unwrap_or(&CharacterEstimate);
+        let mut about = CompactionContext::new(context.request.call.clone());
+        about.last_usage = self.last_usage.cloned();
+        about.fixed_tokens = fixed_tokens(&context.request.options, tokenizer);
         let messages = &mut context.request.messages;
         let count = |messages: &MessageList| {
             let has_observer = self.setup.observer.is_some();
             has_observer.then(|| tokens(messages, tokenizer))
         };
+        let started = RunEvent::compaction_started(strategy.name());
+        self.setup.observe(started).await?;
         let before = count(messages);
-        let result = strategy.compact(messages).await;
+        let result = strategy.compact_with(messages, &about).await;
         let changes = messages.take_changes();
         self.changes
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .extend(changes);
-        if !result? {
-            return Ok(());
-        }
-        if let (Some(before), Some(after)) = (before, count(messages))
-            && after < before
-        {
-            let event = RunEvent::ContextReduced { before, after };
-            self.setup.observe(event).await?;
-        }
-        Ok(())
+        let verdict = match (before, count(messages)) {
+            (Some(before), Some(after)) => {
+                let ended = RunEvent::compaction_ended(before, after);
+                self.setup.observe(ended).await
+            }
+            _ => Ok(()),
+        };
+        // The first error wins.
+        result?;
+        Ok(verdict?)
     }
 }
 
@@ -115,6 +122,25 @@ fn check_history(
     Ok(())
 }
 
+/// About how many tokens the instructions and the tools have.
+fn fixed_tokens(options: &ChatOptions, tokenizer: &dyn Tokenizer) -> u64 {
+    let instructions = match &options.instructions {
+        Some(Instructions::Text(text)) => tokenizer.count(text),
+        Some(Instructions::Parts(parts)) => json_tokens(parts, tokenizer),
+        None => 0,
+    };
+    let tools = options.tools.iter().map(|tool| {
+        let spec = tool.spec();
+        let texts = tokenizer.count(&spec.name) + tokenizer.count(&spec.description);
+        texts + json_tokens(&*spec.parameters, tokenizer)
+    });
+    instructions + tools.sum::<u64>()
+}
+
+fn json_tokens(value: &impl Serialize, tokenizer: &dyn Tokenizer) -> u64 {
+    serde_json::to_string(value).map_or(0, |text| tokenizer.count(&text))
+}
+
 /// About how many tokens the visible messages have.
 fn tokens(messages: &MessageList, tokenizer: &dyn Tokenizer) -> u64 {
     let contents = messages.visible().flat_map(|message| &message.contents);
@@ -125,6 +151,6 @@ fn count(content: &Content, tokenizer: &dyn Tokenizer) -> u64 {
     match &content.kind {
         ContentKind::Text(text) => tokenizer.count(&text.text),
         ContentKind::FunctionResult(result) => tokenizer.count(result.text()),
-        _ => serde_json::to_string(content).map_or(0, |text| tokenizer.count(&text)),
+        _ => json_tokens(content, tokenizer),
     }
 }

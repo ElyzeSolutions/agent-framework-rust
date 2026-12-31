@@ -1,7 +1,7 @@
-//! What compaction knows about one message, and its form in JSON.
+//! What compaction and the program know about one message, and its form in JSON.
 //!
 //! In memory the marks live beside the message. In JSON they are keys in the open properties of the message, so a stored history
-//! keeps them: `_group`, `_excluded` and `_exclude_reason`.
+//! keeps them: `_group`, `_excluded` and `_exclude_reason` as in Python, and `_pinned`, `_turn` and `_cache_point`.
 
 use std::borrow::Cow;
 
@@ -12,6 +12,9 @@ use serde_json::Value;
 const GROUP: &str = "_group";
 const EXCLUDED: &str = "_excluded";
 const REASON: &str = "_exclude_reason";
+const PINNED: &str = "_pinned";
+const TURN: &str = "_turn";
+const CACHE_POINT: &str = "_cache_point";
 /// Counts with another basis were made from another text. They do not count any more.
 const TOKEN_BASIS: u64 = 2;
 
@@ -24,6 +27,12 @@ pub struct Marks {
     pub excluded: bool,
     /// Why. The text can stay after the message is visible again.
     pub exclude_reason: Option<Cow<'static, str>>,
+    /// The program needs the message in each request: no strategy may hide it or its group.
+    pub pinned: bool,
+    /// The turn of the message: the same id for a request of a person and all that follows it until the answer.
+    pub turn: Option<String>,
+    /// The requests stay the same up to the end of this message, so a service can keep this part in its cache.
+    pub cache_point: bool,
 }
 
 /// What a group of messages is.
@@ -112,11 +121,15 @@ impl Marks {
         {
             group.token_count = None;
         }
-        let reason = properties.get(REASON).and_then(Value::as_str);
+        let text = |key| properties.get(key).and_then(Value::as_str);
+        let is_set = |key| properties.get(key) == Some(&Value::Bool(true));
         Self {
             group,
-            excluded: properties.get(EXCLUDED) == Some(&Value::Bool(true)),
-            exclude_reason: reason.map(|reason| Cow::Owned(reason.to_owned())),
+            excluded: is_set(EXCLUDED),
+            exclude_reason: text(REASON).map(|reason| Cow::Owned(reason.to_owned())),
+            pinned: is_set(PINNED),
+            turn: text(TURN).map(str::to_owned),
+            cache_point: is_set(CACHE_POINT),
         }
     }
 
@@ -134,6 +147,16 @@ impl Marks {
         }
         if let Some(reason) = &self.exclude_reason {
             properties.insert(REASON.to_owned(), Value::from(reason.as_ref()));
+        }
+        if let Some(turn) = &self.turn {
+            properties.insert(TURN.to_owned(), Value::from(turn.as_str()));
+        }
+        for (key, is_set) in [(PINNED, self.pinned), (CACHE_POINT, self.cache_point)] {
+            if is_set {
+                properties.insert(key.to_owned(), Value::Bool(true));
+            } else if properties.get(key) == Some(&Value::Bool(true)) {
+                properties.remove(key);
+            }
         }
     }
 

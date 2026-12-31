@@ -92,11 +92,8 @@ pub(super) async fn one_call(
     };
     let kept = setup.keep_result(&call, &ended);
     track.end(ended);
-    let end = RunEvent::ToolEnded {
-        id: id.unwrap_or_default(),
-        status,
-        duration: setup.config.clock.now().saturating_duration_since(started),
-    };
+    let duration = setup.config.clock.now().saturating_duration_since(started);
+    let end = RunEvent::tool_ended(id.unwrap_or_default(), status, duration);
     let verdict = setup.observe(end).await;
     abort.or(kept.err()).or(verdict.err())
 }
@@ -114,11 +111,11 @@ fn ids_of(call: &Content) -> Content {
 pub(super) fn started_event(call: &Content) -> RunEvent {
     let call = call.as_function_call();
     let part = |read: fn(&FunctionCall) -> String| call.map_or_default(read);
-    RunEvent::ToolStarted {
-        id: part(|call| call.id.clone().unwrap_or_default()),
-        call_id: part(|call| call.call_id.clone()),
-        name: part(|call| call.name.clone()),
-    }
+    RunEvent::tool_started(
+        part(|call| call.id.clone().unwrap_or_default()),
+        part(|call| call.call_id.clone()),
+        part(|call| call.name.clone()),
+    )
 }
 
 async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) {

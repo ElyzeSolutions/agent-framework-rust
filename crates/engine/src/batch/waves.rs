@@ -198,11 +198,8 @@ fn next_wave(
 }
 
 fn ended_event(call: &Content, status: ToolStatus) -> RunEvent {
-    RunEvent::ToolEnded {
-        id: crate::contents::id_of(call).unwrap_or_default().to_owned(),
-        status,
-        duration: std::time::Duration::ZERO,
-    }
+    let id = crate::contents::id_of(call).unwrap_or_default();
+    RunEvent::tool_ended(id, status, std::time::Duration::ZERO)
 }
 
 /// A part that goes to the caller without a run.

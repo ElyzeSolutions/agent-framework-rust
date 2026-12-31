@@ -1,23 +1,55 @@
 //! Stops a run in order.
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 
+use agent_framework_types::Error;
+
 /// Why somebody stopped a run. The program chooses the text.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StopReason(Arc<str>);
+#[derive(Debug, Clone)]
+pub struct StopReason {
+    text: Arc<str>,
+    error: Option<Error>,
+}
 
 impl StopReason {
     /// The text.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        &self.text
+    }
+
+    /// The error that stopped the work, for example of a layer around a stream. There is none when a person or a program stopped it.
+    #[must_use]
+    pub fn error(&self) -> Option<&Error> {
+        self.error.as_ref()
     }
 }
 
+impl PartialEq for StopReason {
+    fn eq(&self, other: &Self) -> bool {
+        self.text == other.text
+    }
+}
+
+impl Eq for StopReason {}
+
 impl From<&str> for StopReason {
     fn from(text: &str) -> Self {
-        Self(text.into())
+        Self {
+            text: text.into(),
+            error: None,
+        }
+    }
+}
+
+impl From<&Error> for StopReason {
+    fn from(error: &Error) -> Self {
+        Self {
+            text: error.message().into(),
+            error: Some(error.clone()),
+        }
     }
 }
 
@@ -31,7 +63,10 @@ pub struct StopToken(Arc<Mutex<State>>);
 #[derive(Default)]
 struct State {
     reason: Option<StopReason>,
-    waiting: Vec<Waker>,
+    /// One waker for each place that waits now.
+    waiting: BTreeMap<u64, Waker>,
+    /// How many places waited so far.
+    places: u64,
 }
 
 impl StopToken {
@@ -54,7 +89,7 @@ impl StopToken {
         state.reason = Some(reason.into());
         let waiting = std::mem::take(&mut state.waiting);
         drop(state);
-        waiting.into_iter().for_each(Waker::wake);
+        waiting.into_values().for_each(Waker::wake);
     }
 
     /// The reason, when somebody asked for the stop.
@@ -71,23 +106,56 @@ impl StopToken {
 
     /// Waits for the stop.
     pub async fn stopped(&self) -> StopReason {
-        std::future::poll_fn(|context| self.poll_stopped(context)).await
+        let mut wait = self.wait();
+        std::future::poll_fn(|context| wait.poll(context)).await
     }
 
+    /// A place that waits for the stop.
+    pub(crate) fn wait(&self) -> StopWait {
+        StopWait {
+            token: self.clone(),
+            place: None,
+        }
+    }
+}
+
+/// One place that waits for the stop. When it is dropped, the token forgets its waker: a token can live as long as the program, and
+/// a waker keeps its whole task in memory.
+pub(crate) struct StopWait {
+    token: StopToken,
+    place: Option<u64>,
+}
+
+impl StopWait {
     /// Asks once. If nobody stopped the run, the task is woken when somebody does.
-    pub fn poll_stopped(&self, context: &mut Context<'_>) -> Poll<StopReason> {
-        let mut state = self.lock();
+    pub(crate) fn poll(&mut self, context: &mut Context<'_>) -> Poll<StopReason> {
+        let mut state = self.token.lock();
         if let Some(reason) = &state.reason {
             return Poll::Ready(reason.clone());
         }
-        if !state
-            .waiting
-            .iter()
-            .any(|waker| waker.will_wake(context.waker()))
-        {
-            state.waiting.push(context.waker().clone());
+        let place = *self.place.get_or_insert_with(|| {
+            state.places += 1;
+            state.places
+        });
+        let known = state.waiting.get(&place);
+        if known.is_some_and(|waker| waker.will_wake(context.waker())) {
+            return Poll::Pending;
         }
+        let old = state.waiting.insert(place, context.waker().clone());
+        // The last waker of a task can drop its work, and that work can use this token.
+        drop(state);
+        drop(old);
         Poll::Pending
+    }
+}
+
+impl Drop for StopWait {
+    fn drop(&mut self) {
+        if let Some(place) = self.place {
+            let waker = self.token.lock().waiting.remove(&place);
+            // The lock is free again here.
+            drop(waker);
+        }
     }
 }
 

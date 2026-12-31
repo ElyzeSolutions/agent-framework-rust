@@ -81,6 +81,8 @@ pub struct PartialRun {
     pub usage: Option<UsageDetails>,
     /// How many times the run called the model.
     pub model_calls: u32,
+    /// The text of the model call that failed, as far as it came. It is not in `messages`.
+    pub open_text: Option<String>,
 }
 
 /// Messages that arrive while a run works. The run takes them before its next model call.
@@ -91,6 +93,11 @@ pub trait MessageSource: Send + Sync {
     /// The run took these messages. It says so before the model call that has them.
     fn acknowledge<'a>(&'a self, ids: &'a [String]) -> BoxFuture<'a, Result<()>>;
 
+    /// Ends when a message waits, so a part that would wait longer can go on at once. Without its own version it never ends.
+    fn arrived(&self) -> BoxFuture<'_, ()> {
+        Box::pin(std::future::pending())
+    }
+
     /// Closes the source, because the run has its answer. The answer `false` means that a message came in between: the run goes on.
     fn close(&self) -> BoxFuture<'_, Result<bool>>;
 }
@@ -98,7 +105,15 @@ pub trait MessageSource: Send + Sync {
 /// Limits of a run, and what happens at them.
 ///
 /// At a limit the run does not fail: the model gets one last call without tools, so the person gets an answer.
+///
+/// ```
+/// use agent_framework_core::RunLimits;
+///
+/// let limits = RunLimits::default().with_model_calls(10);
+/// # assert_eq!((limits.model_calls, limits.failed_batches), (10, 3));
+/// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct RunLimits {
     /// The most model calls that can use tools.
     pub model_calls: u32,
@@ -123,5 +138,42 @@ impl Default for RunLimits {
             time: None,
             failed_batches: 3,
         }
+    }
+}
+
+impl RunLimits {
+    /// Sets the most model calls that can use tools.
+    #[must_use]
+    pub fn with_model_calls(mut self, limit: u32) -> Self {
+        self.model_calls = limit;
+        self
+    }
+
+    /// Sets the most tool calls. The last batch can pass this limit, see [`exact`](Self::exact).
+    #[must_use]
+    pub fn with_tool_calls(mut self, limit: NonZeroU32) -> Self {
+        self.tool_calls = Some(limit);
+        self
+    }
+
+    /// No call passes the limit of tool calls.
+    #[must_use]
+    pub fn exact(mut self) -> Self {
+        self.is_exact = true;
+        self
+    }
+
+    /// Sets the longest time.
+    #[must_use]
+    pub fn with_time(mut self, limit: Duration) -> Self {
+        self.time = Some(limit);
+        self
+    }
+
+    /// Sets the most batches in a row with an error.
+    #[must_use]
+    pub fn with_failed_batches(mut self, limit: u32) -> Self {
+        self.failed_batches = limit;
+        self
     }
 }

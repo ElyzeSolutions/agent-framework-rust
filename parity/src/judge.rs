@@ -80,13 +80,13 @@ pub fn judge(root: &Path) -> Result<Judgement, Error> {
     let rust = rust_tests::find(root, &targets(&catalogs))?;
 
     let mut problems = rust.problems;
-    problems.extend(same_names(&catalogs));
     let tests = without_topics(rust.tests, &known(&catalogs), &mut problems);
     let is_python = |catalog: &Catalog| catalog.language == Language::Python;
     let (python, dotnet) = catalogs.into_iter().partition(is_python);
     let mut packages = python::judge(&parity, python, &tests, &mut problems)?;
     let answers = dotnet::judge(&parity, dotnet, &packages, &tests, &mut problems)?;
     packages.extend(answers);
+    problems.extend(same_names(&packages));
     problems.extend(misplaced(&packages, &tests));
     Ok(Judgement { packages, problems })
 }
@@ -131,13 +131,16 @@ fn without_topics(
     tests
 }
 
-/// One Rust test cannot stand for two tests of Microsoft.
-fn same_names(catalogs: &[Catalog]) -> Vec<String> {
+/// One Rust test cannot stand for two tests of Microsoft. A test that needs no Rust test does not matter.
+fn same_names(packages: &[Package]) -> Vec<String> {
     let mut owners: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for catalog in catalogs {
-        for test in &catalog.tests {
-            let owner = format!("{}/{}", catalog.package, test.id);
-            owners.entry(&test.rust).or_default().push(owner);
+    for package in packages {
+        for case in &package.cases {
+            use State::{Conditional, Ignored, Open, Written};
+            if matches!(case.state, Written | Conditional | Ignored | Open) {
+                let owner = format!("{}/{}", package.name, case.test.id);
+                owners.entry(&case.test.rust).or_default().push(owner);
+            }
         }
     }
     let shared = owners.into_iter().filter(|(_, owners)| owners.len() > 1);

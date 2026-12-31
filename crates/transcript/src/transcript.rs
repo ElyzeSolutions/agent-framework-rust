@@ -1,5 +1,6 @@
 //! The messages of one run.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use agent_framework_types::Message;
@@ -36,6 +37,7 @@ impl Transcript {
         for mut entry in list.into_entries() {
             entry.key = Some(self.new_key());
             entry.stands_for.clear();
+            entry.is_changed = false;
             self.entries.push(entry);
         }
     }
@@ -70,11 +72,26 @@ impl Transcript {
 
     /// Takes over what compaction decided in one model call.
     pub fn apply(&mut self, changes: Vec<Change>) {
+        if changes.is_empty() {
+            return;
+        }
+        let places: HashMap<_, _> = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(place, entry)| Some((entry.key?, place)))
+            .collect();
+        let mut summaries = Vec::new();
         for change in changes {
             match change {
                 Change::Marks { key, marks } => {
-                    if let Some(entry) = self.entry_mut(key) {
+                    if let Some(entry) = self.entry_mut(&places, key) {
                         entry.marks = marks;
+                    }
+                }
+                Change::Message { key, message } => {
+                    if let Some(entry) = self.entry_mut(&places, key) {
+                        entry.message = message;
                     }
                 }
                 Change::Summary {
@@ -82,21 +99,40 @@ impl Transcript {
                     message,
                     marks,
                 } => {
-                    let place = self
-                        .entries
-                        .iter()
-                        .position(|entry| entry.key == Some(before));
+                    let place = places.get(&before).copied();
                     let mut entry = Entry::new(message, Origin::Run);
                     entry.key = Some(self.new_key());
                     entry.marks = marks;
-                    self.entries
-                        .insert(place.unwrap_or(self.entries.len()), entry);
+                    summaries.push((place.unwrap_or(self.entries.len()), entry));
                 }
             }
         }
+        self.insert_all(summaries);
     }
 
-    fn entry_mut(&mut self, key: MessageKey) -> Option<&mut Entry> {
-        self.entries.iter_mut().find(|entry| entry.key == Some(key))
+    fn entry_mut(
+        &mut self,
+        places: &HashMap<MessageKey, usize>,
+        key: MessageKey,
+    ) -> Option<&mut Entry> {
+        self.entries.get_mut(*places.get(&key)?)
+    }
+
+    /// Inserts all entries in one pass, each one before the entry that had its place.
+    fn insert_all(&mut self, mut new: Vec<(usize, Entry)>) {
+        if new.is_empty() {
+            return;
+        }
+        new.sort_by_key(|(place, _)| *place);
+        let mut new = new.into_iter().peekable();
+        let old = std::mem::take(&mut self.entries);
+        self.entries.reserve(old.len() + new.len());
+        for (place, entry) in old.into_iter().enumerate() {
+            while let Some((_, summary)) = new.next_if(|(before, _)| *before <= place) {
+                self.entries.push(summary);
+            }
+            self.entries.push(entry);
+        }
+        self.entries.extend(new.map(|(_, summary)| summary));
     }
 }

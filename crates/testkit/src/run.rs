@@ -51,8 +51,13 @@ fn name(event: &RunEvent) -> String {
         RunEvent::ModelCallEnded { calls, .. } => format!("model ended: {} calls", calls.len()),
         RunEvent::ToolStarted { name, .. } => format!("tool started: {name}"),
         RunEvent::ToolEnded { status, .. } => format!("tool ended: {status:?}"),
-        RunEvent::MessagesTaken { ids } => format!("messages taken: {}", ids.join(" ")),
-        RunEvent::ContextReduced { .. } => "context reduced".to_owned(),
+        RunEvent::MessagesTaken { ids, .. } => format!("messages taken: {}", ids.join(" ")),
+        RunEvent::Waiting { .. } => "waiting".to_owned(),
+        RunEvent::CompactionStarted { strategy, .. } => format!("compaction started: {strategy}"),
+        RunEvent::CompactionEnded { before, after, .. } if after < before => {
+            "compaction ended: smaller".to_owned()
+        }
+        RunEvent::CompactionEnded { .. } => "compaction ended".to_owned(),
         RunEvent::SessionChanged => "session changed".to_owned(),
         other => format!("{other:?}"),
     }

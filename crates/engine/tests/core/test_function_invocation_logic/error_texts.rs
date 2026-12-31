@@ -1,7 +1,7 @@
 //! What the model, the log and the saved form say about an error of a tool.
 
-use agent_framework_core::types::{ChatResponse, Content, JsonMap};
-use agent_framework_core::{Json, Tool};
+use agent_framework_core::Tool;
+use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, JsonMap};
 use agent_framework_testkit::{
     FakeClient, Logs, Play, answer, contents, failing_tool, options, say, update,
 };
@@ -50,16 +50,6 @@ async fn run(tool: &Tool, call: Content, is_streamed: bool, shows: bool) -> Chat
     response
 }
 
-/// A value that has no JSON form.
-struct Unsupported;
-
-impl serde::Serialize for Unsupported {
-    fn serialize<S: serde::Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
-        let text = format!("Unsupported result: {PRIVATE}");
-        Err(serde::ser::Error::custom(text))
-    }
-}
-
 const WARNING: &str = "raised an exception; returning an error result to the model.";
 const ADVICE: &str = "Set `shows_errors_to_model`";
 
@@ -70,7 +60,11 @@ async fn test_function_invocation_result_parser_failure() {
             for logs_private_data in [false, true] {
                 let schema = json!({"type": "object", "properties": {}});
                 let tool = Tool::with_schema("make_result", "", schema, |_: JsonMap, _| {
-                    std::future::ready(Json(Unsupported))
+                    std::future::ready("value")
+                })
+                .with_result_parser(|_| {
+                    let text = format!("Unsupported result: {PRIVATE}");
+                    Err::<String, _>(Error::new(ErrorKind::Tool, text))
                 });
                 let logs = Logs::start();
                 let client = client(empty_call("1", "make_result"), is_streamed);

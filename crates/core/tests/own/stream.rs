@@ -217,6 +217,74 @@ async fn a_stream_that_another_call_opens_waits_for_the_first_read() {
 }
 
 #[tokio::test]
+async fn an_inner_watch_sees_the_end_when_an_outer_one_refuses_an_update() {
+    let (log, dropped) = (Arc::default(), Arc::default());
+    let stream = endless(&dropped).watch(Log(Arc::clone(&log), "in"));
+    let refused = Error::new(ErrorKind::InvalidValue, "refused");
+    let change = move |_| -> Result<Option<u32>> { Err(refused.clone()) };
+    let mut stream = stream.expand(change, |_, sum| Ok(sum));
+    let error = stream.next().await.unwrap().unwrap_err();
+    assert_eq!(error.to_string(), "refused");
+    assert_eq!(dropped.load(Ordering::SeqCst), 1);
+    assert_eq!(*log.lock().unwrap(), ["in 1", "in error Cancelled"]);
+}
+
+#[tokio::test]
+async fn an_answer_that_is_read_already_can_still_change_its_type() {
+    let mut stream = numbers(&Arc::default());
+    read_all(&mut stream).await;
+    let mut words = stream
+        .scope(|| ())
+        .convert(|n| n.to_string(), |sum| format!("sum {sum}"));
+    assert!(words.next().await.is_none());
+    assert_eq!(words.finish().await.unwrap(), "sum 6");
+
+    let mut stream = Numbers::from_error(Error::new(ErrorKind::ChatClient, "broken"));
+    stream.next().await.unwrap().unwrap_err();
+    let words = stream.convert(|n| n.to_string(), |sum| sum);
+    assert_eq!(words.finish().await.unwrap_err().to_string(), "broken");
+}
+
+/// Else a watch that saves the answer would save one that the reader refused.
+#[tokio::test]
+async fn a_ready_answer_that_is_closed_early_is_no_answer() {
+    let log = Arc::default();
+    let stream = Numbers::from_response_with(6, |_| vec![1, 2, 3]);
+    let mut stream = stream.watch(Log(Arc::clone(&log), "watch"));
+    stream.next().await.unwrap().unwrap();
+    stream.close().await.unwrap();
+    assert_eq!(*log.lock().unwrap(), ["watch 1", "watch error Cancelled"]);
+}
+
+#[tokio::test]
+async fn a_change_of_a_held_answer_can_be_stopped() {
+    let stream = numbers(&Arc::default());
+    let mut stream = stream.hold_and_change(|_| std::future::pending(), |sum| vec![*sum]);
+    let early = tokio::time::timeout(Duration::from_millis(5), stream.next()).await;
+    assert!(early.is_err());
+    let close = tokio::time::timeout(Duration::from_secs(5), stream.close());
+    close.await.unwrap().unwrap();
+    let error = stream.finish().await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Cancelled);
+}
+
+#[tokio::test]
+async fn a_cleanup_after_a_stop_of_the_program_does_not_hide_the_stop() {
+    for by_reader in [true, false] {
+        let failure = Error::new(ErrorKind::Storage, "not saved");
+        let mut stream = endless(&Arc::default()).cleanup(async move { Err(failure) });
+        stream.next().await.unwrap().unwrap();
+        if by_reader {
+            assert_eq!(stream.close().await.unwrap_err().to_string(), "not saved");
+        } else {
+            stream.stop_token().stop("the program ends");
+            let error = stream.next().await.unwrap().unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Cancelled);
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_look_at_the_first_part_takes_nothing_from_the_reader() {
     let steps = Arc::default();
     let mut stream = numbers(&steps);

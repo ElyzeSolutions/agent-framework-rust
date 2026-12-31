@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python marks new classes as experimental with a decorator that writes a warning. Rust has no such mark."
+tests = [
+  "core/tests/core/test_harness_todo.py::test_todo_harness_graduated_classes_are_not_experimental",
+]

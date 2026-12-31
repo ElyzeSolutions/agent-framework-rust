@@ -83,7 +83,7 @@ impl RunRequest {
 pub struct Compaction {
     /// The strategy. Without one, all messages stay.
     pub strategy: Option<Arc<dyn CompactionStrategy>>,
-    /// The counter. Without one, the counter of the strategy, else an estimate.
+    /// The counter. Without one, the counter of the strategy counts. Without both, nobody counts tokens.
     pub tokenizer: Option<Arc<dyn Tokenizer>>,
 }
 

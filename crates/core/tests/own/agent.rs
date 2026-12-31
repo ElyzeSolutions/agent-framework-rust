@@ -1,5 +1,7 @@
 //! The friendly way to run an agent, and the notebook of a run.
 
+use std::sync::Arc;
+
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message};
 use agent_framework_core::{
     Agent, AgentExt, AgentInfo, AgentStream, ChatOptions, Delivery, ResponseStream, RunRequest,
@@ -68,4 +70,31 @@ fn messages_of_a_provider_say_where_they_come_from() {
         ]
     );
     assert_eq!(turn.context().len(), 2, "one list for each provider");
+}
+
+#[test]
+fn compaction_can_put_a_message_between_two_of_one_provider() {
+    let mut turn = Turn::default();
+    turn.add_messages("history", [Message::user("a"), Message::user("b")]);
+    let taken = turn.take_context();
+    assert_eq!(turn.context(), []);
+    let [(id, messages)] = taken.try_into().unwrap();
+    let [a, b] = messages.try_into().unwrap();
+    let note = ("compaction".into(), vec![Message::user("note")]);
+    turn.set_context(vec![(Arc::clone(&id), vec![a]), note, (id, vec![b])]);
+    turn.add_messages("history", [Message::user("c")]);
+    turn.add_messages("compaction", [Message::user("d")]);
+    let texts = |(id, list): &(Arc<str>, Vec<Message>)| {
+        let texts: Vec<_> = list.iter().map(Message::text).collect();
+        format!("{id}: {}", texts.join(" "))
+    };
+    assert_eq!(
+        turn.context().iter().map(texts).collect::<Vec<_>>(),
+        [
+            "history: a",
+            "compaction: note",
+            "history: b c",
+            "compaction: d"
+        ]
+    );
 }

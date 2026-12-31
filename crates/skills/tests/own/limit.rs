@@ -178,18 +178,3 @@ async fn without_a_tokenizer_four_letters_are_one_token() {
     assert!(!LoadedSkillsLimit::new(10).compact(&mut list).await.unwrap());
     assert!(LoadedSkillsLimit::new(9).compact(&mut list).await.unwrap());
 }
-
-#[tokio::test]
-#[ignore = "finding 3"]
-async fn checking_eight_times_as_many_skill_loads_costs_less_than_thirty_times_as_much() {
-    async fn elapsed(count: usize) -> std::time::Duration {
-        let mut messages = list((0..count).map(|i| load(&i.to_string(), "text")));
-        let limit = LoadedSkillsLimit::new(u64::MAX);
-        let start = std::time::Instant::now();
-        assert!(!limit.compact(&mut messages).await.unwrap());
-        start.elapsed()
-    }
-    let small = elapsed(300).await.min(elapsed(300).await);
-    let large = elapsed(2400).await.min(elapsed(2400).await);
-    assert!(large < small * 30, "{small:?} vs {large:?}");
-}

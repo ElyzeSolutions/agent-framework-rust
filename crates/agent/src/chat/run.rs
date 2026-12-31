@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::Poll;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Result};
 use agent_framework_core::{
     Agent as _, AgentContext, AgentStream, Endpoint, MiddlewareFuture, RunRequest, StopReason,
@@ -35,6 +36,7 @@ pub(super) fn start(agent: ChatAgent, mut request: RunRequest) -> AgentStream {
 /// Runs the agent middleware until there is a reply. A stop ends the work of a middleware at once, but the tool loop ends in order:
 /// its error has what the run had made.
 async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Result<AgentStream> {
+    mark_feature_used(features::AGENT);
     let mut chain = agent.0.settings.middleware.agent.clone();
     chain.extend(request.middleware.agent.iter().cloned());
     let end = RunStep {
@@ -91,8 +93,10 @@ impl Endpoint<AgentContext> for RunStep<'_> {
         Box::pin(async move {
             // The reply of an earlier try holds the session.
             context.reply = None;
-            let (request, finish) = setup::prepare(self.agent, context.request.clone()).await?;
-            let mut reply = finish.around(self.agent.0.tool_loop.run(request));
+            let mut request = context.request.clone();
+            let mut span = setup::span(self.agent, &mut request);
+            let (request, finish) = span.prepare(setup::prepare(self.agent, request)).await?;
+            let mut reply = span.around(|| finish.around(self.agent.0.tool_loop.run(request)));
             self.is_running.store(true, Ordering::Release);
             // A middleware can try again after a refused request, so it must hear of the refusal here.
             let ready = reply.ready().await;

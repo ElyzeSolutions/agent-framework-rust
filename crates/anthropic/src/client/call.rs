@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{ChatResponse, FinishReason, Result, UsageDetails};
 use agent_framework_core::{ChatRequest, ChatStream, Delivery};
 use agent_framework_transport::{
@@ -38,6 +39,7 @@ impl Inner {
     pub(super) async fn open(self: Arc<Self>, request: ChatRequest) -> Result<ChatStream> {
         let mut left = self.most_pauses;
         let mut call = self.call(&request)?;
+        mark_feature_used(features::ANTHROPIC);
         let answer = call.send().await?;
         if call.info.streamed {
             return Ok(ChatStream::generate(move |out| async move {

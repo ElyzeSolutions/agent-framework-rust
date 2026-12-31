@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, Session};
 use serde::Deserialize;
@@ -42,14 +43,17 @@ impl MemorySessionStore {
 
 impl SessionStore for MemorySessionStore {
     fn load<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Option<Session>>> {
+        mark_feature_used(features::SESSION_STORE);
         Box::pin(std::future::ready(self.get(key)))
     }
 
     fn save<'a>(&'a self, key: &'a SessionKey, session: &'a Session) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::SESSION_STORE);
         Box::pin(std::future::ready(self.put(key, session)))
     }
 
     fn delete<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<()>> {
+        mark_feature_used(features::SESSION_STORE);
         self.lock().remove(key);
         Box::pin(std::future::ready(Ok(())))
     }

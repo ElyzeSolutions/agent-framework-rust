@@ -5,6 +5,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::{FreshProcess, features, mark_feature_used};
 use agent_framework_core::types::Result;
 use agent_framework_core::{ChatClient as _, ChatOptions, ChatStream, StopToken};
 use agent_framework_openai::completions::OpenAiChatCompletionClient;
@@ -16,8 +17,8 @@ use futures_util::{StreamExt as _, stream};
 use http::{HeaderMap, StatusCode};
 use serde_json::json;
 
-use crate::completions::{builder, delta, events};
-use crate::requests::{hello, run};
+use crate::completions::{builder, client_of, delta, events};
+use crate::requests::{Service, hello, run};
 
 /// Knows when the body is gone.
 #[derive(Clone, Default)]
@@ -136,4 +137,18 @@ fn test_streaming_closes_provider_stream_on_completion() {
         assert!(service.is_closed());
         assert_eq!(stream.finish().await.unwrap().text(), "helloworld");
     });
+}
+
+#[test]
+fn test_streaming_feature_is_marked_when_request_is_sent() {
+    let process = FreshProcess::start();
+    let service = Service::with_text(StatusCode::OK, events(&[]));
+    let client = client_of(&service);
+    let stream = client.respond(hello(ChatOptions::default()));
+    assert_eq!(process.token(), None);
+    mark_feature_used(features::AGENT);
+    // A stream without a reason for its end is an error here. The request went out, and only that counts.
+    let _ = run(stream.finish());
+    let expected = format!("v1.{:x}", 1_u128 << 56 | 1);
+    assert_eq!(process.token(), Some(expected));
 }

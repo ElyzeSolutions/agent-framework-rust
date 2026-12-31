@@ -3,9 +3,10 @@
 use std::sync::Arc;
 
 use agent_framework_core::Settings;
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_transport::{
-    BearerToken, Login as SharedLogin, PRODUCT_SWITCH, ScopedToken, TokenCredential, Transport,
-    name_product,
+    BearerToken, BoxFuture, Login as SharedLogin, ScopedToken, TokenCredential, Transport,
+    TransportError, TransportRequest, TransportResponse,
 };
 use http::HeaderMap;
 use http::header::HeaderName;
@@ -20,6 +21,13 @@ pub(super) type Key = Arc<dyn BearerToken>;
 pub(super) fn key_of(credential: Arc<dyn TokenCredential>) -> Key {
     Arc::new(ScopedToken::new(credential, AZURE_SCOPE))
 }
+
+/// Only these hosts, and the hosts below them, see which features a process used.
+const HOSTS: [&str; 3] = [
+    "cognitiveservices.azure.com",
+    "openai.azure.com",
+    "services.ai.azure.com",
+];
 
 /// Which header has the key.
 #[derive(Debug, Clone, Copy)]
@@ -36,26 +44,32 @@ pub(super) struct Login {
     /// `None` for a service without a key.
     key: Option<Key>,
     scheme: Scheme,
+    agent: UserAgent,
 }
 
 impl Login {
+    /// `address` is the place that the requests go to.
     pub(super) fn new(
         mut headers: HeaderMap,
         key: Option<Key>,
         scheme: Scheme,
+        address: &str,
         settings: &Settings,
     ) -> Self {
-        name_product(&mut headers, settings.text(PRODUCT_SWITCH).as_deref());
+        let agent = UserAgent::new(settings).for_service(address, &HOSTS);
+        agent.name_client(&mut headers);
         Self {
             headers,
             key,
             scheme,
+            agent,
         }
     }
 
     /// A connection with this login. A value of the program for the same header wins.
     pub(super) fn over(self, inner: Arc<dyn Transport>) -> Arc<dyn Transport> {
-        let login = SharedLogin::new(inner, self.headers);
+        let agent = self.agent;
+        let login = SharedLogin::new(Arc::new(Stamped { inner, agent }), self.headers);
         Arc::new(match (self.key, self.scheme) {
             (None, _) => login,
             (Some(key), Scheme::Bearer) => login.with_token(key),
@@ -63,5 +77,25 @@ impl Login {
                 login.with_key([HeaderName::from_static("api-key")], key)
             }
         })
+    }
+}
+
+/// Says in each request which features the process used until now, to a service that may know it.
+struct Stamped {
+    inner: Arc<dyn Transport>,
+    agent: UserAgent,
+}
+
+impl Transport for Stamped {
+    fn send(
+        &self,
+        mut request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        self.agent.stamp(&mut request.headers);
+        self.inner.send(request)
+    }
+
+    fn server_address(&self) -> Option<&str> {
+        self.inner.server_address()
     }
 }

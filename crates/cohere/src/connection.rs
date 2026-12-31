@@ -4,11 +4,11 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::UserAgent;
 use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Secret, Settings};
 use agent_framework_transport::{
-    BearerToken, Login, PRODUCT_SWITCH, ScopedToken, TokenCredential, Transport, TransportError,
-    fixed_token, name_product,
+    BearerToken, Login, ScopedToken, TokenCredential, Transport, TransportError, fixed_token,
 };
 use http::{HeaderMap, HeaderValue};
 
@@ -143,8 +143,7 @@ fn open(
     let mut headers = HeaderMap::new();
     headers.insert("x-client-name", HeaderValue::from_static("agent-framework"));
     headers.extend(wishes.headers);
-    let switch = settings.with_prefix("").text(PRODUCT_SWITCH);
-    name_product(&mut headers, switch.as_deref());
+    UserAgent::new(settings).name_client(&mut headers);
     let transport = Arc::new(Login::new(inner, headers).with_token(token));
     Ok(Connection { url, transport })
 }

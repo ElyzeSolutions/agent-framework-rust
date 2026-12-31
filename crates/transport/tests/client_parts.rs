@@ -5,11 +5,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent_framework_transport::{
-    BearerToken, Body, BoxFuture, CallOptions, Event, EventReader, LineReader, Login, PRODUCT,
-    ScopedToken, ServiceError, Transport, TransportError, TransportErrorKind, TransportRequest,
-    TransportResponse, add_product, fixed_token, request_id, secret_header, token_from,
+    BearerToken, Body, BoxFuture, CallOptions, Event, EventReader, LineReader, Login, ScopedToken,
+    ServiceError, Transport, TransportError, TransportErrorKind, TransportRequest,
+    TransportResponse, fixed_token, request_id, secret_header, token_from,
 };
-use http::header::{AUTHORIZATION, USER_AGENT};
+use http::header::AUTHORIZATION;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -218,16 +218,6 @@ async fn without_a_token_nothing_is_sent() {
 fn a_key_with_a_line_break_is_refused_and_not_repeated() {
     let error = secret_header("abc\ndef").unwrap_err();
     assert!(!format!("{error} {error:?}").contains("abc"));
-}
-
-#[test]
-fn the_product_stands_before_the_name_of_the_program() {
-    let mut headers = HeaderMap::new();
-    add_product(&mut headers);
-    assert_eq!(headers[USER_AGENT], PRODUCT);
-    headers.insert(USER_AGENT, HeaderValue::from_static("shop/1"));
-    add_product(&mut headers);
-    assert_eq!(headers[USER_AGENT], format!("{PRODUCT} shop/1"));
 }
 
 #[test]

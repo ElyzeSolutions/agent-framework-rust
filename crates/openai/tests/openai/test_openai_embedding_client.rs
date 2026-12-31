@@ -4,6 +4,7 @@ use std::error::Error as _;
 
 use agent_framework_core::Secret;
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions};
+use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result, UsageDetails};
 use agent_framework_openai::client::{Environment, token_from};
 use agent_framework_openai::embeddings::{
@@ -170,10 +171,21 @@ fn test_rejected_extra_request_options_send_nothing() {
     let service = service(&answer(&[json!([0.1])]));
     let builder = builder().model(MODEL).transport(service.clone());
     let client = builder.dialect(Compatible).build().unwrap();
+    let process = FreshProcess::start();
     let error = embed(&client, &["test"], &EmbeddingOptions::new()).unwrap_err();
+    assert_eq!(process.token(), None);
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert_eq!(error.message(), "unsupported option");
     assert!(service.requests().is_empty());
+}
+
+#[test]
+fn test_embedding_request_marks_openai_feature() {
+    let process = FreshProcess::start();
+    let client = client_of(&service(&answer(&[json!([0.1])])));
+    assert_eq!(process.token(), None);
+    embed(&client, &["test"], &EmbeddingOptions::new()).unwrap();
+    assert_eq!(process.token(), Some(format!("v1.{:x}", 1_u128 << 56)));
 }
 
 fn as_base64() -> EmbeddingOptions {

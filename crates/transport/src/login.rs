@@ -1,15 +1,12 @@
 use std::error::Error;
 use std::sync::Arc;
 
-use http::header::{AUTHORIZATION, HeaderName, USER_AGENT};
+use http::header::{AUTHORIZATION, HeaderName};
 use http::{HeaderMap, HeaderValue};
 
 use crate::{
     BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
 };
-
-/// The name and the version of this framework, as each client says it to its service.
-pub const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
 
 /// Gives the bearer token for each request. Keep a token until it is old, so that this is fast.
 pub trait BearerToken: Send + Sync {
@@ -129,14 +126,6 @@ pub fn secret_header(key: &str) -> Result<HeaderValue, TransportError> {
     let mut value = value.map_err(|_| failed("the key has a letter that a header cannot have"))?;
     value.set_sensitive(true);
     Ok(value)
-}
-
-/// Puts [`PRODUCT`] before the name that a program gave itself in `User-Agent`.
-pub fn add_product(headers: &mut HeaderMap) {
-    let own = headers.get(USER_AGENT).and_then(|own| own.to_str().ok());
-    let both = own.and_then(|own| HeaderValue::from_str(&format!("{PRODUCT} {own}")).ok());
-    let value = both.unwrap_or_else(|| HeaderValue::from_static(PRODUCT));
-    headers.insert(USER_AGENT, value);
 }
 
 fn failed(message: &str) -> TransportError {

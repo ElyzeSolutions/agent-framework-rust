@@ -149,7 +149,7 @@ fn other(mut builder: Builder, sources: &Settings) -> Result<Found> {
     add_missing(&mut headers, ORGANIZATION, builder.org_id.as_deref())?;
     let token = builder.credential.take().map(key_of);
     let key = builder.key.take().or(token);
-    let login = Login::new(headers, key, Scheme::Bearer, sources);
+    let login = Login::new(headers, key, Scheme::Bearer, &address, sources);
     Ok(Found::new(service, Connection::Open { address, login }))
 }
 
@@ -200,7 +200,7 @@ fn openai(mut builder: Builder, sources: &Settings, api: &Api, key: Key) -> Resu
     )?;
     let address = with_slash(service.base_url.as_deref().unwrap_or(OPENAI_URL));
     service.url = Some(address.clone());
-    let login = Login::new(headers, Some(key), Scheme::Bearer, sources);
+    let login = Login::new(headers, Some(key), Scheme::Bearer, &address, sources);
     Ok(Found::new(service, Connection::Open { address, login }))
 }
 
@@ -248,7 +248,7 @@ fn azure(mut builder: Builder, sources: &Settings, api: &Api, had_no_key: bool) 
     } else {
         let place = azure_address(endpoint.as_deref(), base_url.as_deref(), api);
         service.url = Some(place.address.clone());
-        let login = azure_login(builder, sources, place.is_openai)?;
+        let login = azure_login(builder, sources, &place)?;
         let address = place.address;
         let mut found = Found::new(service, Connection::Open { address, login });
         found.query = (!place.is_openai).then_some(query);
@@ -290,11 +290,11 @@ fn azure_address(endpoint: Option<&str>, base_url: Option<&str>, api: &Api) -> A
 }
 
 /// A variable for OpenAI never goes to Azure: neither the key nor the organization nor the project.
-fn azure_login(mut builder: Builder, sources: &Settings, is_openai: bool) -> Result<Login> {
+fn azure_login(mut builder: Builder, sources: &Settings, place: &AzureAddress) -> Result<Login> {
     let (key, scheme) = if let Some(credential) = builder.credential.take() {
         (key_of(credential), Scheme::Bearer)
     } else if let Some(key) = key(&mut builder, sources, "AZURE_OPENAI_API_KEY") {
-        let scheme = if is_openai {
+        let scheme = if place.is_openai {
             Scheme::Bearer
         } else {
             Scheme::ApiKey
@@ -306,7 +306,9 @@ fn azure_login(mut builder: Builder, sources: &Settings, is_openai: bool) -> Res
              callable api_key or via the credential parameter.",
         ));
     };
-    Ok(Login::new(builder.headers, Some(key), scheme, sources))
+    let headers = builder.headers;
+    let address = place.address.as_str();
+    Ok(Login::new(headers, Some(key), scheme, address, sources))
 }
 
 fn check_address(endpoint: Option<&str>, base_url: Option<&str>, had_no_key: bool) -> Result<()> {

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use agent_framework_core::telemetry::mark_feature_used;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatRequest, ClientInfo, Delivery};
 use agent_framework_transport::{
@@ -28,6 +29,8 @@ pub(crate) struct Sender {
     /// The path names the deployment.
     pub(super) by_deployment: bool,
     pub(super) idle_timeout: Option<Duration>,
+    /// The number of this client in the list of used features.
+    pub(super) feature: u8,
 }
 
 impl Sender {
@@ -97,6 +100,7 @@ impl Sender {
 
     /// Sends the request and waits for the head of the answer. Another status than success is an error.
     pub(crate) async fn send(&self, request: TransportRequest) -> Result<TransportResponse> {
+        mark_feature_used(self.feature);
         let answer = self.transport.send(request).await;
         let answer = answer.map_err(|error| self.explain(no_answer(error)))?;
         if answer.status.is_success() {

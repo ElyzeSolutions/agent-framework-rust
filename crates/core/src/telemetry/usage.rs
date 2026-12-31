@@ -1,15 +1,22 @@
 //! Which features of the framework a process used, as a short comment in the header `User-Agent`.
 //!
 //! The comment has the form `(feat=v1.1000000000000)`. The number has one bit for each feature and nothing else: no name, no text and
-//! no count. Only services of Azure get it. The environment variable [`DISABLED`] turns it off.
+//! no count. Only services of Azure get it. The environment variable [`FEATURE_MASK_DISABLED`] turns it off.
 
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use http::Uri;
 
+use super::process;
+use super::user_agent::USER_AGENT_DISABLED;
+use crate::Settings;
+
 /// The variable that turns the comment off, with the value `true` or `1`.
-pub const DISABLED: &str = "AGENT_FRAMEWORK_FEATURE_MASK_DISABLED";
+pub const FEATURE_MASK_DISABLED: &str = "AGENT_FRAMEWORK_FEATURE_MASK_DISABLED";
+
+/// The version of the list of features. It is a part of the token.
+pub const FEATURE_LIST_VERSION: u32 = 1;
 
 const START: &str = "(feat=v";
 
@@ -19,8 +26,6 @@ pub struct FeatureMask {
     low: AtomicU64,
     high: AtomicU64,
 }
-
-static PROCESS: FeatureMask = FeatureMask::new();
 
 impl FeatureMask {
     /// A mask without any feature.
@@ -34,8 +39,8 @@ impl FeatureMask {
 
     /// The mask of this process. All clients share it.
     #[must_use]
-    pub fn process() -> &'static Self {
-        &PROCESS
+    pub const fn process() -> &'static Self {
+        &process::whole().features
     }
 
     /// Says that a feature was used. Returns false for a number above 127: there is no such feature.
@@ -55,8 +60,53 @@ impl FeatureMask {
         let low = self.low.load(Ordering::Relaxed);
         let high = self.high.load(Ordering::Relaxed);
         let mask = u128::from(high) << 64 | u128::from(low);
-        (mask != 0).then(|| format!("v1.{mask:x}"))
+        (mask != 0).then(|| format!("v{FEATURE_LIST_VERSION}.{mask:x}"))
     }
+
+    /// The same as [`mark`](Self::mark), but nothing happens when the settings turn the token off.
+    pub fn mark_unless_disabled(&self, feature: u8, settings: &Settings) {
+        // Reading a variable is slower than reading the mask, and most calls come again.
+        if !self.has(feature) && feature_mask_is_on(settings) {
+            self.mark(feature);
+        }
+    }
+
+    /// The token, unless the settings turn it off.
+    #[must_use]
+    pub fn token_unless_disabled(&self, settings: &Settings) -> Option<String> {
+        self.token().filter(|_| feature_mask_is_on(settings))
+    }
+
+    fn has(&self, feature: u8) -> bool {
+        let half = if feature < 64 { &self.low } else { &self.high };
+        half.load(Ordering::Relaxed) & (1 << (feature % 64)) != 0
+    }
+}
+
+/// Notes that this process used a feature, with a number of [`features`](super::features).
+///
+/// Call it where the feature does its work, not where it is made.
+pub fn mark_feature_used(feature: u8) {
+    process::current(|process| {
+        let settings = Settings::default();
+        process.features.mark_unless_disabled(feature, &settings);
+    });
+}
+
+/// The token of the features that this process used so far.
+#[must_use]
+pub fn feature_token(settings: &Settings) -> Option<String> {
+    process::current(|process| process.features.token_unless_disabled(settings))
+}
+
+/// The two switches: the one for the whole `User-Agent`, and the one for the token alone.
+fn feature_mask_is_on(settings: &Settings) -> bool {
+    !is_true(settings, USER_AGENT_DISABLED) && !is_true(settings, FEATURE_MASK_DISABLED)
+}
+
+pub(super) fn is_true(settings: &Settings, name: &str) -> bool {
+    let value = settings.text(name);
+    value.is_some_and(|value| value.eq_ignore_ascii_case("true") || value == "1")
 }
 
 /// Writes the token at the end of a `User-Agent`. An old token is taken out first. Without a token the rest stays as it was.

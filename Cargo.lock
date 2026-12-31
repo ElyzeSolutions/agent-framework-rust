@@ -120,6 +120,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-contentunderstanding"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "bytes",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-core"
 version = "0.1.0"
 dependencies = [
@@ -226,13 +244,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-mem0"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "agent-framework-rust-nvidia"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-openai",
  "agent-framework-rust-transport",
  "agent-framework-rust-vectors",
- "base64 0.22.1",
  "http",
  "serde",
  "serde_json",
@@ -244,6 +278,7 @@ name = "agent-framework-rust-openai"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "base64 0.22.1",
  "bytes",
@@ -254,6 +289,27 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "agent-framework-rust-purview"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -279,7 +335,9 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-transport",
  "futures-util",
+ "http",
  "serde",
  "serde_json",
  "tokio",

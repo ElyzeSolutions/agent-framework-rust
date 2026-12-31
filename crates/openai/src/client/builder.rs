@@ -5,26 +5,29 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::Result;
-use agent_framework_core::{ClientInfo, Environment, Secret};
+use agent_framework_core::{Environment, Secret};
 use agent_framework_transport::{TokenCredential, Transport, TransportError};
 use http::HeaderMap;
 
+use super::api::Api;
 use super::credential::Key;
+use super::send::Sender;
 use super::settings::{self, Connection};
-use super::{Inner, OpenAiChatClient, wire};
-use crate::request::{Dialect, OpenAi, ToolCache};
+use super::wire;
 
 /// Opens the connection to an address.
 type Connector = Box<dyn FnOnce(&str) -> Result<Arc<dyn Transport>, TransportError> + Send>;
 
-/// Makes an [`OpenAiChatClient`].
+/// Makes a client of one API. `A` is what only this API has.
 ///
 /// A setting that you do not give comes from the file of [`env_file`](Self::env_file), and then from the environment.
 ///
 /// The client goes to Azure when you give an Azure endpoint or a credential, or when there is no key for OpenAI. A version of the API
 /// alone does not choose Azure.
+///
+/// Another service with the same API is chosen with [`other_service`](Self::other_service). Then no variable counts.
 #[derive(Default)]
-pub struct OpenAiChatClientBuilder {
+pub struct ClientBuilder<A> {
     pub(super) model: Option<String>,
     pub(super) key: Option<Key>,
     pub(super) credential: Option<Arc<dyn TokenCredential>>,
@@ -38,7 +41,10 @@ pub struct OpenAiChatClientBuilder {
     pub(super) given: Option<Given>,
     connector: Option<Connector>,
     timeout: Option<Duration>,
-    dialect: Option<Arc<dyn Dialect>>,
+    provider: Option<&'static str>,
+    pub(super) is_other: bool,
+    /// What only this API has.
+    pub(crate) own: A,
 }
 
 /// A transport of the program.
@@ -58,7 +64,7 @@ macro_rules! texts {
     };
 }
 
-impl OpenAiChatClientBuilder {
+impl<A> ClientBuilder<A> {
     texts! {
         /// The model. At Azure it is the name of the deployment.
         model,
@@ -154,25 +160,52 @@ impl OpenAiChatClientBuilder {
         self
     }
 
-    /// Changes requests for a service that speaks this API in its own way.
+    /// The name of the provider in traces, for a service that is not `OpenAI`.
     #[must_use]
-    pub fn dialect(mut self, dialect: impl Dialect + 'static) -> Self {
-        self.dialect = Some(Arc::new(dialect));
+    pub fn provider(mut self, name: &'static str) -> Self {
+        self.provider = Some(name);
         self
     }
 
-    /// Reads the settings and makes the client. No request is sent.
+    /// Goes to another service with the same API, for example `other_service("ollama", "http://localhost:11434/v1")`.
     ///
-    /// # Errors
-    ///
-    /// A setting is missing, or two settings exclude each other.
-    pub fn build(mut self) -> Result<OpenAiChatClient> {
-        let (connector, dialect, timeout) = (
-            self.connector.take(),
-            self.dialect.take(),
-            self.timeout.take(),
-        );
-        let found = settings::resolve(self)?;
+    /// Then no variable for `OpenAI` or Azure counts, so no key and no organization goes to a wrong place. Give the model and the key
+    /// here. Without a key, the client sends none.
+    #[must_use]
+    pub fn other_service(mut self, name: &'static str, address: impl Into<String>) -> Self {
+        self.is_other = true;
+        self.provider(name).base_url(address)
+    }
+
+    /// Takes the part of this API out.
+    pub(super) fn split(self) -> (ClientBuilder<()>, A) {
+        let builder = ClientBuilder {
+            model: self.model,
+            key: self.key,
+            credential: self.credential,
+            org_id: self.org_id,
+            base_url: self.base_url,
+            azure_endpoint: self.azure_endpoint,
+            api_version: self.api_version,
+            headers: self.headers,
+            env_file: self.env_file,
+            environment: self.environment,
+            given: self.given,
+            connector: self.connector,
+            timeout: self.timeout,
+            provider: self.provider,
+            is_other: self.is_other,
+            own: (),
+        };
+        (builder, self.own)
+    }
+
+    /// Reads the settings and opens the connection. No request is sent.
+    pub(crate) fn connect(mut self, api: &'static Api) -> Result<(Sender, A)> {
+        let (connector, timeout) = (self.connector.take(), self.timeout.take());
+        let provider = self.provider.take();
+        let (mut found, own) = settings::resolve(self, api)?;
+        found.service.provider = provider.unwrap_or(found.service.provider);
         let transport = match found.connection {
             Connection::Given(transport) => transport,
             Connection::Open { address, login } => {
@@ -180,23 +213,14 @@ impl OpenAiChatClientBuilder {
                 Arc::new(wire::Wire::new(connect(&address).map_err(not_open)?, login))
             }
         };
-        let info = ClientInfo {
-            provider: found.service.provider.into(),
-            model: found.service.model.clone(),
-            server_address: transport.server_address().map(str::to_owned),
-            stores_by_default: true,
-            continuation_options: &["previous_response_id", "conversation", "continuation_token"],
-            ..ClientInfo::default()
-        };
-        Ok(OpenAiChatClient(Arc::new(Inner {
+        let sender = Sender {
             service: found.service,
-            info,
             transport,
             query: found.query,
+            by_deployment: found.by_deployment,
             idle_timeout: timeout,
-            dialect: dialect.unwrap_or_else(|| Arc::new(OpenAi)),
-            tools: ToolCache::default(),
-        })))
+        };
+        Ok((sender, own))
     }
 }
 

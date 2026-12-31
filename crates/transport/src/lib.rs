@@ -14,6 +14,7 @@ mod product;
 mod request;
 mod response;
 mod service_error;
+pub mod usage;
 
 #[cfg(feature = "reqwest")]
 mod reqwest_transport;

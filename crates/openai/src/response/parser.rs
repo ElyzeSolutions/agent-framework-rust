@@ -19,6 +19,7 @@ use super::items::Items;
 use super::json::{Fields, Props, RawJson, is_said, take_text};
 use super::lifecycle::{ItemType, Reply, Stage, token};
 use super::repair::or_absent;
+use super::stream::End;
 use super::text::{Thought, reasoning_part};
 use super::texts::Texts;
 
@@ -40,17 +41,6 @@ pub(super) struct Parser {
     is_background: bool,
     events: usize,
     end: End,
-}
-
-/// How far the answer is.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) enum End {
-    /// More must come.
-    Open,
-    /// The first event says that the work ended before. Its events can still come.
-    Known,
-    /// The last event came.
-    Reached,
 }
 
 struct KnownCall {

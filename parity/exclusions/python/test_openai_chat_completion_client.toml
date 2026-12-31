@@ -1,0 +1,43 @@
+[[exclude]]
+reason = "The test reads the documentation of a Python method while the program runs. Rust programs have no such text; the compiler checks the documentation."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_get_response_docstring_surfaces_layered_runtime_docs",
+]
+
+[[exclude]]
+reason = "Python has two client classes and compares their parameters. In Rust there is one client and one builder."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_get_response_is_defined_on_openai_class",
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_init_uses_explicit_parameters",
+]
+
+[[exclude]]
+reason = "The test asks a class while the program runs whether it has some methods. In Rust the compiler knows it, and a program that uses a missing method is not built."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_supports_web_search_only",
+]
+
+[[exclude]]
+reason = "The test gives a dictionary where a text belongs. In Rust such a program is not built."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_init_validation_fail",
+]
+
+[[exclude]]
+reason = "The test reads the type hints of a Python dictionary. The option itself has another test, which looks at the request."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_openai_chat_completion_options_declares_verbosity_field",
+]
+
+[[exclude]]
+reason = "The test is about an old version of the OpenAI package for Python. This version writes the request itself, so it sends each option to the service."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_prepare_options_prompt_cache_options_guarded_on_old_openai",
+]
+
+[[exclude]]
+reason = "The test calls the real service and needs a key. Our tests never do that. Other tests check the same requests without the service."
+tests = [
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_integration_options",
+    "openai/tests/openai/test_openai_chat_completion_client.py::test_integration_web_search",
+]

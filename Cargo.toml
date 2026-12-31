@@ -17,13 +17,16 @@ agent-framework-rust-aws = { path = "crates/aws", version = "0.1.0" }
 agent-framework-rust-bedrock = { path = "crates/bedrock", version = "0.1.0" }
 agent-framework-rust-cohere = { path = "crates/cohere", version = "0.1.0" }
 agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0" }
+agent-framework-rust-contentunderstanding = { path = "crates/contentunderstanding", version = "0.1.0" }
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
+agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
+agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }
 agent-framework-rust-testkit = { path = "crates/testkit" }
 agent-framework-rust-transcript = { path = "crates/transcript", version = "0.1.0" }

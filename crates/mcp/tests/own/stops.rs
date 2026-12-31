@@ -183,3 +183,25 @@ async fn a_stop_ends_the_tools_that_load_others() {
     };
     assert_eq!(error.kind(), ErrorKind::Cancelled);
 }
+
+#[tokio::test]
+#[ignore = "finding 6"]
+async fn cancelling_close_while_a_call_runs_keeps_the_link_reachable_for_cleanup() {
+    let gate = Gate::new();
+    let fake = slow("tools/call", &gate);
+    let server = fake.server();
+    let call = {
+        let server = server.clone();
+        tokio::spawn(async move { server.call_tool("a", JsonMap::new(), &Values::new()).await })
+    };
+    in_time(gate.arrival()).await;
+    tokio::select! {
+        biased;
+        () = server.close() => panic!("close must wait for the call"),
+        () = std::future::ready(()) => {}
+    }
+    gate.open();
+    in_time(call).await.unwrap().unwrap();
+    in_time(server.close()).await;
+    assert!(fake.log().contains(&"close 1".into()), "{:?}", fake.log());
+}

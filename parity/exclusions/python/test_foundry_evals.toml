@@ -4,3 +4,7 @@ tests = [
   "foundry/tests/test_foundry_evals.py::TestEvaluateAgentWithResponses::test_responses_without_queries_raises",
   "foundry/tests/test_foundry_evals.py::TestEvaluateAgentWithResponses::test_query_response_count_mismatch_raises",
 ]
+
+[[exclude]]
+reason = "Rust has only one kind of client, and it never blocks the thread. So a program cannot give a client of the wrong kind."
+tests = ["foundry/tests/test_foundry_evals.py::TestResolveOpenaiClientAsyncCheck::test_sync_client_raises"]

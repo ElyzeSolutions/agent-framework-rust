@@ -3,105 +3,42 @@
 //! A caller finds them with [`Error::downcast_ref`](agent_framework_core::types::Error::downcast_ref) or
 //! [`Error::detail`](agent_framework_core::types::Error::detail).
 
-use std::fmt;
-use std::time::Duration;
-
 use agent_framework_core::types::{Error, ErrorKind};
-use agent_framework_transport::{TransportError, TransportErrorKind};
+pub use agent_framework_transport::ServiceError;
+use agent_framework_transport::{TransportError, TransportErrorKind, header_text};
 use http::{HeaderMap, StatusCode};
 use serde_json::Value;
 
 use super::json::Fields;
 
-/// The service refused a request or stopped an answer. It is the cause of the error of the framework.
-#[derive(Clone, Default)]
-#[non_exhaustive]
-pub struct ServiceError {
-    /// The status of the answer. `None` when the error came inside of an answer.
-    pub status: Option<StatusCode>,
-    /// The type of the error, for example `overloaded_error`.
-    pub code: Option<String>,
-    /// The text of the service.
-    pub message: Option<String>,
-    /// The headers of the answer.
-    pub headers: HeaderMap,
-    /// The error as the service sent it.
-    pub body: Value,
+/// Reads a body or an event. The details are in the field `error`; Amazon has only `message`, and Google puts all in a list.
+pub(super) fn read_error(body: &Value, headers: &HeaderMap) -> ServiceError {
+    let outer = body.as_array().and_then(|all| all.first()).unwrap_or(body);
+    let inner = outer.field("error").unwrap_or(outer);
+    let code = inner.filled("type").or_else(|| inner.filled("status"));
+    let code = code
+        .or_else(|| inner.filled("code"))
+        .or_else(|| outer.filled("code"));
+    let texts = [
+        inner.filled("message"),
+        outer.filled("message"),
+        outer.filled("Message"),
+    ];
+    let text = texts.into_iter().flatten().next();
+    // The id of Anthropic says more than the one of a gateway before it.
+    let id = header_text(headers, "request-id").or_else(|| body.filled("request_id"));
+    // A text is the page or the plain text of a gateway.
+    let page = inner.as_str().unwrap_or_default().to_owned();
+    let mut cause = ServiceError::new(None, headers.clone(), page)
+        .with_code(code.map(str::to_owned))
+        .with_message(text.map(str::to_owned))
+        .with_request_id(id.map(str::to_owned))
+        .with_start("Anthropic streaming error");
+    if !body.is_string() && !body.is_null() {
+        cause.body = body.to_string().into();
+    }
+    cause
 }
-
-impl ServiceError {
-    /// The id of the request in the logs of the service.
-    #[must_use]
-    pub fn request_id(&self) -> Option<&str> {
-        let names = [
-            "request-id",
-            "x-amzn-requestid",
-            "x-request-id",
-            "apim-request-id",
-        ];
-        let header = names
-            .into_iter()
-            .find_map(|name| header(&self.headers, name));
-        header.or_else(|| self.body.filled("request_id"))
-    }
-
-    /// How long the service wants the caller to wait.
-    #[must_use]
-    pub fn retry_after(&self) -> Option<Duration> {
-        let number = |name| header(&self.headers, name)?.parse::<f64>().ok();
-        let seconds = number("retry-after-ms").map(|ms| ms / 1000.0);
-        Duration::try_from_secs_f64(seconds.or_else(|| number("retry-after"))?).ok()
-    }
-
-    /// Reads a body or an event. The details are in the field `error`; Amazon has only `message`, and Google puts all in a list.
-    pub(super) fn read(body: &Value) -> Self {
-        let outer = body.as_array().and_then(|all| all.first()).unwrap_or(body);
-        let inner = outer.field("error").unwrap_or(outer);
-        let code = inner.filled("type").or_else(|| inner.filled("status"));
-        let code = code
-            .or_else(|| inner.filled("code"))
-            .or_else(|| outer.filled("code"));
-        let texts = [
-            inner.filled("message"),
-            outer.filled("message"),
-            outer.filled("Message"),
-        ];
-        let text = texts.into_iter().flatten().next();
-        let text = text.or_else(|| inner.as_str().filter(|text| !text.is_empty()));
-        Self {
-            code: code.map(str::to_owned),
-            message: text.map(shortened),
-            body: body.clone(),
-            ..Self::default()
-        }
-    }
-}
-
-impl fmt::Display for ServiceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.status {
-            Some(status) => write!(f, "HTTP {}", status.as_u16())?,
-            None => f.write_str("Anthropic streaming error")?,
-        }
-        for part in [&self.code, &self.message].into_iter().flatten() {
-            write!(f, ": {part}")?;
-        }
-        Ok(())
-    }
-}
-
-impl fmt::Debug for ServiceError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        // A header can hold a cookie, and the body can repeat a part of the request.
-        f.debug_struct("ServiceError")
-            .field("status", &self.status)
-            .field("code", &self.code)
-            .field("message", &self.message)
-            .finish_non_exhaustive()
-    }
-}
-
-impl std::error::Error for ServiceError {}
 
 /// The answer began and did not come to its end. It is a detail of the error.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -123,11 +60,9 @@ pub fn service_error(status: StatusCode, headers: &HeaderMap, body: &[u8]) -> Er
             text => text.into(),
         }
     });
-    failed(ServiceError {
-        status: Some(status),
-        headers: headers.clone(),
-        ..ServiceError::read(&body)
-    })
+    let mut cause = read_error(&body, headers);
+    cause.status = Some(status);
+    failed(cause)
 }
 
 /// The error for a request without an answer.
@@ -201,17 +136,4 @@ pub(crate) fn invalidated_by(cause: Error) -> Error {
 
 fn invalid(text: &str) -> Error {
     Error::new(ErrorKind::ResponseInvalidated, text)
-}
-
-fn header<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
-    let value = headers.get(name)?.to_str().ok()?.trim();
-    Some(value).filter(|value| !value.is_empty())
-}
-
-/// The start of a text. A page of a gateway is too long for a message; `ServiceError::body` has all of it.
-fn shortened(text: &str) -> String {
-    match text.char_indices().nth(500) {
-        Some((end, _)) => format!("{}...", text.get(..end).unwrap_or_default()),
-        None => text.to_owned(),
-    }
 }

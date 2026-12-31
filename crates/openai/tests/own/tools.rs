@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{ChatOptions, Tool, ToolGroup};
-use agent_framework_openai::request::{McpServer, local_shell};
+use agent_framework_openai::request::{McpServer, exact_arguments, local_shell};
 use serde_json::{Value, json};
 
 use crate::requests::{body_of, map, open, tools};
@@ -111,5 +111,44 @@ fn no_text_about_a_tool_has_a_secret() {
             texts.iter().all(|text| !text.contains("secret")),
             "{texts:?}"
         );
+    }
+}
+
+#[test]
+fn exact_arguments_never_change_what_a_schema_means() {
+    let of = |field: Value| json!({"type": "object", "properties": {"field": field}, "required": ["field"]});
+    let closed = |mut schema: Value| {
+        schema["additionalProperties"] = false.into();
+        schema
+    };
+    let inner = json!({"type": "object", "properties": {"x": {"type": "null"}}, "required": ["x"]});
+    let good = [
+        (of(json!({"type": "string"})), of(json!({"type": "string"}))),
+        (of(inner.clone()), of(closed(inner))),
+        (
+            of(json!({"type": "integer", "format": "uint32", "minimum": 0})),
+            of(json!({"type": "integer", "minimum": 0})),
+        ),
+    ];
+    for (schema, expected) in good {
+        assert_eq!(exact_arguments(&schema), Some(closed(expected)));
+    }
+    let none = closed(json!({"type": "object", "properties": {}, "required": []}));
+    assert_eq!(exact_arguments(&json!({"type": "object"})), Some(none));
+    let optional = json!({"type": "object", "properties": {"field": {"type": "string"}}});
+    let mut open = of(json!({"type": "string"}));
+    open["additionalProperties"] = true.into();
+    for schema in [
+        optional.clone(),
+        open,
+        of(optional),
+        of(json!(true)),
+        of(json!({"description": "anything"})),
+        of(json!({"type": "object"})),
+        of(json!({"type": "string", "default": "x"})),
+        of(json!({"type": "string", "not": {"const": "x"}})),
+        json!(true),
+    ] {
+        assert_eq!(exact_arguments(&schema), None, "{schema}");
     }
 }

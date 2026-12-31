@@ -278,5 +278,6 @@ async fn test_mcp_tool_cleans_up_when_catalog_subscription_setup_fails() {
     assert_eq!(fake.log(), ["connect 1", "watch failed", "watch 1"]);
     server.close().await;
     settle().await;
-    assert_eq!(fake.log()[3..], ["close 1", "watch ended"]);
+    // The stream ends before the link that carries it.
+    assert_eq!(fake.log()[3..], ["watch ended", "close 1"]);
 }

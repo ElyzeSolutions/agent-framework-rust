@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, JsonMap};
+use futures_util::future::join_all;
 use tokio::task::JoinHandle;
 use tokio::time::{Duration, Instant};
 
@@ -31,6 +32,8 @@ pub(crate) struct Connection {
     pub(crate) headers: SharedHeaders,
     /// The lock is held while a link opens. So several calls open only one.
     pub(crate) open: tokio::sync::Mutex<Option<Arc<Open>>>,
+    /// Links that the program closed and that still wait for their calls.
+    closing: Mutex<Vec<Arc<Open>>>,
     /// The lock is held while the lists load.
     pub(crate) loading: tokio::sync::Mutex<()>,
     /// Grows with each close by the program. Work that started before must not open a new link.
@@ -54,6 +57,7 @@ impl Connection {
         Self {
             headers,
             open: tokio::sync::Mutex::new(None),
+            closing: Mutex::default(),
             loading: tokio::sync::Mutex::new(()),
             closes: AtomicU64::new(0),
             catalog: Mutex::default(),
@@ -146,17 +150,46 @@ impl Connection {
         }
     }
 
+    fn closing(&self) -> MutexGuard<'_, Vec<Arc<Open>>> {
+        self.closing.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// Ends the link after its open calls. The lists stay, so a program can still show them.
-    pub(crate) async fn close(&self) {
+    ///
+    /// The work has a task of its own. So the link also closes when nobody waits for this any more, and a second call waits for it.
+    pub(crate) async fn close(self: &Arc<Self>) {
         self.closes.fetch_add(1, Ordering::AcqRel);
         self.stop_work();
-        let open = self.open.lock().await.take();
-        if let Some(open) = open {
-            let _no_call = open.in_use.write().await;
+        let connection = Arc::clone(self);
+        // It ends without a value only when the runtime stops, and then the link is gone too.
+        let _ = tokio::spawn(async move { connection.close_links().await }).await;
+    }
+
+    async fn close_links(&self) {
+        let links = {
+            let mut place = self.open.lock().await;
+            let mut closing = self.closing();
+            if let Some(open) = place.take() {
+                open.host.is_over.store(true, Ordering::Release);
+                closing.push(open);
+            }
+            // The server can have told something since the first stop. From now on nobody listens to this link, and the work of a link
+            // that somebody opens later goes on.
+            self.stop_work();
+            closing.clone()
+        };
+        join_all(links.iter().map(|open| self.close_link(open))).await;
+    }
+
+    async fn close_link(&self, open: &Arc<Open>) {
+        let _no_call = open.in_use.write().await;
+        let is_same = |other: &Arc<Open>| Arc::ptr_eq(other, open);
+        // Another close can have done it while this one waited.
+        let is_waiting = self.closing().iter().any(is_same);
+        if is_waiting {
             open.link.close().await;
+            self.closing().retain(|other| !is_same(other));
         }
-        // The server can have told something while the link closed.
-        self.stop_work();
     }
 }
 
@@ -172,6 +205,8 @@ pub(crate) struct Host {
     pub(crate) connection: Weak<Connection>,
     pub(crate) sampler: Sampler,
     pub(crate) server: String,
+    /// The program closed the link. What the server says about its lists does not count any more.
+    pub(crate) is_over: AtomicBool,
 }
 
 impl McpHost for Host {
@@ -185,6 +220,9 @@ impl McpHost for Host {
             Notice::PromptsChanged => RemoteKind::Prompt,
             Notice::Log { level, data } => return self.log(&level, &data),
         };
+        if self.is_over.load(Ordering::Acquire) {
+            return;
+        }
         if let (Some(core), Some(connection)) = (self.core.upgrade(), self.connection.upgrade()) {
             core.reload_later(&connection, kind);
         }

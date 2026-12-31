@@ -44,12 +44,28 @@ features! {
     VECTOR_STORE_HISTORY_PROVIDER = 20, "core.vector_store_history_provider";
     /// A provider that searches a vector collection took part in a run.
     VECTOR_COLLECTION_CONTEXT_PROVIDER = 21, "core.vector_collection_context_provider";
+    /// A client for the models of Microsoft Foundry sent a request.
+    FOUNDRY_CHAT_CLIENT = 48, "foundry.chat_client";
+    /// A client for an agent of Microsoft Foundry sent a request.
+    FOUNDRY_AGENT = 49, "foundry.agent";
+    /// The memory of Microsoft Foundry took part in a run.
+    FOUNDRY_MEMORY = 50, "foundry.memory";
+    /// A client for embeddings of Microsoft Foundry sent a request.
+    FOUNDRY_EMBEDDING = 51, "foundry.embedding";
+    /// Microsoft Foundry evaluated answers.
+    FOUNDRY_EVALS = 52, "foundry.evals";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.
     ANTHROPIC = 57, "anthropic";
     /// A client of Amazon Bedrock sent a request.
     BEDROCK = 58, "bedrock";
+    /// A client of Gemini sent a request.
+    GEMINI = 59, "gemini";
+    /// A client of Mistral sent a request.
+    MISTRAL = 60, "mistral";
+    /// A client of Ollama sent a request.
+    OLLAMA = 61, "ollama";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.
@@ -58,6 +74,8 @@ features! {
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.
     PURVIEW = 70, "purview";
+    /// A shell tool ran a command.
+    TOOLS_SHELL = 79, "tools.shell";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
     /// The client of NVIDIA sent a request.

@@ -19,9 +19,8 @@ pub(crate) const SEPARATOR: &str = "\u{1f}";
 
 const LONGEST_FIELD: usize = 128;
 
-/// How a record is kept.
+/// How a record is kept. The search of Redis knows these two forms.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-#[non_exhaustive]
 pub enum Storage {
     /// A hash with one entry for each field. Vectors are small there. It has no null: a record with a null is refused.
     #[default]

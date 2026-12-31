@@ -9,9 +9,13 @@ use agent_framework_testkit::in_time;
 use super::orchestrations::{run_to_the_end, tasks};
 use super::{signal, until_state};
 
+/// Both tests use the one hub of the emulator, and it gives a worker also the work of the other test.
+pub static HUB: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 #[tokio::test]
 #[ignore = "needs an emulator of the Durable Task Scheduler; set DTS_EMULATOR_PORT"]
 async fn a_run_and_an_entity_work_on_the_emulator() {
+    let _alone = HUB.lock().await;
     let port = std::env::var("DTS_EMULATOR_PORT").unwrap().parse().unwrap();
     let scheduler = Scheduler::emulator(port, "default").await.unwrap();
     let calls = Arc::default();

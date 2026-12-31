@@ -3,13 +3,14 @@
 use std::time::{Duration, Instant};
 
 use agent_framework_core::types::{ErrorKind, FinishReason, UsageDetails};
-use agent_framework_core::{ChatClient, ChatOptions, StopToken};
+use agent_framework_core::{ChatClient, ChatOptions, StopToken, is_local_call};
+use agent_framework_testkit::check_no_local_call;
 use agent_framework_transport::TransportErrorKind;
 use http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::service::{
-    Answer, Service, answer, ask, client_of, hello, middle, open, run, send, updates,
+    Answer, Service, answer, ask, client_of, hello, middle, open, run, send, updates, whole,
 };
 
 /// A piece of an answer. Another one follows, when there is a token.
@@ -263,10 +264,42 @@ fn a_stream_without_an_event_is_an_error() {
 }
 
 #[test]
-#[ignore = "finding 13"]
 fn eof_before_finish_cannot_confirm_a_tool_call() {
     let call = middle(json!([{"functionCall":{"name":"send","args":{"n":1}}}]));
     let service = Service::new([Answer::Events(vec![call], None)]);
     let (_, end) = updates(&client_of(&service), hello(ChatOptions::default()));
     assert!(end.is_err(), "{end:?}");
+}
+
+/// Gemini says `STOP` also for a call. Each other reason says that the answer is not what the model wanted to say.
+#[test]
+fn only_a_reason_that_fits_confirms_a_call() {
+    let ended = |reason: &str| {
+        let mut answer = middle(json!([{"functionCall": {"name": "send", "args": {"n": 1}}}]));
+        answer["candidates"][0]["finishReason"] = reason.into();
+        answer
+    };
+    let clients = |reason: &str| {
+        let stream = client_of(&Service::stream([ended(reason)]));
+        let whole_body = client_of(&Service::new([body(ended(reason))]));
+        [
+            stream.respond(hello(ChatOptions::default())),
+            whole_body.respond(whole(ChatOptions::default())),
+        ]
+    };
+    for reason in [
+        "MAX_TOKENS",
+        "SAFETY",
+        "MALFORMED_FUNCTION_CALL",
+        "UNEXPECTED_TOOL_CALL",
+        "TOO_MANY_TOOL_CALLS",
+    ] {
+        for answer in clients(reason) {
+            run(check_no_local_call(answer)).unwrap_err();
+        }
+    }
+    for answer in clients("STOP") {
+        let answer = run(answer.finish()).unwrap();
+        assert!(answer.messages[0].contents.iter().any(is_local_call));
+    }
 }

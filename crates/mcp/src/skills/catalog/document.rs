@@ -1,0 +1,130 @@
+//! One file of a skill, from the answer to `resources/read`.
+
+use std::sync::Arc;
+
+use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::{BoxFuture, ToolContext, ToolError};
+use agent_framework_skills::SkillResource;
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::Value;
+
+use super::wrong;
+
+/// A file that was checked. A copy is cheap.
+#[derive(Clone)]
+pub(super) enum Document {
+    Text(Arc<str>),
+    Bytes(Arc<Blob>),
+}
+
+pub(super) struct Blob {
+    bytes: Vec<u8>,
+    media_type: Option<String>,
+    /// Data of the server beside the bytes.
+    meta: Option<Value>,
+}
+
+impl Document {
+    /// Reads the only part of the answer.
+    pub(super) fn read(uri: &str, answer: &JsonMap, max_bytes: usize) -> Result<Self> {
+        let parts = answer.get("contents").and_then(Value::as_array);
+        let part = match parts.map_or(&[][..], Vec::as_slice) {
+            [part] => part,
+            [] => {
+                return Err(wrong(format!(
+                    "The MCP server returned no content for resource '{uri}'."
+                )));
+            }
+            parts => {
+                return Err(wrong(format!(
+                    "Resource '{uri}' must contain exactly one text or binary content block; the MCP server returned {}.",
+                    parts.len()
+                )));
+            }
+        };
+        let check_size = |bytes: usize| {
+            if bytes > max_bytes {
+                return Err(too_large(uri, max_bytes));
+            }
+            Ok(())
+        };
+        if let Some(text) = part.get("text").and_then(Value::as_str) {
+            check_size(text.len())?;
+            return Ok(Self::Text(text.into()));
+        }
+        let Some(blob) = part.get("blob").and_then(Value::as_str) else {
+            return Err(wrong(format!(
+                "The MCP server returned unsupported content for resource '{uri}'."
+            )));
+        };
+        let is_blank = |byte: &u8| matches!(byte, b' ' | b'\t' | b'\r' | b'\n');
+        let digits: Vec<u8> = blob.bytes().filter(|byte| !is_blank(byte)).collect();
+        // Up to two of the last three bytes can be missing. The exact check comes after the decoding.
+        check_size((digits.len() / 4 * 3).saturating_sub(2))?;
+        let bytes = STANDARD.decode(digits).map_err(|error| {
+            let text = format!("Resource '{uri}' contains invalid base64 content.");
+            wrong(text).with_source(error)
+        })?;
+        check_size(bytes.len())?;
+        let media_type = part.get("mimeType").and_then(Value::as_str);
+        Ok(Self::Bytes(Arc::new(Blob {
+            bytes,
+            media_type: media_type.map(str::to_owned),
+            meta: part.get("_meta").filter(|meta| meta.is_object()).cloned(),
+        })))
+    }
+
+    pub(super) fn as_bytes(&self) -> &[u8] {
+        match self {
+            Self::Text(text) => text.as_bytes(),
+            Self::Bytes(blob) => &blob.bytes,
+        }
+    }
+
+    pub(super) fn text(&self) -> Option<&Arc<str>> {
+        match self {
+            Self::Text(text) => Some(text),
+            Self::Bytes(_) => None,
+        }
+    }
+
+    fn contents(&self) -> Vec<Content> {
+        match self {
+            Self::Text(text) if text.is_empty() => Vec::new(),
+            Self::Text(text) => vec![Content::text(text.as_ref())],
+            Self::Bytes(blob) => {
+                let media_type = blob.media_type.as_deref();
+                let media_type = media_type.unwrap_or("application/octet-stream");
+                let mut content = Content::data(&blob.bytes, media_type);
+                if let Some(meta) = &blob.meta {
+                    let properties = &mut content.additional_properties;
+                    properties.insert("_meta".into(), meta.clone());
+                }
+                vec![content]
+            }
+        }
+    }
+}
+
+pub(super) fn too_large(uri: &str, max_bytes: usize) -> agent_framework_core::types::Error {
+    wrong(format!(
+        "Resource '{uri}' exceeds the maximum allowed size ({max_bytes} bytes)."
+    ))
+}
+
+/// A document under the name that the model used.
+pub(super) struct Named {
+    pub(super) name: String,
+    pub(super) document: Document,
+}
+
+impl SkillResource for Named {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn read(&self, _context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
+        Box::pin(std::future::ready(Ok(self.document.contents())))
+    }
+}

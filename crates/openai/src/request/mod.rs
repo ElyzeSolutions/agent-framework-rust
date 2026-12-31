@@ -36,6 +36,7 @@ pub use hosted::{
 };
 pub(crate) use options::stored_conversation;
 pub use raw_cache::JsonText;
+pub use strict::exact_arguments;
 pub(crate) use tools::{ToolCache, local_shell as local_shell_name};
 
 use item::{Item, not_empty};
@@ -102,6 +103,25 @@ impl Serialize for RequestBody {
         map.serialize_entry("input", &self.input)?;
         map.end()
     }
+}
+
+/// Writes the body of a request without a client, for a program that needs parts of it in another place.
+///
+/// # Errors
+///
+/// The same ones that a client with this dialect gives before it sends the request.
+pub fn write(
+    request: &ChatRequest,
+    model: Option<&str>,
+    dialect: &dyn Dialect,
+) -> Result<RequestBody> {
+    let tools = &ToolCache::default();
+    let writer = Writer {
+        model,
+        tools,
+        dialect,
+    };
+    writer.write(request)
 }
 
 /// What one client knows when it writes a request.

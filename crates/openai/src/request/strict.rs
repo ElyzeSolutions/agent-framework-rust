@@ -78,6 +78,73 @@ pub(super) fn close(schema: &mut Value) -> bool {
     is_closed
 }
 
+/// The schema of the arguments of a function in the form that the service can follow exactly, for a function with `strict: true`.
+///
+/// `None` when this form would mean something else: an argument can be left out, an object is open, or the schema has a rule that the
+/// service does not know.
+#[must_use]
+pub fn exact_arguments(root: &Value) -> Option<Value> {
+    let is_empty = |map: &JsonMap| !map.contains_key("properties");
+    let mut root = root.clone();
+    if let Some(map) = root.as_object_mut().filter(|map| is_empty(map)) {
+        map.insert("properties".to_owned(), JsonMap::new().into());
+    }
+    is_exact(&root).then(|| schema(&root).ok()).flatten()
+}
+
+/// The rules that keep their meaning in the form of the service.
+const EXACT: [&str; 23] = [
+    "$defs",
+    "$ref",
+    "$schema",
+    "additionalProperties",
+    "anyOf",
+    "const",
+    "default",
+    "definitions",
+    "description",
+    "enum",
+    "exclusiveMaximum",
+    "exclusiveMinimum",
+    "format",
+    "items",
+    "maxItems",
+    "maximum",
+    "minItems",
+    "minimum",
+    "multipleOf",
+    "oneOf",
+    "pattern",
+    "title",
+    "type",
+];
+
+fn is_exact(schema: &Value) -> bool {
+    // `true` allows everything, and the service wants a type at each place.
+    let Value::Object(map) = schema else {
+        return false;
+    };
+    let is_typed = ["type", "anyOf", "oneOf", "$ref", "enum", "const"];
+    if !is_typed.iter().any(|key| map.contains_key(*key))
+        || is_object(map) && !map.contains_key("properties")
+    {
+        return false;
+    }
+    let required = map.get("required").and_then(Value::as_array);
+    let is_required = |name: &String| required.is_some_and(|all| all.iter().any(|it| it == name));
+    map.iter().all(|(key, value)| match (key.as_str(), value) {
+        ("required", _) => true,
+        ("default", value) => value.is_null(),
+        ("properties", Value::Object(fields)) => {
+            fields.keys().all(is_required) && fields.values().all(is_exact)
+        }
+        ("$defs" | "definitions", Value::Object(fields)) => fields.values().all(is_exact),
+        ("anyOf" | "oneOf", Value::Array(items)) => items.iter().all(is_exact),
+        ("items", item) => is_exact(item),
+        (key, _) => EXACT.contains(&key),
+    })
+}
+
 /// The name of a format with only the characters that the service accepts.
 pub(super) fn name(name: &str) -> String {
     const LONGEST: usize = 64;

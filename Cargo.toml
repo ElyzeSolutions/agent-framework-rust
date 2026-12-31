@@ -21,6 +21,7 @@ agent-framework-rust-compaction = { path = "crates/compaction", version = "0.1.0
 agent-framework-rust-contentunderstanding = { path = "crates/contentunderstanding", version = "0.1.0" }
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-declarative = { path = "crates/declarative", version = "0.1.0" }
+agent-framework-rust-documentdb = { path = "crates/documentdb", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-exporters = { path = "crates/exporters", version = "0.1.0" }
@@ -30,13 +31,16 @@ agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
 agent-framework-rust-mistral = { path = "crates/mistral", version = "0.1.0" }
+agent-framework-rust-mongodb = { path = "crates/mongodb", version = "0.1.0" }
 agent-framework-rust-ollama = { path = "crates/ollama", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
+agent-framework-rust-orchestrations = { path = "crates/orchestrations", version = "0.1.0" }
 agent-framework-rust-opentelemetry = { path = "crates/opentelemetry", version = "0.1.0" }
 agent-framework-rust-program = { path = "crates/program", version = "0.1.0" }
 agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0" }
 agent-framework-rust-purview = { path = "crates/purview", version = "0.1.0" }
+agent-framework-rust-redis = { path = "crates/redis", version = "0.1.0" }
 agent-framework-rust-security = { path = "crates/security", version = "0.1.0" }
 agent-framework-rust-skills = { path = "crates/skills", version = "0.1.0" }
 agent-framework-rust-sql = { path = "crates/sql", version = "0.1.0" }
@@ -53,13 +57,16 @@ bytes = "1.11"
 duckdb = { version = "1.20001", default-features = false }
 futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
+half = { version = "2.7", default-features = false }
 hmac = "0.13"
 http = "1"
+mongodb = { version = "3.11", default-features = false, features = ["bson-3", "compat-3-3-0", "dns-resolver", "rustls-tls"] }
 opentelemetry = { version = "0.33", default-features = false, features = ["logs", "metrics", "trace"] }
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["logs", "metrics", "trace"] }
 # The driver of Oracle. It has no stable version yet, and a new one can change its names, so a program gets exactly this one.
 oracledb = "=26.0.0-beta.7"
 percent-encoding = "2"
+redis = { version = "1.8", default-features = false, features = ["tokio-rustls-comp"] }
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 regex = "1"
 rmcp = { version = "3.17", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest"] }

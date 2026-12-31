@@ -34,10 +34,17 @@ impl Core {
                 }
                 _ => format!("Failed to create MCP session: {cause}"),
             };
-            cause.into_error(ErrorKind::Tool, text)
+            self.explained(cause, ErrorKind::Tool, text)
         })?;
         *place = Some(Arc::clone(&open));
         Ok(open)
+    }
+
+    /// The error for a failure of the server, or the one that the program gives for it.
+    pub(crate) fn explained(&self, cause: McpError, kind: ErrorKind, text: String) -> Error {
+        let explain = self.settings.explain.as_ref();
+        let own = explain.and_then(|explain| explain(&cause));
+        own.unwrap_or_else(|| cause.into_error(kind, text))
     }
 
     /// Makes a new link in place of `failed`. It does nothing when somebody did it already.
@@ -83,7 +90,7 @@ impl Core {
             } else {
                 format!("Failed to reconnect to MCP server after {operation}: {cause}")
             };
-            cause.into_error(ErrorKind::ToolExecution, text)
+            self.explained(cause, ErrorKind::ToolExecution, text)
         })?;
         if connection.closes() != closes {
             // The program closed the connection while the new link opened. It must not find an open link after that.

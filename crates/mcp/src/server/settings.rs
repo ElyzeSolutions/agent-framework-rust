@@ -6,14 +6,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::Tool;
-use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::types::{Content, Error, JsonMap, Result};
 
 use crate::arguments::TraceContext;
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
 use crate::{
-    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerAnswer, ServerGuard,
-    TaskOptions,
+    Approval, ExtraArguments, McpError, RemoteTool, ResultContent, Sampling, ServerAnswer,
+    ServerGuard, TaskOptions,
 };
 
 /// Makes the contents for the model from a result, as JSON of the protocol.
@@ -22,6 +22,8 @@ pub(crate) type ParseResult = Arc<dyn Fn(&JsonMap) -> Result<Vec<Content>> + Sen
 pub(crate) type ParsePrompt = Arc<dyn Fn(&JsonMap) -> Result<String> + Send + Sync>;
 /// Changes a new tool, for example puts it into a group.
 pub(crate) type Adapt = Arc<dyn Fn(&RemoteTool, Tool) -> Tool + Send + Sync>;
+/// Gives an error of the program for one of the server.
+pub(crate) type Explain = Arc<dyn Fn(&McpError) -> Option<Error> + Send + Sync>;
 
 /// The model loads the tools that it needs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -42,6 +44,15 @@ impl OnDemand {
         self.always_load.extend(names.into_iter().map(Into::into));
         self
     }
+}
+
+/// Who can call a tool of a list.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ToolsFor {
+    /// Everybody, each with the own sign-in.
+    Everybody,
+    /// Only the person who got the list.
+    OnePerson,
 }
 
 #[derive(Clone)]
@@ -70,6 +81,8 @@ pub(crate) struct Settings {
     pub(crate) tasks: Option<TaskOptions>,
     pub(crate) adapt: Option<Adapt>,
     pub(crate) guard: Option<Arc<dyn ServerGuard>>,
+    pub(crate) explain: Option<Explain>,
+    pub(crate) tools_for: ToolsFor,
     pub(crate) trace_context: Option<TraceContext>,
     pub(crate) shows_text: bool,
     pub(crate) log_level: Option<String>,
@@ -103,6 +116,8 @@ impl Settings {
             tasks: Some(TaskOptions::default()),
             adapt: None,
             guard: None,
+            explain: None,
+            tools_for: ToolsFor::Everybody,
             trace_context: None,
             shows_text: false,
             log_level: None,

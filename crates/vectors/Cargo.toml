@@ -14,6 +14,10 @@ name = "agent_framework_vectors"
 [features]
 # The tests that each store runs. A store has it as a dev-dependency.
 conformance = ["dep:tokio"]
+# A client for a service that speaks JSON over HTTP. A store for such a service has it.
+http = ["dep:http", "dep:percent-encoding", "dep:tokio"]
+# A service that lives in the test. A store has it as a dev-dependency.
+testing = ["http", "tokio/rt"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
@@ -25,11 +29,13 @@ agent-framework-rust-types.workspace = true
 base64.workspace = true
 futures-core.workspace = true
 futures-util.workspace = true
+http = { workspace = true, optional = true }
+percent-encoding = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 # The key of the embedding cache. A cache can be a shared service, so a key must not hold the text of a person.
 sha2.workspace = true
-# Only the conformance tests wait.
+# Only the conformance tests and the client for a service wait.
 tokio = { workspace = true, features = ["time"], optional = true }
 tracing.workspace = true
 # Version 5: the history gives a repeated message the same key.
@@ -38,8 +44,8 @@ uuid = { workspace = true, features = ["serde", "v5"] }
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
 agent-framework-rust-testkit.workspace = true
-agent-framework-rust-vectors = { path = ".", features = ["conformance"] }
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+agent-framework-rust-vectors = { path = ".", features = ["conformance", "testing"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util", "time"] }
 
 [lints]
 workspace = true

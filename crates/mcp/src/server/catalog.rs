@@ -102,11 +102,15 @@ impl Catalog {
 
     /// The list needs no load over this link.
     pub(crate) const fn set_loaded(&mut self, kind: RemoteKind, generation: u64) {
+        self.set_generation(kind, Some(generation));
+    }
+
+    pub(crate) const fn set_generation(&mut self, kind: RemoteKind, generation: Option<u64>) {
         let list = match kind {
             RemoteKind::Tool => &mut self.tools,
             RemoteKind::Prompt => &mut self.prompts,
         };
-        list.generation = Some(generation);
+        list.generation = generation;
     }
 
     /// Gives the new definitions to the tools that runs use already.
@@ -130,6 +134,7 @@ impl Catalog {
         kind: RemoteKind,
         definitions: Vec<JsonMap>,
         generation: u64,
+        principal: Option<&str>,
     ) -> Result<Self> {
         let remotes = self.read(core, kind, definitions)?;
         let mut next = self.clone();
@@ -153,11 +158,11 @@ impl Catalog {
             .into_iter()
             .map(|remote| match old.get(remote.remote_name()) {
                 Some(entry) if entry.tool.name() == remote.local_name() => {
-                    update(core, entry, remote)
+                    update(core, entry, remote, principal)
                 }
-                _ => entry(core, remote),
+                _ => entry(core, remote, principal),
             })
-            .collect();
+            .collect::<Result<_>>()?;
         let list = List {
             entries,
             generation: Some(generation),
@@ -239,19 +244,22 @@ fn collision(first: &str, second: &RemoteTool) -> Error {
 }
 
 /// A new tool for something of the server.
-fn entry(core: &Arc<Core>, remote: RemoteTool) -> Entry {
+fn entry(core: &Arc<Core>, remote: RemoteTool, principal: Option<&str>) -> Result<Entry> {
+    let needs_approval = core.settings.approval.is_needed(&remote)?;
     let mut spec = ToolSpec::new(
         remote.local_name(),
         remote.description(),
         remote.schema().clone(),
     );
-    spec.needs_approval = core.settings.approval.is_needed(&remote);
+    spec.needs_approval = needs_approval;
     spec.kind = Some("mcp".into());
     spec.additional_properties = properties(core, &remote);
     let definition = Definition::new(remote);
     let body = RemoteBody {
         core: Arc::clone(core),
         definition: definition.clone(),
+        principal: principal.map(str::to_owned),
+        needs_approval,
     };
     let tool = Tool::from_parts(spec, ToolRunner::Local(Arc::new(body)));
     let tool = match &core.settings.adapt {
@@ -259,11 +267,11 @@ fn entry(core: &Arc<Core>, remote: RemoteTool) -> Entry {
         None => tool,
     };
     let tool = described(core, &definition.get(), tool);
-    Entry {
+    Ok(Entry {
         definition,
         tool,
         next: None,
-    }
+    })
 }
 
 /// The tool with the facts of the guard. It stays the same tool when they are not new.
@@ -300,18 +308,25 @@ fn properties(core: &Core, remote: &RemoteTool) -> JsonMap {
 }
 
 /// Keeps the tool when nothing changed that the model or the loop sees. So changes of the program on the tool stay.
-fn update(core: &Core, entry: &Entry, remote: RemoteTool) -> Entry {
-    let old = entry.definition.get();
-    let spec = entry.tool.spec();
-    // The lists give the same answer for the same name. Only a function can change its mind.
-    let needs_approval = match &core.settings.approval {
-        Approval::Decide(decide) => decide(&remote),
-        _ => spec.needs_approval,
-    };
-    let has_new_text = old.description() != remote.description();
-    let has_new_schema = old.schema() != remote.schema();
-    let mut tool = entry.tool.clone();
-    if has_new_text || has_new_schema || needs_approval != spec.needs_approval {
+fn update(
+    core: &Arc<Core>,
+    old: &Entry,
+    remote: RemoteTool,
+    principal: Option<&str>,
+) -> Result<Entry> {
+    let spec = old.tool.spec();
+    // The lists give the same answer for the same name. Only a function can change its mind, and then the tool is another one: a run
+    // that still has the old one must not call it without a yes.
+    if let Approval::Decide(decide) = &core.settings.approval
+        && decide(&remote)? != spec.needs_approval
+    {
+        return entry(core, remote, principal);
+    }
+    let before = old.definition.get();
+    let has_new_text = before.description() != remote.description();
+    let has_new_schema = before.schema() != remote.schema();
+    let mut tool = old.tool.clone();
+    if has_new_text || has_new_schema {
         tool = tool.change(|spec| {
             if has_new_text {
                 remote.description().clone_into(&mut spec.description);
@@ -319,13 +334,12 @@ fn update(core: &Core, entry: &Entry, remote: RemoteTool) -> Entry {
             if has_new_schema {
                 spec.parameters = Arc::new(remote.schema().clone());
             }
-            spec.needs_approval = needs_approval;
         });
     }
     let tool = described(core, &remote, tool);
-    Entry {
-        definition: entry.definition.clone(),
+    Ok(Entry {
+        definition: old.definition.clone(),
         tool,
         next: Some(Arc::new(remote)),
-    }
+    })
 }

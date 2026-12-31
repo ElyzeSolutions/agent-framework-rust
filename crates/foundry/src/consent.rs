@@ -49,7 +49,7 @@ pub(crate) fn content(source: &Value) -> Option<Content> {
 }
 
 /// True for an `https` address with a host that a person can see. A name before the host, a space or a backslash can hide the real host.
-fn is_safe(link: &str) -> bool {
+pub(crate) fn is_safe(link: &str) -> bool {
     let is_odd = |letter: char| letter.is_whitespace() || letter.is_control() || letter == '\\';
     let Some((scheme, rest)) = link.split_once("://") else {
         return false;

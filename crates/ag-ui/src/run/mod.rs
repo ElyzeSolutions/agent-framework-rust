@@ -5,6 +5,7 @@
 //! 3. `finish` closes what is open, keeps the conversation and ends the run.
 
 mod cleaning;
+mod close;
 mod confirm;
 mod context;
 mod decision;
@@ -14,7 +15,7 @@ mod history;
 mod input;
 mod legacy;
 mod options;
-mod payload;
+pub(crate) mod payload;
 mod permits;
 mod record;
 mod session;
@@ -25,12 +26,17 @@ mod work;
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{Agent, ResponseStream, StopToken};
+use agent_framework_core::{Agent, Owner, ResponseStream, StopToken};
 
 use crate::approvals::ApprovalStore;
+use crate::ownership::{self, Refused};
 use crate::protocol::{Event, RunInput};
 
+#[cfg(feature = "workflows")]
+pub(crate) use context::run_values;
 pub use context::{RunContext, RunFacts};
+#[cfg(feature = "workflows")]
+pub(crate) use input::without_decisions;
 pub use options::{AgUiOptions, Conversation};
 
 /// The events of one run. The stream has no other answer.
@@ -61,6 +67,8 @@ struct Parts {
     agent: Arc<dyn Agent>,
     options: AgUiOptions,
     approvals: Arc<ApprovalStore>,
+    /// To whom the agent belongs, when it keeps something and cannot say it itself.
+    owner: Owner,
 }
 
 impl std::fmt::Debug for AgUiAgent {
@@ -97,6 +105,7 @@ impl AgUiAgent {
             agent,
             options,
             approvals,
+            owner: Owner::new(),
         }))
     }
 
@@ -134,6 +143,11 @@ impl AgUiAgent {
         });
         events.follow(&outer);
         events
+    }
+
+    /// Makes the scope the owner of what the agent keeps itself, or says why it cannot run.
+    fn claim(&self, scope: Option<&str>) -> Result<(), Refused> {
+        ownership::claim_agent(&self.0.agent, &self.0.owner, scope)
     }
 
     /// The server keeps the id of the conversation at the service, and the client has only an id of the server.

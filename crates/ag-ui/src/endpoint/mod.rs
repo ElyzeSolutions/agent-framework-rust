@@ -18,10 +18,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::BoxFuture;
-use agent_framework_core::types::JsonMap;
+use agent_framework_core::types::{JsonMap, Result};
 use bytes::Bytes;
 use http::{HeaderValue, Request, Response, StatusCode, header};
 
+use crate::ownership;
 use crate::protocol::RunInput;
 use crate::run::{AgUiAgent, EventStream, RunContext};
 
@@ -42,6 +43,15 @@ pub trait EventSource: Send + Sync {
     fn has_checkpoints(&self) -> bool {
         false
     }
+
+    /// Finds a mistake in the program when the endpoint is built, not at the first request.
+    ///
+    /// # Errors
+    ///
+    /// The source can never serve a request in a safe way.
+    fn check(&self) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl EventSource for AgUiAgent {
@@ -51,6 +61,10 @@ impl EventSource for AgUiAgent {
 
     fn has_snapshots(&self) -> bool {
         self.options().has_snapshots()
+    }
+
+    fn check(&self) -> Result<()> {
+        ownership::check_agent(self.agent())
     }
 }
 

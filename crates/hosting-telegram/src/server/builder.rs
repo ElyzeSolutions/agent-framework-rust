@@ -6,11 +6,10 @@ use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Secret, StopToken};
-use agent_framework_hosting::AgentState;
+use agent_framework_hosting::{AgentState, Seats};
 use sha2::{Digest as _, Sha256};
 use tokio::sync::Semaphore;
 
-use super::queue::Queue;
 use super::{ChatRule, RecentUpdates, SeenUpdates, Site, TelegramOrigin, TelegramServer};
 use crate::TelegramBot;
 
@@ -22,8 +21,8 @@ pub struct TelegramLimits {
     /// The most runs at the same time, with the ones that wait for a run in the same conversation. The default is 100. When all places
     /// are taken, Telegram gets an error and sends the update again later.
     pub runs: usize,
-    /// The most messages of one conversation that run or wait. The default is 5. One more is ignored, so one person cannot take all
-    /// places.
+    /// The most messages of one person that run or wait, in all chats and topics of the bot. The default is 5. One more is ignored, so
+    /// one person cannot take all places.
     pub waiting: usize,
     /// The longest time for one message, with its wait. The default is 10 minutes.
     pub run_time: Duration,
@@ -190,7 +189,7 @@ impl TelegramServerBuilder {
             secret: self.secret,
             places: Arc::new(Semaphore::new(limits.runs.min(Semaphore::MAX_PERMITS))),
             runs,
-            queue: Queue::default(),
+            people: Seats::new(limits.waiting, usize::MAX),
             stop: StopToken::new(),
             state: self.state,
             bot: self.bot,

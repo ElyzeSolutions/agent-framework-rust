@@ -61,3 +61,8 @@ pub use client::ProgramOptions;
 pub use copilot_sdk;
 pub use options::{CopilotOptions, SessionSetup};
 pub use settings::GitHubCopilotSettings;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

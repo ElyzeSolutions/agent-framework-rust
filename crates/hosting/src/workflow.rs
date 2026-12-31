@@ -14,6 +14,7 @@ use agent_framework_workflows::{
 use futures_util::{Stream, StreamExt as _};
 use tokio::sync::OnceCell;
 
+use crate::shelf::owner_of;
 use crate::state::{id_of, unless_stopped};
 use crate::{Owner, Shelf, ShelfLimits, TurnGuard, Turns};
 
@@ -53,7 +54,7 @@ struct Inner {
 
 /// Where the checkpoints of a conversation are.
 enum Places {
-    Memory(Shelf<String, Arc<InMemoryCheckpointStorage>>),
+    Memory(Box<Shelf<SessionKey, Arc<InMemoryCheckpointStorage>>>),
     Own(Box<Place>),
 }
 
@@ -72,7 +73,8 @@ impl WorkflowState {
     /// values between its runs. The same executor in two workflows is refused. It can use one agent for all of them: an agent keeps
     /// nothing outside of its session. The workflow needs a name, else nobody finds its checkpoints again.
     ///
-    /// The checkpoints stay in memory, for the 1000 conversations that were used last. See [`checkpoints`](Self::checkpoints).
+    /// The checkpoints stay in memory, for the 1000 conversations that were used last. A person with
+    /// many of them loses the own old ones, and not the ones of others. See [`checkpoints`](Self::checkpoints).
     pub fn new<F>(name: impl Into<Arc<str>>, make: impl Fn() -> F + Send + Sync + 'static) -> Self
     where
         F: Future<Output = Result<Workflow>> + Send + 'static,
@@ -85,7 +87,7 @@ impl WorkflowState {
             name: name.into(),
             make: Arc::new(Box::new(move || Box::pin(make()))),
             first: OnceCell::new(),
-            places: Places::Memory(Shelf::new(limits)),
+            places: Places::Memory(Box::new(Shelf::new(limits).shared_by(owner_of))),
             turns: Turns::default(),
         }))
     }
@@ -148,15 +150,14 @@ impl WorkflowState {
     }
 
     fn place(&self, key: &SessionKey) -> Result<Arc<dyn CheckpointStorage>> {
-        let id = id_of(key)?;
         let shelf = match &self.0.places {
-            Places::Own(place) => return Ok(place(&id)),
+            Places::Own(place) => return Ok(place(&id_of(key)?)),
             Places::Memory(shelf) => shelf,
         };
         // The turn of the conversation is here already, so nobody else makes the same storage.
-        let storage = shelf.get(&id).unwrap_or_else(|| {
+        let storage = shelf.get(key).unwrap_or_else(|| {
             let new = Arc::new(InMemoryCheckpointStorage::default());
-            shelf.put(id, Arc::clone(&new));
+            shelf.put(key.clone(), Arc::clone(&new));
             new
         });
         Ok(storage)
@@ -238,7 +239,7 @@ impl WorkflowState {
             storage.delete(&id).await?;
         }
         if let Places::Memory(shelf) = &self.0.places {
-            shelf.remove(&id_of(key)?);
+            shelf.remove(key);
         }
         Ok(())
     }

@@ -2,6 +2,8 @@
 #![cfg(test)]
 
 mod agent_invocation_context_tests;
+mod agent_response_extensions_tests;
+mod async_streaming_chat_completion_update_collection_result_tests;
 mod chat;
 mod chat_completion_request_message_to_chat_message_tests;
 mod content_type_event_generator_tests;

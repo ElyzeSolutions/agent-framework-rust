@@ -24,9 +24,16 @@ mod store;
 pub use agent_client::AgentClient;
 pub use agent_framework_engine::STOPPED_ANSWER;
 pub use agent_tool::{AgentTool, child_values};
-pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, RunToolSources, SaveStoppedRuns, run_end};
+pub use chat::{
+    ChatAgent, ChatAgentBuilder, KeptQuestion, OwnKeys, RunToolSources, SaveStoppedRuns, run_end,
+};
 pub use history::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
 pub use outside::{finish_run, with_middleware};
 pub use provided::ProvidedAgent;
 pub use providers::{FilteredProvider, ForRun, HistoryMode, Providers, RunEnd, SavedPart};
 pub use store::{FileSessionStore, MemorySessionStore, SessionKey, SessionStore};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

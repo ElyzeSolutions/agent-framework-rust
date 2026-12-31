@@ -27,3 +27,8 @@ pub use log::LogText;
 pub use memory::Memory;
 pub use provider::{DEFAULT_CONTEXT_PROMPT, DEFAULT_ID, Mem0Provider};
 pub use scope::{MemoryScope, MemoryScopes};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

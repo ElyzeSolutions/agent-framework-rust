@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The test looks for names that Python loads late from two packages. In Rust all names are in one crate, and each test that uses one does not compile without it."
+tests = [
+    "ag-ui/tests/ag_ui/test_public_exports.py::test_agent_framework_ag_ui_exports_workflow",
+    "ag-ui/tests/ag_ui/test_public_exports.py::test_core_ag_ui_lazy_exports_include_only_stable_api",
+    "ag-ui/tests/ag_ui/test_public_exports.py::test_agent_framework_ag_ui_exports_state_helpers",
+    "ag-ui/tests/ag_ui/test_public_exports.py::test_agent_framework_ag_ui_exports_snapshot_primitives",
+    "ag-ui/tests/ag_ui/test_public_exports.py::test_core_ag_ui_lazy_exports_include_event_converter_and_http_service",
+    "ag-ui/tests/ag_ui/test_public_exports.py::test_core_ag_ui_lazy_exports_include_snapshot_primitives",
+]

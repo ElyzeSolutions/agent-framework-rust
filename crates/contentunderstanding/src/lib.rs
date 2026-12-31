@@ -38,3 +38,8 @@ pub use result::{AnalysisResult, AnalysisWarning, AnalyzedContent, Page, Plain, 
 pub use search::{FileSearch, FileSearchBackend, OpenAiFiles};
 
 mod search;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

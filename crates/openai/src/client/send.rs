@@ -5,9 +5,10 @@ use std::time::Duration;
 
 use agent_framework_core::telemetry::mark_feature_used;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{ChatRequest, ClientInfo, Delivery};
+use agent_framework_core::{ChatRequest, ClientInfo, Delivery, ModelCallInfo};
 use agent_framework_transport::{
-    CallOptions, ExtraHeaders, Transport, TransportRequest, TransportResponse, encoded,
+    CallOptions, ExtraHeaders, Socket, SocketAnswer, Transport, TransportRequest,
+    TransportResponse, encoded,
 };
 use bytes::Bytes;
 use http::Method;
@@ -49,7 +50,7 @@ impl Sender {
         &self,
         path: &str,
         model: Option<&str>,
-        body: Vec<u8>,
+        body: impl Into<Bytes>,
         extra: &JsonMap,
     ) -> Result<TransportRequest> {
         let mut out = match model.filter(|_| self.by_deployment) {
@@ -71,7 +72,7 @@ impl Sender {
         method: Method,
         path: &str,
         mut query: Vec<(String, String)>,
-        body: Vec<u8>,
+        body: impl Into<Bytes>,
         extra: &JsonMap,
     ) -> Result<TransportRequest> {
         let extra = CallOptions::read(extra).map_err(wrong)?;
@@ -106,9 +107,23 @@ impl Sender {
         if answer.status.is_success() {
             return Ok(answer);
         }
+        Err(self.refusal(answer).await)
+    }
+
+    /// Opens a web socket.
+    pub(crate) async fn connect(&self, request: TransportRequest) -> Result<Socket> {
+        mark_feature_used(self.feature);
+        let answer = self.transport.connect(request).await;
+        match answer.map_err(|error| self.explain(no_answer(error)))? {
+            SocketAnswer::Open(socket) => Ok(socket),
+            SocketAnswer::Refused(answer) => Err(self.refusal(answer).await),
+        }
+    }
+
+    async fn refusal(&self, answer: TransportResponse) -> Error {
         // The status says enough when the body breaks.
         let body = answer.body.read(LONGEST_ERROR).await.unwrap_or_default();
-        Err(self.explain(service_error(answer.status, &answer.headers, &body)))
+        self.explain(service_error(answer.status, &answer.headers, &body))
     }
 
     /// Reads the whole body of an answer.
@@ -133,17 +148,25 @@ impl Sender {
     }
 }
 
-/// Adds what the request to the model says about its call: the headers, the run and the deadline.
+/// Adds what the request to the model says about its call.
 pub(crate) fn describe(out: &mut TransportRequest, request: &ChatRequest) {
     let streamed = request.delivery == Delivery::Streamed;
-    let accept = if streamed {
-        "text/event-stream"
-    } else {
-        "application/json"
-    };
+    let accept = if streamed { EVENTS } else { JSON };
+    describe_call(out, &request.call, streamed, accept);
+}
+
+pub(crate) const EVENTS: &str = "text/event-stream";
+pub(crate) const JSON: &str = "application/json";
+
+/// Adds the headers, the run and the deadline of a call. `accept` is the media type of the answer.
+pub(crate) fn describe_call(
+    out: &mut TransportRequest,
+    call: &ModelCallInfo,
+    streamed: bool,
+    accept: &'static str,
+) {
     let accept = HeaderValue::from_static(accept);
     out.headers.entry(ACCEPT).or_insert(accept);
-    let call = &request.call;
     if let Some(ExtraHeaders(extra)) = call.values.get() {
         out.headers.extend(extra.clone());
     }

@@ -48,6 +48,13 @@ pub fn try_read(messages: &Value) -> Result<Value> {
     ag_ui::messages_from_json(objects(messages)).map(as_json)
 }
 
+/// The same for messages that the server had stored.
+pub fn read_stored(messages: &Value) -> Value {
+    let stored = objects(messages).into_iter().map(Sourced::stored);
+    let read = ag_ui::read_messages(&mut stored.collect::<Vec<_>>());
+    without_source(read.expect("messages"))
+}
+
 /// The same, and the messages of the protocol after it.
 pub fn read_and_change(messages: &mut Value) -> Value {
     let mut raw: Vec<_> = objects(messages).into_iter().map(Sourced::sent).collect();

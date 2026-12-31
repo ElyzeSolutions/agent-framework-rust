@@ -20,6 +20,7 @@ pub struct EndpointBuilder {
     keepalive: Option<Duration>,
     is_detached: bool,
     max_detached: usize,
+    max_detached_per_scope: Option<usize>,
     detached_timeout: Duration,
     max_body: usize,
 }
@@ -34,6 +35,7 @@ impl EndpointBuilder {
             keepalive: Some(Duration::from_secs(15)),
             is_detached: false,
             max_detached: 32,
+            max_detached_per_scope: None,
             detached_timeout: Duration::from_hours(1),
             max_body: 32 * 1024 * 1024,
         }
@@ -89,6 +91,16 @@ impl EndpointBuilder {
         self
     }
 
+    /// How many detached runs of one scope can work at the same time. More requests of this scope get the status 429, and
+    /// the other scopes keep their places.
+    ///
+    /// The default is a quarter of [`max_detached`](Self::max_detached), and at least one. With
+    /// [`single_user`](Self::single_user) one person can use all places.
+    pub fn max_detached_per_scope(mut self, max: usize) -> Self {
+        self.max_detached_per_scope = Some(max);
+        self
+    }
+
     /// How long a run can work after its reader is gone. The default is one hour.
     pub fn detached_timeout(mut self, timeout: Duration) -> Self {
         self.detached_timeout = timeout;
@@ -114,9 +126,13 @@ impl EndpointBuilder {
         if self.max_detached == 0 {
             return wrong("max_detached_runs must be greater than 0.");
         }
+        if self.max_detached_per_scope == Some(0) {
+            return wrong("max_detached_per_scope must be greater than 0.");
+        }
         if self.detached_timeout.is_zero() {
             return wrong("detached_run_timeout_seconds must be positive.");
         }
+        self.source.check()?;
         let access = match (self.resolver, self.is_single_user) {
             (None, false) => {
                 return wrong(
@@ -131,9 +147,15 @@ impl EndpointBuilder {
             (Some(resolver), false) => Access::Resolver(resolver),
             (None, true) => Access::SingleUser(format!("ag-ui:single-user:{}", new_id())),
         };
+        let usual = if self.is_single_user {
+            self.max_detached
+        } else {
+            (self.max_detached / 4).max(1)
+        };
+        let per_scope = self.max_detached_per_scope.unwrap_or(usual);
         let detached = self
             .is_detached
-            .then(|| DetachedRuns::new(self.max_detached, self.detached_timeout));
+            .then(|| DetachedRuns::new(self.max_detached, per_scope, self.detached_timeout));
         Ok(Endpoint(Arc::new(Shared {
             source: self.source,
             access,

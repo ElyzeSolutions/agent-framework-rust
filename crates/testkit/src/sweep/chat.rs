@@ -15,7 +15,7 @@ use agent_framework_engine::pending_approvals;
 use futures_util::StreamExt;
 
 use super::{Change, End, SweptPlace, WriteTrouble};
-use crate::{FakeClient, Reply, answer, broken_pair, describe, in_time, reloaded, say, tool};
+use crate::{FakeClient, Reply, answer, broken_pair, describe, reloaded, say, tool};
 
 /// The settings of a conversation.
 #[derive(Debug, Clone, Copy)]
@@ -151,7 +151,7 @@ impl Chat {
         self.session = reloaded(&self.session);
         let client = FakeClient::new(answers);
         let agent = self.agent(&client);
-        let end = in_time(agent.run(input).session(&self.session)).await;
+        let end = self.in_time(agent.run(input).session(&self.session)).await;
         if let Err(error) = end {
             panic!("{}: {error}", self.name);
         }
@@ -203,7 +203,7 @@ impl Chat {
             _ => false,
         };
         let mut is_over = false;
-        in_time(async {
+        self.in_time(async {
             while !is_over && !has_left() {
                 // A look at the clock lets the time of a test go on.
                 let next = tokio::time::timeout(Duration::from_millis(1), stream.next()).await;
@@ -218,6 +218,12 @@ impl Chat {
             End::Write(_) => troubles.has_hit(),
             _ => observer.is_reached(),
         }
+    }
+
+    /// Ends a case that hangs, and says which one it is.
+    async fn in_time<F: IntoFuture>(&self, work: F) -> F::Output {
+        let end = tokio::time::timeout(Duration::from_secs(20), work).await;
+        end.unwrap_or_else(|_| panic!("{}: the work must end in time", self.name))
     }
 
     /// The person says yes to all that waits.

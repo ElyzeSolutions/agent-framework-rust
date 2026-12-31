@@ -154,6 +154,19 @@ pub fn read_medium(part: &JsonMap) -> Result<Option<Content>> {
     Ok(None)
 }
 
+/// A medium of the framework that a client sent, with only its address and its media type. Nothing when the address is not allowed.
+///
+/// It can also name a file of the model service by an id. The server does not know who may read that file.
+pub(super) fn sent_medium(content: &Content) -> Option<Content> {
+    let MediaContent {
+        uri, media_type, ..
+    } = content.as_media()?;
+    let is_fine = scheme(uri).is_ok_and(|scheme| is_allowed(&scheme));
+    is_fine
+        .then(|| Content::uri(uri, media_type.as_deref()).ok())
+        .flatten()
+}
+
 fn read_data(data: &str, media_type: &str) -> Result<Content> {
     if data.starts_with("data:") {
         return Content::uri(data, Some(media_type));

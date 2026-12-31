@@ -13,12 +13,11 @@ use std::task::{Context, Poll};
 use agent_framework_core::types::{Error, JsonMap};
 use agent_framework_core::{StopToken, Values};
 use agent_framework_hosting::{
-    AgentState, Agents, HostError, HostResult, Owner, Shelf, ShelfLimits,
+    AgentState, Agents, HostError, HostResult, Owner, Seat, Seats, Shelf, ShelfLimits,
 };
 use futures_util::stream::BoxStream;
 use futures_util::{Stream, StreamExt as _};
 use serde_json::Value;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use self::answer::{Answer, replay};
 use self::job::{Job, Place, Talk};
@@ -39,11 +38,13 @@ use crate::page::{Page, deleted, list};
 pub struct ResponsesSettings {
     /// The options of a caller that reach the run.
     pub allowed: AllowedOptions,
-    /// How many answers the server keeps, and how long after their last use. The run of an answer in the background stops when the
-    /// answer goes away.
+    /// How many answers the server keeps for all owners together, and how long after their last use. An owner with many answers loses the
+    /// own old ones, and an answer that still runs never makes room. When nobody uses it for too long, it goes away and its run stops.
     pub answers: ShelfLimits,
-    /// How many answers can run in the background at the same time. One more gets the status 429.
+    /// How many answers of one owner can run in the background at the same time. One more gets the status 429.
     pub background: usize,
+    /// How many answers of all owners together can run in the background. It counts as at least `background`.
+    pub background_all: usize,
     /// The most bytes of the events of an answer in the background. The oldest events go away first.
     pub events: usize,
     /// Whether an answer has items for the steps of a workflow.
@@ -68,12 +69,13 @@ impl ResponsesSettings {
 }
 
 impl Default for ResponsesSettings {
-    /// The options that tune the text, 1000 answers for one hour, 32 in the background, 1 MiB of events for each, and no steps of a workflow.
+    /// The options that tune the text, 1000 answers for one hour, 32 in the background for each owner and 128 for all, 1 MiB of events for each, and no steps of a workflow.
     fn default() -> Self {
         Self {
             allowed: AllowedOptions::default(),
             answers: ShelfLimits::default(),
             background: 32,
+            background_all: 128,
             events: 1024 * 1024,
             #[cfg(feature = "workflows")]
             steps: StepRule::Hide,
@@ -109,6 +111,18 @@ impl Stream for ResponseReader {
     }
 }
 
+type Answers = Shelf<(Owner, String), Arc<Kept>>;
+
+fn answers(settings: &ResponsesSettings) -> Answers {
+    let shelf = Answers::new(settings.answers).shared_by(|(owner, _)| Some(owner.clone()));
+    // The places in the background limit the answers that run.
+    shelf.keeping(|kept| kept.record.is_running())
+}
+
+fn seats(settings: &ResponsesSettings) -> Seats {
+    Seats::new(settings.background, settings.background_all)
+}
+
 /// Answers requests with an agent, as the service of OpenAI does. A clone is the same server.
 ///
 /// Each call has the [`Owner`] of the request. Answers, sessions and conversations belong to one owner, and for another one they are
@@ -123,8 +137,8 @@ pub struct ResponsesServer {
     choice: Choice,
     settings: ResponsesSettings,
     talks: Option<Arc<dyn ConversationStore>>,
-    answers: Arc<Shelf<(Owner, String), Arc<Kept>>>,
-    background: Arc<Semaphore>,
+    answers: Arc<Answers>,
+    background: Seats,
 }
 
 impl std::fmt::Debug for ResponsesServer {
@@ -162,8 +176,8 @@ impl ResponsesServer {
         Self {
             choice,
             talks: None,
-            answers: Arc::new(Shelf::new(settings.answers)),
-            background: Arc::new(Semaphore::new(settings.background)),
+            answers: Arc::new(answers(&settings)),
+            background: seats(&settings),
             settings,
         }
     }
@@ -171,8 +185,8 @@ impl ResponsesServer {
     /// Uses these settings. Call it before the first request.
     #[must_use]
     pub fn settings(mut self, settings: ResponsesSettings) -> Self {
-        self.answers = Arc::new(Shelf::new(settings.answers));
-        self.background = Arc::new(Semaphore::new(settings.background));
+        self.answers = Arc::new(answers(&settings));
+        self.background = seats(&settings);
         self.settings = settings;
         self
     }
@@ -201,8 +215,8 @@ impl ResponsesServer {
             input,
             echo,
         } = Request::read(body, &self.choice, &self.settings.allowed)?;
-        let permit = if in_background {
-            Some(self.permit()?)
+        let seat = if in_background {
+            Some(self.seat(owner)?)
         } else {
             None
         };
@@ -248,15 +262,15 @@ impl ResponsesServer {
             input,
             stop,
         };
-        match permit {
-            Some(permit) => answer.in_background(job, events, run.stream, permit).await,
+        match seat {
+            Some(seat) => answer.in_background(job, events, run.stream, seat).await,
             None => answer.in_front(job, events, run.stream, keeps).await,
         }
     }
 
-    fn permit(&self) -> HostResult<OwnedSemaphorePermit> {
-        let permit = Arc::clone(&self.background).try_acquire_owned();
-        permit.map_err(|_| HostError::busy("Too many answers run in the background."))
+    fn seat(&self, owner: &Owner) -> HostResult<Seat> {
+        let seat = self.background.take(owner);
+        seat.ok_or_else(|| HostError::busy("Too many answers run in the background."))
     }
 
     async fn talk(&self, owner: &Owner, id: &str) -> HostResult<Option<Talk>> {

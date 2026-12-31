@@ -4,6 +4,7 @@ mod answers;
 mod client;
 mod errors;
 mod formats;
+mod hosted;
 mod messages;
 mod options;
 mod streams;

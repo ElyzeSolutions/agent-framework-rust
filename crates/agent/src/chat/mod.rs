@@ -28,7 +28,7 @@ pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
 pub use source::RunToolSources;
-pub use stopped::SaveStoppedRuns;
+pub use stopped::{KeptQuestion, SaveStoppedRuns};
 
 use crate::{AgentClient, AgentTool, Providers};
 use builder::Settings;

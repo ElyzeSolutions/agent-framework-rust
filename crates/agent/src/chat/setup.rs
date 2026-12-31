@@ -109,7 +109,7 @@ pub(super) async fn prepare(
     let mut lease = Lease::new(request.take_session()?);
     // The end of the run says it to this run only. A tool of the run can start other agents.
     let end = request.values.typed_mut().remove::<RunEnd>();
-    let gate = request.values.typed_mut().remove::<SaveGate>();
+    let gate = take_gate(&mut request).await?;
     let saves_stopped = request.values.typed_mut().remove::<SaveStoppedRuns>();
     let sources = source::for_run(&settings.sources, &mut request.values);
     let is_asked = request.values.typed_mut().remove::<RecordTools>().is_some();
@@ -216,6 +216,16 @@ fn providers_of_run(
         Some(SkipHistories) => providers.without_loading(),
         None => providers,
     }
+}
+
+/// Takes the gate of a check out of the request. When a middleware runs the agent again, for example in a loop, this run needs the answer
+/// of the one before.
+async fn take_gate(request: &mut RunRequest) -> Result<Option<SaveGate>> {
+    let gate = request.values.typed_mut().remove::<SaveGate>();
+    if let Some(gate) = &gate {
+        gate.release_ends().await?;
+    }
+    Ok(gate)
 }
 
 fn with_gate(saves: SaveEachCall, gate: Option<&SaveGate>) -> SaveEachCall {

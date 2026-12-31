@@ -147,6 +147,7 @@ impl Protocol for ResponsesWorkflowHost {
             let text = "The limit of the stored output must be more than 0.";
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
+        let server = server.serve_workflow("Responses", &self.workflow)?;
         let mut states = WorkflowStates::new(self.common.state(server.config())?);
         if let Some(checkpoints) = self.checkpoints {
             states = states.with_checkpoints(checkpoints);

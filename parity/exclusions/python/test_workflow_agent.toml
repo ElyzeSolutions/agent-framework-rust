@@ -1,0 +1,7 @@
+[[exclude]]
+reason = "In Rust a runner is made of one workflow or of a function that builds a workflow, so no workflow, both of them, or a function that returns something else cannot be written."
+tests = [
+    "ag-ui/tests/ag_ui/test_workflow_agent.py::test_workflow_wrapper_rejects_workflow_and_factory_at_once",
+    "ag-ui/tests/ag_ui/test_workflow_agent.py::test_workflow_wrapper_without_workflow_raises_not_implemented",
+    "ag-ui/tests/ag_ui/test_workflow_agent.py::test_workflow_wrapper_factory_return_type_is_validated",
+]

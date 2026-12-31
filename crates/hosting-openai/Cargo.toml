@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-hosting-openai"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "openai", "server"]
+categories = ["artificial-intelligence", "web-programming::http-server"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_hosting_openai"
@@ -35,10 +40,10 @@ tokio = { workspace = true, features = ["rt", "sync"] }
 tracing.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-hosting = { workspace = true, features = ["workflows"] }
-agent-framework-rust-orchestrations.workspace = true
-agent-framework-rust-testkit.workspace = true
-agent-framework-rust-workflows.workspace = true
+agent-framework-rust-hosting = { path = "../hosting", features = ["workflows"] }
+agent-framework-rust-orchestrations = { path = "../orchestrations" }
+agent-framework-rust-testkit = { path = "../testkit" }
+agent-framework-rust-workflows = { path = "../workflows" }
 axum = { version = "0.8", default-features = false }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "test-util", "time"] }
 tower-service = "0.3"

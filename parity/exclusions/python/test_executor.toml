@@ -1,0 +1,31 @@
+[[exclude]]
+reason = "The compiler refuses a handler with a wrong form."
+tests = [
+    "core/tests/workflow/test_executor.py::test_executor_handler_without_annotations",
+    "core/tests/workflow/test_executor.py::test_executor_invalid_handler_signature",
+]
+
+[[exclude]]
+reason = "Rust has no annotations that are read at run time. The compiler knows the types of each handler, so there is no second way to name them and no type variable without a type."
+tests = [
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_explicit_input_type",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_explicit_output_type",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_explicit_input_and_output_types",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_explicit_types_precedence_over_introspection",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_explicit_mode_requires_input",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_explicit_input_type_allows_no_message_annotation",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_multiple_handlers_mixed_explicit_and_introspected",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_string_forward_reference_input_type",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_string_forward_reference_union",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_string_forward_reference_output_type",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_explicit_workflow_output_type",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_explicit_workflow_output_and_output",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_all_explicit_types",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_string_forward_reference_workflow_output_type",
+    "core/tests/workflow/test_executor.py::TestHandlerExplicitTypes::test_handler_with_string_forward_reference_union_workflow_output_type",
+    "core/tests/workflow/test_executor.py::test_handler_rejects_unresolved_typevar_in_message_annotation",
+    "core/tests/workflow/test_executor.py::test_handler_rejects_bounded_typevar_in_message_annotation",
+    "core/tests/workflow/test_executor.py::test_handler_explicit_input_bypasses_typevar_check",
+    "core/tests/workflow/test_executor.py::test_handler_error_message_recommends_explicit_types",
+    "core/tests/workflow/test_executor.py::test_handler_typevar_error_takes_priority_over_context_error",
+]

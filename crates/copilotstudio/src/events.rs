@@ -5,24 +5,30 @@ use std::mem::take;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 
-use crate::Activity;
+use crate::{Activity, StreamLimits};
 
 /// Cuts server-sent events into activities. It looks at each byte one time, and it never keeps more than one line of the limit.
+/// The whole answer has limits too, because the reader of an answer keeps all of it.
 ///
 /// As the client of Microsoft, it takes each `data:` line behind `event: activity` as one activity. Other events say nothing here.
 pub(crate) struct EventReader {
     line: Vec<u8>,
-    limit: usize,
+    limits: StreamLimits,
+    /// The bytes and the activities of this answer so far.
+    bytes: usize,
+    count: usize,
     /// The last `event:` line was `activity`.
     is_activity: bool,
     ready: VecDeque<Activity>,
 }
 
 impl EventReader {
-    pub(crate) fn new(limit: usize) -> Self {
+    pub(crate) fn new(limits: StreamLimits) -> Self {
         Self {
             line: Vec::new(),
-            limit,
+            limits,
+            bytes: 0,
+            count: 0,
             is_activity: false,
             ready: VecDeque::new(),
         }
@@ -37,6 +43,8 @@ impl EventReader {
         while let Some(end) = part.iter().position(|byte| matches!(byte, b'\n' | b'\r')) {
             let (line, rest) = part.split_at(end);
             self.keep(line)?;
+            // An answer of empty lines must end too.
+            self.count_bytes(1)?;
             self.end_line()?;
             // An empty line changes nothing, so `\r\n` may count as two line ends.
             part = rest.get(1..).unwrap_or_default();
@@ -50,14 +58,25 @@ impl EventReader {
     }
 
     fn keep(&mut self, bytes: &[u8]) -> Result<()> {
-        if self.line.len().saturating_add(bytes.len()) > self.limit {
-            let text = format!(
-                "Copilot Studio sent a line that is longer than {} bytes. Set a higher limit in `StreamLimits`.",
-                self.limit
-            );
-            return Err(Error::new(ErrorKind::AgentInvalidResponse, text));
+        if self.line.len().saturating_add(bytes.len()) > self.limits.line {
+            let limit = self.limits.line;
+            return Err(too_much(&format!(
+                "a line that is longer than {limit} bytes"
+            )));
         }
+        self.count_bytes(bytes.len())?;
         self.line.extend_from_slice(bytes);
+        Ok(())
+    }
+
+    fn count_bytes(&mut self, more: usize) -> Result<()> {
+        self.bytes = self.bytes.saturating_add(more);
+        let limit = self.limits.answer;
+        if self.bytes > limit {
+            return Err(too_much(&format!(
+                "an answer that is longer than {limit} bytes"
+            )));
+        }
         Ok(())
     }
 
@@ -68,6 +87,13 @@ impl EventReader {
         } else if let Some(data) = line.strip_prefix(b"data:")
             && self.is_activity
         {
+            let limit = self.limits.activities;
+            if self.count >= limit {
+                return Err(too_much(&format!(
+                    "an answer with more than {limit} activities"
+                )));
+            }
+            self.count += 1;
             self.ready.push_back(Activity::read(data)?);
         }
         // The next line uses the memory of this one again.
@@ -75,4 +101,9 @@ impl EventReader {
         self.line = line;
         Ok(())
     }
+}
+
+fn too_much(what: &str) -> Error {
+    let text = format!("Copilot Studio sent {what}. Set a higher limit in `StreamLimits`.");
+    Error::new(ErrorKind::AgentInvalidResponse, text)
 }

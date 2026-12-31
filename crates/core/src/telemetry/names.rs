@@ -28,6 +28,10 @@ pub const TEMPERATURE: &str = "gen_ai.request.temperature";
 pub const TOP_P: &str = "gen_ai.request.top_p";
 /// The `top_k` of the request.
 pub const TOP_K: &str = "gen_ai.request.top_k";
+/// `true` for a request whose answer comes in parts.
+pub const STREAM: &str = "gen_ai.request.stream";
+/// Which API of `OpenAI` got the request: `responses` or `chat_completions`. The client of the service writes it.
+pub const OPENAI_API_TYPE: &str = "openai.api.type";
 /// The most tokens of the answer.
 pub const MAX_TOKENS: &str = "gen_ai.request.max_tokens";
 /// The texts that end the answer, as a JSON list.

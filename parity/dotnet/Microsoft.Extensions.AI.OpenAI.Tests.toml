@@ -1,5 +1,9 @@
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
 new = [
+  # tracing: the span of a request names the API of the service: `openai.api.type` is `responses`. Python has no such attribute.
+  "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::OpenAIApiTypeTag_SetToResponses",
+  # tracing: the same attribute is `chat_completions` for the client of the Chat Completions API.
+  "OpenAIChatClientTests.cs::OpenAIChatClientTests::OpenAIApiTypeTag_SetToChatCompletions",
   # openai: a whole answer over real HTTP. The request body and the JSON of the answer are both checked: text, ids, time, model, usage. Python tests use objects of the SDK, not JSON.
   "OpenAIResponseClientTests.cs::OpenAIResponseClientTests::BasicRequestResponse_NonStreaming",
   # openai: the same answer as a full event stream. The text comes live and is there once after joining; ids, usage and finish reason are set. Python finishes with `stop` in both modes.

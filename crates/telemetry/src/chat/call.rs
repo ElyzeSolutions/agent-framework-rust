@@ -14,7 +14,7 @@ use tracing::Span;
 use crate::agent::stopped;
 use crate::operation::{Operation, Start, seconds_since};
 use crate::record::{RunRecord, TelemetryConversation};
-use crate::{content, events};
+use crate::{content, events, settings};
 
 /// Tells about one request. When it is dropped before [`ChatCall::end`], the reader left early: then the parts so far count.
 pub(super) struct ChatCall {
@@ -43,6 +43,11 @@ impl ChatCall {
             },
         );
         let span = operation.span();
+        settings::write(span, options);
+        let is_streamed = request.delivery == Delivery::Streamed;
+        if is_streamed {
+            span.record(names::STREAM, true);
+        }
         let values = &request.call.values;
         if let Some(conversation) = values.get::<TelemetryConversation>() {
             span.record(names::CONVERSATION_ID, conversation.as_str());
@@ -55,7 +60,7 @@ impl ChatCall {
             operation,
             run,
             has_content,
-            is_streamed: request.delivery == Delivery::Streamed,
+            is_streamed,
             last_part: None,
             stop: request.call.stop.clone(),
             parts: Some(ChatResponseJoiner::new()),

@@ -187,6 +187,8 @@ name = "agent-framework-rust-openai"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-telemetry",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
  "base64 0.22.1",
  "bytes",

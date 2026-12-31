@@ -3,13 +3,14 @@
 use std::fmt;
 use std::time::Duration;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{features, mark_feature_used, names};
 use agent_framework_core::types::{ContinuationToken, Error, ErrorKind, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, ChatStream, Delivery};
 use agent_framework_transport::{HeaderNames, TransportRequest};
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
 use http::{Method, StatusCode};
 use serde_json::Value;
+use tracing::Span;
 
 use super::{Inner, wire};
 use crate::request::local_shell_name;
@@ -37,6 +38,8 @@ impl Inner {
         let streamed = request.delivery == Delivery::Streamed;
         let (request, mut context) = self.write(request)?;
         mark_feature_used(features::OPENAI);
+        // Only the span of a request to a model has this field. Any other span ignores it.
+        Span::current().record(names::OPENAI_API_TYPE, "responses");
         let answer = self.transport.send(request).await;
         let answer = answer.map_err(|error| self.explain(no_answer(error)))?;
         if !answer.status.is_success() {

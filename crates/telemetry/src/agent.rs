@@ -6,13 +6,13 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{AgentInfo, AgentStream, ChatOptions, StopReason, StopToken, Values};
 use futures_util::StreamExt as _;
-use serde_json::{Value, json};
+use serde_json::json;
 use tracing::field::Empty;
 use tracing::{Instrument as _, Span};
 
 use crate::operation::provider_key;
 use crate::record::{RunRecord, TelemetryConversation};
-use crate::{content, tools, usage};
+use crate::{content, settings, tools, usage};
 
 /// The name of the provider of an agent that has no other one.
 pub const AGENT_PROVIDER: &str = "microsoft.agent_framework";
@@ -145,8 +145,6 @@ impl RunCall {
         } = facts;
         let name = agent.name.as_deref().filter(|name| !name.is_empty());
         let name = name.unwrap_or(&agent.id);
-        let top_k = extra(&options, "top_k").and_then(Value::as_i64);
-        let stop_sequences = options.stop.as_ref().map(|stop| json!(stop).to_string());
         let span = tracing::info_span!(
             "invoke_agent",
             otel.name = format_args!("invoke_agent {name}"),
@@ -163,14 +161,14 @@ impl RunCall {
             gen_ai.tool.definitions = Empty,
             gen_ai.request.choice.count = 1,
             gen_ai.request.model = options.model.as_deref(),
-            gen_ai.request.seed = options.seed,
-            gen_ai.request.temperature = options.temperature,
-            gen_ai.request.top_p = options.top_p,
-            gen_ai.request.top_k = top_k,
-            gen_ai.request.max_tokens = options.max_tokens,
-            gen_ai.request.stop_sequences = stop_sequences,
-            gen_ai.request.frequency_penalty = options.frequency_penalty,
-            gen_ai.request.presence_penalty = options.presence_penalty,
+            gen_ai.request.seed = Empty,
+            gen_ai.request.temperature = Empty,
+            gen_ai.request.top_p = Empty,
+            gen_ai.request.top_k = Empty,
+            gen_ai.request.max_tokens = Empty,
+            gen_ai.request.stop_sequences = Empty,
+            gen_ai.request.frequency_penalty = Empty,
+            gen_ai.request.presence_penalty = Empty,
             gen_ai.input.messages = Empty,
             gen_ai.system_instructions = Empty,
             gen_ai.output.messages = Empty,
@@ -185,6 +183,7 @@ impl RunCall {
             error.type = Empty,
         );
         span.record(provider_key(&telemetry), provider);
+        settings::write(&span, &options);
         let own = values.get::<TelemetryConversation>();
         let conversation = own
             .map(TelemetryConversation::as_str)
@@ -319,10 +318,4 @@ pub(crate) fn stopped(reason: &StopReason) -> Error {
         let text = format!("The work was stopped: {}.", reason.as_str());
         Error::new(ErrorKind::Cancelled, text)
     })
-}
-
-/// An option that only some services have.
-fn extra<'a>(options: &'a ChatOptions, name: &str) -> Option<&'a Value> {
-    let extra = options.extra.get(name);
-    extra.or_else(|| options.additional_properties.get(name))
 }

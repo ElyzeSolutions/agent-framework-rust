@@ -2,6 +2,8 @@
 
 mod input;
 mod run;
+#[cfg(feature = "schema")]
+mod typed;
 
 use std::sync::Arc;
 
@@ -10,6 +12,8 @@ use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
+#[cfg(feature = "schema")]
+pub use typed::{TypedAnswer, TypedRun};
 
 use crate::{
     ChatOptions, CompactionStrategy, Delivery, MessageSource, MiddlewareSet, ResponseStream,

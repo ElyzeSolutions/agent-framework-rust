@@ -171,6 +171,7 @@ dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
  "agent-framework-rust-harness",
+ "agent-framework-rust-hosting",
  "agent-framework-rust-orchestrations",
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",

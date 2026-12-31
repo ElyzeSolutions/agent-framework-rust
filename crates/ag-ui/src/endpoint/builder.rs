@@ -6,6 +6,7 @@ use std::time::Duration;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 
 use super::detached::DetachedRuns;
+use super::turns::DirectRuns;
 use super::{Access, Caller, Endpoint, EventSource, Refusal, Resolver, Shared};
 use crate::ids::new_id;
 use crate::run::RunContext;
@@ -162,6 +163,7 @@ impl EndpointBuilder {
             default_state: self.default_state,
             keepalive: self.keepalive,
             detached,
+            direct: DirectRuns::default(),
             max_body: self.max_body,
         })))
     }

@@ -16,4 +16,5 @@ mod runs;
 #[expect(dead_code, unused_imports, reason = "the other tests use more of it")]
 mod support;
 mod trust;
+mod turns;
 mod workflows;

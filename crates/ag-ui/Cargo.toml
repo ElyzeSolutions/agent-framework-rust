@@ -14,7 +14,7 @@ name = "agent_framework_ag_ui"
 [features]
 default = ["reqwest"]
 # A route of an endpoint for a router.
-axum = ["dep:axum"]
+axum = ["agent-framework-rust-hosting/axum", "dep:axum"]
 # The client gets the ready transport from an address.
 reqwest = ["agent-framework-rust-transport/reqwest"]
 # A workflow for a screen.
@@ -22,6 +22,7 @@ workflows = ["dep:agent-framework-rust-workflows"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
+agent-framework-rust-hosting.workspace = true
 agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-workflows = { workspace = true, optional = true }

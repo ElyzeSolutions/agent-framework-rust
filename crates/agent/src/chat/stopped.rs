@@ -53,6 +53,10 @@ impl LastTry {
         }
     }
 
+    fn is_set(&self) -> bool {
+        self.lock().is_some()
+    }
+
     fn write(&self) {
         let run = self.lock().take();
         if let Some(run) = run {
@@ -62,6 +66,33 @@ impl LastTry {
 
     fn lock(&self) -> MutexGuard<'_, Option<StoppedRun>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+/// Says for middleware whether the agent keeps the question when a person stops the run. It is in the metadata of the
+/// [`AgentContext`](agent_framework_core::AgentContext).
+///
+/// A middleware that keeps input itself must not keep the same question: the model would get it two times.
+#[derive(Clone)]
+pub struct KeptQuestion(LastTry);
+
+impl KeptQuestion {
+    pub(super) fn new(last: LastTry) -> Self {
+        Self(last)
+    }
+
+    /// True from the moment when the agent has the question, if it keeps stopped runs. After an error the question does not stay.
+    #[must_use]
+    pub fn stays_after_stop(&self) -> bool {
+        self.0.is_set()
+    }
+}
+
+impl std::fmt::Debug for KeptQuestion {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("KeptQuestion")
+            .field(&self.stays_after_stop())
+            .finish()
     }
 }
 

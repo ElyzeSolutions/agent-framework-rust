@@ -6,6 +6,7 @@ use agent_framework_core::{CallPurpose, Emitter, FinalReason, ToolMode};
 use crate::approvals::{Held, Start};
 use crate::batch::classify::{Sorted, classify_new};
 use crate::contents::open_calls;
+use crate::recovery::{Unfinished, is_stopped_by_person};
 use crate::run::Run;
 use crate::{LoopAnswer, RunEnd};
 
@@ -30,6 +31,8 @@ pub(crate) async fn drive(mut run: Run, out: Out) -> Result<LoopAnswer> {
         }
     };
     run.close_record(end.is_ok());
+    let is_stopped = end.is_err() && is_stopped_by_person(&run.setup.stop);
+    run.kept.end(is_stopped);
     match end {
         Ok(end) => Ok(run.finish(end)),
         Err(error) => Err(run.fail(error)),
@@ -53,6 +56,7 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
     if let Start::End(end) = Box::pin(run.resolve_input(out)).await? {
         return Ok(end);
     }
+    run.kept.watch(Unfinished::resolved);
     if !run.has_no_tool_choice() {
         run.check_limits();
     }
@@ -89,6 +93,7 @@ async fn last_answer(
     let is_waiting = has_open_calls || contents.clone().any(|content| content.user_input_request);
     if is_waiting {
         run.store_requests(&response, &Held::default())?;
+        run.kept.watch(|run| run.see_waiting(&response));
         run.accept_last(response);
         return Ok(Some(RunEnd::Paused));
     }
@@ -129,6 +134,7 @@ async fn run_calls(
     if folded.is_pause || is_ended || crate::fold::has_waiting_computer_call(&response) {
         run.store_requests(&response, &held)?;
         let settled = run.settle_end(&mut response, &held, None, is_ended).await?;
+        run.kept.watch(|run| run.see_waiting(&response));
         run.accept_last(response);
         run.announce_session().await?;
         for update in settled.into_iter().chain(folded.updates) {

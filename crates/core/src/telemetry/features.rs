@@ -14,6 +14,8 @@ macro_rules! features {
 features! {
     /// An agent of the framework ran.
     AGENT = 0, "core.agent";
+    /// A program built a workflow of its own.
+    WORKFLOW = 2, "core.workflow";
     /// A program used the tools or the prompts of an MCP server.
     MCP = 3, "core.mcp";
     /// A provider for skills took part in a run.
@@ -82,10 +84,20 @@ features! {
     PURVIEW = 70, "purview";
     /// An agent answered a screen through AG-UI.
     AG_UI = 72, "ag_ui";
+    /// An agent answered a screen through `ChatKit`.
+    CHATKIT = 73, "chatkit";
     /// A shell tool ran a command.
     TOOLS_SHELL = 79, "tools.shell";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
+    /// A server ran an agent for its callers.
+    HOSTING = 83, "hosting";
+    /// A server gave an agent as a tool of MCP.
+    HOSTING_MCP = 85, "hosting_mcp";
+    /// A server answered with the APIs of `OpenAI`.
+    HOSTING_RESPONSES = 86, "hosting_responses";
+    /// An agent answered in Telegram.
+    HOSTING_TELEGRAM = 87, "hosting_telegram";
     /// The client of NVIDIA sent a request.
     NVIDIA = 89, "nvidia";
     /// The client of Cohere sent a request.

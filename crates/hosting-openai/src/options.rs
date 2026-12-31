@@ -158,6 +158,16 @@ impl AllowedOptions {
         }
     }
 
+    /// What of a field reaches the run, for an answer that repeats it.
+    pub(crate) fn shown(&self, name: &str, value: &Value) -> Option<Value> {
+        if self.allows(name) {
+            return Some(value.clone());
+        }
+        let tools = value.as_array().filter(|_| name == "tools" && self.allows(FUNCTIONS))?;
+        let functions = tools.iter().filter(|tool| tool_name(tool).is_some());
+        Some(functions.cloned().collect())
+    }
+
     /// Makes the options of the run. `rename` gives the name of a field in the framework, and `None` for a field that is no option.
     pub(crate) fn read(
         &self,

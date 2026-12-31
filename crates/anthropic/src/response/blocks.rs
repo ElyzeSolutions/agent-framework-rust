@@ -9,17 +9,20 @@ use agent_framework_core::types::{
 use serde_json::Value;
 
 use super::json::{Fields, own_property};
-use super::{citations, results};
+use super::{AnswerContext, citations, results};
 use crate::{BLOCK, REASONING_BLOCK};
 
 /// The name of the shell for the model.
 const BASH: &str = "bash";
 
+/// The name of the sandbox in a block that looks like a call for the program.
+pub(crate) const CODE_TOOL: &str = "code_execution_tool";
+
 /// What a block becomes, and how a stream must join it with its later parts.
-pub(super) fn whole(block: Value, shell: Option<&str>) -> Content {
+pub(super) fn whole(block: Value, context: &AnswerContext) -> Content {
     let mut content = match block.kind() {
         "text" => text_block(&block),
-        "tool_use" | "server_tool_use" | "mcp_tool_use" => call(&block, shell),
+        "tool_use" | "server_tool_use" | "mcp_tool_use" => call(&block, context),
         "mcp_tool_result" => results::mcp(&block),
         "web_search_tool_result" | "web_fetch_tool_result" => results::web(&block),
         "code_execution_tool_result" => results::code(&block),
@@ -63,7 +66,7 @@ pub(super) fn noted(text: &str, notes: Option<Vec<Annotation>>) -> Content {
     content
 }
 
-fn call(block: &Value, shell: Option<&str>) -> Content {
+fn call(block: &Value, context: &AnswerContext) -> Content {
     let name = block.text("name").unwrap_or_default();
     let call_id = block.text("id").unwrap_or_default().to_owned();
     let input = block.field("input");
@@ -76,9 +79,17 @@ fn call(block: &Value, shell: Option<&str>) -> Content {
             server_name: block.text("server_name").map(str::to_owned),
         });
     }
-    if name.contains("code_execution") {
+    // The service runs its sandbox as a `server_tool_use`. In a `tool_use`, only one name means the sandbox, and only when the program
+    // has no tool with this name. Any other name belongs to a tool of the program.
+    let is_sandbox = if is_server {
+        name.contains("code_execution")
+    } else {
+        name == CODE_TOOL && !context.has_code_tool
+    };
+    if is_sandbox {
         return code_call(call_id, input);
     }
+    let shell = context.local_shell.as_deref();
     let shell = shell.filter(|_| name == BASH && !is_server);
     let mut content = Content::from(FunctionCall {
         call_id,

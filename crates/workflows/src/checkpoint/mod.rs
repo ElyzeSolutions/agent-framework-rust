@@ -5,6 +5,7 @@ mod memory;
 pub(crate) mod time;
 
 use std::collections::{BTreeMap, HashSet};
+use std::fmt;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
@@ -20,7 +21,7 @@ use crate::{RequestInfo, WorkflowMessage};
 ///
 /// It is plain JSON. It names no code: reading a checkpoint runs nothing and loads nothing. Each executor reads only the types that
 /// its author chose.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct WorkflowCheckpoint {
     /// The name of the workflow.
     pub workflow_name: String,
@@ -83,6 +84,25 @@ impl WorkflowCheckpoint {
             metadata: JsonMap::new(),
             version: version(),
         }
+    }
+}
+
+/// The state and the facts can hold everything, so only their names are shown.
+impl fmt::Debug for WorkflowCheckpoint {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WorkflowCheckpoint")
+            .field("workflow_name", &self.workflow_name)
+            .field("graph_signature_hash", &self.graph_signature_hash)
+            .field("checkpoint_id", &self.checkpoint_id)
+            .field("previous_checkpoint_id", &self.previous_checkpoint_id)
+            .field("timestamp", &self.timestamp)
+            .field("messages", &self.messages)
+            .field("state", &self.state.keys().collect::<Vec<_>>())
+            .field("requests", &self.pending_request_info_events)
+            .field("iteration_count", &self.iteration_count)
+            .field("metadata", &self.metadata.keys().collect::<Vec<_>>())
+            .field("version", &self.version)
+            .finish()
     }
 }
 

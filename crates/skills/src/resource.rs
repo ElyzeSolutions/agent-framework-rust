@@ -18,6 +18,12 @@ pub trait SkillResource: Send + Sync {
         None
     }
 
+    /// The bytes that the resource holds in memory now, see [`Skill::held_bytes`](crate::Skill::held_bytes). The default is only the name
+    /// and the description.
+    fn held_bytes(&self) -> usize {
+        self.name().len() + self.description().map_or(0, str::len)
+    }
+
     /// Reads the resource. The context is the one of the tool call: it holds the values of the program and the session, and never
     /// arguments of the model.
     fn read(&self, context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>>;
@@ -30,6 +36,10 @@ impl<T: SkillResource + ?Sized> SkillResource for Arc<T> {
 
     fn description(&self) -> Option<&str> {
         (**self).description()
+    }
+
+    fn held_bytes(&self) -> usize {
+        (**self).held_bytes()
     }
 
     fn read(&self, context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
@@ -115,6 +125,14 @@ impl SkillResource for InlineSkillResource {
 
     fn description(&self) -> Option<&str> {
         self.description.as_deref()
+    }
+
+    fn held_bytes(&self) -> usize {
+        let text = match &self.body {
+            Body::Text(text) => text.len(),
+            Body::Function(_) => 0,
+        };
+        self.name.len() + self.description.as_ref().map_or(0, String::len) + text
     }
 
     fn read(&self, context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {

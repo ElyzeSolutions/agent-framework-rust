@@ -1,8 +1,10 @@
 //! The store in memory with one mistake.
 
+use std::future::pending;
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
+use agent_framework_testkit::{WriteTrouble, WriteTroubles};
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_vectors::store::{
     Capabilities, ListRequest, RawCollection, RawSearch, StoredRecord, VectorStore,
@@ -38,21 +40,56 @@ pub enum Fault {
     NoDelete,
     /// It deletes the collection, but says that it is there.
     AlwaysThere,
+    /// It writes the records of one request one by one, and each of these writes can have a trouble.
+    InParts,
 }
 
 pub struct FaultyStore {
     pub store: InMemoryStore,
     pub fault: Fault,
+    pub troubles: WriteTroubles,
+}
+
+impl FaultyStore {
+    pub fn new(store: InMemoryStore, fault: Fault) -> Self {
+        let troubles = WriteTroubles::default();
+        Self {
+            store,
+            fault,
+            troubles,
+        }
+    }
 }
 
 struct Faulty {
     next: Arc<dyn RawCollection>,
     fault: Fault,
+    troubles: WriteTroubles,
 }
 
 impl Faulty {
     fn has(&self, fault: Fault) -> bool {
         self.fault == fault
+    }
+
+    async fn write_in_parts(
+        &self,
+        records: Vec<StoredRecord>,
+        options: &JsonMap,
+    ) -> Result<Vec<Key>> {
+        let mut keys = Vec::new();
+        for record in records {
+            let trouble = self.troubles.next();
+            if trouble != Some(WriteTrouble::NotWritten) {
+                keys.extend(self.next.upsert(vec![record], options).await?);
+            }
+            match trouble {
+                None => {}
+                Some(WriteTrouble::Silence) => pending().await,
+                Some(_) => return Err(Error::new(ErrorKind::Storage, "the store is gone")),
+            }
+        }
+        Ok(keys)
     }
 
     async fn filter_after_top(
@@ -83,6 +120,7 @@ impl VectorStore for FaultyStore {
         Ok(Arc::new(Faulty {
             next: self.store.collection(name, definition)?,
             fault: self.fault,
+            troubles: self.troubles.clone(),
         }))
     }
 
@@ -137,6 +175,9 @@ impl RawCollection for Faulty {
         options: &'a JsonMap,
     ) -> BoxFuture<'a, Result<Vec<Key>>> {
         Box::pin(async move {
+            if self.has(Fault::InParts) {
+                return self.write_in_parts(records, options).await;
+            }
             let mut keys = Vec::new();
             if self.has(Fault::OneRequest) {
                 let lost = records.split_off(records.len().min(1000));

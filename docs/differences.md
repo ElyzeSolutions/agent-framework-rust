@@ -74,6 +74,10 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - `SkillsProvider::from_source` has no hidden cache, as in Python. A shared list could show the skills of one person to another one. .NET
   always adds a cache.
+- `CachingSkillsSource` has a limit for all keys together: 128 MiB and 10,000 entries (a list or a skill), see `SkillsCacheLimits`. The
+  longest unused list goes first. Python and .NET have no limit.
+- `CachingSkillsSource` without a key keeps nothing for a source whose skills belong to the person who asks (`SkillsSource::is_personal`),
+  for example the skills of an MCP server with `Credentials`. In Python and .NET all persons then share the list of the first one.
 - The model gets the text of a failed script when the tool loop allows it for all tools (`shows_errors_to_model`). .NET has one more setting
   for skills.
 - The template of the prompt is checked when the provider is built, not in the first run.
@@ -92,6 +96,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A history refuses a message that nobody could read again, for example one with more than 120 lists inside each other. Then it saves no
   message of this save. Python saves it, and later the complete conversation is unreadable.
 - A history that hides the messages of a compaction also knows its visible part when a caller sends it back. Python saves it again.
+- A save can work although the run hears of an error, for example when the answer of the database gets lost. The next run then finds the
+  calls of this run in the history by their framework ids, and does not save or send them a second time. Python has them two times, and a
+  service refuses this conversation.
+- When the caller sends the same message again after such an error, and the history has the complete run already, the message is a new
+  question.
 - In a vector history, an empty id of a message counts as no id. In Python all messages with an empty id are one record, so only the last
   one stays.
 - Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.
@@ -419,6 +428,10 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   stays, also without a framework id.
 - With a save after each model call, each request of a run has the order of the first one: a result stands directly behind its call, also
   when the person approved the call after another question.
+- Compaction can hide a call in the history while it waits for a person. When its result comes, the model sees the call again. In Python a
+  history with `skip_excluded` then gives the result without its call.
+- When the time limit passes while middleware or compaction works, the call that waits becomes the last one: it has no tools and no
+  deadline. A transport starts no request after the deadline, so without this rule the run would end without an answer.
 
 **When the observer stops the run**
 

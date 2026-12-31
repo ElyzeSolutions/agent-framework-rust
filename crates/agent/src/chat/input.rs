@@ -1,10 +1,11 @@
 //! The messages of a run: the history, what a failed run left, and the input.
 
-use agent_framework_core::transcript::MessageList;
-use agent_framework_core::types::{Message, Result};
+use agent_framework_core::transcript::{Entry, MessageList, Origin};
+use agent_framework_core::types::{Message, Result, Role};
 use agent_framework_core::{Session, Turn};
 use agent_framework_engine::RunInput;
 
+use crate::history::Stored;
 use crate::{Providers, new_messages};
 
 /// Reads what failed runs left in the session. Without a session nothing can be left.
@@ -30,27 +31,42 @@ pub(super) fn conversation(
     let left = if start.left.is_empty() {
         0
     } else {
-        add_left(&mut list, providers, turn, start)
+        add_left(&mut list, providers, turn, start)?
     };
     providers.context_ready(turn, &list)?;
     Ok((list, left))
 }
 
-/// Gives the number of messages that no history has.
+/// A history can have a part of these messages, or all of them with the answer behind them: a save can work and say that it failed.
+/// It gives the number of messages that no history has.
 fn add_left(
     list: &mut MessageList,
     providers: &Providers,
     turn: &mut Turn,
     start: &mut RunInput,
-) -> usize {
+) -> Result<usize> {
     let is_history = |id: &str| providers.histories().any(|known| known.store.id() == id);
     let loaded = turn.context().iter().filter(|(id, _)| is_history(id));
     let loaded: Vec<Message> = loaded.flat_map(|(_, messages)| messages.clone()).collect();
-    start.left = new_messages(&loaded, &start.left).to_vec();
+    let stored = Stored::of(&loaded);
+    start.forget_stored(&turn.session, |message| stored.has_results(message))?;
+    let left = new_messages(&loaded, stored.behind(&start.left)).iter();
+    let left = left.filter(|message| !stored.has_calls(message));
+    start.left = left.cloned().collect();
+    let has_answer = loaded
+        .last()
+        .is_some_and(|last| last.role == Role::ASSISTANT);
+    if start.left.is_empty() && turn.input.is_empty() && has_answer {
+        // The history has the whole run, so the caller asks again.
+        turn.input = std::mem::take(&mut start.again);
+        let input = turn.input.iter().cloned();
+        let input = input.map(|message| Entry::new(message, Origin::Input));
+        list.entries_mut().extend(input);
+    }
     let entries = list.entries_mut();
     let place = entries.len().saturating_sub(turn.input.len());
     entries.splice(place..place, start.entries_left());
     let left = start.left.len();
     turn.input.splice(0..0, std::mem::take(&mut start.left));
-    left
+    Ok(left)
 }

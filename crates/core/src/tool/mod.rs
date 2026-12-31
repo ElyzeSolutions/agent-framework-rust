@@ -18,6 +18,7 @@ mod properties;
 mod saved;
 mod schema;
 mod spec;
+mod trace;
 
 use std::fmt;
 use std::num::NonZeroU32;
@@ -26,6 +27,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use agent_framework_types::{Content, JsonMap};
 use serde_json::Value;
+use tracing::Instrument;
 
 pub use compare::same_arguments;
 pub use context::ToolContext;
@@ -41,6 +43,7 @@ pub use schema::schema_of;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
 use crate::BoxFuture;
+use trace::Trace;
 
 /// The code of a tool. Most tools are async functions, see [`Tool::new`]. Implement the trait for a tool with a type of its own.
 pub trait ToolBody: Send + Sync {
@@ -223,10 +226,15 @@ impl Tool {
         arguments: JsonMap,
         context: ToolContext,
     ) -> Result<Value, ToolError> {
-        let body = self.body()?;
+        self.body()?;
         let arguments = self.check_arguments(arguments)?;
-        self.reserve()?;
-        self.count_failure(body.call_raw(arguments, context).await)
+        self.observe(
+            arguments,
+            context,
+            |body, arguments, context| body.call_raw(arguments, context),
+            trace::value_text,
+        )
+        .await
     }
 
     /// Checks the arguments and gives them back as the tool wants them. Wrong arguments change no counter.
@@ -255,9 +263,35 @@ impl Tool {
         arguments: JsonMap,
         context: ToolContext,
     ) -> Result<Vec<Content>, ToolError> {
+        self.observe(
+            arguments,
+            context,
+            |body, arguments, context| body.call(arguments, context),
+            |contents| trace::contents_text(contents),
+        )
+        .await
+    }
+
+    /// Runs the tool in its span. A tool that reached a limit has a span too, with the error.
+    async fn observe<'a, T>(
+        &'a self,
+        arguments: JsonMap,
+        context: ToolContext,
+        call: impl FnOnce(&'a dyn ToolBody, JsonMap, ToolContext) -> BoxFuture<'a, Result<T, ToolError>>,
+        show: fn(&T) -> String,
+    ) -> Result<T, ToolError> {
         let body = self.body()?;
-        self.reserve()?;
-        self.count_failure(body.call(arguments, context).await)
+        let trace = Trace::start(self.spec(), &arguments, &context);
+        let work = async {
+            self.reserve()?;
+            self.count_failure(call(body, arguments, context).await)
+        };
+        let Some(trace) = trace else {
+            return work.await;
+        };
+        let output = work.instrument(trace.span().clone()).await;
+        trace.end(&output, show);
+        output
     }
 
     fn body(&self) -> Result<&dyn ToolBody, ToolError> {

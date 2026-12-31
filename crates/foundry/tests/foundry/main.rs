@@ -25,6 +25,8 @@ mod memories;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod requests;
+#[path = "../../../workflows/tests/common/evaluations.rs"]
+mod scored;
 mod test_foundry_agent;
 mod test_foundry_chat_client;
 mod test_foundry_embedding_client;

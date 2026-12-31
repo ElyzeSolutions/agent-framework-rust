@@ -7,7 +7,7 @@ use agent_framework_core::Agent;
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_openai::conversations::{ConversationsServer, MemoryConversations};
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::{ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, in_time};
 use serde_json::{Value, json};
 
 use crate::site::{Answer, Site};
@@ -34,7 +34,7 @@ pub fn with_conversations(agent: impl Agent + 'static) -> Site {
 }
 
 pub fn saying(text: &str) -> Site {
-    hosting(ScriptedAgent::saying(text))
+    hosting(ActingAgent::saying(text))
 }
 
 impl Site {

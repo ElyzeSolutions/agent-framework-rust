@@ -2,11 +2,11 @@
 
 use agent_framework_core::StopToken;
 use agent_framework_hosting::{AgentState, Owner};
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 
 #[tokio::test]
 async fn create_store_with_key_does_not_ask_provider_async() {
-    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let state = AgentState::new(ActingAgent::saying("ok"));
     let key = state.key(&Owner::new("captured").unwrap(), "conversation");
     let key = key.unwrap();
 
@@ -19,7 +19,7 @@ async fn create_store_with_key_does_not_ask_provider_async() {
 
 #[tokio::test]
 async fn create_store_async_replaces_isolation_key_supplied_by_caller_async() {
-    let state = AgentState::new(ScriptedAgent::saying("ok"));
+    let state = AgentState::new(ActingAgent::saying("ok"));
     let (alice, bob) = (Owner::new("alice").unwrap(), Owner::new("bob").unwrap());
 
     // The caller can only write the id, whatever it looks like.

@@ -4,7 +4,7 @@ use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{
     ResponsesServer, ResponsesSettings, responses_to_run,
 };
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::{Value, json};
 
 use crate::server::{site_of, text};
@@ -15,8 +15,11 @@ fn strict() -> AllowedOptions {
 }
 
 fn server(allowed: AllowedOptions) -> Site {
-    let settings = ResponsesSettings { allowed, ..ResponsesSettings::default() };
-    let agent = AgentState::new(ScriptedAgent::saying("Hello there."));
+    let settings = ResponsesSettings {
+        allowed,
+        ..ResponsesSettings::default()
+    };
+    let agent = AgentState::new(ActingAgent::saying("Hello there."));
     site_of(&ResponsesServer::new(agent).settings(settings))
 }
 
@@ -27,8 +30,14 @@ fn map(json: Value) -> JsonMap {
 async fn refused(allowed: AllowedOptions, more: Value) -> String {
     let mut body = map(json!({"input": "hello"}));
     body.extend(map(more));
-    let answer = server(allowed).post("/responses", &Value::Object(body)).await;
-    assert!(answer.text.contains("invalid_request_error"), "{}", answer.text);
+    let answer = server(allowed)
+        .post("/responses", &Value::Object(body))
+        .await;
+    assert!(
+        answer.text.contains("invalid_request_error"),
+        "{}",
+        answer.text
+    );
     answer.error(400)
 }
 
@@ -36,9 +45,14 @@ async fn refused(allowed: AllowedOptions, more: Value) -> String {
 #[tokio::test]
 async fn responses_default_run_options_factory_is_reject_request_settings() {
     let site = server(AllowedOptions::default());
-    let answer = site.respond(json!({"input": "hello", "instructions": "be brief"})).await;
+    let answer = site
+        .respond(json!({"input": "hello", "instructions": "be brief"}))
+        .await;
     assert_eq!(answer["instructions"], Value::Null);
-    let error = refused(AllowedOptions::default().refuse_others(), json!({"instructions": "be brief"}));
+    let error = refused(
+        AllowedOptions::default().refuse_others(),
+        json!({"instructions": "be brief"}),
+    );
     assert!(error.await.contains("instructions"));
 }
 
@@ -68,7 +82,11 @@ fn responses_reject_request_settings_throws_when_setting_specified() {
 
 #[tokio::test]
 async fn responses_default_endpoint_rejects_request_with_settings_async() {
-    assert!(refused(strict(), json!({"temperature": 0.5})).await.contains("temperature"));
+    assert!(
+        refused(strict(), json!({"temperature": 0.5}))
+            .await
+            .contains("temperature")
+    );
 }
 
 #[tokio::test]
@@ -84,7 +102,10 @@ fn functions() -> AllowedOptions {
 #[tokio::test]
 async fn responses_dangerous_client_function_opt_in_does_not_allow_tool_choice_async() {
     let tools = json!([{"type": "function", "name": "client_function"}]);
-    let error = refused(functions(), json!({"tools": tools, "tool_choice": "required"}));
+    let error = refused(
+        functions(),
+        json!({"tools": tools, "tool_choice": "required"}),
+    );
     assert!(error.await.contains("tool_choice"));
 }
 
@@ -103,7 +124,9 @@ async fn responses_default_endpoint_rejects_unrecognized_tool_choice_async() {
 #[tokio::test]
 async fn responses_configured_endpoint_honors_request_settings_async() {
     let site = server(AllowedOptions::all());
-    let answer = site.respond(json!({"input": "hello", "temperature": 0.5})).await;
+    let answer = site
+        .respond(json!({"input": "hello", "temperature": 0.5}))
+        .await;
     assert_eq!(text(&answer), "Hello there.");
     assert_eq!(answer["temperature"], 0.5);
 }

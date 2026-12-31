@@ -6,7 +6,6 @@
 //!
 //! Everybody who can use the project can use its files. They stay in the project until somebody deletes them.
 
-mod form;
 mod store;
 mod uploaded;
 
@@ -14,8 +13,9 @@ use std::path::Path;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_transport::encoded;
-use http::Method;
+use agent_framework_transport::{Form, encoded};
+use http::header::ACCEPT;
+use http::{HeaderValue, Method};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -107,7 +107,13 @@ impl FoundryProject {
         if name.trim().is_empty() {
             return Err(wrong("A file needs a name."));
         }
-        let request = form::upload(format!("{FOLDER}files"), name, content, purpose)?;
+        let mut form = Form::new();
+        form.text("purpose", purpose.as_str());
+        form.file("file", name, None, content);
+        let request = form.into_request(format!("{FOLDER}files"));
+        let mut request = request.map_err(Error::other)?;
+        let json = HeaderValue::from_static("application/json");
+        request.headers.insert(ACCEPT, json);
         mark_feature_used(features::FOUNDRY_CHAT_CLIENT);
         read(exchange(&*self.transport(), request).await?, "a file")
     }

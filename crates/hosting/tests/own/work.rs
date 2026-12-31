@@ -3,12 +3,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_core::{RunRequest, StopToken};
 use agent_framework_hosting::{AgentState, Owner, Work};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update, in_time, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time, text_updates};
 use futures_util::StreamExt as _;
 
 #[tokio::test]
 async fn a_reader_that_goes_away_stops_the_run_and_the_session_is_saved() {
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("m", &["half"])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("m", &["half"])));
     let state = AgentState::new(agent.clone());
     let key = state.key(&Owner::new("ana").unwrap(), "chat").unwrap();
     let stop = StopToken::new();
@@ -63,7 +63,7 @@ async fn a_slow_reader_holds_the_work_back() {
 
 #[tokio::test]
 async fn work_that_panics_ends_with_an_error() {
-    let agent = ScriptedAgent::new(Act::Panic);
+    let agent = ActingAgent::new(Act::Panic);
     let mut work = Work::start(StopToken::new(), |out| async move {
         out.send("first").await;
         let stream = agent_framework_core::Agent::respond(&agent, RunRequest::new("hi"));

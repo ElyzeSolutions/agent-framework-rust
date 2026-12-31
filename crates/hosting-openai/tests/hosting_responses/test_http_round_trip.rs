@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::{Act, ScriptedAgent};
+use agent_framework_testkit::{Act, ActingAgent};
 use serde_json::{Value, json};
 
 use crate::site::{Answer, Site};
@@ -15,7 +15,7 @@ type Seen = Arc<Mutex<Vec<(String, u64)>>>;
 fn site() -> (Site, Seen) {
     let seen = Seen::default();
     let log = Arc::clone(&seen);
-    let agent = ScriptedAgent::new(Act::decide(move |request| {
+    let agent = ActingAgent::new(Act::decide(move |request| {
         let session = request.session.as_ref().unwrap();
         let turn: u64 = session.get("runs").unwrap().unwrap();
         log.lock().unwrap().push((session.id().to_owned(), turn));

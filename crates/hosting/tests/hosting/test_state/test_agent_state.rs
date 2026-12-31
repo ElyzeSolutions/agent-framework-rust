@@ -8,7 +8,7 @@ use agent_framework_agent::{MemorySessionStore, SessionKey, SessionStore};
 use agent_framework_core::types::Result;
 use agent_framework_core::{Agent, BoxFuture, Session};
 use agent_framework_hosting::AgentState;
-use agent_framework_testkit::{ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, in_time};
 use futures_util::future::join_all;
 
 /// Remembers the calls. Each one gives way to the other tasks first.
@@ -51,8 +51,8 @@ fn key(id: &str) -> SessionKey {
     SessionKey::new(id).unwrap()
 }
 
-fn agent() -> ScriptedAgent {
-    ScriptedAgent::saying("ok")
+fn agent() -> ActingAgent {
+    ActingAgent::saying("ok")
 }
 
 fn recorded() -> (AgentState, Arc<RecordingStore>) {
@@ -64,7 +64,7 @@ fn recorded() -> (AgentState, Arc<RecordingStore>) {
 /// A factory that counts its calls.
 fn counted(
     calls: &Arc<AtomicUsize>,
-) -> impl Fn() -> std::future::Ready<Result<ScriptedAgent>> + use<> {
+) -> impl Fn() -> std::future::Ready<Result<ActingAgent>> + use<> {
     let calls = Arc::clone(calls);
     move || {
         calls.fetch_add(1, Ordering::SeqCst);

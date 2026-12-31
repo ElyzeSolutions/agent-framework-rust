@@ -1,4 +1,4 @@
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::json;
 
 use crate::server::{id, kinds, streamed, text, with_conversations};
@@ -15,7 +15,7 @@ fn expected() -> Vec<(String, String)> {
 #[tokio::test]
 async fn create_conversation_and_response_non_streaming_non_background_updates_conversation_with_output_async()
  {
-    let site = with_conversations(ScriptedAgent::saying(WORDS));
+    let site = with_conversations(ActingAgent::saying(WORDS));
     let conversation = site.new_conversation().await;
     let answer = site
         .respond(json!({"input": "Hi", "conversation": conversation}))
@@ -28,7 +28,7 @@ async fn create_conversation_and_response_non_streaming_non_background_updates_c
 #[tokio::test]
 async fn create_conversation_and_response_streaming_non_background_updates_conversation_with_output_async()
  {
-    let site = with_conversations(ScriptedAgent::streaming(&["This is ", "the answer"]));
+    let site = with_conversations(ActingAgent::streaming(&["This is ", "the answer"]));
     let conversation = site.new_conversation().await;
     let events = site
         .stream(json!({"input": "Hi", "conversation": conversation}))
@@ -41,7 +41,7 @@ async fn create_conversation_and_response_streaming_non_background_updates_conve
 #[tokio::test]
 async fn create_conversation_and_response_non_streaming_background_updates_conversation_when_complete_async()
  {
-    let site = with_conversations(ScriptedAgent::saying(WORDS));
+    let site = with_conversations(ActingAgent::saying(WORDS));
     let conversation = site.new_conversation().await;
     let body = json!({"input": "Hi", "conversation": conversation, "background": true});
     let begun = site.post("/responses", &body).await;
@@ -57,7 +57,7 @@ async fn create_conversation_and_response_non_streaming_background_updates_conve
 #[tokio::test]
 async fn create_conversation_and_response_streaming_background_updates_conversation_when_complete_async()
  {
-    let site = with_conversations(ScriptedAgent::saying(WORDS));
+    let site = with_conversations(ActingAgent::saying(WORDS));
     let conversation = site.new_conversation().await;
     let body = json!({"input": "Hi", "conversation": conversation, "background": true});
     let events = site.stream(body).await;

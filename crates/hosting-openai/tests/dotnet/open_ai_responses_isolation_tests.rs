@@ -5,7 +5,7 @@ use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, Session};
 use agent_framework_hosting::{AgentState, RecentSessions};
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::json;
 
 use crate::server::{hosting, id, saying, site_of, text, with_conversations};
@@ -54,7 +54,7 @@ async fn streaming_response_state_is_accessible_only_to_its_owner_async() {
 
 #[tokio::test]
 async fn conversation_reference_is_scoped_for_responses_async() {
-    let ana = with_conversations(ScriptedAgent::saying("Ok"));
+    let ana = with_conversations(ActingAgent::saying("Ok"));
     let ben = ben(&ana);
     let conversation = ana.new_conversation().await;
     ana.respond(json!({"input": "Of Ana", "conversation": conversation}))
@@ -77,7 +77,7 @@ async fn conversation_reference_is_scoped_for_responses_async() {
 
 #[tokio::test]
 async fn background_response_uses_captured_conversation_storage_id_async() {
-    let ana = with_conversations(ScriptedAgent::saying("Ok"));
+    let ana = with_conversations(ActingAgent::saying("Ok"));
     let conversation = ana.new_conversation().await;
     let body = json!({"input": "Later", "conversation": conversation, "background": true});
     let begun = ana.respond(body).await;
@@ -88,7 +88,7 @@ async fn background_response_uses_captured_conversation_storage_id_async() {
 
 #[tokio::test]
 async fn background_response_with_session_store_preserves_caller_isolation_async() {
-    let agent = ScriptedAgent::saying("Ok");
+    let agent = ActingAgent::saying("Ok");
     let ana = hosting(agent.clone());
     let ben = ben(&ana);
     // Both callers name the same conversation.
@@ -131,7 +131,7 @@ impl SessionStore for Watched {
 #[tokio::test]
 async fn background_response_saves_session_with_agent_and_caller_partitions_async() {
     let store = Arc::new(Watched::default());
-    let state = AgentState::new(ScriptedAgent::saying("Ok")).sessions(Arc::clone(&store) as _);
+    let state = AgentState::new(ActingAgent::saying("Ok")).sessions(Arc::clone(&store) as _);
     let ana = site_of(&ResponsesServer::new(state));
     let begun = ana
         .respond(json!({"input": "Hi", "background": true}))
@@ -148,7 +148,7 @@ async fn background_response_saves_session_with_agent_and_caller_partitions_asyn
 
 #[tokio::test]
 async fn missing_isolation_key_fails_closed_async() {
-    let agent = ScriptedAgent::saying("Ok");
+    let agent = ActingAgent::saying("Ok");
     let nobody = Site {
         person: "",
         ..hosting(agent.clone())

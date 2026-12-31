@@ -1,0 +1,52 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet` of the crate `redis`.
+new = [
+  # redis: an entry that is no message is left out with a warning, and the rest of the conversation is there. The warning has no part of the entry.
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::ProvideChatHistoryAsync_MalformedMessage_LogsWarningAndReturnsRemainingHistoryAsync",
+  # redis: a limit for a load asks the server only for the newest messages. The limit 0 sends no request, because the server reads `0 -1` as the whole list.
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::ProvideChatHistoryAsync_WithMaxMessagesToRetrieve_UsesRangeQueryAsync",
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::ProvideChatHistoryAsync_WithZeroMaxMessagesToRetrieve_ReturnsNoHistoryAsync",
+]
+
+# The Python test has the same behavior. Valkey has the same commands for lists as Redis.
+[same]
+"FeatureUsageActivationTests.cs::FeatureUsageActivationTests::InvokingAsync_ActivatesValkeyFeatureAsync" = "redis/tests/test_providers.py::test_empty_history_save_marks_redis_used"
+"ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::Constructor_WithConnection_SetsProperties" = "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_custom_params"
+"ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::StateKeys_ReturnsProviderTypeName" = "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_basic_construction"
+"ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::StateKeys_WithCustomKey_ReturnsCustomKey" = "redis/tests/test_providers.py::TestRedisHistoryProviderInit::test_basic_construction"
+"ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::State_ValidConversationId_SetsProperty" = "redis/tests/test_providers.py::TestRedisHistoryProviderRedisKey::test_scoped_key_is_deterministic_and_encodes_opaque_components"
+"ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::ProvideChatHistoryAsync_ReturnsDeserializedMessagesAsync" = "redis/tests/test_providers.py::TestRedisHistoryProviderGetMessages::test_returns_deserialized_messages"
+"ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::StoreChatHistoryAsync_BatchPushesMessagesAsync" = "redis/tests/test_providers.py::TestRedisHistoryProviderSaveMessages::test_saves_serialized_messages"
+"ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::StoreChatHistoryAsync_WithMaxMessages_TrimsAsync" = "redis/tests/test_providers.py::TestRedisHistoryProviderSaveMessages::test_max_messages_trimming"
+
+[[skip]]
+reason = "C# only: a check for null arguments. In Rust an argument cannot be null."
+tests = [
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::Constructor_WithConnection_NullConnection_Throws",
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::Constructor_WithConnection_NullStateInitializer_Throws",
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::State_NullConversationId_Throws",
+]
+
+[[skip]]
+reason = "A session in Rust always has an id: an empty one becomes a new one."
+tests = [
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::State_EmptyConversationId_Throws",
+]
+
+[[skip]]
+reason = "The provider keeps no state in the session: the id of the session is the name of the list. So there is no state that is written as JSON."
+tests = [
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::State_JsonConstructor_RoundTrips",
+]
+
+[[skip]]
+reason = "The numbers are a type without negative values. The limit 0 means that nothing is stored, as in Python."
+tests = [
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::Constructor_NonPositiveMaxMessages_ThrowsArgumentOutOfRangeException",
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::Constructor_NegativeMaxMessagesToRetrieve_ThrowsArgumentOutOfRangeException",
+]
+
+[[skip]]
+reason = "C# only: a token that is cancelled before the call. In Rust a program drops the future, and nothing is sent any more."
+tests = [
+  "ValkeyChatHistoryProviderTests.cs::ValkeyChatHistoryProviderTests::ProvideChatHistoryAsync_CancellationToken_ThrowsAsync",
+]

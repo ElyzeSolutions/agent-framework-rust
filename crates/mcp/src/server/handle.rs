@@ -146,6 +146,18 @@ impl McpServer {
         join_all(connections.iter().map(Connection::close)).await;
     }
 
+    /// Ends the connection of the person in these values, after its open calls, and forgets its lists. The next use opens a new one.
+    ///
+    /// Use it when the work of a [`scope`](crate::CallHeaders::scope) is done. Without it, the connection stays until many newer ones
+    /// need its place.
+    ///
+    /// # Errors
+    ///
+    /// The credentials failed, so nobody knows which connection it is.
+    pub async fn close_for(&self, values: &Values) -> Result<()> {
+        self.core().close_for(values).await
+    }
+
     /// The tools and prompts for a run of this person. It connects when it must.
     ///
     /// With [`OnDemand`](crate::OnDemand) these are the tools that load others, and the ones that this session loaded before.

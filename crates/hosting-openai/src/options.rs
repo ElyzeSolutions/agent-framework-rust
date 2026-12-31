@@ -163,7 +163,9 @@ impl AllowedOptions {
         if self.allows(name) {
             return Some(value.clone());
         }
-        let tools = value.as_array().filter(|_| name == "tools" && self.allows(FUNCTIONS))?;
+        let tools = value
+            .as_array()
+            .filter(|_| name == "tools" && self.allows(FUNCTIONS))?;
         let functions = tools.iter().filter(|tool| tool_name(tool).is_some());
         Some(functions.cloned().collect())
     }

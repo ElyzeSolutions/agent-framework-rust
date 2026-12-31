@@ -7,12 +7,14 @@ use agent_framework_core::types::{
     JsonMap, Message, Result, Role,
 };
 use agent_framework_core::{Delivery, Emitter, RunRequest, Session, ToolContext};
+use agent_framework_program::GRACE;
 use serde_json::Value;
+use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::agent::Parts;
 use crate::approvals::{Approvals, deferred, keep, request as approval_request, take_answers};
-use crate::client::{Shared, change};
+use crate::client::{Shared, change, restore};
 use crate::messages::{News, STRUCTURED_OUTPUT, end, read, result_error};
 use crate::prompt::prompt;
 use crate::wire::Link;
@@ -147,7 +149,21 @@ async fn run_given(
         link.close().await;
         return Err(error);
     }
-    state.link = Some(link);
+    // The next run can be for another person. A run that does not come to this point takes its program with it.
+    let back = restore(
+        &mut link,
+        &client.setup.options,
+        runtime.model.is_some(),
+        runtime.permission_mode.is_some(),
+    );
+    if let Ok(Ok(())) = timeout(GRACE, back).await {
+        state.link = Some(link);
+    } else {
+        tracing::warn!(
+            "Claude Code did not take back the options of the run. The next run starts a new program."
+        );
+        link.close().await;
+    }
     turn.finish()
 }
 

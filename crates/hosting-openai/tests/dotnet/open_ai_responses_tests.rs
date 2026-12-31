@@ -21,7 +21,8 @@ fn to_agent_run_request_dangerous_client_function_opt_in_without_tools_returns_n
 
 #[test]
 fn to_agent_run_request_dangerous_client_function_opt_in_returns_run_options() {
-    let tool = json!({"type": "function", "name": "client_function", "parameters": {"type": "object"}});
+    let tool =
+        json!({"type": "function", "name": "client_function", "parameters": {"type": "object"}});
     let body = json!({"input": "Hello there", "tools": [tool]});
     let run = responses_to_run(body.as_object().unwrap(), &functions()).unwrap();
     let [tool] = run.options.tools.as_slice() else {
@@ -38,13 +39,17 @@ fn session_id(body: &Value) -> Option<Continuation> {
 #[test]
 fn get_session_store_id_conversation_id_is_returned() {
     let body = json!({"input": "hi", "conversation": "conv_xyz"});
-    assert_eq!(session_id(&body), Some(Continuation::Conversation("conv_xyz".to_owned())));
+    assert_eq!(
+        session_id(&body),
+        Some(Continuation::Conversation("conv_xyz".to_owned()))
+    );
 }
 
 /// .NET prefers the older answer. Python and the service of `OpenAI` refuse a request with both.
 #[test]
 fn get_session_store_id_both_present_prefers_previous_response_id() {
-    let body = json!({"input": "hi", "previous_response_id": "resp_abc", "conversation": "conv_xyz"});
+    let body =
+        json!({"input": "hi", "previous_response_id": "resp_abc", "conversation": "conv_xyz"});
     assert!(responses_session_id(body.as_object().unwrap()).is_err());
 }
 

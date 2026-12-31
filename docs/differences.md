@@ -410,6 +410,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   the old list stays. Python has a limit only for each request. The time for the connection does not count.
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
 - A tool that says that it failed gives only its text. Python also keeps the copy of the whole result for the program.
+- The copy of a result has what the server sent. The MCP SDK of Python adds the field `resultType`.
+- Each call asks the server for its progress (`progressToken`), because the MCP SDK of Rust does it always.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
   limit for the run starts new. In Python the used part is stored in the session.
 - A wrong setting is an error when the server is built, not at the first use.
@@ -1431,6 +1433,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 **Agents in a workflow**
 
+- The answer of a workflow names the model that wrote it. Without a stream it also says why the model stopped. Python leaves both out.
 - There is one set of values for the agents of a run. The part that is JSON is in the checkpoints. Values of the program
   (`WorkflowRun::value`) never are. Python has separate values for tools and for clients.
 - A new message without values clears the values of the run before.

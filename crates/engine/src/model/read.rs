@@ -33,6 +33,7 @@ impl Run {
             }
             self.usage.show(&mut update.contents);
             if let Some(out) = out {
+                self.kept.watch(|run| run.see(&update));
                 out.send(update).await;
             }
         }
@@ -41,6 +42,7 @@ impl Run {
             identify_calls(&mut response);
         }
         let has_fallback = is_final && clean::clean_response(&mut response);
+        self.kept.watch(|run| run.see_whole(&response));
         if let Some(out) = out {
             self.end_updates(&response, has_updates, has_fallback, out)
                 .await;

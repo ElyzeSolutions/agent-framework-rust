@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "A checkpoint names a type by a plain text. Rust never loads code by the name of a type."
+tests = [
+    "core/tests/workflow/test_request_info_event_rehydrate.py::test_workflow_event_from_dict_does_not_import_request_type",
+    "core/tests/workflow/test_request_info_event_rehydrate.py::test_workflow_event_from_dict_does_not_import_response_type",
+]

@@ -6,7 +6,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::{AgentContext, AgentExt as _, Delivery, MiddlewareSet, from_fn};
 use agent_framework_testkit::{FakeClient, in_time, say};
-use futures_util::StreamExt as _;
 
 /// An agent with a middleware that always asks for this kind of answer, and how often the middleware ran.
 fn agent(delivery: Delivery) -> (ChatAgent, Arc<AtomicUsize>) {

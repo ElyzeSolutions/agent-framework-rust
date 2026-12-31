@@ -61,6 +61,11 @@ impl TurnJournal {
         self.notes.lock().await.record.attempt
     }
 
+    /// A higher number for each worker that starts this turn.
+    pub(crate) async fn starts(&self) -> u64 {
+        self.notes.lock().await.record.starts
+    }
+
     /// What an earlier worker left in the middle of this turn.
     ///
     /// # Errors

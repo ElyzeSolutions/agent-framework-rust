@@ -35,7 +35,6 @@ mod test_as_agent {
     use std::sync::atomic::AtomicBool;
 
     use agent_framework_core::types::AgentResponseUpdate;
-    use futures_util::StreamExt as _;
 
     use super::*;
 

@@ -11,7 +11,8 @@ use tracing::Instrument as _;
 use super::Core;
 use super::connection::{Connection, Open};
 use super::open::failed;
-use crate::link::{LinkFacts, McpRequest, in_time};
+use super::pauses::{Pauses, TooLate};
+use crate::link::{LinkFacts, McpRequest};
 use crate::result::size_within;
 use crate::trace::Subject;
 use crate::{Approval, McpError, RemoteKind};
@@ -28,10 +29,53 @@ enum Stop {
     Failed(Error),
 }
 
-const fn noun(kind: RemoteKind) -> &'static str {
-    match kind {
-        RemoteKind::Tool => "tool",
-        RemoteKind::Prompt => "prompt",
+/// A list of a server.
+#[derive(Clone, Copy)]
+pub(crate) enum List {
+    Tools,
+    Prompts,
+    Resources,
+    /// The templates for addresses of resources.
+    Templates,
+}
+
+impl From<RemoteKind> for List {
+    fn from(kind: RemoteKind) -> Self {
+        match kind {
+            RemoteKind::Tool => Self::Tools,
+            RemoteKind::Prompt => Self::Prompts,
+        }
+    }
+}
+
+impl List {
+    /// One thing of the list, for messages.
+    const fn noun(self) -> &'static str {
+        match self {
+            Self::Tools => "tool",
+            Self::Prompts => "prompt",
+            Self::Resources => "resource",
+            Self::Templates => "resource template",
+        }
+    }
+
+    /// The field with the list.
+    const fn field(self) -> &'static str {
+        match self {
+            Self::Tools => "tools",
+            Self::Prompts => "prompts",
+            Self::Resources => "resources",
+            Self::Templates => "resourceTemplates",
+        }
+    }
+
+    const fn page(self, cursor: Option<String>) -> McpRequest {
+        match self {
+            Self::Tools => McpRequest::ListTools { cursor },
+            Self::Prompts => McpRequest::ListPrompts { cursor },
+            Self::Resources => McpRequest::ListResources { cursor },
+            Self::Templates => McpRequest::ListResourceTemplates { cursor },
+        }
     }
 }
 
@@ -78,24 +122,28 @@ impl Core {
         self.load(connection, kinds, true).await
     }
 
-    /// The definitions of the tools as the server gives them now. Nothing is kept or left out.
+    /// The things of a list as the server gives them now. Nothing is kept or left out.
     pub(crate) async fn definitions(
         self: &Arc<Self>,
         connection: &Arc<Connection>,
+        list: List,
     ) -> Result<Vec<JsonMap>> {
         let open = self.open(connection).await?;
+        let noun = list.noun();
         let load = async {
-            let tools = self.list(&open, RemoteKind::Tool).await;
-            tools.map_err(|stop| match stop {
+            let all = self.list(&open, list).await;
+            all.map_err(|stop| match stop {
                 Stop::Failed(error) => error,
                 Stop::Lost { cause, .. } => {
-                    let text = "Failed to load tools - connection lost.";
+                    let text = format!("Failed to load {noun}s - connection lost.");
                     cause.into_error(ErrorKind::ToolExecution, text)
                 }
-                Stop::Replaced => failed("The connection changed while the tools loaded."),
+                Stop::Replaced => {
+                    failed(format!("The connection changed while the {noun}s loaded."))
+                }
             })
         };
-        self.in_discovery_time(load).await
+        self.in_discovery_time(&connection.pauses, load).await
     }
 
     async fn load(
@@ -111,19 +159,20 @@ impl Core {
         let closes = connection.closes();
         // The connection has a limit of its own. A process that starts slowly must not take the time of the lists.
         self.open(connection).await?;
-        let load = self.load_linked(connection, kinds, is_forced, closes);
-        self.in_discovery_time(load).await
+        // In a box, so that the future of the program stays small.
+        let load = Box::pin(self.load_linked(connection, kinds, is_forced, closes));
+        self.in_discovery_time(&connection.pauses, load).await
     }
 
     /// Ends the work on a list of the server when it takes too long. Each page alone can be in time, and all of them together not.
     pub(crate) async fn in_discovery_time<T>(
         &self,
+        pauses: &Pauses,
         work: impl Future<Output = Result<T>>,
     ) -> Result<T> {
-        let Some(limit) = self.settings.discovery_timeout else {
-            return work.await;
-        };
-        tokio::time::timeout(limit, work).await.unwrap_or_else(|_| {
+        let limit = self.settings.discovery_timeout;
+        let work = pauses.within(limit, work).await;
+        work.unwrap_or_else(|TooLate(limit)| {
             let cause = McpError::DiscoveryTimedOut(limit);
             let text = format!("Failed to load MCP discovery: {cause}");
             Err(self.explained(cause, ErrorKind::ToolExecution, text))
@@ -186,7 +235,7 @@ impl Core {
         let mut catalog = (*old).clone();
         for kind in kinds {
             if has(open.link.facts(), kind) {
-                let list = self.list(open, kind).await?;
+                let list = self.list(open, kind.into()).await?;
                 catalog = catalog
                     .with_list(
                         self,
@@ -201,7 +250,7 @@ impl Core {
                 tracing::debug!(
                     server = self.settings.name,
                     "the MCP server has no {}s",
-                    noun(kind)
+                    List::from(kind).noun()
                 );
                 catalog.set_loaded(kind, open.generation);
             }
@@ -227,12 +276,9 @@ impl Core {
         if is_new || !open.link.facts().is_legacy || open.has_no_ping.load(Ordering::Acquire) {
             return Ok(());
         }
-        let Err(cause) = in_time(
-            self.settings.request_timeout,
-            open.link.request(McpRequest::Ping),
-        )
-        .await
-        else {
+        let limit = self.settings.request_timeout;
+        let ping = open.link.request(McpRequest::Ping);
+        let Err(cause) = open.host.pauses.in_time(limit, ping).await else {
             return Ok(());
         };
         if cause.is_unknown_method() {
@@ -252,8 +298,8 @@ impl Core {
     }
 
     /// All pages of one list.
-    async fn list(&self, open: &Open, kind: RemoteKind) -> Result<Vec<JsonMap>, Stop> {
-        let noun = noun(kind);
+    async fn list(&self, open: &Open, list: List) -> Result<Vec<JsonMap>, Stop> {
+        let noun = list.noun();
         let mut all = Vec::new();
         let mut cursor = None;
         let mut pages = 0;
@@ -261,9 +307,9 @@ impl Core {
         let limit = self.settings.max_response_bytes.get();
         let mut bytes_left = limit;
         loop {
-            let mut page = self.page(open, kind, cursor).await?;
+            let mut page = self.page(open, list, cursor).await?;
             pages += 1;
-            if let Some(Value::Array(items)) = page.remove(&format!("{noun}s")) {
+            if let Some(Value::Array(items)) = page.remove(list.field()) {
                 let Some(bytes) = size_within(&items, bytes_left) else {
                     let cause = McpError::TooLarge { limit };
                     let text = format!("Failed to load {noun}s: {cause}");
@@ -304,24 +350,17 @@ impl Core {
         }
     }
 
-    async fn page(
-        &self,
-        open: &Open,
-        kind: RemoteKind,
-        cursor: Option<String>,
-    ) -> Result<JsonMap, Stop> {
-        let (method, request) = match kind {
-            RemoteKind::Tool => ("tools/list", McpRequest::ListTools { cursor }),
-            RemoteKind::Prompt => ("prompts/list", McpRequest::ListPrompts { cursor }),
-        };
-        let span = self.trace.span(method, Subject::Nothing);
-        let send = in_time(self.settings.request_timeout, open.link.request(request));
+    async fn page(&self, open: &Open, list: List, cursor: Option<String>) -> Result<JsonMap, Stop> {
+        let request = list.page(cursor);
+        let span = self.trace.span(request.method(), Subject::Nothing);
+        let limit = self.settings.request_timeout;
+        let send = open.host.pauses.in_time(limit, open.link.request(request));
         send.instrument(span.clone()).await.map_err(|cause| {
             // All runs share the lists, so the switch of the process counts.
             let telemetry = Telemetry::process();
             self.trace
                 .fail(telemetry, &span, cause.name(), &cause.to_string());
-            let noun = noun(kind);
+            let noun = list.noun();
             if cause.is_connection_loss() {
                 let operation = format!("{noun} discovery");
                 let cause = Box::new(cause);

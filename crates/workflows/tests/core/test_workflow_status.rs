@@ -1,7 +1,6 @@
 use agent_framework_workflows::{
     Context, Executor, RunState, Workflow, WorkflowBuilder, WorkflowEvent,
 };
-use futures_util::StreamExt as _;
 
 use crate::helpers::{output_executor, read, states};
 

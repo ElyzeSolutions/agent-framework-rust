@@ -28,7 +28,7 @@ scope `publish-new` and an end date:
 CARGO_REGISTRY_TOKEN=<token> .github/publish.sh upload
 ```
 
-crates.io takes 5 new crates at once, and then one in 10 minutes. So the first release of 72 crates takes about 11 hours. The script
+crates.io takes 5 new crates at once, and then one in 10 minutes. So the first release of 73 crates takes about 11 hours. The script
 waits and goes on. You can stop it and start it again: it skips what is there. The team of crates.io can raise the limit for an account
 when you ask before (help@crates.io).
 

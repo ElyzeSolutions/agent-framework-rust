@@ -20,7 +20,6 @@ use agent_framework_ag_ui::{
 use agent_framework_core::types::{AgentResponseUpdate, Content, ContentKind, Error, ErrorKind};
 use agent_framework_core::{Agent, IntoTools, RunRequest};
 use agent_framework_testkit::{FakeClient, Reply, in_time};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use crate::support::{NO_TOOLS, as_json, call, calls, chat_agent, items, objects, reply, says};

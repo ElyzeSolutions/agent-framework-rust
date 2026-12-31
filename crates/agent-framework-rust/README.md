@@ -89,6 +89,7 @@ A feature with the name `hosting-openai` gives the module `agent_framework::host
 | Feature | What it is |
 | --- | --- |
 | `mcp` | Tools, prompts and skills of MCP servers. |
+| `mcp-oauth` | The complete sign-in of a person at the authorization server of an MCP server. |
 | `skills` | Skills in code and in folders. |
 | `tools` | A shell and code execution for an agent. |
 | `monty` | Python code of a model in the interpreter Monty. |
@@ -140,6 +141,7 @@ A feature with the name `hosting-openai` gives the module `agent_framework::host
 
 | Feature | What it is |
 | --- | --- |
+| `azure-identity` | Sign in to Azure: the Azure CLI, a managed identity, a workload identity or an app. |
 | `security` | Labels that keep secrets in and strange instructions out. |
 | `agent-hooks` | Hooks of the AGENT-HOOKS-0.1 contract. |
 | `purview` | Policies of Microsoft Purview. |

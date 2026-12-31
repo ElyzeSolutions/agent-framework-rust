@@ -4,7 +4,6 @@ use agent_framework_a2a::A2AAgent;
 use agent_framework_a2a::protocol::CancelTaskRequest;
 use agent_framework_core::types::{AgentResponse, Content, Error};
 use agent_framework_core::{AgentExt as _, ChatOptions, Session};
-use futures_util::StreamExt as _;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

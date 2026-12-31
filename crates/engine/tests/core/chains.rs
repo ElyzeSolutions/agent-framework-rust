@@ -13,7 +13,6 @@ use agent_framework_core::{
 };
 use agent_framework_engine::{Replies, run_middleware};
 use agent_framework_testkit::tool;
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 /// What happened, in order.

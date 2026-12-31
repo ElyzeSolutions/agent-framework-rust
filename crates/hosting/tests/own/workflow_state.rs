@@ -227,3 +227,54 @@ async fn many_conversations_of_one_person_keep_the_one_of_another() {
     }
     assert_eq!(ask().await, ["count:2"]);
 }
+
+/// Opens a turn and drops it at once.
+async fn visit(state: &WorkflowState, id: &str) {
+    let key = key(state, id);
+    state.open(&key, &StopToken::new()).await.unwrap();
+}
+
+async fn count(state: &WorkflowState, id: &str) -> Vec<String> {
+    texts(&say(state, id, "go".to_owned()).await.unwrap())
+}
+
+/// The end of the turn is a use too. Else the conversation with the longest turn is the next one to go.
+#[tokio::test]
+async fn a_conversation_at_work_keeps_its_state() {
+    let state = WorkflowState::new("flow", async || counting());
+    assert_eq!(count(&state, "long").await, ["count:1"]);
+    let long = key(&state, "long");
+    let turn = state.open(&long, &StopToken::new()).await.unwrap();
+    for number in 0..1000 {
+        visit(&state, &number.to_string()).await;
+    }
+    let result = turn.run(|workflow| workflow.run("go".to_owned())).await;
+    assert_eq!(texts(&result.unwrap()), ["count:2"]);
+    drop(turn);
+
+    visit(&state, "new").await;
+    assert_eq!(count(&state, "long").await, ["count:3"]);
+}
+
+#[tokio::test]
+async fn after_the_work_the_limit_counts_again() {
+    let state = WorkflowState::new("flow", async || counting());
+    let mut turns = Vec::new();
+    for number in 0..1003 {
+        let key = key(&state, &number.to_string());
+        let turn = state.open(&key, &StopToken::new()).await.unwrap();
+        if number < 6 {
+            let result = turn.run(|workflow| workflow.run("go".to_owned())).await;
+            assert_eq!(texts(&result.unwrap()), ["count:1"]);
+        }
+        turns.push(turn);
+    }
+    drop(turns);
+    // All 1003 are still here, also the first one.
+    assert_eq!(count(&state, "0").await, ["count:2"]);
+
+    // With the new one there are four too many, and they are the oldest: 1 to 4.
+    visit(&state, "new").await;
+    assert_eq!(count(&state, "5").await, ["count:2"]);
+    assert_eq!(count(&state, "4").await, ["count:1"]);
+}

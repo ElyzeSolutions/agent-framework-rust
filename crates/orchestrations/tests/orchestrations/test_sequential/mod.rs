@@ -10,7 +10,6 @@ use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, R
 use agent_framework_orchestrations::{Participant, SequentialBuilder};
 use agent_framework_testkit::in_time;
 use agent_framework_workflows::{AgentExecutorResponse, Context, Executor, GraphProblem};
-use futures_util::StreamExt as _;
 
 use crate::common::{done, echo, outputs, pairs, streamed};
 use crate::helpers::is_idle;

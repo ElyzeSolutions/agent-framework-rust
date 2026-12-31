@@ -1,7 +1,6 @@
 use agent_framework_claude::structured_output;
 use agent_framework_core::AgentExt;
 use agent_framework_testkit::in_time;
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use crate::fake::{FakeClaude, assistant, result, text_delta, turn};

@@ -11,7 +11,6 @@ use agent_framework_core::{
     Agent, AgentInfo, AgentStream, BoxFuture, ChatRequest, Emitter, IntoTools, RunRequest, Tool,
 };
 use agent_framework_testkit::{FakeClient, Reply, in_time};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 use tokio::sync::Semaphore;
 

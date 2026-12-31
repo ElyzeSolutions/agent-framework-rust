@@ -1,5 +1,6 @@
 //! Notes in files.
 
+use std::ffi::OsStr;
 use std::fmt;
 use std::fs;
 use std::io::{self, ErrorKind as Io, Write as _};
@@ -24,7 +25,8 @@ const LOOKS: u32 = 20;
 /// do not have the operations that make a write one step.
 ///
 /// Each turn has a folder, and each write makes a new file with a higher number. A hard link makes the file, so two workers cannot
-/// write the same number, and nobody reads half a file. Names of files are hashes.
+/// write the same number, and nobody reads half a file. The purge writes one too: a file without a text and without a time says that there is no note.
+/// Names of files are hashes.
 #[derive(Clone)]
 pub struct FileJournal(Arc<PathBuf>);
 
@@ -49,6 +51,16 @@ impl FileJournal {
 
     /// Makes the first note of a turn. `None`: there is one.
     fn first(&self, turn: &Path, note: &JournalNote) -> io::Result<Option<u64>> {
+        match look(turn) {
+            Ok(None) => self.first_of_all(turn, note),
+            // A purge is not at its end, or its program died.
+            Ok(Some(found)) if found.text.is_none() => self.next(turn, found.number, note),
+            Ok(Some(_)) => Ok(None),
+            Err(error) => gone(Err(error)).map(|()| None),
+        }
+    }
+
+    fn first_of_all(&self, turn: &Path, note: &JournalNote) -> io::Result<Option<u64>> {
         // A later note of a turn that was removed must not look like a note of this one, so numbers start at the time.
         let now = SystemTime::now().duration_since(UNIX_EPOCH);
         let nanos = now.unwrap_or_default().as_nanos();
@@ -128,25 +140,45 @@ impl FileJournal {
                 remove_left(&session, now)?;
                 continue;
             }
-            for turn in folders(&session)? {
-                let Some(number) = newest(&turn)? else {
-                    continue;
-                };
-                let expires = match fs::read_to_string(turn.join(name(number))) {
-                    Ok(text) => split(&text).map(|(expires, _)| expires),
-                    Err(error) => {
-                        gone(Err(error))?;
-                        continue;
-                    }
-                };
-                if expires.is_none_or(|expires| expires <= now) {
-                    self.remove_folder(&turn)?;
-                }
-            }
-            // It fails when a turn is in it, and that is right.
-            let _is_empty = fs::remove_dir(&session);
+            self.purge_session(&session, now)?;
         }
         Ok(())
+    }
+
+    /// Removes the notes that expire at `end` or before.
+    fn purge_session(&self, session: &Path, end: SystemTime) -> io::Result<()> {
+        for turn in folders(session)? {
+            match look(&turn) {
+                Ok(None) => empty(fs::remove_dir(&turn))?,
+                Ok(Some(found)) if found.expires.is_none_or(|expires| expires <= end) => {
+                    self.purge_turn(&turn, found.number)?;
+                }
+                Ok(Some(_)) => {}
+                // Somebody writes the next note.
+                Err(error) => gone(Err(error))?,
+            }
+        }
+        empty(fs::remove_dir(session))
+    }
+
+    /// Removes the notes of a turn up to `old`. When another worker writes the next one, that one stays.
+    fn purge_turn(&self, turn: &Path, old: u64) -> io::Result<()> {
+        let mark = JournalNote {
+            text: String::new(),
+            expires: UNIX_EPOCH,
+        };
+        let Some(mark) = self.next(turn, old, &mark)? else {
+            return Ok(());
+        };
+        for entry in fs::read_dir(turn)? {
+            let entry = entry?;
+            if number_of(&entry.file_name()).is_none_or(|number| number < mark) {
+                gone(fs::remove_file(entry.path()))?;
+            }
+        }
+        // The mark goes last. Before that, an older note would count again.
+        gone(fs::remove_file(turn.join(name(mark))))?;
+        empty(fs::remove_dir(turn))
     }
 
     /// Disks are slow, so the work is not done on a thread of the runtime.
@@ -169,21 +201,20 @@ impl JournalStore for FileJournal {
         let turn = self.turn(key);
         self.run("read", move |_| {
             for _ in 0..LOOKS {
-                let Some(number) = newest(&turn)? else {
-                    return Ok(None);
-                };
-                let text = match fs::read_to_string(turn.join(name(number))) {
-                    Ok(text) => text,
+                let found = match look(&turn) {
+                    Ok(found) => found,
                     Err(error) => {
                         gone(Err(error))?;
                         continue;
                     }
                 };
-                let text = split(&text).map_or("", |(_, text)| text).to_owned();
-                return Ok(Some(SavedNote {
-                    text,
-                    revision: number.to_string(),
-                }));
+                let saved = found.and_then(|found| {
+                    Some(SavedNote {
+                        text: found.text?,
+                        revision: found.number.to_string(),
+                    })
+                });
+                return Ok(saved);
             }
             Err(io::Error::other("the note changes all the time"))
         })
@@ -212,9 +243,13 @@ impl JournalStore for FileJournal {
         self.run("removed", move |own| own.remove_folder(&turn))
     }
 
-    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
+    fn remove_session<'a>(
+        &'a self,
+        session: &'a str,
+        expires: SystemTime,
+    ) -> BoxFuture<'a, Result<()>> {
         let session = self.session(session);
-        self.run("removed", move |own| own.remove_folder(&session))
+        self.run("removed", move |own| own.purge_session(&session, expires))
     }
 
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {
@@ -247,6 +282,45 @@ fn gone(result: io::Result<()>) -> io::Result<()> {
     }
 }
 
+/// A folder with something in it stays.
+fn empty(result: io::Result<()>) -> io::Result<()> {
+    match result {
+        Err(error) if error.kind() == Io::DirectoryNotEmpty => Ok(()),
+        result => gone(result),
+    }
+}
+
+/// The newest file of a turn.
+struct Found {
+    number: u64,
+    /// `None`: the file cannot be read as a note.
+    expires: Option<SystemTime>,
+    /// `None`: a purge says that there is no note.
+    text: Option<String>,
+}
+
+/// Looks for the newest file. The error `NotFound` says that somebody removed it in this moment.
+fn look(turn: &Path) -> io::Result<Option<Found>> {
+    let Some(number) = newest(turn)? else {
+        return Ok(None);
+    };
+    let text = fs::read_to_string(turn.join(name(number)))?;
+    let (expires, text) = match split(&text) {
+        Some((expires, "")) if expires == UNIX_EPOCH => (Some(expires), None),
+        Some((expires, text)) => (Some(expires), Some(text.to_owned())),
+        None => (None, Some(String::new())),
+    };
+    Ok(Some(Found {
+        number,
+        expires,
+        text,
+    }))
+}
+
+fn number_of(name: &OsStr) -> Option<u64> {
+    name.to_str()?.parse().ok()
+}
+
 fn name(number: u64) -> String {
     format!("{number:020}")
 }
@@ -260,11 +334,7 @@ fn newest(turn: &Path) -> io::Result<Option<u64>> {
     };
     let mut newest = None;
     for file in files {
-        let number = file?
-            .file_name()
-            .to_str()
-            .and_then(|name| name.parse().ok());
-        newest = newest.max(number);
+        newest = newest.max(number_of(&file?.file_name()));
     }
     Ok(newest)
 }
@@ -326,7 +396,7 @@ fn write_file(path: &Path, note: &JournalNote) -> io::Result<()> {
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let mut file = options.open(path)?;
-    writeln!(file, "{}", expires.as_secs())?;
+    writeln!(file, "{}.{:03}", expires.as_secs(), expires.subsec_millis())?;
     file.write_all(note.text.as_bytes())?;
     // A tool starts after this, so the note must survive a loss of power.
     file.sync_all()
@@ -334,8 +404,11 @@ fn write_file(path: &Path, note: &JournalNote) -> io::Result<()> {
 
 fn split(text: &str) -> Option<(SystemTime, &str)> {
     let (expires, text) = text.split_once('\n')?;
-    let expires = expires.parse().ok()?;
-    let expires = UNIX_EPOCH.checked_add(Duration::from_secs(expires))?;
+    // The first version wrote full seconds.
+    let (seconds, millis) = expires.split_once('.').unwrap_or((expires, "0"));
+    let rest = Duration::from_secs(seconds.parse().ok()?);
+    let rest = rest.checked_add(Duration::from_millis(millis.parse().ok()?))?;
+    let expires = UNIX_EPOCH.checked_add(rest)?;
     Some((expires, text))
 }
 

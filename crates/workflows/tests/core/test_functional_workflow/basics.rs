@@ -180,7 +180,6 @@ mod test_nested_workflows {
 }
 
 mod test_concurrency_guard {
-    use futures_util::StreamExt as _;
 
     use super::*;
 

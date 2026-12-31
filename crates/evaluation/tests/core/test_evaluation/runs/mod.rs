@@ -19,7 +19,6 @@ use agent_framework_core::{
 use agent_framework_evaluation::EvalItem;
 use agent_framework_skills::{InlineSkill, SkillFrontmatter, SkillsProvider};
 use agent_framework_testkit::{in_time, results};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 /// What one run gives to its reader.

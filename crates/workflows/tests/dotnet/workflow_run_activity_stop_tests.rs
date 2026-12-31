@@ -3,7 +3,6 @@
 use agent_framework_core::StopToken;
 use agent_framework_testkit::Recorder;
 use agent_framework_workflows::{Context, Executor, WorkflowBuilder};
-use futures_util::StreamExt as _;
 
 use super::helpers::done;
 use super::observability_tests::both;

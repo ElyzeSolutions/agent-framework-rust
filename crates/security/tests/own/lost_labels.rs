@@ -20,7 +20,6 @@ use agent_framework_security::{
 use agent_framework_testkit::{
     FakeClient, Recorder, Reply, answer, contents, in_time, say, update,
 };
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use super::{Talk, calls, map, protected, strict, tool};

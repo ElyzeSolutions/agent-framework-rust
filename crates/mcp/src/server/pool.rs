@@ -8,6 +8,7 @@ use agent_framework_core::types::Result;
 
 use super::Core;
 use super::connection::Connection;
+use super::sign_in::Visit;
 use crate::credentials::{CallHeaders, Identity};
 use crate::link::SharedHeaders;
 
@@ -68,7 +69,11 @@ impl Pool {
             };
             old.push(place.connection);
         }
-        let connection = Arc::new(Connection::new(principal, SharedHeaders::new(headers)));
+        let connection = Arc::new(Connection::new(
+            identity.clone(),
+            principal,
+            SharedHeaders::new(headers),
+        ));
         let place = Place {
             connection: Arc::clone(&connection),
             last_use: now,
@@ -97,20 +102,21 @@ impl Places {
 
 impl Core {
     /// The connection of the person in these values. It can be closed.
-    pub(crate) async fn connection(&self, values: &Values) -> Result<Arc<Connection>> {
+    pub(crate) async fn connection(&self, values: &Values) -> Result<Visit> {
         let call = self.call_headers(values).await?;
         let identity = Identity::of(&call);
-        let mut headers = self.settings.headers.clone();
-        for name in call.headers.keys() {
-            headers.remove(name);
-        }
-        headers.extend(call.headers);
+        let principal = call.principal.clone();
+        let headers = self.with_fixed(call);
         let limit = self.settings.max_people.get();
-        let (connection, old) = self.pool.get(identity, call.principal, headers, limit);
+        let (connection, old) = self.pool.get(identity, principal, headers, limit);
         for old in old {
             tokio::spawn(async move { old.close().await });
         }
-        Ok(connection)
+        let visit = Visit::new(connection);
+        if self.settings.credentials.is_none() {
+            return Ok(visit);
+        }
+        Ok(visit.with(values.clone()))
     }
 
     async fn call_headers(&self, values: &Values) -> Result<CallHeaders> {

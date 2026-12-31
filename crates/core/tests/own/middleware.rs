@@ -5,9 +5,8 @@ use std::sync::Arc;
 use agent_framework_core::types::{AgentResponse, ChatResponse, Error, ErrorKind, Message};
 use agent_framework_core::{
     AgentContext, AgentInfo, AgentStream, ChatContext, ChatOptions, ChatRequest, ChatStream,
-    Endpoint, Halt, Middleware, MiddlewareFuture, Next, RunRequest, from_fn,
+    Endpoint, Halt, Middleware, MiddlewareFuture, Next, RunRequest, from_async_fn, from_fn,
 };
-use futures_util::StreamExt as _;
 
 /// Answers with the texts of all messages that reach it.
 struct Echo;
@@ -55,6 +54,23 @@ async fn the_first_middleware_is_the_outermost_one() {
     let (end, context) = run(vec![add("one"), add("two")]).await;
     assert!(end.is_ok());
     assert_eq!(text_of(context).await, "start|one|two");
+}
+
+#[tokio::test]
+async fn an_async_function_is_a_middleware() {
+    async fn polite(context: &mut ChatContext, next: Next<'_, ChatContext>) -> Result<(), Halt> {
+        context.request.messages.push(Message::user("please"));
+        next.run(context).await?;
+        // The code after the rest of the chain runs too.
+        let answer = context.response().await?;
+        let text = answer.map_or_else(String::new, |answer| answer.text());
+        let answer = ChatResponse::new(vec![Message::assistant(format!("{text}, thanks"))]);
+        context.reply = Some(ChatStream::from_response(answer));
+        Ok(())
+    }
+    let (end, context) = run(vec![Arc::new(from_async_fn(polite)), add("two")]).await;
+    assert!(end.is_ok());
+    assert_eq!(text_of(context).await, "start|please|two, thanks");
 }
 
 #[tokio::test]

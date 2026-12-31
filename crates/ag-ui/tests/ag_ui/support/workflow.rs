@@ -11,7 +11,6 @@ use agent_framework_workflows::{
     InMemoryCheckpointStorage, Workflow, WorkflowBuilder, WorkflowCheckpoint, WorkflowData,
     WorkflowEvent,
 };
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 
 use super::contents::content;

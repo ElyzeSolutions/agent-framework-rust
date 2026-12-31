@@ -290,10 +290,12 @@ async fn test_composed_trigger_tools_each_execute_once() {
         } else {
             [&first, &second]
         };
-        for strategy in order.into_iter().chain([&first, &second]) {
-            assert!(!compact(strategy, &mut messages).await);
+        for order in [order, [&first, &second]] {
+            for strategy in order {
+                assert!(!compact(strategy, &mut messages).await);
+            }
+            assert_eq!([first_inner.calls(), second_inner.calls()], [1, 1]);
         }
-        assert_eq!([first_inner.calls(), second_inner.calls()], [1, 1]);
     }
 }
 

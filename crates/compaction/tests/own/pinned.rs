@@ -52,7 +52,7 @@ fn talk() -> Vec<Message> {
     ]
 }
 
-fn strict_strategies() -> Vec<Arc<dyn CompactionStrategy>> {
+pub fn strict_strategies() -> Vec<Arc<dyn CompactionStrategy>> {
     let summary = SummarizationStrategy::new(FakeClient::saying("short"))
         .with_target_count(1)
         .unwrap()

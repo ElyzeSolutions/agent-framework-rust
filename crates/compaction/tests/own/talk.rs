@@ -67,3 +67,14 @@ pub fn hidden(entries: &[Entry]) -> Vec<usize> {
         .map(|(place, _)| place)
         .collect()
 }
+
+/// Writes the messages of a run as a store does it, and reads them again.
+pub fn stored(run: &Transcript) -> Transcript {
+    let write = |entry: &Entry| {
+        let mut message = entry.message.as_ref().clone();
+        entry.marks.write(&mut message.additional_properties);
+        serde_json::to_string(&message).unwrap()
+    };
+    let read = |text: String| serde_json::from_str::<Message>(&text).unwrap();
+    run_of(run.entries().iter().map(write).map(read).collect())
+}

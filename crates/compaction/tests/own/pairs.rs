@@ -8,18 +8,18 @@ use agent_framework_compaction::{
     SummarizationStrategy, TokenBudgetComposedStrategy, ToolResultCompactionStrategy,
     TruncationStrategy,
 };
-use agent_framework_core::Compaction;
-use agent_framework_core::transcript::{CharacterEstimate, Origin, Transcript};
-use agent_framework_core::types::{Content, ContentKind, Message, Role};
+use agent_framework_core::transcript::{CharacterEstimate, MessageList, Origin, Transcript};
+use agent_framework_core::types::{Content, ContentKind, Message, Result, Role};
+use agent_framework_core::{BoxFuture, Compaction, CompactionStrategy};
 
 use crate::client::FakeClient;
 use crate::talk::{answer, calls, model_call, seen, thought, with};
 
 /// Numbers that are the same in each run of the tests.
-struct Dice(u64);
+pub struct Dice(pub u64);
 
 impl Dice {
-    fn roll(&mut self, sides: u64) -> u64 {
+    pub fn roll(&mut self, sides: u64) -> u64 {
         self.0 = self
             .0
             .wrapping_mul(6_364_136_223_846_793_005)
@@ -29,7 +29,7 @@ impl Dice {
 }
 
 /// Adds the messages of one step of a conversation. The ids of calls without a result go to `open`.
-fn step(run: &mut Transcript, dice: &mut Dice, open: &mut Vec<String>, number: usize) {
+pub fn step(run: &mut Transcript, dice: &mut Dice, open: &mut Vec<String>, number: usize) {
     let ids: Vec<_> = (0..=dice.roll(3))
         .map(|part| format!("c{number}_{part}"))
         .collect();
@@ -37,7 +37,7 @@ fn step(run: &mut Transcript, dice: &mut Dice, open: &mut Vec<String>, number: u
     let mut add = |message: Message| {
         run.push(message, Origin::Run);
     };
-    match dice.roll(8) {
+    match dice.roll(10) {
         0 => add(Message::user(format!("question {number}"))),
         1 => add(Message::assistant(format!("answer {number}"))),
         2 => add(Message::system(format!("rule {number}"))),
@@ -68,6 +68,16 @@ fn step(run: &mut Transcript, dice: &mut Dice, open: &mut Vec<String>, number: u
                 add(answer(id));
             }
         }
+        7 => {
+            // A person answers in a later message, and the answer names only the request.
+            let call = Content::function_call(ids[0], "look", "{}");
+            let request = Content::approval_request(format!("r{number}"), call.clone());
+            add(Message::new(Role::ASSISTANT, vec![call, request]));
+            add(Message::user("wait"));
+            let response = Content::approval_response(format!("r{number}"), true, None);
+            add(Message::new(Role::USER, vec![response]));
+            add(answer(ids[0]));
+        }
         _ => {
             if !open.is_empty() {
                 let place = usize::try_from(dice.roll(open.len() as u64)).unwrap();
@@ -86,7 +96,7 @@ fn call_id(content: &Content) -> Option<(&str, bool)> {
 }
 
 /// Each result that the run has is visible exactly when its call is, and reasoning stays before its call.
-fn assert_whole(run: &Transcript, seen: &[Message], strategy: &str) {
+pub fn assert_whole(run: &Transcript, seen: &[Message], strategy: &str) {
     let ids = |messages: &[Message]| {
         let contents = messages.iter().flat_map(|message| &message.contents);
         let mut found: HashMap<String, (bool, bool)> = HashMap::new();
@@ -123,13 +133,33 @@ fn assert_whole(run: &Transcript, seen: &[Message], strategy: &str) {
             assert_eq!(
                 is_seen(&pair[0]),
                 is_seen(&pair[1]),
-                "{strategy} separates reasoning"
+                "{strategy} separates reasoning: {pair:?}"
             );
         }
     }
 }
 
-fn strategies() -> Vec<Compaction> {
+/// Hides messages by chance and knows nothing of groups. The program around it must repair the list.
+struct HidesAnything;
+
+impl CompactionStrategy for HidesAnything {
+    fn name(&self) -> &'static str {
+        "HidesAnything"
+    }
+
+    fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
+        let mut dice = Dice(messages.len() as u64);
+        let old = messages.len().saturating_sub(1);
+        for entry in messages.entries_mut().iter_mut().take(old) {
+            if dice.roll(3) == 0 {
+                entry.marks.exclude("chance");
+            }
+        }
+        Box::pin(std::future::ready(Ok(true)))
+    }
+}
+
+pub fn strategies() -> Vec<Compaction> {
     let tokens = || Arc::new(CharacterEstimate);
     let truncation = || TruncationStrategy::new(12, 6).unwrap();
     let summary = SummarizationStrategy::new(FakeClient::saying("a summary"));
@@ -147,6 +177,7 @@ fn strategies() -> Vec<Compaction> {
         with(SelectiveToolCallCompactionStrategy::new(1)),
         with(ToolResultCompactionStrategy::new(0)),
         with(summary),
+        with(HidesAnything),
         with(TokenBudgetComposedStrategy::new(500, tokens(), vec![tools])),
         with(
             ContextWindowCompactionStrategy::new(900, 100)

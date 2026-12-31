@@ -1,11 +1,13 @@
 //! What a run learns from the list of one model call.
 
+use std::collections::HashSet;
+
 use agent_framework_compaction::{
-    Phase, SelectiveToolCallCompactionStrategy, SummarizationStrategy,
+    Phase, SelectiveToolCallCompactionStrategy, SlidingWindowStrategy, SummarizationStrategy,
     ToolResultCompactionStrategy, apply_compaction,
 };
 use agent_framework_core::Compaction;
-use agent_framework_core::transcript::{Origin, Transcript};
+use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::Message;
 use tracing::Level;
 
@@ -135,4 +137,35 @@ async fn a_run_goes_on_when_the_summary_fails() {
         texts(&model_call(&mut run, &strategy).await),
         ["a", "b", "c"]
     );
+}
+
+#[tokio::test]
+async fn a_new_message_never_gets_the_id_of_a_message_that_middleware_removed() {
+    let changes: [fn(&mut MessageList); 4] = [
+        |list| {
+            list.remove(1);
+        },
+        |list| list.replace(1, Message::user("other")),
+        |list| list.change(1, |message| message.message_id = None),
+        MessageList::clear,
+    ];
+    for change in changes {
+        let mut run = run_of(["one", "two"].map(Message::user).to_vec());
+        let compaction = with(SlidingWindowStrategy::new(5).unwrap());
+        model_call(&mut run, &compaction).await;
+        run.push(Message::user("three"), Origin::Run);
+        let mut list = run.for_call();
+        change(&mut list);
+        apply_compaction(&mut list, &compaction, Phase::InRun)
+            .await
+            .unwrap();
+        run.apply(list.take_changes());
+        model_call(&mut run, &compaction).await;
+        let ids: HashSet<_> = run
+            .entries()
+            .iter()
+            .map(|e| e.message.message_id.clone())
+            .collect();
+        assert_eq!(ids.len(), 3, "{ids:?}");
+    }
 }

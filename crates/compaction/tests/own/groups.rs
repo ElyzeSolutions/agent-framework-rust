@@ -184,3 +184,24 @@ async fn hidden_messages_stay_hidden_without_a_strategy() {
     assert_eq!((outcome.messages_before, outcome.messages_after), (1, 1));
     assert_eq!(texts(&list), ["b"]);
 }
+
+#[test]
+fn several_thoughts_that_come_before_their_call_belong_to_it() {
+    let messages = [
+        Message::user("q"),
+        thought("one"),
+        thought("two"),
+        calls(&["a"]),
+        answer("a"),
+    ];
+    let mut list = MessageList::default();
+    for message in messages {
+        extend(&mut list, vec![message], None);
+    }
+    let ids: Vec<_> = list
+        .entries()
+        .iter()
+        .map(|entry| entry.marks.group.as_ref().unwrap().id.as_str())
+        .collect();
+    assert!(ids[2..].iter().all(|id| *id == ids[1]), "{ids:?}");
+}

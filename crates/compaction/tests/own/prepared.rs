@@ -17,14 +17,21 @@ fn strategy(text: &str) -> SummarizationStrategy {
         .with_threshold(4)
 }
 
+/// The messages have ids, as after each run with compaction.
 fn talk() -> Transcript {
-    run_of(vec![
+    let messages = [
         Message::user("one"),
         calls(&["a"]),
         answer("a"),
         Message::assistant("two"),
         Message::user("three"),
-    ])
+    ];
+    let numbered = messages.into_iter().enumerate();
+    run_of(
+        numbered
+            .map(|(number, message)| message.with_id(format!("m{number}")))
+            .collect(),
+    )
 }
 
 async fn prepare(strategy: &dyn CompactionStrategy, run: &Transcript) -> PreparedCompaction {

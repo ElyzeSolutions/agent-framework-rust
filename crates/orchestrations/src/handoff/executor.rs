@@ -200,6 +200,7 @@ impl Rules {
             return false;
         };
         if self.max_handoffs.is_some_and(|limit| handoffs >= limit) {
+            // Safe in a log: `handoffs` is a number.
             warn!(handoffs, "the agents give the conversation around");
             ctx.warn(format!(
                 "The agents gave the conversation away {handoffs} times without a message of a person. The handoff from '{}' to \

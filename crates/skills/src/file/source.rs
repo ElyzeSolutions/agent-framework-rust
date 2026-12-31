@@ -224,6 +224,7 @@ impl Settings {
             let is_script = has_one_of(&self.script_endings);
             let is_resource = has_one_of(&self.resource_endings);
             if !is_script && !is_resource {
+                // Safe in a log: `path` and `skill` are names of files that the program chose, and `unwrap_or` gives the end of the name.
                 debug!(
                     "Skipping file '{}' in skill '{skill}': extension '{}' is not in the allowed list",
                     path.display(),

@@ -321,6 +321,7 @@ fn failed(kind: ErrorKind) {
 
 fn log<T>(sent: Result<T>, what: &str) {
     if let Err(error) = sent {
+        // Safe in a log: `what` is a text of this file.
         tracing::warn!(kind = ?error.kind(), "the bot could not {what}");
     }
 }

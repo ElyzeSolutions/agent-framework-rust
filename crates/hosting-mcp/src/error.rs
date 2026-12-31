@@ -1,6 +1,6 @@
 //! What a caller learns about a failed run.
 
-use agent_framework_core::telemetry::{Telemetry, error_name};
+use agent_framework_core::telemetry::{Telemetry, error_name, log_text};
 use agent_framework_core::types::{Error, ErrorKind};
 use rmcp::model::{CallToolResult, ContentBlock, ErrorData};
 
@@ -16,7 +16,7 @@ pub(crate) fn failed(tool: &str, error: &Error) -> Result<CallToolResult, ErrorD
     if error.kind() == ErrorKind::Cancelled {
         tracing::debug!("MCP tool stopped (tool={tool}).");
     } else if Telemetry::process().is_sensitive() {
-        tracing::error!(%error, "MCP tool failed (tool={tool}, error_type={kind}).");
+        tracing::error!(error = %log_text(error), "MCP tool failed (tool={tool}, error_type={kind}).");
     } else {
         tracing::error!("MCP tool failed (tool={tool}, error_type={kind}).");
     }

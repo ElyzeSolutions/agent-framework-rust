@@ -286,8 +286,10 @@ impl ResponseEvents {
             "Responses stream failed (phase=stream processing, response_id={id}, error_type={kind:?})."
         );
         if self.telemetry.is_sensitive() {
-            tracing::error!(%error, "{text}");
+            // Safe in a log: `text` has only the id of the answer and the kind of the error.
+            tracing::error!(error = %self.telemetry.log_text(error), "{text}");
         } else {
+            // Safe in a log: `text` has only the id of the answer and the kind of the error.
             tracing::error!("{text}");
         }
     }

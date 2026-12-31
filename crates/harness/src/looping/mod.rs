@@ -251,11 +251,14 @@ impl AgentLoop {
     ///
     /// # Errors
     ///
-    /// The number of rounds is 0, or the budget has a value that is not a limit.
+    /// The number of rounds is 0, a condition cannot work, or the budget has a value that is not a limit.
     pub fn check(&self) -> Result<()> {
         if self.max_rounds == Some(0) {
             let text = "max_rounds must be None or a positive integer (>= 1).";
             return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
+        for condition in &self.conditions {
+            condition.check()?;
         }
         self.budget.as_ref().map_or(Ok(()), LoopBudget::check)
     }

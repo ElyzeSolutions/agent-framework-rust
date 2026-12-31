@@ -174,6 +174,15 @@ pub trait LoopCondition: Send + Sync {
     fn instructions(&self) -> Option<String> {
         None
     }
+
+    /// Looks for settings that cannot work. The loop asks before its first round.
+    ///
+    /// # Errors
+    ///
+    /// The condition could never do its work.
+    fn check(&self) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl<F, D> LoopCondition for F

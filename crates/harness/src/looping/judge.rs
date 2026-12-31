@@ -11,10 +11,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 use super::{Decision, LoopCondition, LoopRound};
+use crate::texts::fill;
 
 const DONE: &str = "VERDICT: DONE";
 const MORE: &str = "VERDICT: MORE";
 const CRITERIA: &str = "{{criteria}}";
+const MISSING: &str = "An evaluator reviewed your previous response and judged that it does not yet fully address the original \
+    request.\n\nEvaluator feedback: {feedback}\n\nRevise and continue so the original request is fully addressed.";
 const INSTRUCTIONS: &str = "You are an evaluator. You are given a user's original request and an agent's latest response. Decide \
     whether the agent has fully addressed the original request. Set 'answered' to true if the request has been fully addressed, or \
     false if more work is still required, and use 'reasoning' to briefly justify your decision. If you cannot return structured \
@@ -52,6 +55,7 @@ type ReadVerdict =
 pub struct Judge {
     client: Arc<dyn ChatClient>,
     instructions: String,
+    text: String,
     criteria: Vec<String>,
     options: ChatOptions,
     read: Option<ReadVerdict>,
@@ -79,6 +83,7 @@ impl Judge {
         Self {
             client,
             instructions: INSTRUCTIONS.to_owned(),
+            text: MISSING.to_owned(),
             criteria: Vec::new(),
             options: ChatOptions {
                 response_format: Some(verdict_format()),
@@ -100,6 +105,13 @@ impl Judge {
     #[must_use]
     pub fn instructions(mut self, instructions: impl Into<String>) -> Self {
         self.instructions = instructions.into();
+        self
+    }
+
+    /// Sets the input of the next round. `{feedback}` becomes what the judge says is missing.
+    #[must_use]
+    pub fn with_text(mut self, text: impl Into<String>) -> Self {
+        self.text = text.into();
         self
     }
 
@@ -171,10 +183,7 @@ impl LoopCondition for Judge {
             if reasoning.is_empty() {
                 return Ok(decision);
             }
-            Ok(decision.with_input(format!(
-                "An evaluator reviewed your previous response and judged that it does not yet fully address the original \
-                 request.\n\nEvaluator feedback: {reasoning}\n\nRevise and continue so the original request is fully addressed."
-            )))
+            Ok(decision.with_input(fill(&self.text, &[("feedback", reasoning)])))
         })
     }
 

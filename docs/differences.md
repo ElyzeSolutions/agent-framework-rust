@@ -309,6 +309,23 @@ This file lists what this version does in another way on purpose.
 - The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves
   these out of the history when the run is not streamed.
 
+## Loop of the harness
+
+- The conditions that are ready give the next input themselves: the judge what is missing, the marker its word, the todo list its open items. In Python the program must give a second function with the same settings, and without it the model hears only "continue".
+- A loop can have several conditions. They are asked in order, and the first one that wants a round wins (.NET).
+- The loop also ends when the answer waits for a call of the host or for a consent. Python looks only for approvals and would run the agent again with an open call.
+- The caller sees only what the loop wrote. Python also shows the first input again in each round of a fresh context, and an input that is used again.
+- In a stream, a message of the loop comes with the first part of its round and has a message id and the response id of this round (.NET).
+- A round without a note does not send the last note again. Python does, and the model reads an old note as a new one.
+- A fresh context takes the session back directly before the next round. When the time is over in between, the session keeps the round that ended. Late messages of a person stay.
+- A fresh context waits for no other run: when another run works with the session, the loop fails and changes nothing.
+- A verdict in JSON counts also when the client of the judge ignores the asked form. Python reads only the words `VERDICT: DONE` then.
+- The time limit has no effect inside of a round that is not streamed, as in Python. A reader that comes back too late gets the error of the time limit.
+- A condition cannot change the answer. It gives properties for it with `Decision::with_property`.
+- The turn of a loop inside of a loop ends one time, at the end of the outer one.
+- `count_all_rounds` gives the tokens of all rounds also when the answer has only the last one (.NET). Without it, the count is the one of Python.
+- A budget with a negative number, two kinds of prices or a price without a default cannot be written. The types refuse it.
+
 ## Anthropic client
 
 **Contents and answers**

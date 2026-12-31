@@ -103,6 +103,15 @@ impl ToolApproval {
         self
     }
 
+    /// Approves each call without a person, whatever the tool and its arguments are.
+    ///
+    /// **Use it only where nobody else can write a part of the input**, for example in a closed test environment: a text from outside can
+    /// make a model call any tool.
+    #[must_use]
+    pub fn approve_all(self) -> Self {
+        self.approve_if(|_| true)
+    }
+
     /// The standing approvals of a session, for example to show them to the person who gave them.
     ///
     /// # Errors

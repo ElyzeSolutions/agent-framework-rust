@@ -5,7 +5,7 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, Content, Error, ErrorKind, Message, Result,
     merge_properties,
 };
-use agent_framework_core::{AgentStream, Delivery, FinishedTurn, Session, StopToken};
+use agent_framework_core::{AgentStream, Delivery, FinishedTurn, StopToken};
 use futures_util::StreamExt as _;
 use tokio::time::{Instant, sleep_until};
 
@@ -44,6 +44,8 @@ struct Run {
     /// The messages of the loop that belong between the last answer and the next one.
     between: Vec<Message>,
     is_streamed: bool,
+    /// The last round has a note.
+    has_new_note: bool,
 }
 
 /// Runs the agent until a condition, a limit, or a question to the caller ends the loop.
@@ -84,6 +86,7 @@ pub(super) async fn run(setup: AgentLoop, mut rounds: Rounds) -> Result<AgentRes
         unseen: Vec::new(),
         between: Vec::new(),
         is_streamed,
+        has_new_note: false,
     };
     let has_answer = run.play_all().await?;
     let mut answer = run.finish();
@@ -112,7 +115,7 @@ impl Run {
             if is_later && let Some(snapshot) = &self.snapshot {
                 snapshot.restore()?;
             }
-            self.show(input.new).await;
+            self.show(input.new);
             self.round.input.clone_from(&input.all);
             let (answer, is_ended) = match self.play(input.all).await? {
                 Played::Answer(answer, is_ended) => (*answer, is_ended),
@@ -134,25 +137,29 @@ impl Run {
         }
     }
 
-    /// Messages that the loop wrote. With a time limit the caller sees them only when the round gives its first part: the round may
-    /// never begin.
-    async fn show(&mut self, messages: Vec<Message>) {
+    /// Keeps the messages that the loop wrote for the caller. A reader of a stream sees them together with the first part of the round
+    /// that they start: when the time is over before, the agent never got them.
+    fn show(&mut self, messages: Vec<Message>) {
         if self.setup.hides_input {
             return;
         }
-        self.between.clone_from(&messages);
-        if !self.is_streamed {
-            return;
+        if self.is_streamed {
+            self.unseen.clone_from(&messages);
         }
-        self.unseen = messages;
-        if self.deadline().is_none() {
-            self.show_unseen().await;
-        }
+        self.between = messages;
     }
 
-    async fn show_unseen(&mut self) {
+    /// Gives the kept messages to the reader. They belong to the answer with this id.
+    async fn show_unseen(&mut self, response_id: Option<&str>) {
+        if self.unseen.is_empty() {
+            return;
+        }
+        let response_id = response_id.map_or_else(new_id, str::to_owned);
         for message in std::mem::take(&mut self.unseen) {
-            self.rounds.send(update_of(message)).await;
+            let mut update = update_of(message);
+            update.message_id.get_or_insert_with(new_id);
+            update.response_id = Some(response_id.clone());
+            self.rounds.send(update).await;
         }
     }
 
@@ -213,7 +220,7 @@ impl Run {
                 }
             }
         };
-        self.show_unseen().await;
+        self.show_unseen(answer.response_id.as_deref()).await;
         Ok(Played::Answer(Box::new(answer), opened.is_ended))
     }
 
@@ -223,7 +230,7 @@ impl Run {
         if let Some(meter) = &mut self.meter {
             meter.see(&update);
         }
-        self.show_unseen().await;
+        self.show_unseen(update.response_id.as_deref()).await;
         if let Some(properties) = &mut update.additional_properties {
             properties.remove(EXIT_REASON);
         }
@@ -299,9 +306,9 @@ impl Run {
             Some(progress) => self.rounds.until_stopped(progress(&self.round)).await??,
             None => Some(self.round.answer.text().trim().to_owned()),
         };
-        self.round
-            .progress
-            .extend(note.filter(|note| !note.is_empty()));
+        let note = note.filter(|note| !note.is_empty());
+        self.has_new_note = note.is_some();
+        self.round.progress.extend(note);
         Ok(())
     }
 
@@ -337,12 +344,12 @@ impl Run {
         Ok(NextInput { all, new })
     }
 
-    /// The notes for the model. A session that goes on has the older ones already.
+    /// The notes for the model. A session that goes on has the older ones already, so it gets only the one of this round.
     fn progress_message(&self) -> Option<Message> {
         let notes = &self.round.progress;
         let is_known = self.round.session.is_some() && !self.setup.is_fresh;
         let first = if is_known {
-            notes.len().saturating_sub(1)
+            notes.len().saturating_sub(self.has_new_note.into())
         } else {
             0
         };
@@ -404,11 +411,7 @@ impl Run {
         values.typed_mut().remove::<RunEnd>();
         let turn = FinishedTurn {
             agent: self.round.agent.clone(),
-            session: self
-                .round
-                .session
-                .clone()
-                .unwrap_or_else(|| Session::with_id(uuid::Uuid::new_v4())),
+            session: self.round.session.clone().unwrap_or_default(),
             values,
             context: Vec::new(),
             input: self.round.original_input.clone(),
@@ -462,6 +465,10 @@ fn end_with(answer: &mut AgentResponse, reason: &str) {
 
 fn is_request(content: &Content) -> bool {
     content.as_approval_request().is_some()
+}
+
+fn new_id() -> String {
+    uuid::Uuid::new_v4().to_string()
 }
 
 fn update_of(message: Message) -> AgentResponseUpdate {

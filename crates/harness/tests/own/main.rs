@@ -3,6 +3,7 @@
 
 mod approval;
 mod border;
+mod looping;
 mod patterns;
 mod reference;
 #[path = "../core/talk.rs"]

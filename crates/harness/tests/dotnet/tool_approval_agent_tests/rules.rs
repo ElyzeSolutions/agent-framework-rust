@@ -10,7 +10,7 @@ use agent_framework_testkit::{answer, tool};
 use serde_json::json;
 
 use super::{always, asks};
-use crate::talk::{Talk, approvals, empty_call, guarded, message_kinds};
+use crate::talk::{Talk, approvals, call, empty_call, guarded, guarded_echo, message_kinds};
 
 /// Approves the calls of these tools.
 pub fn allows(names: &'static [&str]) -> ToolApproval {
@@ -136,4 +136,17 @@ async fn run_async_message_with_only_auto_approved_content_removed_entirely_asyn
     let response = played.response();
     assert_eq!(response.text(), "Tools executed");
     assert_eq!(message_kinds(&played), [["function_result"], ["text"]]);
+}
+
+#[tokio::test]
+async fn run_async_all_tools_auto_approval_rule_approves_any_tool_async() {
+    let tools = [guarded("dangerous_tool", "ran"), guarded_echo("other")];
+    let talk = Talk::new(tools.clone(), ToolApproval::new().approve_all());
+    let other = call("2", "other", json!({"value": "x"}));
+    talk.calls([empty_call("1", "dangerous_tool"), other]);
+    talk.says("done");
+    let played = talk.run("go").await;
+    assert_eq!(approvals(&played), []);
+    assert_eq!(played.response().text(), "done");
+    assert_eq!(tools.map(|tool| tool.call_count()), [1, 1]);
 }

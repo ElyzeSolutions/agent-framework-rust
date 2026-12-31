@@ -806,6 +806,38 @@ new = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
   # chat memory: message invoking, before the call, no results, returns only input messages
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
+  # harness: (outer loop) several conditions: they are asked in order, the first one that wants a round wins, and all see the same notes.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_FirstReinvokeWinsAndShortCircuitsAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_LaterEvaluatorCanContinueAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_MultipleEvaluators_AllStop_StopsAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_FeedbackLog_IsSharedAcrossEvaluatorsAsync",
+  # harness: (outer loop) the messages of the loop can have an author name, or stay out of the answer and out of the stream.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_Aggregates_OnBehalfOfFeedbackAndResponsesAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ExcludeOnBehalfOfMessages_OmitsThemFromResponseAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_ExcludeOnBehalfOfMessages_OmitsThemFromUpdatesAsync",
+  # harness: (outer loop) in a stream, a message of the loop has an id of its own and the response id of the round that it starts.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_ContinueWithMessages_GetsGeneratedMessageIdAndInheritsIdsAsync",
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunStreamingAsync_NoInnerUpdates_GeneratesResponseIdForOnBehalfOfAsync",
+  # harness: (outer loop) the answer does not have the first input a second time in a fresh context. Python shows it in each round.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_FreshContext_SurfacesOnlyAggregatedFeedbackAsync",
+  # harness: (outer loop) a round without a note does not send the last note again. Python does.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_NonFresh_LatestEmpty_DoesNotReinjectStaleFeedbackAsync",
+  # harness: (outer loop) with `count_all_rounds` the last answer has the tokens of all rounds. Without it, it has its own ones, as in Python.
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_LastResponseOnly_StillAggregatesUsageAcrossIterationsAsync",
+  # harness: (outer loop) the ready condition for a word: an empty word is refused, and the text of the next input has places for the word and the last answer.
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::CompletionMarkerLoopEvaluator_InvalidMarker_Throws",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_ContinuesWithDefaultFeedbackAsync",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_CustomTemplate_IsHonoredAsync",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_CustomTemplate_SubstitutesLastResponseAsync",
+  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_DefaultTemplate_DoesNotIncludeLastResponseAsync",
+  # harness: (outer loop) the program can set the text that carries what the judge says is missing.
+  "Harness/Loop/AIJudgeLoopEvaluatorTests.cs::AIJudgeLoopEvaluatorTests::EvaluateAsync_CustomFeedbackMessageTemplate_IsHonoredAsync",
+  # harness: (outer loop) the program can set the text about the open items.
+  "Harness/Loop/TodoCompletionLoopEvaluatorTests.cs::TodoCompletionLoopEvaluatorTests::EvaluateAsync_CustomTemplate_IsHonoredAsync",
+  # harness: (outer loop) a feedback without a visible sign is no feedback. Python hands it on as it is.
+  "Harness/Loop/LoopEvaluationTests.cs::LoopEvaluationTests::Continue_WhitespaceFeedback_NormalizesToNull",
+  # harness: the ready rule that approves each call. The rule does not look at the call, so the run covers the test of the rule alone too.
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AllToolsAutoApprovalRule_ApprovesAnyToolAsync",
 ]
 
 # The Python test with the same behavior.
@@ -2944,12 +2976,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: by default the next round gets the text of the last answer as progress. .NET does not repeat it."
-tests = [
-  "Harness/Loop/CompletionMarkerLoopEvaluatorTests.cs::CompletionMarkerLoopEvaluatorTests::EvaluateAsync_MarkerAbsent_DefaultTemplate_DoesNotIncludeLastResponseAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: a ready-made condition says \"stop\" when its provider is missing. .NET raises an error. A Python test proves the Python rule."
 tests = [
   "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::EvaluateAsync_NoBackgroundAgentsProvider_ThrowsAsync",
@@ -2969,12 +2995,6 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: the feedback of the condition goes to the functions of the application without a change. .NET makes blank feedback absent."
-tests = [
-  "Harness/Loop/LoopEvaluationTests.cs::LoopEvaluationTests::Continue_WhitespaceFeedback_NormalizesToNull",
-]
-
-[[skip]]
 reason = "Python behaves differently: a round without feedback gets the default text \"Continue working on the task\" and the progress. .NET sends no message."
 tests = [
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithoutFeedback_SendsInitialOnceThenNoneAsync",
@@ -2989,28 +3009,10 @@ tests = [
 ]
 
 [[skip]]
-reason = "Python behaves differently: when a round adds no progress entry, the last old entry is sent again. .NET sends nothing."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_NonFresh_LatestEmpty_DoesNotReinjectStaleFeedbackAsync",
-]
-
-[[skip]]
 reason = "Python behaves differently: the log has only texts, and a round without a text adds no entry. The .NET log has one entry for each round, also an empty one. That the messages of the application go to the agent and into the answer is in the list of new tests (RunAsync_ContinueWithMessages_AreSurfacedWithoutAuthorNameOverrideAsync)."
 tests = [
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithMessages_RecordsNullFeedbackEntryAsync",
   "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_ContinueWithMessages_SendsMessagesVerbatimAndRecordsNullFeedbackAsync",
-]
-
-[[skip]]
-reason = "Python behaves differently: with a fresh context, the joined answer has the original messages again in each round. .NET shows only the feedback."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_FreshContext_SurfacesOnlyAggregatedFeedbackAsync",
-]
-
-[[skip]]
-reason = "Python behaves differently: with \"last answer only\" the usage is that of the last round. .NET returns the sum of all rounds."
-tests = [
-  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::RunAsync_LastResponseOnly_StillAggregatesUsageAcrossIterationsAsync",
 ]
 
 [[skip]]
@@ -3414,4 +3416,22 @@ tests = [
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullVectorStore",
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullCollectionName",
   "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullStateInitializer",
+]
+
+[[skip]]
+reason = "Rust: `AgentLoop::new` takes the first condition, so nobody can write a loop without one."
+tests = [
+  "Harness/Loop/LoopAgentTests.cs::LoopAgentTests::Constructor_EmptyEvaluators_Throws",
+]
+
+[[skip]]
+reason = "Rust: the rule is a method of the approval middleware and has no form of its own. The test of the run with this rule covers it."
+tests = [
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::AllToolsAutoApprovalRule_ApprovesAnyToolAsync",
+]
+
+[[skip]]
+reason = "Rust: a rule is asked only about a function call. The type does not accept another content."
+tests = [
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::MatchesRule_NonFunctionCallContent_ReturnsFalse",
 ]

@@ -25,7 +25,7 @@ pub struct CompletionMarker {
 }
 
 impl CompletionMarker {
-    /// Waits for this word. An empty one is in each answer, so there is no second round.
+    /// Waits for this word. A loop refuses one that is empty, because each answer would have it.
     #[must_use]
     pub fn new(marker: impl Into<String>) -> Self {
         Self {
@@ -57,6 +57,14 @@ impl LoopCondition for CompletionMarker {
             remind(fill(&self.text, &values))
         };
         Box::pin(std::future::ready(Ok(decision)))
+    }
+
+    fn check(&self) -> Result<()> {
+        if self.marker.trim().is_empty() {
+            let text = "The word that ends a loop must not be empty.";
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
+        Ok(())
     }
 }
 

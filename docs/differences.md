@@ -1393,7 +1393,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **All parts**
 
 - A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
-- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command. When
+  the connection does not open, the words are in no place: that command has the password.
 - Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
 
 **History**
@@ -1491,6 +1492,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A wrong protocol, compression, time, address or certificate is an error at the start.
 - The extension of VS Code gets no headers. Python sends it the ones of the environment.
 - No request follows a redirect, so a header with a key stays with its service.
+- With HTTP, the log lines of the OpenTelemetry library have only the scheme, the host and the port of the address. The rest can hold a key.
 - The program can also give own certificates as texts (`otlp_certificate`, `otlp_identity`). The files of `OTEL_EXPORTER_OTLP_CERTIFICATE`,
   `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are read one time, at the start.
 - What the program says about headers and compression wins over the variables of the process, also when it says "none".

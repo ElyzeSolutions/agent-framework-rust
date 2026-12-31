@@ -1,13 +1,15 @@
 //! Requests with HTTP.
 
+use std::fmt;
 use std::io::{Read as _, Write as _};
 
+use agent_framework_core::telemetry::Origin;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use async_trait::async_trait;
 use flate2::read::GzDecoder;
 use flate2::write::{GzEncoder, ZlibEncoder};
-use http::header::{CONTENT_ENCODING, CONTENT_TYPE, USER_AGENT};
-use http::{HeaderMap, HeaderValue, Request, Response};
+use http::header::{AUTHORIZATION, CONTENT_ENCODING, CONTENT_TYPE, USER_AGENT};
+use http::{HeaderMap, HeaderValue, Request, Response, Uri};
 use opentelemetry_http::{Bytes, HttpClient, HttpError};
 use opentelemetry_otlp::{WithExportConfig, WithHttpConfig};
 use tokio::runtime::Handle;
@@ -19,19 +21,48 @@ pub(super) fn configure<B: WithExportConfig + WithHttpConfig>(
     target: &Target,
     runtime: &Handle,
 ) -> Result<B> {
+    // The library writes the address that it knows into its log. So it knows only the place, and the sender has the address.
+    let place = Origin::of(&target.endpoint).ok_or_else(wrong_address)?;
     Ok(builder
-        .with_endpoint(target.endpoint.clone())
+        .with_endpoint(place.url)
         .with_timeout(target.timeout)
         .with_http_client(Sender::new(target, runtime)?))
 }
 
+fn wrong_address() -> Error {
+    let text = "The address for the telemetry is not valid.";
+    Error::new(ErrorKind::InvalidValue, text)
+}
+
+/// The address without its user, and the header that says who the user is.
+fn read_address(client: &reqwest::Client, address: &str) -> Option<(Uri, Option<HeaderValue>)> {
+    let mut request = client.post(address).build().ok()?;
+    let login = request.headers_mut().remove(AUTHORIZATION);
+    Some((request.url().as_str().parse().ok()?, login))
+}
+
+/// The library writes the error into its log.
+fn without_address(error: HttpError) -> HttpError {
+    match error.downcast::<reqwest::Error>() {
+        Ok(error) => error.without_url().into(),
+        Err(other) => other,
+    }
+}
+
 /// Sends the bodies. The library works on a thread of its own, and the request runs on the runtime of the program.
-#[derive(Debug)]
 struct Sender {
     client: reqwest::Client,
+    address: Uri,
     runtime: Handle,
     headers: HeaderMap,
     compression: Compression,
+}
+
+/// Without the address, because it can hold a key.
+impl fmt::Debug for Sender {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sender").finish_non_exhaustive()
+    }
 }
 
 impl Sender {
@@ -56,10 +87,16 @@ impl Sender {
             let text = "The HTTP client for the telemetry did not start.";
             Error::new(ErrorKind::Integration, text).with_source(error)
         })?;
+        let (address, login) = read_address(&client, &target.endpoint).ok_or_else(wrong_address)?;
+        let mut headers = target.headers.clone();
+        if let Some(login) = login {
+            headers.insert(AUTHORIZATION, login);
+        }
         Ok(Self {
             client,
+            address,
             runtime: runtime.clone(),
-            headers: target.headers.clone(),
+            headers,
             compression: target.compression,
         })
     }
@@ -122,9 +159,13 @@ impl HttpClient for Sender {
     ) -> std::result::Result<Response<Bytes>, HttpError> {
         let headers = self.headers(request.headers());
         *request.headers_mut() = headers;
+        *request.uri_mut() = self.address.clone();
         self.compress(&mut request)?;
         let client = self.client.clone();
-        let work = async move { HttpClient::send_bytes(&client, request).await };
+        let work = async move {
+            let answer = HttpClient::send_bytes(&client, request).await;
+            answer.map_err(without_address)
+        };
         self.runtime.spawn(work).await?
     }
 }

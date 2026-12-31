@@ -41,6 +41,31 @@ pub(crate) fn is_broken(error: &RedisError) -> bool {
     error.is_connection_dropped() || error.is_unrecoverable_error()
 }
 
+/// The error of a connection that did not open, without the words of the server: some servers repeat a command that they do not know, and
+/// this one has the password.
+pub(crate) fn not_opened(error: RedisError) -> Failure {
+    if error.is_io_error() {
+        return error.into();
+    }
+    let code = error.code().filter(|code| is_code(code));
+    let kind = if code.is_some_and(is_login) {
+        RedisKind::AuthenticationFailed
+    } else {
+        error.kind()
+    };
+    let text = "The server did not open the connection";
+    let clean: RedisError = match code {
+        Some(code) => (kind, text, code.to_owned()).into(),
+        None => (kind, text).into(),
+    };
+    clean.into()
+}
+
+/// The login is wrong, or a right is missing.
+fn is_login(code: &str) -> bool {
+    matches!(code, "NOAUTH" | "NOPERM" | "WRONGPASS")
+}
+
 impl From<Failure> for Error {
     fn from(failure: Failure) -> Self {
         let error = match failure {
@@ -57,7 +82,9 @@ impl From<Failure> for Error {
                 let text = "Redis did not answer in time.".to_owned();
                 (ErrorKind::TimedOut, text)
             }
-            (RedisKind::AuthenticationFailed, _) | (_, Some("NOAUTH" | "NOPERM" | "WRONGPASS")) => {
+            (kind, code)
+                if kind == RedisKind::AuthenticationFailed || code.is_some_and(is_login) =>
+            {
                 let text = "Redis refused the login, or a right is missing.".to_owned();
                 (ErrorKind::IntegrationInvalidAuth, text)
             }

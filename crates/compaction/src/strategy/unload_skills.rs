@@ -55,6 +55,10 @@ enum Selection {
 }
 
 impl UnloadSkillsCompactionStrategy {
+    fn counter(&self) -> Option<SharedTokenizer> {
+        self.tokenizer.clone()
+    }
+
     /// Unloads with the tool `unload_skill`.
     #[must_use]
     pub fn new() -> Self {

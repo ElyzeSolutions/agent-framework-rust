@@ -5,6 +5,8 @@ mod key;
 mod memory;
 mod snapshot;
 
+use std::sync::Arc;
+
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, Session};
 
@@ -32,5 +34,24 @@ pub trait SessionStore: Send + Sync {
     /// the same id would else share one history.
     fn load_or_new<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Session>> {
         Box::pin(async move { Ok(self.load(key).await?.unwrap_or_default()) })
+    }
+}
+
+/// A shared store is a store too. A store around it can change one call and pass the others on.
+impl<S: SessionStore + ?Sized> SessionStore for Arc<S> {
+    fn load<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Option<Session>>> {
+        (**self).load(key)
+    }
+
+    fn save<'a>(&'a self, key: &'a SessionKey, session: &'a Session) -> BoxFuture<'a, Result<()>> {
+        (**self).save(key, session)
+    }
+
+    fn delete<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<()>> {
+        (**self).delete(key)
+    }
+
+    fn load_or_new<'a>(&'a self, key: &'a SessionKey) -> BoxFuture<'a, Result<Session>> {
+        (**self).load_or_new(key)
     }
 }

@@ -11,6 +11,7 @@ use serde_json::Value;
 
 use super::replayed::{Replayed, Replays};
 use super::{ActivityHandler, EntityHandler};
+use crate::entity::DurableAgent;
 use crate::sdk_gaps::{async_handlers, names};
 
 /// The names that a worker knows, with their code. Names are compared without case.
@@ -111,10 +112,35 @@ impl Tasks {
         self.1.find(request)
     }
 
-    /// True when an entity has this name.
-    pub(crate) fn has_entity(&self, name: &str) -> bool {
-        let names = self.0.snapshot().entities;
-        names.iter().any(|known| known.eq_ignore_ascii_case(name))
+    /// Adds an agent of a workflow.
+    pub(crate) fn own_agent(&mut self, orchestration: &str, agent: DurableAgent) -> Result<()> {
+        for entity in agent.entities()? {
+            self.1.own(&entity, orchestration, agent.clone());
+        }
+        agent.register(self)
+    }
+
+    /// Adds a step of a workflow with this form.
+    pub(crate) fn own_step(
+        &mut self,
+        name: &str,
+        version: &str,
+        signature: &str,
+        handler: impl ActivityHandler + 'static,
+    ) -> Result<()> {
+        self.activity(name, version, handler)?;
+        self.1.own_step(name, version, signature);
+        Ok(())
+    }
+
+    /// True when a workflow of this form has the step already.
+    pub(crate) fn has_step(&self, name: &str, version: &str, signature: &str) -> bool {
+        self.1.has_step(name, version, signature)
+    }
+
+    /// The agent of this workflow with this entity, if it is there.
+    pub(crate) fn agent_of(&self, entity: &str, orchestration: &str) -> Option<&DurableAgent> {
+        self.1.agent_of(entity, orchestration)
     }
 
     /// All names, for a host that must list them.

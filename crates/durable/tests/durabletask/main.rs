@@ -8,6 +8,7 @@ mod history;
 mod host;
 mod migration;
 mod moved;
+mod registered;
 mod retention;
 mod service;
 mod stage;

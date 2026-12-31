@@ -102,19 +102,33 @@ impl Progress {
         Ok(())
     }
 
+    /// How many of the oldest events have no room beside the open requests. A client needs the requests more.
+    fn hidden(&self, room: usize) -> usize {
+        let mut left = self.bytes;
+        let is_too_much = |event: &&Value| {
+            let is_too_much = left > room;
+            left = left.saturating_sub(size(event));
+            is_too_much
+        };
+        self.events.iter().take_while(is_too_much).count()
+    }
+
     pub(super) fn to_json(&self) -> Value {
         let mut status = json!({ "state": self.phase });
         if let Value::Object(fields) = &mut status {
             let mut add = |name: &str, value: Value| fields.insert(name.to_owned(), value);
-            if self.dropped > 0 {
-                add("events_dropped", self.dropped.into());
-            }
+            // Each request was JSON already when it came out of its step.
+            let requests = json!(self.requests);
             if self.shows_events {
-                add("events", self.events.iter().cloned().collect());
+                let hidden = self.hidden(MOST_BYTES.saturating_sub(size(&requests)));
+                if self.dropped + hidden > 0 {
+                    add("events_dropped", (self.dropped + hidden).into());
+                }
+                let events = self.events.iter().skip(hidden);
+                add("events", events.cloned().collect());
             }
             if !self.requests.is_empty() {
-                // Each request was JSON already when it came out of its step.
-                add("pending_requests", json!(self.requests));
+                add("pending_requests", requests);
             }
             if !self.inside.is_empty() {
                 add("subworkflows", json!(self.inside));

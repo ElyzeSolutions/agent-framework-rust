@@ -33,6 +33,7 @@ mod agents;
 mod client;
 mod flow;
 mod ledger;
+mod part;
 mod progress;
 mod questions;
 mod register;

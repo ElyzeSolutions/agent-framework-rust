@@ -8,6 +8,7 @@ use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_workflows::{SubWorkflow, SubWorkflowRequest, Workflow, WorkflowData as _};
 
 use super::flow::{self, Plan};
+use super::part::{Part, Taken};
 use super::replay;
 use super::step::{ExecutorStep, Make};
 use crate::entity::DurableAgent;
@@ -74,7 +75,8 @@ impl DurableWorkflow {
 
     /// Changes the settings of the agents, for example their journal or how long a conversation stays.
     ///
-    /// Two versions of a workflow share the entity of an agent. The settings of the first registration count.
+    /// Two versions of a workflow share the entity of an agent, and so do two workflows with the same one inside. Their settings must be
+    /// the same. For that, make a journal and a listener outside of `adapt`, and give clones of them.
     #[must_use]
     pub fn with_agents(
         mut self,
@@ -95,56 +97,76 @@ impl DurableWorkflow {
         for workflow in found.values() {
             check(workflow)?;
         }
-        for workflow in found.into_values() {
-            self.add(workflow, tasks)?;
+        // A refused workflow leaves nothing behind, so that a corrected one can come. So all names are looked at before the first is added.
+        let mut taken = Taken::new(tasks);
+        let parts = found.into_values().map(|workflow| self.plan(workflow));
+        let parts = parts.collect::<Result<Vec<_>>>()?;
+        let mut new = Vec::new();
+        for part in parts {
+            new.extend(taken.take(part, tasks)?);
+        }
+        for part in new {
+            self.add(part, tasks)?;
         }
         Ok(())
     }
 
-    fn add(&self, workflow: Workflow, tasks: &mut Tasks) -> Result<()> {
+    /// What the worker needs for one workflow.
+    fn plan(&self, workflow: Workflow) -> Result<Part> {
         let name = workflow.name().to_owned();
-        let orchestration = orchestration_name(&name, self.address)?;
-        let signature = workflow.signature_hash().to_owned();
-        if tasks.has_same(&orchestration, &self.version, &signature)? {
-            // Another workflow has this one inside, too.
-            return Ok(());
-        }
+        let (mut steps, mut agents) = (Vec::new(), Vec::new());
         for executor in workflow.graph().executors() {
             if executor.sub_workflow().is_some() {
                 continue;
             }
-            if executor.agent_view().is_none() {
+            if let Some(agent) = executor.agent().filter(|_| executor.agent_view().is_some()) {
+                let id = scoped_executor_id(&name, executor.id());
+                let agent = DurableAgent::named(id, Arc::clone(agent))?;
+                let agent = self.adapt.iter().fold(agent, |agent, adapt| adapt(agent));
+                // The address is a part of the workflow, and no setting of an agent.
+                agents.push(agent.with_version(self.address));
+            } else {
                 let step = ExecutorStep {
                     make: Arc::clone(&self.make),
                     workflow: name.clone(),
                     executor: executor.id().to_owned(),
                 };
-                tasks.activity(&activity_name(&name, executor.id()), &self.version, step)?;
-                continue;
+                steps.push((activity_name(&name, executor.id()), step));
             }
-            let Some(agent) = executor.agent() else {
-                continue;
-            };
-            let id = scoped_executor_id(&name, executor.id());
-            if tasks.has_entity(&self.address.name(&id)?) {
-                continue;
-            }
-            let agent = DurableAgent::named(id, Arc::clone(agent))?;
-            let agent = self.adapt.iter().fold(agent, |agent, adapt| adapt(agent));
-            // The address is a part of the workflow, and no setting of an agent.
-            agent.with_version(self.address).register(tasks)?;
+        }
+        Ok(Part {
+            orchestration: orchestration_name(&name, self.address)?,
+            version: self.version.clone(),
+            workflow,
+            steps,
+            agents,
+        })
+    }
+
+    fn add(&self, part: Part, tasks: &mut Tasks) -> Result<()> {
+        let signature = part.workflow.signature_hash().to_owned();
+        for (name, step) in part.steps {
+            tasks.own_step(&name, &part.version, &signature, step)?;
+        }
+        for agent in part.agents {
+            tasks.own_agent(&part.orchestration, agent)?;
         }
         let plan = Arc::new(Plan {
-            workflow,
+            workflow: part.workflow,
             version: self.version.clone(),
             address: self.address,
             shows_events: self.shows_events,
         });
-        tasks.replayed(&orchestration, &self.version, signature, move |request| {
-            replay::turn(request, |replay, start| {
-                flow::run(Arc::clone(&plan), replay, start)
-            })
-        })
+        tasks.replayed(
+            &part.orchestration,
+            &part.version,
+            signature,
+            move |request| {
+                replay::turn(request, |replay, start| {
+                    flow::run(Arc::clone(&plan), replay, start)
+                })
+            },
+        )
     }
 }
 

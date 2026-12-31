@@ -7,7 +7,8 @@ use std::sync::Arc;
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::{Message, Result};
 use agent_framework_core::{
-    BoxFuture, ContextProvider, FinishedTurn, MiddlewareSet, Session, Tool, Turn,
+    BoxFuture, ContextProvider, FinishedTurn, HostNote, Middleware as _, MiddlewareSet, Session,
+    Tool, Turn,
 };
 
 use crate::host_gate::HostGate;
@@ -140,7 +141,11 @@ impl SecureAgent {
     /// # Errors
     ///
     /// The state cannot be read, or a model service has the conversation and its label is lost.
-    pub fn fold(&self, session: &Session, messages: &[Message]) -> Result<Label> {
+    pub fn fold<'m>(
+        &self,
+        session: &Session,
+        messages: impl IntoIterator<Item = &'m Message>,
+    ) -> Result<Label> {
         let scope = self.scope(session);
         let has_id = session.service_id().is_some_and(|id| !id.is_null());
         scope.check_label(has_id)?;
@@ -156,7 +161,11 @@ impl SecureAgent {
     /// # Errors
     ///
     /// The state cannot be read.
-    pub fn remember(&self, session: &Session, messages: &[Message]) -> Result<()> {
+    pub fn remember<'m>(
+        &self,
+        session: &Session,
+        messages: impl IntoIterator<Item = &'m Message>,
+    ) -> Result<()> {
         let scope = self.scope(session);
         if !scope.has_label()? {
             return Ok(());
@@ -247,5 +256,20 @@ impl ContextProvider for SecureAgent {
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
         let end = self.read_answer(&turn.session, &turn.answer.messages);
         Box::pin(std::future::ready(end))
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        match note {
+            HostNote::Kept(messages) => self.remember(session, messages.iter().copied()),
+            HostNote::Added(messages) => self.fold(session, messages.iter().copied()).map(|_| ()),
+            HostNote::Closed(ids) => {
+                if let Some(policy) = &self.policy {
+                    policy.on_rejected(session, ids);
+                }
+                Ok(())
+            }
+            // A fact that this version does not know cannot make a label better.
+            _ => Ok(()),
+        }
     }
 }

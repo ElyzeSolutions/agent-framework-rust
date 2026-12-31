@@ -8,6 +8,8 @@ use serde_json::json;
 
 use super::context::run_values;
 use super::decision::Answered;
+use super::input::Input;
+use super::notes::tell_added;
 use super::session::RunSession;
 use super::work::Work;
 use super::{RunContext, confirm, record};
@@ -31,10 +33,6 @@ pub(super) async fn cancel_requests(
     if answered.cancelled.is_empty() {
         return Ok(());
     }
-    let ids = answered.cancelled.iter().map(|id| {
-        let approval = agent.approvals.find(&work.thread, id);
-        approval.map_or_else(|| id.clone(), |it| record::request_id(&it).to_owned())
-    });
     let run = RunRequest {
         options: ChatOptions {
             tools: tools.to_vec(),
@@ -48,7 +46,16 @@ pub(super) async fn cancel_requests(
         stop: stop.clone(),
         ..RunRequest::default()
     };
-    own.cancel(ids.collect(), run).await
+    own.cancel(cancelled(work, answered), run).await
+}
+
+/// The questions that the person closed, with the ids that the agent knows.
+pub(super) fn cancelled(work: &Work, answered: &Answered) -> BTreeSet<String> {
+    let ids = answered.cancelled.iter().map(|id| {
+        let approval = work.agent.0.approvals.find(&work.thread, id);
+        approval.map_or_else(|| id.clone(), |it| record::request_id(&it).to_owned())
+    });
+    ids.collect()
 }
 
 /// The person closed all questions. No agent works.
@@ -69,24 +76,24 @@ pub(super) async fn close_questions(work: &mut Work, session: &RunSession, answe
     work.finish(&[]).await;
 }
 
-pub(super) struct Confirmation<'a> {
-    pub(super) answer: &'a JsonMap,
-    pub(super) question: Option<String>,
-    pub(super) before: Vec<JsonMap>,
-    pub(super) state: &'a JsonMap,
-}
-
 /// The person answered a question about the state. The text is fixed, so the model is not needed.
-pub(super) async fn confirm_change(work: &mut Work, session: &RunSession, end: Confirmation<'_>) {
+pub(super) async fn confirm_change(
+    work: &mut Work,
+    session: &RunSession,
+    answer: &JsonMap,
+    read: Input,
+    state: &JsonMap,
+) -> Result<()> {
+    tell_added(work, session, &read)?;
     let id = new_id();
-    let text = confirm::reply(end.answer);
-    let mut messages = end.before;
+    let text = confirm::reply(answer);
+    let gone: BTreeSet<String> = confirm::question(&read.messages).into_iter().collect();
+    let mut messages = read.before;
     let reply = json!({"id": id, "role": "assistant", "content": text});
     messages.extend(reply.as_object().cloned());
-    let gone: BTreeSet<String> = end.question.into_iter().collect();
     let questions = work.snapshots.interrupts_without(&gone);
     work.start().await;
-    work.save(session, messages, end.state, questions).await;
+    work.save(session, messages, state, questions).await;
     let message_id = id;
     let events: [Event; 3] = [
         EventKind::TextMessageStart {
@@ -104,4 +111,5 @@ pub(super) async fn confirm_change(work: &mut Work, session: &RunSession, end: C
     ];
     work.send_all(events).await;
     work.finish(&[]).await;
+    Ok(())
 }

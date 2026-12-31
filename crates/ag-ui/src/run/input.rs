@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeSet, HashMap};
 
-use agent_framework_core::types::{JsonMap, Message, Result};
+use agent_framework_core::types::{Content, JsonMap, Message, Result};
 use serde_json::Value;
 
 use super::history::Turn;
@@ -12,17 +12,27 @@ use crate::messages::{
 };
 use crate::resume::{ResumeAnswer, read_answers};
 
-/// The messages for the agent, and the conversation before this run for the snapshot.
-///
-/// `waiting` are the calls that the server still waits for.
-pub(super) fn read_turn(
-    turn: Turn,
-    waiting: &BTreeSet<String>,
-    repairs: bool,
-) -> Result<(Vec<Message>, Vec<JsonMap>)> {
+/// The messages of a request.
+pub(super) struct Input {
+    /// The messages for the agent.
+    pub(super) messages: Vec<Message>,
+    /// The same messages come from the store, or from the client.
+    pub(super) from_store: Vec<bool>,
+    /// Stored messages that the agent does not get.
+    pub(super) hidden: Vec<Message>,
+    /// What the client sent and the agent does not get in this run, see [`Checked::left_out`].
+    pub(super) left_out: Vec<Message>,
+    /// The conversation before this run, for the snapshot.
+    pub(super) before: Vec<JsonMap>,
+}
+
+/// Reads the messages of a request. `waiting` are the calls that the server still waits for.
+pub(super) fn read_turn(turn: Turn, waiting: &BTreeSet<String>, repairs: bool) -> Result<Input> {
     let mut before = turn.before;
+    let mut raw: Vec<_> = before.iter().cloned().map(Sourced::stored).collect();
+    let hidden = read_input(&mut raw, waiting, repairs)?.messages;
     let mut raw = turn.messages;
-    let messages = read_input(&mut raw, waiting, repairs)?;
+    let Checked { messages, left_out } = read_input(&mut raw, waiting, repairs)?;
     let shown = match turn.whole {
         Some(whole) => {
             // Only to bring changed arguments into the calls that the screen shows.
@@ -34,7 +44,15 @@ pub(super) fn read_turn(
     };
     let shown = shown.into_iter().map(|read| read.message).collect();
     before.extend(messages_to_snapshot(shown)?);
-    Ok((messages, before))
+    let messages = messages.into_iter();
+    let (messages, from_store) = messages.map(|read| (read.message, read.from_store)).unzip();
+    Ok(Input {
+        messages,
+        from_store,
+        hidden: hidden.into_iter().map(|read| read.message).collect(),
+        left_out,
+        before,
+    })
 }
 
 /// The messages for the agent. Decisions about approvals are never taken from them.
@@ -42,13 +60,21 @@ fn read_input(
     raw: &mut [Sourced<JsonMap>],
     waiting: &BTreeSet<String>,
     repairs: bool,
-) -> Result<Vec<Message>> {
-    let mut messages = without_decisions(read_messages(raw)?, waiting);
+) -> Result<Checked> {
+    let mut checked = without_decisions(read_messages(raw)?, waiting);
     if repairs {
-        messages = repair_history(messages, waiting);
+        checked.messages = repair_history(checked.messages, waiting);
     }
-    let messages = remove_duplicates(messages);
-    Ok(messages.into_iter().map(|read| read.message).collect())
+    checked.messages = remove_duplicates(checked.messages);
+    Ok(checked)
+}
+
+/// The messages after [`without_decisions`].
+pub(crate) struct Checked {
+    pub(crate) messages: Vec<Sourced<Message>>,
+    /// Calls and results that the client sent and that do not count now. The snapshot has them all the same, and a later run can get
+    /// them when nobody waits for the call any more.
+    pub(crate) left_out: Vec<Message>,
 }
 
 /// The messages without what a client can make up about approvals:
@@ -60,7 +86,7 @@ fn read_input(
 pub(crate) fn without_decisions(
     messages: Vec<Sourced<Message>>,
     waiting: &BTreeSet<String>,
-) -> Vec<Sourced<Message>> {
+) -> Checked {
     let mut history = History::default();
     for mut read in messages {
         let mut decided = Vec::new();
@@ -88,7 +114,10 @@ pub(crate) fn without_decisions(
             .messages
             .retain(|read| !read.message.contents.is_empty());
     }
-    history.messages
+    Checked {
+        messages: history.messages,
+        left_out: history.left_out,
+    }
 }
 
 #[derive(Default)]
@@ -96,6 +125,7 @@ struct History {
     messages: Vec<Sourced<Message>>,
     /// The place of the last call with an id, and of its result.
     calls: HashMap<String, (usize, Option<usize>)>,
+    left_out: Vec<Message>,
     is_changed: bool,
 }
 
@@ -116,12 +146,10 @@ impl History {
 
     /// Removes the last call with this id, when it has no result.
     fn remove_call(&mut self, call_id: &str) {
-        if let Some((place, None)) = self.calls.get(call_id)
-            && let Some(read) = self.messages.get_mut(*place)
-        {
-            read.message.contents.retain(|content| {
+        if let Some((place, None)) = self.calls.get(call_id).copied() {
+            self.leave_out(place, |content| {
                 let call = content.as_function_call();
-                call.is_none_or(|call| call.call_id != call_id)
+                call.is_some_and(|call| call.call_id == call_id)
             });
         }
     }
@@ -129,15 +157,26 @@ impl History {
     /// Removes the results of the last calls with these ids. An earlier call can have the same id, and its result stays.
     fn remove_results(&mut self, waiting: &BTreeSet<String>) {
         for call_id in waiting {
-            if let Some((_, Some(place))) = self.calls.get(call_id)
-                && let Some(read) = self.messages.get_mut(*place)
-            {
-                read.message.contents.retain(|content| {
+            if let Some((_, Some(place))) = self.calls.get(call_id).copied() {
+                self.leave_out(place, |content| {
                     let result = content.as_function_result();
-                    result.is_none_or(|result| result.call_id != *call_id)
+                    result.is_some_and(|result| result.call_id == *call_id)
                 });
                 self.is_changed = true;
             }
+        }
+    }
+
+    fn leave_out(&mut self, place: usize, is_out: impl Fn(&Content) -> bool) {
+        let Some(read) = self.messages.get_mut(place) else {
+            return;
+        };
+        let contents = std::mem::take(&mut read.message.contents);
+        let (out, rest): (Vec<_>, Vec<_>) = contents.into_iter().partition(is_out);
+        read.message.contents = rest;
+        if !read.from_store && !out.is_empty() {
+            let message = Message::new(read.message.role.clone(), out);
+            self.left_out.push(message);
         }
     }
 }

@@ -6,6 +6,7 @@
 //!
 //! For the author of a client there are also [`Login`], [`EventReader`], [`LineReader`], [`ServiceError`] and [`utc`].
 
+mod credential;
 mod error;
 mod lines;
 mod login;
@@ -17,6 +18,7 @@ mod time;
 #[cfg(feature = "reqwest")]
 mod reqwest_transport;
 
+pub use credential::{CredentialError, TokenCredential, token_from};
 pub use error::{TransportError, TransportErrorKind};
 pub use lines::{Event, EventReader, LineReader};
 pub use login::{BearerToken, Login, PRODUCT, add_product, secret_header};

@@ -17,7 +17,8 @@ use agent_framework_core::types::{Error, ErrorKind};
 use agent_framework_transport::{HttpTransport, Transport};
 use http::HeaderValue;
 
-pub use sign::{AccountKey, COSMOS_SCOPE, Credential, SignedTransport, TokenCredential};
+pub use agent_framework_transport::TokenCredential;
+pub use sign::{AccountKey, COSMOS_SCOPE, Credential, SignedTransport};
 
 use crate::{Container, ContainerSpec, CosmosClient, CosmosError};
 use connection::Connection;

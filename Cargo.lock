@@ -71,6 +71,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-contentunderstanding"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "bytes",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-core"
 version = "0.1.0"
 dependencies = [
@@ -135,29 +153,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "agent-framework-rust-gemini"
-version = "0.1.0"
-dependencies = [
- "agent-framework-rust-agent",
- "agent-framework-rust-core",
- "agent-framework-rust-engine",
- "agent-framework-rust-transport",
- "agent-framework-rust-vectors",
- "aws-lc-rs",
- "base64 0.22.1",
- "bytes",
- "futures-util",
- "http",
- "percent-encoding",
- "schemars",
- "serde",
- "serde_json",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
 name = "agent-framework-rust-harness"
 version = "0.1.0"
 dependencies = [
@@ -200,43 +195,19 @@ dependencies = [
 ]
 
 [[package]]
-name = "agent-framework-rust-mistral"
+name = "agent-framework-rust-mem0"
 version = "0.1.0"
 dependencies = [
- "agent-framework-rust-agent",
  "agent-framework-rust-core",
- "agent-framework-rust-engine",
+ "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
- "bytes",
  "futures-util",
  "http",
- "schemars",
- "serde",
- "serde_json",
- "sha2",
- "tokio",
- "tracing",
- "uuid",
-]
-
-[[package]]
-name = "agent-framework-rust-ollama"
-version = "0.1.0"
-dependencies = [
- "agent-framework-rust-agent",
- "agent-framework-rust-core",
- "agent-framework-rust-engine",
- "agent-framework-rust-transport",
- "base64 0.22.1",
- "bytes",
- "futures-util",
- "http",
- "schemars",
+ "percent-encoding",
  "serde",
  "serde_json",
  "tokio",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -257,10 +228,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-purview"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-skills"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
  "futures-util",
  "rustix",
  "saphyr-parser",
@@ -278,7 +270,9 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-engine",
+ "agent-framework-rust-transport",
  "futures-util",
+ "http",
  "serde",
  "serde_json",
  "tokio",
@@ -372,7 +366,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2dbbdc8722ddc7f6da71858a981715a41419aec33c97fee383567cece1b67ba8"
 dependencies = [
  "aws-lc-sys",
- "untrusted 0.7.1",
  "zeroize",
 ]
 
@@ -1481,7 +1474,7 @@ dependencies = [
  "cfg-if",
  "getrandom 0.2.17",
  "libc",
- "untrusted 0.9.0",
+ "untrusted",
  "windows-sys 0.52.0",
 ]
 
@@ -1615,7 +1608,7 @@ dependencies = [
  "aws-lc-rs",
  "ring",
  "rustls-pki-types",
- "untrusted 0.9.0",
+ "untrusted",
 ]
 
 [[package]]
@@ -2170,12 +2163,6 @@ checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
 dependencies = [
  "tinyvec",
 ]
-
-[[package]]
-name = "untrusted"
-version = "0.7.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a156c684c91ea7d62626509bce3cb4e1d9ed5c4d978f7b4352658f96a4c26b4a"
 
 [[package]]
 name = "untrusted"

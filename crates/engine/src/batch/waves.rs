@@ -9,7 +9,9 @@ use tokio::task::JoinSet;
 use tracing::Instrument as _;
 
 use super::one_call::{Scope, Track, one_call};
+use super::progress::{self, Follower};
 use super::{Done, Executable, Slot, Step, result};
+use crate::drive::Out;
 use crate::run::{Run, stopped};
 
 /// A call with its place in the batch.
@@ -17,13 +19,23 @@ type Placed = (usize, Executable);
 
 impl Run {
     /// Runs a batch. The results have the order of the model. The ends of the calls can have any order.
-    pub(crate) async fn execute(&mut self, steps: Vec<Step>) -> Done {
+    pub(crate) async fn execute(&mut self, steps: Vec<Step>, out: &Out) -> Done {
         let mut calls = Vec::with_capacity(steps.len());
         let mut waiting: Vec<Placed> = Vec::new();
+        let mut answered = Vec::new();
         for (place, step) in steps.into_iter().enumerate() {
             calls.push(match step {
                 Step::Show(content) => shown(content),
                 Step::Known(result) => Slot::known(result),
+                Step::Answered(one) => {
+                    let status = if one.is_refused {
+                        ToolStatus::Refused
+                    } else {
+                        ToolStatus::Completed
+                    };
+                    answered.push((place, status));
+                    Slot::finished(one.call, vec![one.result])
+                }
                 Step::Wait(call) => Slot::finished(call, Vec::new()),
                 Step::Run(executable) => {
                     let call = executable.call.clone();
@@ -34,7 +46,7 @@ impl Run {
         }
         // It stands before the first `await`. The answers of a person are used up now, so a drop must not lose their calls.
         let opened = self.open_batch(&calls);
-        if waiting.is_empty() || opened.is_err() {
+        if (waiting.is_empty() && answered.is_empty()) || opened.is_err() {
             return Done {
                 calls,
                 failure: opened.err(),
@@ -45,11 +57,15 @@ impl Run {
             context: self.tool_context(),
         });
         let tracks: Vec<Arc<Track>> = calls.iter().map(|_| Arc::default()).collect();
-        let mut failure = self
-            .refuse_calls_without_place(&mut waiting, &mut calls)
-            .await;
+        let mut failure = self.announce_answered(&answered, &calls).await.err();
         if failure.is_none() {
-            failure = run_waves(&scope, waiting, &tracks).await;
+            failure = self
+                .refuse_calls_without_place(&mut waiting, &mut calls)
+                .await;
+        }
+        if failure.is_none() {
+            let followers = self.followers(&waiting, &tracks);
+            failure = run_and_show(run_waves(&scope, waiting, &tracks), followers, out).await;
         }
         for (slot, track) in calls.iter_mut().zip(tracks) {
             let (ended, is_uncertain) = track.take();
@@ -68,7 +84,19 @@ impl Run {
         Done { calls, failure }
     }
 
-    fn tool_context(&self) -> ToolContext {
+    /// Without a reader of updates, nobody follows the calls.
+    fn followers(&self, waiting: &[Placed], tracks: &[Arc<Track>]) -> Vec<Follower> {
+        if !self.setup.has_updates() {
+            return Vec::new();
+        }
+        let calls = waiting.iter().filter_map(|(place, executable)| {
+            let track = tracks.get(*place)?;
+            Some(Follower::new(&executable.call, &track.progress))
+        });
+        calls.collect()
+    }
+
+    pub(super) fn tool_context(&self) -> ToolContext {
         ToolContext {
             session: self.setup.session().cloned(),
             values: self.setup.values.clone(),
@@ -109,25 +137,57 @@ impl Run {
             };
             let refusal = vec![result::no_place(&slot.call)];
             *slot = Slot::finished(slot.call.clone(), refusal);
-            if let Err(error) = self.announce_refusal(&slot.call).await {
+            if let Err(error) = self.announce(&slot.call, ToolStatus::Refused).await {
                 return Some(error);
             }
         }
         None
     }
 
-    async fn announce_refusal(&self, call: &Content) -> Result<()> {
+    async fn announce_answered(
+        &self,
+        answered: &[(usize, ToolStatus)],
+        calls: &[Slot],
+    ) -> Result<()> {
+        for (place, status) in answered {
+            if let Some(slot) = calls.get(*place) {
+                self.announce(&slot.call, *status).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The start and the end of a call that did not run.
+    async fn announce(&self, call: &Content, status: ToolStatus) -> Result<()> {
         self.setup
             .observe(super::one_call::started_event(call))
             .await?;
-        let event = ended_event(call, ToolStatus::Refused);
-        self.setup.observe(event).await
+        self.setup.observe(ended_event(call, status)).await
     }
 }
 
 /// True when a call takes a place under the limit of tool calls.
 pub(super) fn counts(tool: Option<&Tool>) -> bool {
     tool.is_none_or(|tool| tool.spec().counts)
+}
+
+/// Runs the waves and shows the progress of their calls beside them. After a good end, the reader gets the last values first: the
+/// results come behind them.
+async fn run_and_show(
+    waves: impl Future<Output = Option<Error>>,
+    followers: Vec<Follower>,
+    out: &Out,
+) -> Option<Error> {
+    let waves = std::pin::pin!(waves);
+    let shown = std::pin::pin!(progress::show(followers, out));
+    match select(waves, shown).await {
+        Either::Left((None, shown)) => {
+            shown.await;
+            None
+        }
+        Either::Left((failure, _)) => failure,
+        Either::Right(((), waves)) => waves.await,
+    }
 }
 
 /// Runs all waves. The answer is the reason why the batch stopped before its end.

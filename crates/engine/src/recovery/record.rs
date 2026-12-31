@@ -97,7 +97,7 @@ impl Kept {
 
 impl Setup {
     /// The session of the caller. Another one is lost after the run, so a record in it helps nobody.
-    fn caller_session(&self) -> Option<&Session> {
+    pub(super) fn caller_session(&self) -> Option<&Session> {
         match &self.session {
             RunSession::Caller(session) => Some(session),
             _ => None,
@@ -172,6 +172,9 @@ impl Run {
             batch.request_keys = Some(Vec::new());
         }
         open_batch::open(session, batch);
+        if is_recorded {
+            self.forget_taken()?;
+        }
         Ok(())
     }
 
@@ -207,23 +210,26 @@ impl Run {
         };
         settlement::add(session, input, made)?;
         open_batch::remove(session);
+        // A batch that only waits has no result, and then the record does not have the late messages.
+        if settlement::has_input(session)? {
+            self.forget_taken()?;
+        }
         Ok(())
     }
 
-    /// The run took a late message. Its source forgets it now, so the record must have it.
-    pub(crate) fn record_late(&mut self, message: &Message) -> Result<()> {
-        let is_recorded = if let Some(session) = self.setup.record_session() {
-            settlement::add_later(session, message)?
-        } else {
-            if let Some(session) = self.setup.caller_session() {
-                open_batch::add_later(session, message)?;
+    /// The run took a late message. The record gets it behind the results that it has. `false`: there is no such record yet.
+    pub(crate) fn record_late(&mut self, message: &Message) -> Result<bool> {
+        if let Some(session) = self.setup.record_session() {
+            let is_recorded = settlement::add_later(session, message)?;
+            if !is_recorded {
+                self.kept.late.push(message.clone());
             }
-            false
-        };
-        if !is_recorded {
-            self.kept.late.push(message.clone());
+            return Ok(is_recorded);
         }
-        Ok(())
+        self.kept.late.push(message.clone());
+        self.setup
+            .caller_session()
+            .map_or(Ok(false), |session| open_batch::add_later(session, message))
     }
 
     /// The run goes on after an answer without calls, because a late message waits. The record must have the answer before that message.
@@ -252,10 +258,14 @@ impl Run {
             return;
         };
         let mut made = vec![Message::tool(results.to_vec())];
+        let has_late = !late.is_empty();
         made.extend(late);
         let written = settlement::add(session, input, made);
         if written.is_ok() {
             open_batch::remove(session);
+            if has_late {
+                log_failure(self.forget_taken());
+            }
         }
         log_failure(written);
     }
@@ -283,6 +293,7 @@ impl Run {
             return Ok(());
         }
         self.kept.late.clear();
+        self.forget_taken()?;
         open_batch::remove(session);
         let entries = self.conversation.entries().iter();
         settlement::forget(session, entries.map(|entry| &*entry.message))?;
@@ -326,6 +337,7 @@ impl Run {
         };
         if is_good {
             open_batch::remove(session);
+            log_failure(self.forget_taken());
         } else {
             log_failure(open_batch::close(session));
         }

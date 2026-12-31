@@ -3,8 +3,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_core::{AgentSetup, StopToken};
 use agent_framework_foundry_hosting::{
     AgentSource, FoundryServer, HostConfig, InvalidHostedRequest, MemoryStateStores,
     ParsedAgentRequest, WorkflowSource, WorkflowTurn,
@@ -96,9 +96,9 @@ impl Setup {
 }
 
 fn flow(agent: &ActingAgent) -> Result<Workflow> {
-    let agent = AgentExecutor::new(Arc::new(agent.clone()))
-        .id("agent")
-        .build()?;
+    // The host of a workflow must know who keeps the messages of an agent.
+    let agent = agent.clone().with_setup(AgentSetup::default());
+    let agent = AgentExecutor::new(Arc::new(agent)).id("agent").build()?;
     WorkflowBuilder::new(&agent).name("minimal").build()
 }
 

@@ -5,8 +5,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::StopToken;
 use agent_framework_core::types::{Content, Error, ErrorKind, Message};
+use agent_framework_core::{AgentSetup, StopToken};
 use agent_framework_foundry_hosting::{
     FoundryServer, HostConfig, StoreErrorKind, WorkflowSource, WorkflowTurn,
 };
@@ -206,7 +206,7 @@ async fn the_end_of_the_server_closes_an_open_turn() {
 #[tokio::test]
 async fn a_slow_reader_stops_the_workflow() {
     let word = text_updates("msg-1", &["word "]).remove(0);
-    let agent = ActingAgent::new(Act::Endless(Box::new(word)));
+    let agent = ActingAgent::new(Act::Endless(Box::new(word))).with_setup(AgentSetup::default());
     let own = agent.clone();
     let make = move || {
         let talk = Executor::function("start", |text: String, ctx: Context<String>| async move {

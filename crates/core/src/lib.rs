@@ -37,7 +37,7 @@ pub use agent_framework_transcript as transcript;
 pub use agent_framework_types as types;
 
 pub use agent::{
-    Agent, AgentExt, AgentInfo, AgentStream, Compaction, IntoMessages, Run, RunRequest,
+    Agent, AgentExt, AgentInfo, AgentStream, Compaction, HostNote, IntoMessages, Run, RunRequest,
 };
 pub use client::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
 pub use clock::{Clock, SystemClock};

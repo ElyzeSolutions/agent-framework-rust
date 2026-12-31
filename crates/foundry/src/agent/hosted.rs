@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use agent_framework_agent::{AgentTool, ChatAgent, ChatAgentBuilder};
 use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatContext, Middleware, MiddlewareFuture, Next,
-    RunRequest, Session, StreamWatch, Tool,
+    Agent, AgentInfo, AgentStream, BoxFuture, ChatContext, HostNote, Middleware, MiddlewareFuture,
+    Next, RunRequest, Session, StreamWatch, Tool,
 };
 use serde_json::Value;
 
@@ -140,6 +140,10 @@ impl Agent for FoundryAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.agent.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.agent.note(session, note)
     }
 }
 

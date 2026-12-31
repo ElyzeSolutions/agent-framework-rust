@@ -19,7 +19,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool, ToolSource,
+    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, HostNote, RunRequest, Session, Tool,
+    ToolSource,
 };
 use agent_framework_engine::ToolLoop;
 
@@ -198,6 +199,15 @@ impl Agent for ChatAgent {
         histories
             .map(|history| history.store.id().to_owned())
             .collect()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        if let HostNote::Closed(ids) = note {
+            for one in &self.0.settings.middleware.tool {
+                one.on_rejected(session, ids);
+            }
+        }
+        self.0.providers.note(session, note)
     }
 }
 

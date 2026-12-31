@@ -8,7 +8,8 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{
-    ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, Turn, keys,
+    ChatOptions, ContextProvider, FinishedTurn, History, HostNote, MessageFilter, Session, Turn,
+    keys,
 };
 use agent_framework_engine::{HeldAnswer, SaveGate};
 
@@ -97,6 +98,15 @@ impl Providers {
     /// The histories in order.
     pub fn histories(&self) -> impl DoubleEndedIterator<Item = &History> {
         self.0.iter().filter_map(|provider| provider.as_history())
+    }
+
+    /// Tells each provider what a host did with the conversation.
+    ///
+    /// # Errors
+    ///
+    /// A provider refuses it.
+    pub(crate) fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.iter().try_for_each(|one| one.note(session, note))
     }
 
     /// True without any provider.

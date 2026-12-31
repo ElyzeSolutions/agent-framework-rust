@@ -1,14 +1,16 @@
 //! Something that can run.
 
 mod input;
+mod note;
 mod run;
 
 use std::sync::Arc;
 
 use agent_framework_transcript::Tokenizer;
-use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message};
+use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result};
 
 pub use input::IntoMessages;
+pub use note::HostNote;
 pub use run::{AgentExt, Run};
 
 use crate::{
@@ -72,6 +74,17 @@ pub trait Agent: Send + Sync {
     /// The keys of a session in which this agent keeps the messages. A host that saves the messages itself leaves them out.
     fn history_keys(&self) -> Vec<String> {
         Vec::new()
+    }
+
+    /// Hears what a host did with a conversation outside of a run. An agent with labels for its messages needs it, others do nothing.
+    /// An agent that wraps another one passes it on.
+    ///
+    /// # Errors
+    ///
+    /// The state in the session does not allow it. The host must not store the conversation then.
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        let _ = (session, note);
+        Ok(())
     }
 }
 

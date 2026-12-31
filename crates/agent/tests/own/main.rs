@@ -9,6 +9,7 @@ mod filtered;
 mod held_results;
 mod histories;
 mod middleware;
+mod notes;
 mod order;
 mod outside;
 mod provided;

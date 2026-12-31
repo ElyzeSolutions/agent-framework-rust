@@ -7,7 +7,8 @@ use agent_framework_core::types::{
     AgentResponse, AgentResponseUpdate, ContentKind, Error, ErrorKind, Message, Result,
 };
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ContextProvider, RunRequest, StreamWatch, Tool, Turn,
+    Agent, AgentInfo, AgentStream, BoxFuture, ContextProvider, HostNote, RunRequest, Session,
+    StreamWatch, Tool, Turn,
 };
 
 use crate::providers::with_additions;
@@ -94,6 +95,11 @@ impl Agent for ProvidedAgent {
 
     fn history_keys(&self) -> Vec<String> {
         self.next.history_keys()
+    }
+
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.next.note(session, note)?;
+        self.providers.note(session, note)
     }
 }
 

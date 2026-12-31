@@ -13,7 +13,7 @@ pub use history::{
 pub use stored::stored_json;
 pub use turn::{FinishedTurn, Turn};
 
-use crate::BoxFuture;
+use crate::{BoxFuture, HostNote, Session};
 
 /// Adds messages, instructions, tools and middleware to a run, and learns from its answer.
 ///
@@ -47,6 +47,17 @@ pub trait ContextProvider: Send + Sync {
     fn after_run<'a>(&'a self, turn: &'a FinishedTurn) -> BoxFuture<'a, Result<()>> {
         let _ = turn;
         Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// Hears what a host did with a conversation outside of a run, see [`Agent::note`](crate::Agent::note). A provider that wraps another
+    /// one passes it on.
+    ///
+    /// # Errors
+    ///
+    /// The state in the session does not allow it. The host must not store the conversation then.
+    fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        let _ = (session, note);
+        Ok(())
     }
 
     /// `true`: when a loop runs the agent several times for one request of a person, `after_run` comes only at the end.

@@ -41,7 +41,8 @@ pub use runtime::{Answer, CallAnswer, MontyRuntime, MontySession, Program, Start
 pub use agent_framework_tools::code_act::CodeActApproval;
 pub use agent_framework_tools::sandbox::HostFailure;
 
-/// The parts of the provider, for a runtime or a tool of your own.
+/// The inside, for the tests and the other crates of this repository. They have no promise: each release can change or remove them.
+#[doc(hidden)]
 pub mod parts {
     pub use super::bridge::{Outcome, run};
     pub use super::capture::{CaptureLimits, MountStates};

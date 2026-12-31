@@ -199,12 +199,10 @@ impl<'a> AgentEvaluation<'a> {
         let is_open = self.cases.iter().any(|case| case.answer.is_none());
         let problem = if self.repetitions < 1 {
             "repetitions must be >= 1, got 0."
-        } else if self.evaluators.is_empty() {
-            "Add an evaluator or a check. Without one, nothing scores the answers."
         } else if is_open && self.agent.is_none() {
             "Provide an agent to run the questions, or an answer for each question."
         } else {
-            return Ok(());
+            return self.evaluators.ensure_some();
         };
         Err(Error::new(ErrorKind::InvalidValue, problem))
     }

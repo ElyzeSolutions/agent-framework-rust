@@ -148,3 +148,13 @@ fn the_items_of_a_long_conversation_share_its_messages() {
     ));
     assert!(start.elapsed() < LIMIT);
 }
+
+#[tokio::test]
+async fn no_evaluator_is_an_error_and_not_an_empty_success() {
+    let run = Evaluators::default();
+    let error = run
+        .evaluate(&items(1), &EvalContext::default())
+        .await
+        .unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue);
+}

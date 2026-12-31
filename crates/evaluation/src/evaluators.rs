@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use futures_util::future::try_join_all;
 
 use crate::{Check, EvalContext, EvalItem, EvalResults, Evaluator, LocalEvaluator};
@@ -45,10 +45,13 @@ impl Evaluators {
         self
     }
 
-    /// True when there is nothing that could score an item.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+    /// An empty list of results looks as if nothing failed, so it is an error to have no evaluator.
+    pub(crate) fn ensure_some(&self) -> Result<()> {
+        if !self.0.is_empty() {
+            return Ok(());
+        }
+        let text = "Add an evaluator or a check. Without one, nothing scores the answers.";
+        Err(Error::new(ErrorKind::InvalidValue, text))
     }
 
     /// Runs all evaluators at the same time. There is one result for each of them, in their order. With more than one evaluator, the name
@@ -56,12 +59,13 @@ impl Evaluators {
     ///
     /// # Errors
     ///
-    /// An evaluator failed. The others are dropped then.
+    /// There is no evaluator, or one of them failed. The others are dropped then.
     pub async fn evaluate(
         &self,
         items: &[EvalItem],
         context: &EvalContext,
     ) -> Result<Vec<EvalResults>> {
+        self.ensure_some()?;
         let is_one = self.0.len() == 1;
         let runs = self.0.iter().map(async |entry| {
             let evaluator = entry.as_evaluator();

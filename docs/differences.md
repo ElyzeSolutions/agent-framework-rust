@@ -1573,7 +1573,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A schema that points to another server is refused. The check of a call never loads anything.
 - `AgentMcpServer` is a whole server with several tools. Python leaves the server to the program. Over HTTP it takes only the names of hosts and
   the web pages that the program lists, and it keeps no session of the protocol.
-- A caller that takes its call back stops the run.
+- A caller that takes its call back stops the run. Over HTTP it must close the request, as the version of the protocol from 2026 says. An
+  older client sends a message instead, which the server cannot give to the right call without a session. Then the run ends with the
+  connection.
 - A whole number can come as `3.0`, as in Python. The option of the run is the number 3.
 
 **Workflows**

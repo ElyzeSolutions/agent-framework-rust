@@ -3,8 +3,26 @@
 //! It accepts them only in one form: each object says that it has no other fields and lists all its fields as required, a union is
 //! `anyOf`, and a reference stands alone. A field that can be absent has `null` as one of its types.
 
+use std::collections::HashSet;
+
 use agent_framework_core::types::JsonMap;
 use serde_json::Value;
+
+/// The places to which a schema refers.
+fn references<'a>(schema: &'a Value, out: &mut Vec<&'a str>) {
+    match schema {
+        Value::Object(map) => {
+            out.extend(map.get("$ref").and_then(Value::as_str));
+            // Definitions inside of a definition are found through the references to them.
+            let fields = map
+                .iter()
+                .filter(|(key, _)| !matches!(key.as_str(), "$defs" | "definitions"));
+            fields.for_each(|(_, value)| references(value, out));
+        }
+        Value::Array(items) => items.iter().for_each(|item| references(item, out)),
+        _ => {}
+    }
+}
 
 /// A copy of this schema in the form of the service.
 pub(super) fn schema(root: &Value) -> Value {
@@ -103,12 +121,35 @@ impl Strict<'_> {
         }
     }
 
-    /// A reference with more fields beside it: the definition itself, and these fields win. Inside of itself, only the reference stays.
+    fn find(&self, place: &str) -> Option<&Value> {
+        self.root.pointer(place.strip_prefix('#')?)
+    }
+
+    /// True for a definition that contains itself, also through others.
+    fn is_recursive(&self, place: &str) -> bool {
+        let mut seen = HashSet::new();
+        let mut next = vec![place];
+        while let Some(from) = next.pop() {
+            let mut found = Vec::new();
+            if let Some(schema) = self.find(from) {
+                references(schema, &mut found);
+            }
+            if found.contains(&place) {
+                return true;
+            }
+            next.extend(found.into_iter().filter(|it| seen.insert(*it)));
+        }
+        false
+    }
+
+    /// A reference with more fields beside it: the definition itself, and these fields win.
+    ///
+    /// Inside of another definition that is written out, only the reference to a recursive one stays. Else a few types that contain each
+    /// other would give megabytes.
     fn write_out(&mut self, place: &str, map: &JsonMap) -> Value {
-        let pointer = place.strip_prefix('#');
-        let found = pointer.and_then(|pointer| self.root.pointer(pointer));
-        let known = self.open.iter().any(|open| open == place);
-        let Some(Value::Object(found)) = found.filter(|_| !known) else {
+        let is_known = self.open.iter().any(|open| open == place)
+            || !self.open.is_empty() && self.is_recursive(place);
+        let Some(Value::Object(found)) = self.find(place).filter(|_| !is_known) else {
             return JsonMap::from_iter([("$ref".to_owned(), place.into())]).into();
         };
         let mut joined = found.clone();

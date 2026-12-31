@@ -126,3 +126,82 @@ fn a_list_of_one_schema_is_that_schema() {
     assert_eq!(schema["properties"]["format"], expected);
     assert_eq!(schema["properties"]["day"]["format"], "date");
 }
+
+/// Types of a syntax tree contain each other in many places. Each of them must not be written out inside of each other one.
+#[test]
+fn types_that_contain_each_other_stay_small() {
+    const TYPES: usize = 9;
+    let field = |to: usize| {
+        let place = format!("#/$defs/T{to}");
+        (
+            format!("f{to}"),
+            json!({"$ref": place, "description": format!("Field {to}.")}),
+        )
+    };
+    let node = || json!({"type": "object", "properties": (0..TYPES).map(field).collect::<Value>()});
+    let schema = sent(ResponseFormat::schema(
+        "tree",
+        json!({
+            "type": "object",
+            "properties": {"root": {"$ref": "#/$defs/T0", "description": "The root."}},
+            "$defs": (0..TYPES).map(|number| (format!("T{number}"), node())).collect::<Value>(),
+        }),
+    ));
+    let root = &schema["properties"]["root"];
+    assert_eq!(root["description"], "The root.");
+    assert_eq!(root["properties"]["f1"], json!({"$ref": "#/$defs/T1"}));
+    assert_eq!(
+        schema["$defs"]["T0"]["properties"]["f1"]["description"],
+        "Field 1."
+    );
+    assert!(schema.to_string().len() < 100_000);
+}
+
+/// Nothing refers to the definition, and it contains the whole schema.
+#[test]
+fn a_definition_can_contain_the_whole_schema() {
+    let all = json!({"$ref": "#", "description": "All."});
+    let schema = sent(ResponseFormat::schema(
+        "tree",
+        json!({
+            "type": "object",
+            "properties": {},
+            "$defs": {"unused": {"type": "object", "properties": {"all": all}}},
+        }),
+    ));
+    let field = &schema["$defs"]["unused"]["properties"]["all"];
+    assert_eq!(field["description"], "All.");
+    assert_eq!(
+        field["$defs"]["unused"]["properties"]["all"],
+        json!({"$ref": "#"})
+    );
+}
+
+/// Different fields can have the same type, and each keeps its own description.
+#[test]
+fn fields_inside_of_a_written_out_type_keep_their_descriptions() {
+    let field = |place: &str, text: &str| json!({"$ref": place, "description": text});
+    let schema = sent(ResponseFormat::schema(
+        "order",
+        json!({
+            "type": "object",
+            "properties": {"main": field("#/$defs/part", "The main part.")},
+            "$defs": {
+                "part": {"type": "object", "properties": {
+                    "from": field("#/$defs/day", "The first day."),
+                    "to": field("#/$defs/day", "The last day."),
+                }},
+                "day": {"type": "string"},
+            },
+        }),
+    ));
+    let main = &schema["properties"]["main"]["properties"];
+    assert_eq!(
+        main["from"],
+        json!({"type": "string", "description": "The first day."})
+    );
+    assert_eq!(
+        main["to"],
+        json!({"type": "string", "description": "The last day."})
+    );
+}

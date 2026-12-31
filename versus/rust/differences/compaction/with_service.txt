@@ -1,0 +1,6 @@
+whole.turns[0].response.messages[1].additional_properties._excluded: expected false, got nothing
+whole.turns[0].response.messages[1].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_0","index":0,"kind":"tool_call","token_count":null,"token_count_basis":null}, got nothing
+whole.turns[0].response.messages[1].message_id: expected "msg_0", got nothing
+whole.turns[0].response.messages[3].additional_properties._excluded: expected false, got nothing
+whole.turns[0].response.messages[3].additional_properties._group: expected {"has_reasoning":false,"id":"group_msg_0","index":0,"kind":"tool_call","token_count":null,"token_count_basis":null}, got nothing
+whole.turns[0].response.messages[3].message_id: expected "msg_0", got nothing

@@ -161,14 +161,22 @@ fn debug_shows_no_credential_of_a_server_or_an_address() {
         .base_url(address.as_str())
         .build()
         .unwrap();
+    let completions = crate::completions::builder().model("m").api_key(secret);
+    let completions = completions.base_url(address.as_str()).build().unwrap();
+    let embeddings = crate::embeddings::builder().model("m").api_key(secret);
+    let embeddings = embeddings.base_url(address.as_str()).build().unwrap();
     let request = hello(options);
     let body = client.prepare(&request).unwrap();
+    let completion = completions.prepare(&request).unwrap();
     assert!(body.to_json().unwrap().to_string().contains(secret));
     for text in [
         format!("{server:?}"),
         format!("{client:?}"),
         format!("{request:?}"),
         format!("{body:?}"),
+        format!("{completions:?}"),
+        format!("{completion:?}"),
+        format!("{embeddings:?}"),
     ] {
         assert!(!text.contains(secret), "{text}");
     }

@@ -1,8 +1,9 @@
 //! Finds the service, the model and the credentials.
 
+use std::fmt;
 use std::sync::Arc;
 
-use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::types::{Error, ErrorKind, Result, ShownUri};
 use agent_framework_core::{Settings, exactly_one};
 use agent_framework_transport::Transport;
 use http::{HeaderMap, HeaderValue};
@@ -17,8 +18,9 @@ const DEFAULT_VERSION: &str = "preview";
 const ORGANIZATION: &str = "openai-organization";
 const PROJECT: &str = "openai-project";
 
-/// The settings that a client found. There is no secret in them, so a program can log them.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+/// The settings that a client found. No key is in them, so a program can log them with `Debug`. As JSON, an address is complete, also with a
+/// user or a query that the program gave.
+#[derive(Clone, Default, PartialEq, Eq, Serialize)]
 #[non_exhaustive]
 pub struct Service {
     /// The name of the provider for traces: `openai` or `azure.ai.openai`.
@@ -44,6 +46,34 @@ pub struct Service {
     /// The address that the client sends to, with a slash at the end.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+}
+
+/// An address can have a user or a query, and these can be a secret.
+impl fmt::Debug for Service {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Without `..`, so that nobody forgets a new field.
+        let Self {
+            provider,
+            model,
+            org_id,
+            base_url,
+            azure_endpoint,
+            api_version,
+            header_names,
+            url,
+        } = self;
+        let shown = |url: &Option<String>| format!("{:?}", url.as_deref().map(ShownUri));
+        f.debug_struct("Service")
+            .field("provider", provider)
+            .field("model", model)
+            .field("org_id", org_id)
+            .field("base_url", &format_args!("{}", shown(base_url)))
+            .field("azure_endpoint", &format_args!("{}", shown(azure_endpoint)))
+            .field("api_version", api_version)
+            .field("header_names", header_names)
+            .field("url", &format_args!("{}", shown(url)))
+            .finish()
+    }
 }
 
 /// How requests leave the client.

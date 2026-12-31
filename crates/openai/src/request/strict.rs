@@ -5,8 +5,10 @@
 
 use std::collections::HashSet;
 
-use agent_framework_core::types::JsonMap;
+use agent_framework_core::types::{Error, JsonMap, Result};
 use serde_json::Value;
+
+use super::search::wrong;
 
 /// The places to which a schema refers.
 fn references<'a>(schema: &'a Value, out: &mut Vec<&'a str>) {
@@ -25,12 +27,55 @@ fn references<'a>(schema: &'a Value, out: &mut Vec<&'a str>) {
 }
 
 /// A copy of this schema in the form of the service.
-pub(super) fn schema(root: &Value) -> Value {
+///
+/// # Errors
+///
+/// An object of the schema allows fields that it does not name. The service refuses it, and to close it would change what the
+/// program asks for.
+pub(super) fn schema(root: &Value) -> Result<Value> {
     Strict {
         root,
         open: Vec::new(),
+        place: Vec::new(),
     }
     .copy(root)
+}
+
+/// Closes each object that says nothing about more fields. Everything else stays. The answer `false` means that an object is open on
+/// purpose, so the service cannot follow the schema exactly.
+pub(super) fn close(schema: &mut Value) -> bool {
+    let Value::Object(map) = schema else {
+        return true;
+    };
+    let mut is_closed = true;
+    if is_object(map) && map.contains_key("type") {
+        // The parts of an `allOf` have more fields together than each one names.
+        let is_joined = map.contains_key("allOf");
+        match map.get("additionalProperties") {
+            None if is_joined => {}
+            None => {
+                map.insert("additionalProperties".to_owned(), Value::Bool(false));
+            }
+            Some(rule) => is_closed = *rule == Value::Bool(false),
+        }
+    }
+    for (key, value) in map {
+        match (key.as_str(), value) {
+            ("properties" | "$defs" | "definitions", Value::Object(fields)) => {
+                for field in fields.values_mut() {
+                    is_closed &= close(field);
+                }
+            }
+            ("anyOf" | "oneOf" | "prefixItems", Value::Array(items)) => {
+                for item in items {
+                    is_closed &= close(item);
+                }
+            }
+            ("items", item) => is_closed &= close(item),
+            _ => {}
+        }
+    }
+    is_closed
 }
 
 /// The name of a format with only the characters that the service accepts.
@@ -60,12 +105,22 @@ struct Strict<'a> {
     root: &'a Value,
     /// The references that are being written out. A type can contain itself.
     open: Vec<String>,
+    /// Where the copy is, for the text of an error.
+    place: Vec<String>,
 }
 
 impl Strict<'_> {
-    fn copy(&mut self, schema: &Value) -> Value {
+    /// The copy of a schema at this place inside of the one before.
+    fn copy_at(&mut self, place: &str, schema: &Value) -> Result<Value> {
+        self.place.push(place.to_owned());
+        let copy = self.copy(schema);
+        self.place.pop();
+        copy
+    }
+
+    fn copy(&mut self, schema: &Value) -> Result<Value> {
         let Value::Object(map) = schema else {
-            return schema.clone();
+            return Ok(schema.clone());
         };
         if let Some(Value::String(place)) = map.get("$ref")
             && map.len() > 1
@@ -87,10 +142,10 @@ impl Strict<'_> {
                 "default" if value.is_null() => continue,
                 // The service refuses the whole schema because of a name that it does not know, such as `uint32`.
                 "format" if !value.as_str().is_some_and(|name| FORMATS.contains(&name)) => continue,
-                "$defs" | "definitions" | "properties" => (key.as_str(), self.fields(value)),
-                "items" | "additionalProperties" => (key.as_str(), self.copy(value)),
-                "anyOf" | "allOf" | "prefixItems" => (key.as_str(), self.list(value)),
-                "oneOf" if !map.contains_key("anyOf") => ("anyOf", self.list(value)),
+                "$defs" | "definitions" | "properties" => (key.as_str(), self.fields(key, value)?),
+                "items" => (key.as_str(), self.copy_at(key, value)?),
+                "anyOf" | "allOf" | "prefixItems" => (key.as_str(), self.list(key, value)?),
+                "oneOf" if !map.contains_key("anyOf") => ("anyOf", self.list(key, value)?),
                 _ => (key.as_str(), value.clone()),
             };
             out.insert(key.to_owned(), value);
@@ -100,24 +155,45 @@ impl Strict<'_> {
             out.insert("required".to_owned(), names.into());
         }
         if is_object(&out) {
-            out.entry("additionalProperties")
+            let rule = out
+                .entry("additionalProperties")
                 .or_insert(Value::Bool(false));
+            if *rule != Value::Bool(false) {
+                return Err(self.open_object());
+            }
         }
-        out.into()
+        Ok(out.into())
     }
 
-    fn fields(&mut self, fields: &Value) -> Value {
-        let Value::Object(map) = fields else {
-            return fields.clone();
+    fn open_object(&self) -> Error {
+        let place = if self.place.is_empty() {
+            "its root".to_owned()
+        } else {
+            format!("'{}'", self.place.join("."))
         };
-        let copies = map.iter().map(|(key, it)| (key.clone(), self.copy(it)));
-        Value::Object(copies.collect())
+        wrong(format!(
+            "The schema of the answer has an open object at {place}: additionalProperties is not false. The service follows only a \
+             schema without open objects exactly. Name all fields, or set strict to false."
+        ))
     }
 
-    fn list(&mut self, list: &Value) -> Value {
+    fn fields(&mut self, name: &str, fields: &Value) -> Result<Value> {
+        let Value::Object(map) = fields else {
+            return Ok(fields.clone());
+        };
+        self.place.push(name.to_owned());
+        let copies = map
+            .iter()
+            .map(|(key, it)| Ok((key.clone(), self.copy_at(key, it)?)));
+        let copies = copies.collect::<Result<_>>();
+        self.place.pop();
+        Ok(Value::Object(copies?))
+    }
+
+    fn list(&mut self, name: &str, list: &Value) -> Result<Value> {
         match list {
-            Value::Array(items) => items.iter().map(|it| self.copy(it)).collect(),
-            other => other.clone(),
+            Value::Array(items) => items.iter().map(|it| self.copy_at(name, it)).collect(),
+            other => Ok(other.clone()),
         }
     }
 
@@ -146,11 +222,11 @@ impl Strict<'_> {
     ///
     /// Inside of another definition that is written out, only the reference to a recursive one stays. Else a few types that contain each
     /// other would give megabytes.
-    fn write_out(&mut self, place: &str, map: &JsonMap) -> Value {
+    fn write_out(&mut self, place: &str, map: &JsonMap) -> Result<Value> {
         let is_known = self.open.iter().any(|open| open == place)
             || !self.open.is_empty() && self.is_recursive(place);
         let Some(Value::Object(found)) = self.find(place).filter(|_| !is_known) else {
-            return JsonMap::from_iter([("$ref".to_owned(), place.into())]).into();
+            return Ok(JsonMap::from_iter([("$ref".to_owned(), place.into())]).into());
         };
         let mut joined = found.clone();
         let own = map.iter().filter(|(key, _)| *key != "$ref");

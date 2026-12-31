@@ -44,6 +44,16 @@ fn differences() -> Vec<(&'static str, Value)> {
                 "server_label": "docs",
             }]}),
         ),
+        // The service refuses the strict mode for an object that is open on purpose, and nobody asked for that mode.
+        (
+            "a schema with other fields",
+            json!({"text": {"format": {
+                "type": "json_schema",
+                "name": "A b!",
+                "schema": {"type": "object", "additionalProperties": true},
+                "strict": false,
+            }}}),
+        ),
     ]
 }
 

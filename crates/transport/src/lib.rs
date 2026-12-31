@@ -26,7 +26,7 @@ pub use login::{BearerToken, Login, PRODUCT, add_product, secret_header};
 pub use product::{PRODUCT_SWITCH, name_product};
 pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
-pub use service_error::ServiceError;
+pub use service_error::{ServiceError, header_text, request_id};
 
 #[cfg(feature = "reqwest")]
 pub use reqwest_transport::HttpTransport;

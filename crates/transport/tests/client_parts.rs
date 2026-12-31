@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_framework_transport::{
     BearerToken, Body, BoxFuture, Event, EventReader, LineReader, Login, PRODUCT, ServiceError,
     Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
-    add_product, secret_header,
+    add_product, request_id, secret_header,
 };
 use http::header::{AUTHORIZATION, USER_AGENT};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
@@ -187,4 +187,39 @@ fn an_error_of_a_service_says_what_to_do_and_hides_headers_and_body() {
     let error = ServiceError::new(StatusCode::BAD_GATEWAY, HeaderMap::new(), page);
     let text = error.with_message(None).to_string();
     assert!(text.starts_with("HTTP 502: é") && text.chars().count() < 600);
+}
+
+#[test]
+fn an_error_inside_of_an_answer_says_where_it_is() {
+    let error = ServiceError::new(None, HeaderMap::new(), "")
+        .with_message(Some("No.".into()))
+        .with_param(Some("input".into()));
+    assert_eq!(
+        error.to_string(),
+        "the service sent an error: No. (parameter: input)"
+    );
+    let error = error.with_start("Shop error");
+    assert_eq!(error.to_string(), "Shop error: No. (parameter: input)");
+}
+
+#[test]
+fn the_id_of_a_request_can_be_in_each_usual_header() {
+    let mut headers = HeaderMap::new();
+    for name in [
+        "x-correlation-id",
+        "x-amzn-requestid",
+        "request-id",
+        "x-ms-request-id",
+        "apim-request-id",
+        "x-request-id",
+    ] {
+        headers.insert(name, HeaderValue::from_static(name));
+        assert_eq!(request_id(&headers), Some(name));
+    }
+    // An empty header says nothing.
+    headers.insert("x-request-id", HeaderValue::from_static(" "));
+    let error = ServiceError::new(None, headers, "");
+    assert_eq!(error.request_id(), Some("apim-request-id"));
+    let error = error.with_request_id(Some("own".into()));
+    assert_eq!(error.request_id(), Some("own"));
 }

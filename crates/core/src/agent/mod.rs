@@ -39,6 +39,17 @@ pub trait Agent: Send + Sync {
 
     /// Runs one time. Nothing starts before the first read of the stream, and a dropped stream stops the run.
     fn respond(&self, request: RunRequest) -> AgentStream;
+
+    /// The keys of a session that belong to this agent alone: handles of its service. When the agent is a tool and shares the session
+    /// of its caller, these values stay apart.
+    fn session_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// The keys of a session in which this agent keeps its approvals. Two agents that share a session need different ones.
+    fn approval_keys(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// What one run gets.

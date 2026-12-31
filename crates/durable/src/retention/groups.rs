@@ -82,21 +82,28 @@ fn call_id_mut(content: &mut Content) -> Option<&mut String> {
     }
 }
 
-/// A call or a result, and whether a server of the model service runs it.
+/// A call or a result: whether a server of the model service runs it, the id of the provider, and the framework id.
 enum Part<'a> {
-    Call(bool, &'a str),
-    Result(bool, &'a str),
+    Call(bool, &'a str, Option<&'a str>),
+    Result(bool, &'a str, Option<&'a str>),
 }
 
 fn part(content: &Content) -> Option<Part<'_>> {
     match &content.kind {
-        ContentKind::FunctionCall(call) => Some(Part::Call(false, &call.call_id)),
-        ContentKind::McpCall(call) => Some(Part::Call(true, &call.call_id)),
-        ContentKind::FunctionResult(result) => Some(Part::Result(false, &result.call_id)),
-        ContentKind::McpResult(result) => Some(Part::Result(true, &result.call_id)),
+        ContentKind::FunctionCall(call) => {
+            Some(Part::Call(false, &call.call_id, call.id.as_deref()))
+        }
+        ContentKind::McpCall(call) => Some(Part::Call(true, &call.call_id, None)),
+        ContentKind::FunctionResult(result) => {
+            Some(Part::Result(false, &result.call_id, result.id.as_deref()))
+        }
+        ContentKind::McpResult(result) => Some(Part::Result(true, &result.call_id, None)),
         _ => None,
     }
 }
+
+/// The message of a call without a result, and the framework id of the call.
+type Waiting<'a> = (usize, Option<&'a str>);
 
 /// What calls say about the messages of a conversation.
 #[derive(Default)]
@@ -109,40 +116,49 @@ pub(crate) struct Calls {
 
 /// Finds the results of the calls.
 ///
-/// When a second call with the same id starts before the first one has its result, nobody can say which one a result answers. Then all
-/// of them stay open. After a result the id is free for another call.
+/// When a second call with the same id starts before the first one has its result, the framework ids say which one a result answers.
+/// Without them nobody can say it, and then all of them stay open. After a result the id is free for another call.
 pub(crate) fn calls(messages: &[&Message]) -> Calls {
-    let mut waiting: HashMap<(bool, &str), Vec<usize>> = HashMap::new();
+    let mut waiting: HashMap<(bool, &str), Vec<Waiting<'_>>> = HashMap::new();
     let mut finished: HashMap<(bool, &str), usize> = HashMap::new();
     let mut found = Calls::default();
     for (place, message) in messages.iter().enumerate() {
         for content in &message.contents {
             match part(content) {
-                Some(Part::Call(_, "")) => {
+                Some(Part::Call(_, "", _)) => {
                     found.open.insert(place);
                 }
-                Some(Part::Call(hosted, id)) => {
+                Some(Part::Call(hosted, id, own)) => {
                     finished.remove(&(hosted, id));
                     let calls = waiting.entry((hosted, id)).or_default();
                     found
                         .links
-                        .extend(calls.first().map(|first| (*first, place)));
-                    calls.push(place);
+                        .extend(calls.first().map(|(first, _)| (*first, place)));
+                    calls.push((place, own));
                 }
-                Some(Part::Result(_, "")) | None => {}
-                Some(Part::Result(hosted, id)) => {
+                Some(Part::Result(_, "", _)) | None => {}
+                Some(Part::Result(hosted, id, own)) => {
                     let key = (hosted, id);
                     let calls = waiting.entry(key).or_default();
-                    let call = calls.first().or_else(|| finished.get(&key));
-                    found.links.extend(call.map(|call| (*call, place)));
-                    if calls.len() == 1 {
-                        finished.extend(calls.pop().map(|call| (key, call)));
+                    let exact = calls
+                        .iter()
+                        .position(|(_, call)| call.is_some() && *call == own);
+                    let answered = exact.or((calls.len() == 1).then_some(0));
+                    if let Some(answered) = answered {
+                        let (call, _) = calls.remove(answered);
+                        found.links.push((call, place));
+                        finished.insert(key, call);
+                    } else {
+                        let call = calls.first().map(|(call, _)| call);
+                        let call = call.or_else(|| finished.get(&key));
+                        found.links.extend(call.map(|call| (*call, place)));
                     }
                 }
             }
         }
     }
-    found.open.extend(waiting.into_values().flatten());
+    let waiting = waiting.into_values().flatten();
+    found.open.extend(waiting.map(|(place, _)| place));
     questions(messages, &mut found);
     found
 }

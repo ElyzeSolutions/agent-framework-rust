@@ -97,3 +97,58 @@ fn a_question_without_an_answer_stays_beside_an_answered_one() {
         assert_eq!(kept, stays);
     }
 }
+
+/// A call with an id of the provider and one of the framework, and its result.
+fn call_and_result(id: &str, call_id: &str, tool: &str, text: &str) -> [Content; 2] {
+    let mut call = Content::function_call(call_id, tool, "{}");
+    call.as_function_call_mut().unwrap().id = Some(id.to_owned());
+    let mut result = Content::function_result(call_id, text);
+    result.as_function_result_mut().unwrap().id = Some(id.to_owned());
+    [call, result]
+}
+
+/// True when the messages of the first turn are still there after many others.
+fn stays(first: Vec<Message>) -> bool {
+    let mut state = SessionState::new();
+    let filler = |_| vec![Message::assistant("x".repeat(1_000))];
+    let turns = std::iter::once(first).chain((1..20).map(filler));
+    for (turn, messages) in turns.enumerate() {
+        let answer = AgentResponse::new(messages);
+        let at = now() - chrono::TimeDelta::days(1);
+        state
+            .add_response(&format!("turn-{turn}"), &answer, at)
+            .unwrap();
+    }
+    let rules = Retention::new().with_budget(StateBudget::Bytes(12_000));
+    assert!(rules.enforce(&mut state, 0, None, now()).unwrap().oldest > 0);
+    let mut first = state
+        .entries()
+        .filter(|entry| entry.correlation_id() == Some("turn-0"));
+    first.any(|entry| entry.stored_messages().count() > 0)
+}
+
+/// The answer of the person has only the id of the request.
+#[test]
+fn an_answer_without_its_call_does_not_keep_the_turn() {
+    let call = || Content::function_call("a", "send", "{}");
+    let request = Content::approval_request("r", call());
+    let mut turn = vec![
+        Message::new(Role::ASSISTANT, vec![call()]),
+        Message::new(Role::ASSISTANT, vec![request]),
+    ];
+    assert!(stays(turn.clone()), "nobody answered");
+    let yes = Content::approval_response("r", true, None);
+    turn.push(Message::new(Role::USER, vec![yes]));
+    turn.push(Message::tool(vec![Content::function_result("a", "sent")]));
+    assert!(!stays(turn));
+}
+
+#[test]
+fn two_calls_with_one_call_id_end_with_their_own_results() {
+    let [first, one] = call_and_result("1", "x", "send", "sent");
+    let [second, two] = call_and_result("2", "x", "send", "sent");
+    let calls = Message::new(Role::ASSISTANT, vec![first, second]);
+    let turn = |results: Vec<Content>| vec![calls.clone(), Message::tool(results)];
+    assert!(stays(turn(vec![two.clone()])), "one call has no result");
+    assert!(!stays(turn(vec![two, one])));
+}

@@ -1045,8 +1045,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Each id of a call has a connection of its own. Python has one connection, and a request with another id waits until the others are done.
 - A tool that ran without an approval does not run any more after the toolbox changed its rule, or after its list could not be loaded.
   Python does the same.
-- A failure of a list or of a call is a request for a consent when each source failed for that reason, whatever its type and the code of
-  the error are. Python accepts only the code `-32006` and two types. One link that is not allowed makes the whole failure an error.
+- A failure of a list or of a call is a request for a consent when each source failed for that reason, whatever the code of the error
+  is. Python accepts only the code `-32006`. A source can be without a type; Python needs `mcp` or `a2a_preview`. One link that is not allowed makes the whole failure an error.
 - The pages for a consent are the two domains of Foundry. .NET allows each `https` address. A program can give its own list, also with
   `https://*.example.com`.
 - An error about a consent never has the link in its text or its causes. It names the sources that failed.

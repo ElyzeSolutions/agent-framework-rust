@@ -12,6 +12,8 @@ use serde_json::Value;
 use super::ConsentOrigins;
 
 const REQUIRED: &str = "CONSENT_REQUIRED";
+/// The types of a source whose link is for a person.
+const SOURCES: [&str; 2] = ["mcp", "a2a_preview"];
 /// The code of JSON-RPC for a call that needs a consent.
 const NEEDS_CONSENT: i64 = -32006;
 /// The most letters of a name in an error or a log.
@@ -165,6 +167,8 @@ pub(super) fn explain(toolbox: &str, origins: &ConsentOrigins, error: &McpError)
 #[derive(Deserialize)]
 struct Failure {
     name: Option<Value>,
+    #[serde(rename = "type")]
+    kind: Option<Value>,
     error: Option<Cause>,
 }
 
@@ -190,7 +194,9 @@ fn needs(toolbox: &str, failures: &[Failure]) -> Option<Vec<ConsentNeed>> {
     let need = |failure: &Failure| {
         let cause = failure.error.as_ref()?;
         let link = cause.message.as_ref().filter(|link| !link.is_empty())?;
-        if cause.code.as_deref() != Some(REQUIRED) {
+        let kind = failure.kind.as_ref();
+        let is_known = kind.is_none_or(|kind| SOURCES.iter().any(|known| kind == known));
+        if !is_known || cause.code.as_deref() != Some(REQUIRED) {
             return None;
         }
         let source = match &failure.name {

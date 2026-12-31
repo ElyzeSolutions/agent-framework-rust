@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_hosting::{AgentState, Agents, Owner, RecentSessions, ShelfLimits};
+use agent_framework_hosting_openai::Page;
 use agent_framework_hosting_openai::conversations::{
     Conversation, ConversationStore as _, ConversationsServer, MemoryConversations,
 };
@@ -133,6 +134,20 @@ impl Chat {
         let added = self.talks.add_items(&self.owner, &self.id, &body).await;
         added.unwrap();
     }
+
+    /// Deletes the newest items.
+    async fn delete(&self, count: usize) {
+        let page = Page {
+            limit: count,
+            ..Page::default()
+        };
+        let items = self.talks.items(&self.owner, &self.id, &page).await;
+        for item in items.unwrap()["data"].as_array().unwrap() {
+            let id = item["id"].as_str().unwrap();
+            let gone = self.talks.delete_item(&self.owner, &self.id, id).await;
+            gone.unwrap();
+        }
+    }
 }
 
 /// The item stands in front of the answer that was on its way, so its place says nothing about who knows it.
@@ -153,4 +168,25 @@ async fn an_item_that_comes_during_a_run_reaches_the_next_one() {
 
     let expected: [&[&str]; 3] = [&["Hi"], &["While you worked", "Next"], &["Last"]];
     assert_eq!(agent.inputs(), expected);
+}
+
+/// Who deletes the last item that the agent knows takes away its place, but not what comes later.
+#[tokio::test]
+async fn an_item_after_a_deleted_one_reaches_the_agent() {
+    // The last answer, the last turn, and everything.
+    for count in [1, 2, 4] {
+        let agent = ActingAgent::saying("Yes");
+        let chat = Chat::new(&agent).await;
+        chat.ask("Hi").await;
+        chat.ask("Go on").await;
+
+        chat.delete(count).await;
+        chat.add("Later").await;
+        chat.ask("Next").await;
+        chat.delete(1).await;
+        chat.ask("Last").await;
+
+        let expected: [&[&str]; 4] = [&["Hi"], &["Go on"], &["Later", "Next"], &["Last"]];
+        assert_eq!(agent.inputs(), expected, "{count} deleted");
+    }
 }

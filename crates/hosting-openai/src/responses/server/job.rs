@@ -143,18 +143,9 @@ impl Job {
             return Ok((Vec::new(), Known::default()));
         };
         let mut known: Known = session.get(KNOWN)?.unwrap_or_default();
-        if let Some(last) = &known.up_to
-            && talk
-                .store
-                .item(&talk.owner, &talk.id, last)
-                .await?
-                .is_none()
-        {
-            // Somebody deleted the item, so nobody can say what is new. The session has the messages of all runs.
-            return Ok((Vec::new(), known));
-        }
         let mut items = Vec::new();
         loop {
+            // When somebody deleted this item, the page begins with the oldest one, and the ids say what is new.
             let page = Page::oldest_first(known.up_to.clone());
             let Some(part) = talk.store.items(&talk.owner, &talk.id, &page).await? else {
                 break;

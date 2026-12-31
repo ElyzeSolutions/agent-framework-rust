@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_agent::{SessionKey, SessionStore};
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{error_name, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Agent, AgentStream, BoxFuture, RunRequest, Session, StopToken};
 use tokio::sync::OnceCell;
@@ -381,7 +381,7 @@ impl OpenSession {
             (Ok(answer), saved) => saved.map(|()| answer),
             (Err(error), saved) => {
                 if let Err(second) = saved {
-                    tracing::warn!(error = %second, "the session of a failed run was not saved");
+                    tracing::warn!(kind = %error_name(&second), "the session of a failed run was not saved");
                 }
                 Err(error)
             }

@@ -1,0 +1,15 @@
+[[exclude]]
+reason = "Python has a base class with a map for more values. In Rust a client is a type with its own fields."
+tests = [
+  "core/tests/core/test_embedding_client.py::test_base_additional_properties_custom",
+  "core/tests/core/test_embedding_client.py::test_base_additional_properties_default",
+  "core/tests/core/test_embedding_client.py::test_base_embedding_client_rejects_unknown_kwargs",
+]
+
+[[exclude]]
+reason = "The compiler checks that a client has the function of the trait."
+tests = [
+  "core/tests/core/test_embedding_client.py::test_mock_client_satisfies_protocol",
+  "core/tests/core/test_embedding_client.py::test_plain_class_satisfies_protocol",
+  "core/tests/core/test_embedding_client.py::test_wrong_class_does_not_satisfy_protocol",
+]

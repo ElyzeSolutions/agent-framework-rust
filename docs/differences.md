@@ -295,6 +295,8 @@ This file lists what this version does in another way on purpose.
 - A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
 - A second run of a session that has an active run is an error. It cannot take the answers of the first one.
 - The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
+- The history has each approval request that the model caused, also one that a rule approved or that waits in the queue. Python leaves
+  these out of the history when the run is not streamed.
 
 ## Anthropic client
 

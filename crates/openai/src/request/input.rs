@@ -41,6 +41,7 @@ pub(super) fn write(entries: &[Entry], stored: bool, dialect: &dyn Dialect) -> R
             stored,
             parts: Vec::new(),
             steps: &mut steps,
+            is_rich: dialect.takes_rich_output(),
         };
         for content in &entry.message.contents {
             writer.add(content, &mut reasoning)?;
@@ -66,6 +67,8 @@ struct MessageWriter<'a, 'b> {
     stored: bool,
     parts: Vec<Value>,
     steps: &'b mut Vec<Step<'a>>,
+    /// The output of a function can have images and files.
+    is_rich: bool,
 }
 
 impl<'a> MessageWriter<'a, '_> {
@@ -103,7 +106,7 @@ impl<'a> MessageWriter<'a, '_> {
                         self.item(item);
                     }
                 } else {
-                    self.item(calls::result(content, result)?);
+                    self.item(calls::result(content, result, self.is_rich)?);
                 }
             }
             ContentKind::ComputerResult(result) => self.item_in_order(computer::result(result)?),

@@ -49,14 +49,21 @@ impl fmt::Debug for Environment {
     }
 }
 
-/// A file and the environment behind it.
-pub(super) struct Sources {
+/// Where a client reads the settings that the program does not give: a file, and the environment behind it.
+///
+/// Clients of other services with the same API use it too, so all of them read a file in the same way.
+pub struct Sources {
     file: BTreeMap<String, String>,
     environment: Environment,
 }
 
 impl Sources {
-    pub(super) fn open(file: Option<&Path>, environment: Environment) -> Result<Self> {
+    /// Reads the file, when there is one.
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read.
+    pub fn open(file: Option<&Path>, environment: Environment) -> Result<Self> {
         let file = match file {
             None => BTreeMap::new(),
             Some(path) => {
@@ -75,10 +82,23 @@ impl Sources {
         names.iter().find_map(|name| self.get(name))
     }
 
-    pub(super) fn get(&self, name: &str) -> Option<String> {
+    /// The value for this name. An empty value counts as missing.
+    #[must_use]
+    pub fn get(&self, name: &str) -> Option<String> {
         let own = self.file.get(name).filter(|value| !value.is_empty());
         let environment = || self.environment.get(name).filter(|value| !value.is_empty());
         own.cloned().or_else(environment)
+    }
+}
+
+/// A value can be a secret, so only the names are shown.
+impl fmt::Debug for Sources {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let names: Vec<_> = self.file.keys().collect();
+        f.debug_struct("Sources")
+            .field("file", &names)
+            .field("environment", &self.environment)
+            .finish()
     }
 }
 

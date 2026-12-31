@@ -21,7 +21,7 @@ const PROJECT: &str = "openai-project";
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[non_exhaustive]
 pub struct Service {
-    /// The name of the provider for traces: `openai` or `azure.ai.openai`.
+    /// The name of the provider for traces: `openai`, `azure.ai.openai`, or the one that the program gave.
     pub provider: &'static str,
     /// The model, when a request names none.
     #[serde(skip_serializing_if = "Option::is_none")]

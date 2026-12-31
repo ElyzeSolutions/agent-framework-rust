@@ -41,10 +41,15 @@ impl Service {
     }
 
     pub fn with(status: StatusCode, answer: &Value) -> Self {
+        Self::with_text(status, answer.to_string())
+    }
+
+    /// It answers with this text, for example the events of a stream.
+    pub fn with_text(status: StatusCode, answer: String) -> Self {
         Self {
             seen: Arc::default(),
             status,
-            answer: answer.to_string(),
+            answer,
         }
     }
 

@@ -1431,6 +1431,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An output with the answer of an agent is shown as its text. Python shows the object.
 - An agent that gives its answer only at the end, without parts, is shown too. Python shows nothing.
 - The schema for a form has each part at its place. Python sends a `$ref` for an enum, and the screen does not follow it.
+- The error of an executor that failed is a text. Python sends an object, and the screen shows it as `[object Object]`.
 - The start page says `"runtime": "rust"`.
 
 **Conversations and checkpoints**

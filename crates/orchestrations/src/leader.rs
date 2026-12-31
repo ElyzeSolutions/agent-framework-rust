@@ -1,10 +1,37 @@
-//! An agent that leads a team. It is no participant.
+//! Who leads a team. It is no participant.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{Agent, ResponseFormat, RunRequest, Session};
 use agent_framework_workflows::{Context, DataTypes};
+
+/// Makes a manager.
+pub(crate) type MakeManager<M> = Arc<dyn Fn() -> Arc<M> + Send + Sync>;
+
+/// The manager of a team. A new conversation gets a new one.
+pub(crate) struct Leader<M: ?Sized> {
+    make: MakeManager<M>,
+    now: Mutex<Arc<M>>,
+}
+
+impl<M: ?Sized> Leader<M> {
+    pub(crate) fn new(make: &MakeManager<M>) -> Self {
+        Self {
+            now: Mutex::new(make()),
+            make: Arc::clone(make),
+        }
+    }
+
+    pub(crate) fn get(&self) -> Arc<M> {
+        Arc::clone(&self.now.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    pub(crate) fn renew(&self) {
+        let new = (self.make)();
+        *self.now.lock().unwrap_or_else(PoisonError::into_inner) = new;
+    }
+}
 
 /// Runs the agent with the values that the caller gave for the orchestrator.
 pub(crate) async fn ask_leader<S: DataTypes, Y: DataTypes>(

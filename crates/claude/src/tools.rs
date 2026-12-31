@@ -77,6 +77,16 @@ impl ToolServer {
         *self.context.lock().unwrap_or_else(PoisonError::into_inner) = context;
     }
 
+    /// The arguments that the program sets in a call of the tool with this full name.
+    pub(crate) fn forced(&self, full_name: &str) -> impl Iterator<Item = &str> {
+        let name = own_name(full_name);
+        let tool = self.tools.iter().find(|tool| Some(tool.name()) == name);
+        let forced = tool
+            .into_iter()
+            .flat_map(|tool| &tool.spec().forced_arguments);
+        forced.map(String::as_str)
+    }
+
     /// The error that must end the run.
     pub(crate) fn take_abort(&self) -> Option<Error> {
         self.abort

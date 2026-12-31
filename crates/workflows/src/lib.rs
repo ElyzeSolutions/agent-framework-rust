@@ -48,8 +48,8 @@ pub use executor::{
 };
 pub use function::{FunctionOutput, FunctionWorkflow, FunctionWorkflowBuilder, RunContext, Step};
 pub use graph::{
-    Condition, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, Node, Selection, Switch,
-    SwitchCase, WorkflowBuilder, WorkflowGraph, Yielded,
+    Condition, Conversation, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, Node,
+    Selection, Switch, SwitchCase, WorkflowBuilder, WorkflowGraph, Yielded,
 };
 pub use message::{MessageKind, RequestInfo, WorkflowMessage, internal_source};
 pub use run::{WorkflowResult, WorkflowRun, WorkflowStream};

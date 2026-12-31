@@ -197,17 +197,18 @@ impl Save {
             messages,
             ..AgentResponse::default()
         });
-        let (providers, end) = (self.providers, self.end);
+        let (providers, end, calls) = (self.providers, self.end, self.calls);
         let work = async move {
             let messages = turn.context.iter().flat_map(|(_, messages)| messages);
             let messages = messages.chain(&turn.input).chain(&turn.answer.messages);
             let input_saved = || run_saved(&turn.session, messages.clone());
             if mode == HistoryMode::EachCall {
                 // The history has the calls before, and with them the input.
+                let answer = turn.answer.messages.as_slice();
                 let part = SavedPart {
                     context: &[],
                     input: &[],
-                    answer: &turn.answer.messages,
+                    answer: calls.as_ref().map_or(answer, |calls| calls.unsaved(answer)),
                 };
                 let saved = providers.save_histories(&turn.session, part, &input_saved);
                 saved.await?;

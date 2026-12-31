@@ -40,6 +40,6 @@ pub use script::{ArgumentParser, InlineSkillScript, SkillScript};
 pub use skill::Skill;
 pub use source::{
     AggregatingSkillsSource, CachingSkillsSource, DeduplicatingSkillsSource, FilteringSkillsSource,
-    InMemorySkillsSource, SkillsSource, SkillsSourceContext,
+    InMemorySkillsSource, SkillsCacheLimits, SkillsSource, SkillsSourceContext,
 };
 pub use text::skill_text;

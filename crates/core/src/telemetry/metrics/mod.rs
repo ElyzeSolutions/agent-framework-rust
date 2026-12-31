@@ -1,6 +1,18 @@
 //! What the framework measures.
 
-/// A kind of measurement. Each one is a histogram.
+pub mod retention;
+
+/// How the values of a measurement come together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum MetricKind {
+    /// How many values are in each bucket.
+    Histogram,
+    /// A sum that only grows.
+    Counter,
+}
+
+/// A kind of measurement.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[non_exhaustive]
 pub struct Metric {
@@ -10,8 +22,12 @@ pub struct Metric {
     pub unit: &'static str,
     /// What it says.
     pub description: &'static str,
-    /// The upper limits of the buckets.
+    /// How its values come together.
+    pub kind: MetricKind,
+    /// The upper limits of the buckets of a histogram. Without them the store takes its usual ones.
     pub limits: &'static [f64],
+    /// The meter, when it is not the one of the framework.
+    pub meter: Option<&'static str>,
 }
 
 /// One measured value.
@@ -21,6 +37,8 @@ pub enum Amount {
     Seconds(f64),
     /// A number of tokens.
     Tokens(u64),
+    /// A number of other things, for example of bytes.
+    Count(u64),
 }
 
 /// The value of an attribute of a measurement.
@@ -30,6 +48,14 @@ pub enum AttributeValue {
     Text(String),
     /// A whole number.
     Number(i64),
+    /// Yes or no.
+    Flag(bool),
+}
+
+impl From<bool> for AttributeValue {
+    fn from(flag: bool) -> Self {
+        Self::Flag(flag)
+    }
 }
 
 impl From<&str> for AttributeValue {
@@ -62,7 +88,9 @@ pub const OPERATION_DURATION: Metric = Metric {
     name: "gen_ai.client.operation.duration",
     unit: "s",
     description: "Captures the duration of operations of function-invoking chat clients",
+    kind: MetricKind::Histogram,
     limits: SECONDS,
+    meter: None,
 };
 
 /// The tokens of one request, one value for the request and one for the answer.
@@ -70,6 +98,7 @@ pub const TOKEN_USAGE: Metric = Metric {
     name: "gen_ai.client.token.usage",
     unit: "tokens",
     description: "Captures the token usage of chat clients",
+    kind: MetricKind::Histogram,
     limits: &[
         1.0,
         4.0,
@@ -86,6 +115,7 @@ pub const TOKEN_USAGE: Metric = Metric {
         16_777_216.0,
         67_108_864.0,
     ],
+    meter: None,
 };
 
 /// The time of one run of a tool.
@@ -93,7 +123,9 @@ pub const TOOL_DURATION: Metric = Metric {
     name: "agent_framework.function.invocation.duration",
     unit: "s",
     description: "Measures the duration of a function's execution",
+    kind: MetricKind::Histogram,
     limits: SECONDS,
+    meter: None,
 };
 
 /// The time until the first part of a stream came. Python has no such measurement.
@@ -101,7 +133,9 @@ pub const TIME_TO_FIRST_CHUNK: Metric = Metric {
     name: "gen_ai.client.operation.time_to_first_chunk",
     unit: "s",
     description: "Measures the time to receive the first chunk in a streaming operation",
+    kind: MetricKind::Histogram,
     limits: SECONDS,
+    meter: None,
 };
 
 /// The time between two parts of a stream. Python has no such measurement.
@@ -109,10 +143,12 @@ pub const TIME_PER_OUTPUT_CHUNK: Metric = Metric {
     name: "gen_ai.client.operation.time_per_output_chunk",
     unit: "s",
     description: "Measures the time per output chunk in a streaming operation",
+    kind: MetricKind::Histogram,
     limits: SECONDS,
+    meter: None,
 };
 
-/// All kinds of measurements of the framework.
+/// All kinds of measurements of the framework that belong to its own meter. The other ones are in [`retention::ALL`].
 pub const METRICS: &[Metric] = &[
     OPERATION_DURATION,
     TOKEN_USAGE,

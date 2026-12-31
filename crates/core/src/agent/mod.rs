@@ -2,6 +2,8 @@
 
 mod input;
 mod run;
+#[cfg(feature = "schema")]
+mod typed;
 
 use std::sync::Arc;
 
@@ -10,6 +12,8 @@ use agent_framework_types::{AgentResponse, AgentResponseUpdate, Message, Result}
 
 pub use input::IntoMessages;
 pub use run::{AgentExt, Run};
+#[cfg(feature = "schema")]
+pub use typed::{TypedAnswer, TypedRun};
 
 use crate::{
     ChatOptions, CompactionStrategy, Delivery, InnerLease, MessageSource, MiddlewareSet,
@@ -66,6 +70,13 @@ pub trait Agent: Send + Sync {
     /// True when the agent itself remembers something between two runs, outside of the session. A workflow does. One such agent is for
     /// one conversation, so a server must not use it for all people. An agent that wraps another one passes this on.
     fn keeps_state(&self) -> bool {
+        false
+    }
+
+    /// True when the chat and tool middleware and the gates of a request work in this agent. An agent whose model and tools run in another
+    /// place cannot do it. Middleware can protect something, so who brings some must ask first. An agent that wraps another one passes
+    /// this on.
+    fn runs_middleware(&self) -> bool {
         false
     }
 

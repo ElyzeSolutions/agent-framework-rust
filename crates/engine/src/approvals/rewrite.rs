@@ -240,7 +240,7 @@ fn missing_calls(units: &[Unit], entries: &[Entry], found: &Correlation<'_>) -> 
 }
 
 /// The conversation as a model may see it: no request that a person answered, no open call of a batch that waits, no half of a
-/// pair of a call and its result in a history, and each call once.
+/// pair of a call and its result in a history, and each call and its result once.
 pub(crate) fn clean(conversation: &mut Transcript) {
     let entries = conversation.entries();
     let is_about_approval = |content: &Content| {
@@ -252,13 +252,14 @@ pub(crate) fn clean(conversation: &mut Transcript) {
         .filter_map(|call| call.id.as_deref())
         .any(|id| !ids.insert(id));
     let has_work = has_copy || parts(entries).any(|(_, _, content)| is_about_approval(content));
-    if !has_work && !has_half_pair(entries) {
+    if !has_work && !has_wrong_pair(entries) {
         return;
     }
     let found = correlate(entries.iter().map(|entry| &*entry.message));
     let mut rewrite = Rewrite::default();
     rewrite.drops.extend(lost_results(entries, &found.unowned));
     let mut waiting = HashSet::new();
+    let mut left = HashSet::new();
     for call in &found.occurrences {
         // A call can go to the host in a later run, when its tool changed. Then a history has it two times before its result. Behind
         // the result, a call with the same id is a new one of a provider that uses its ids again.
@@ -267,12 +268,12 @@ pub(crate) fn clean(conversation: &mut Transcript) {
         rewrite
             .drops
             .extend(copies.filter(|copy| end.is_none_or(|end| *copy < end)));
+        rewrite.drops.extend(repeated_results(call, entries));
         let is_answered =
             call.is_closed || (call.kind == Kind::Hosted && !call.responses.is_empty());
         if is_left_open(call, entries) {
             rewrite.drops.extend(&call.calls);
-            waiting.extend(call.calls.iter().map(|place| place.0));
-            continue;
+            left.extend(call.calls.iter().map(|place| place.0));
         }
         if call.requests.is_empty() || (call.kind == Kind::Hosted && is_answered) {
             continue;
@@ -309,27 +310,41 @@ pub(crate) fn clean(conversation: &mut Transcript) {
             rewrite.drops.insert(place);
         }
     }
+    waiting.extend(left);
     hide_reasoning(entries, &waiting, &mut rewrite);
     drop(found);
     rewrite.apply(conversation);
 }
 
-/// True when a history can have a call without its result, or a result without its call. It is fast, because most conversations have
-/// none.
-fn has_half_pair(entries: &[Entry]) -> bool {
-    let mut open: HashMap<&str, usize> = HashMap::new();
+/// True when a history can have a call without its result, a result without its call, or a result twice. It is fast, because most
+/// conversations have none.
+fn has_wrong_pair(entries: &[Entry]) -> bool {
+    #[derive(Default)]
+    struct Count {
+        calls: usize,
+        results: usize,
+        /// Calls of a history that have no result so far.
+        open: usize,
+    }
+    let mut counts: HashMap<&str, Count> = HashMap::new();
     for (_, entry, content) in parts(entries) {
         if let Some(call) = content.as_function_call() {
-            *open.entry(&call.call_id).or_default() += usize::from(is_of_history(entry));
+            let count = counts.entry(&call.call_id).or_default();
+            count.calls += 1;
+            count.open += usize::from(is_of_history(entry));
         } else if let Some(result) = content.as_function_result() {
-            match open.get_mut(result.call_id.as_str()) {
-                Some(count) => *count = count.saturating_sub(1),
+            match counts.get_mut(result.call_id.as_str()) {
+                Some(count) => {
+                    count.results += 1;
+                    count.open = count.open.saturating_sub(1);
+                }
                 None if is_stored(entry) => return true,
                 None => {}
             }
         }
     }
-    open.values().any(|count| *count > 0)
+    let mut counts = counts.values();
+    counts.any(|count| count.open > 0 || count.results > count.calls)
 }
 
 /// Results of a history without their calls. A run that ended before its save can leave them: the person approves the calls later, and
@@ -373,6 +388,23 @@ fn is_of_history(entry: &Entry) -> bool {
 /// A message of a history, and not one that a failed run left in the session.
 fn is_stored(entry: &Entry) -> bool {
     matches!(&entry.origin, Origin::History(id) if **id != *keys::SETTLEMENT)
+}
+
+/// A caller can send its result again, for example after a broken connection. A service refuses a second one, so the one of the history
+/// counts. Messages that the caller keeps itself stay as they are.
+fn repeated_results<'a>(call: &'a Occurrence<'_>, entries: &[Entry]) -> &'a [Place] {
+    let Some((first, copies)) = call.results.split_first() else {
+        return &[];
+    };
+    let is_old = entries.get(first.0).is_some_and(is_of_history);
+    // A provider that uses its ids again can have a new call behind the result.
+    let has_new_call = call.calls.iter().any(|call| call > first);
+    let is_same_message = copies.iter().any(|copy| copy.0 == first.0);
+    if is_old && !has_new_call && !is_same_message {
+        copies
+    } else {
+        &[]
+    }
 }
 
 /// The request goes. When the conversation has no copy of the call, the call takes the place of the first request.

@@ -44,6 +44,8 @@ pub(super) struct Finish {
 pub(super) struct Save {
     pub(super) providers: Providers,
     pub(super) turn: Turn,
+    /// How many messages at the start of the input are from earlier runs.
+    pub(super) left: usize,
     pub(super) mode: HistoryMode,
     /// What the loop saved after each call.
     pub(super) calls: Option<Arc<Histories>>,
@@ -69,8 +71,8 @@ impl Finish {
             is_live,
         } = self;
         let is_recorded = record.is_some();
-        let compacted = Compacted::default();
-        let slot = Arc::clone(&compacted);
+        let from_loop = FromLoop::default();
+        let slot = Arc::clone(&from_loop);
         let writer = agent.clone();
         let stream = stream.convert(
             move |update| {
@@ -82,11 +84,20 @@ impl Finish {
                 update
             },
             move |answer| {
-                if let Some(mut messages) = answer.compacted_messages() {
-                    name_authors(&agent, &mut messages);
-                    // Nobody else writes here.
-                    let _ = slot.set(messages);
+                let mut compacted = answer.compacted_messages();
+                if let Some(messages) = &mut compacted {
+                    name_authors(&agent, messages);
                 }
+                let mut recalled = answer.recalled.clone();
+                if let Some(message) = &mut recalled {
+                    name_authors(&agent, std::slice::from_mut(message));
+                }
+                let for_history = ForHistory {
+                    compacted,
+                    recalled,
+                };
+                // Nobody else writes here.
+                let _ = slot.set(for_history);
                 let mut answer = answer_of(&agent, answer);
                 if hides_response_id {
                     answer.response_id = None;
@@ -99,7 +110,7 @@ impl Finish {
         );
         let stream = stream.watch(SaveAtEnd {
             save: Some(save),
-            compacted,
+            from_loop,
         });
         if is_recorded && is_live {
             with_last_update(stream)
@@ -128,21 +139,29 @@ fn name_authors(agent: &AgentInfo, messages: &mut [Message]) {
     }
 }
 
-/// The messages of the answer with the decisions of compaction. A history gets these, and the caller gets the answer without them.
-type Compacted = Arc<OnceLock<Vec<Message>>>;
+/// What a history gets and the caller does not.
+#[derive(Clone, Default)]
+struct ForHistory {
+    /// The messages of the answer with the decisions of compaction.
+    compacted: Option<Vec<Message>>,
+    /// Calls that the history does not have, and whose results are in this run.
+    recalled: Option<Message>,
+}
+
+type FromLoop = Arc<OnceLock<ForHistory>>;
 
 struct SaveAtEnd {
     save: Option<Save>,
-    compacted: Compacted,
+    from_loop: FromLoop,
 }
 
 impl StreamWatch<AgentResponseUpdate, AgentResponse> for SaveAtEnd {
     fn end(&mut self, end: Result<AgentResponse>) -> BoxFuture<'_, Result<AgentResponse>> {
         let save = self.save.take();
-        let compacted = self.compacted.get().cloned();
+        let for_history = self.from_loop.get().cloned().unwrap_or_default();
         Box::pin(async move {
             match (end, save) {
-                (Ok(answer), Some(save)) => save.after_run(answer, compacted).await,
+                (Ok(answer), Some(save)) => save.after_run(answer, for_history).await,
                 (end @ Err(_), Some(save)) if is_stopped_by_person(&save.stop) => {
                     save.after_stop().await;
                     end
@@ -159,11 +178,12 @@ impl Save {
     async fn after_run(
         self,
         mut answer: AgentResponse,
-        compacted: Option<Vec<Message>>,
+        for_history: ForHistory,
     ) -> Result<AgentResponse> {
         let Self {
             providers,
-            turn,
+            mut turn,
+            left,
             mode,
             calls,
             end,
@@ -172,6 +192,9 @@ impl Save {
             stopped,
             stop: _,
         } = self;
+        let place = left.min(turn.input.len());
+        turn.input.splice(place..place, for_history.recalled);
+        let compacted = for_history.compacted;
         let shown = compacted.map(|messages| std::mem::replace(&mut answer.messages, messages));
         // A check sees the answer of the caller, so it knows the save by these messages.
         let held = gate.as_ref().map(|_| {
@@ -190,7 +213,8 @@ impl Save {
             mode
         };
         let is_open = gate.is_none() && mode == HistoryMode::AtEnd;
-        let unsaved = Unsaved::new(stopped.filter(|_| is_open), &turn);
+        let stopped = stopped.filter(|run| is_open && (is_paused || run.keeps_each_end()));
+        let unsaved = Unsaved::new(stopped, &turn);
         let work = async move {
             if let Some(messages) = allowed.and_then(|answer| answer.changed()) {
                 Arc::make_mut(&mut saved).answer.messages = messages;

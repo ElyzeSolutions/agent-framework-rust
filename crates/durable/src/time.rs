@@ -1,12 +1,32 @@
 //! Times in saved data.
 
-use chrono::{DateTime, NaiveDateTime, SecondsFormat, Utc};
+use std::time::Duration;
+
+use chrono::{DateTime, NaiveDateTime, SecondsFormat, TimeDelta, Utc};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serializer};
 
 /// The form of Python and .NET, for example `2026-01-02T03:04:05.678901+00:00`.
 pub(crate) fn write(at: DateTime<Utc>) -> String {
     at.to_rfc3339_opts(SecondsFormat::AutoSi, false)
+}
+
+/// The last time that Python and .NET can write.
+fn last() -> DateTime<Utc> {
+    let day = chrono::NaiveDate::from_ymd_opt(9999, 12, 31);
+    let last = day.and_then(|day| day.and_hms_nano_opt(23, 59, 59, 999_999_999));
+    last.unwrap_or_default().and_utc()
+}
+
+/// The time after a pause. `None`: Python and .NET have no such time.
+pub(crate) fn after(at: DateTime<Utc>, pause: Duration) -> Option<DateTime<Utc>> {
+    let end = at.checked_add_signed(TimeDelta::from_std(pause).ok()?)?;
+    (end <= last()).then_some(end)
+}
+
+/// The longest pause that has a time at its end.
+pub(crate) fn longest(from: DateTime<Utc>) -> Duration {
+    (last() - from).to_std().unwrap_or_default()
 }
 
 /// Reads a time. One without a zone is UTC.

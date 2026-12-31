@@ -22,7 +22,7 @@ pub use address::{Origin, without_secrets};
 pub use context::TraceContext;
 pub use failure::error_name;
 pub use log::{LogPrivate, LogText, log_private, log_text};
-pub use metrics::{Amount, AttributeValue, Metric, MetricAttributes};
+pub use metrics::{Amount, AttributeValue, Metric, MetricAttributes, MetricKind};
 #[cfg(feature = "testkit")]
 pub use process::own::FreshProcess;
 pub use sink::{MessageEvent, SPAN_EVENTS, TelemetrySink};

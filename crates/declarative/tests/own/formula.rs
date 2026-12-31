@@ -431,3 +431,22 @@ fn equal_values_are_one_value_for_distinct() {
         yaml("[{a: 1, b: 2}, [1], [1, 1]]")
     );
 }
+
+/// Text in single quotes is a name for the parser, and `Concat` takes it as a text. A name of the program changes nothing.
+#[test]
+fn a_text_in_single_quotes_does_not_take_the_place_of_the_next_one() {
+    let Value::Record(names) = yaml("{first: A, rows: [1, 2]}") else {
+        panic!("a record");
+    };
+    for (rest, joined) in [
+        ("\"second\"", "firstsecond"),
+        ("\"second\", 'third', 4", "firstsecondthird4"),
+        ("rows", "first12"),
+    ] {
+        let formula = Formula::parse(&format!("Concat('first', {rest})")).unwrap();
+        let value = formula.evaluate_or_blank(&names).unwrap();
+        assert_eq!(value, Value::from(joined), "{rest}");
+    }
+    let same = Formula::parse("Concat('first', \"b\") = Concatenate('first', \"b\")").unwrap();
+    assert_eq!(same.evaluate_or_blank(&names).unwrap(), Value::from(true));
+}

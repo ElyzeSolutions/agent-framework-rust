@@ -104,7 +104,9 @@ impl Scan {
                 Piece::Fixed(next.to_string())
             }
             '?' | '[' | ']' | '_' | '*' | '@' => {
-                return Err(format!("The format is wrong: '{sign}' is not supported"));
+                return Err(
+                    "The format is wrong: '?', '[', ']', '_', '*' and '@' need a '\\'".to_owned(),
+                );
             }
             ';' => {
                 self.sections.push(Vec::new());

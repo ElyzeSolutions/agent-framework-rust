@@ -160,22 +160,22 @@ impl Found {
         language: Language,
     ) -> Option<Rest<'s, 't>> {
         let name = word.to_lowercase();
-        let find = |of: fn(Language, &str) -> Option<i8>| {
-            of(language, &name).or_else(|| of(AMERICAN, &name))
-        };
-        if let Some(month) = find(Language::month_of)
-            && self.month.is_none()
-        {
-            self.month = Some(month);
-            return Some(rest);
-        }
-        if let Some(day) = find(Language::day_of)
-            && self.weekday.is_none()
-        {
-            self.weekday = Some(day);
-            // `terça-feira` has two words.
-            let feira = [Token::Sign('-'), Token::Word("feira")];
-            return Some(rest.strip_prefix(&feira[..]).unwrap_or(rest));
+        // The language of the author comes first: `mar.` is a Tuesday in French, and March in English.
+        for language in [language, AMERICAN] {
+            if self.month.is_none()
+                && let Some(month) = language.month_of(&name)
+            {
+                self.month = Some(month);
+                return Some(rest);
+            }
+            if self.weekday.is_none()
+                && let Some(day) = language.day_of(&name)
+            {
+                self.weekday = Some(day);
+                // `terça-feira` has two words.
+                let feira = [Token::Sign('-'), Token::Word("feira")];
+                return Some(rest.strip_prefix(&feira[..]).unwrap_or(rest));
+            }
         }
         match name.as_str() {
             // Between a date and a time, with digits on both sides.

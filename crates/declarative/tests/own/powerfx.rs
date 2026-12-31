@@ -167,6 +167,33 @@ fn a_date_is_a_text_after_the_formula() {
     assert_eq!(text, "31 6 January 2024 true true".into());
 }
 
+/// What `Text` writes in a language, `DateValue` reads in the same one.
+#[test]
+fn each_language_reads_its_own_dates() {
+    let languages = [
+        "en-US", "en-GB", "de-DE", "de-CH", "de-AT", "fr-FR", "fr-CH", "it-IT", "it-CH", "es-ES",
+        "pt-PT", "pt-BR", "nl-NL",
+    ];
+    for language in languages {
+        for format in [
+            "DateTimeFormat.ShortDate",
+            "DateTimeFormat.LongDate",
+            "\"d mmm yyyy\"",
+        ] {
+            let formula = format!(
+                "CountRows(Filter(Sequence(366, 0), DateValue(Text(Date(2024, 1, 1) + Value, {format}, \"{language}\"), \"{language}\") <> Date(2024, 1, 1) + Value))"
+            );
+            assert_eq!(
+                at("Europe/Zurich", &formula),
+                0.into(),
+                "{language} {format}"
+            );
+        }
+    }
+    let tuesday = "DateValue(\"mar. 5 mars 2024\", \"fr-FR\")";
+    assert_eq!(at("Europe/Zurich", tuesday), "2024-03-05".into());
+}
+
 #[test]
 fn a_wrong_date_or_format_is_an_error_and_no_panic() {
     let big = "9".repeat(3000);

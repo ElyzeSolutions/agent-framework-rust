@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "A read by key has no parameter to leave records out, so the compiler refuses this call."
+tests = ["duckdb/tests/duckdb/test_collection.py::test_key_retrieval_rejects_skip"]
+
+[[exclude]]
+reason = "A connection of the driver belongs to one thread, so a program and the store cannot share the transactions of one connection. The store starts and ends its own ones, also in a database that the program gives."
+tests = ["duckdb/tests/duckdb/test_collection.py::test_borrowed_connection_preserves_caller_transactions"]
+
+[[exclude]]
+reason = "The framework itself refuses a text that is no UUID in a filter on a field of UUIDs, for each store, before the store sees it."
+tests = ["oracle/tests/oracle/test_collection.py::test_search_applies_invalid_uuid_as_non_equal_after_core_filter_validation"]

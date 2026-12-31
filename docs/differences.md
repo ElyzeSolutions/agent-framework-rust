@@ -314,6 +314,57 @@ This file lists what this version does in another way on purpose.
 - A `ToolGate` looks at each new call before a person is asked, before the caller gets it and before it runs. It can refuse or answer the
   call. It cannot approve one. `SkillsProvider::require_skill` uses it.
 
+## Vector stores in SQL databases
+
+**All stores**
+
+- A number of a filter is compared exactly. A column of whole numbers can be asked for `> 2.5`, and a float for a big integer. Python
+  rounds the number or gives an error.
+- When a call has a record two times, the last one is written, and the key comes back two times. Python writes both.
+- The records of a call are written in the order of their keys. So two calls with the same records do not wait for each other forever.
+- Records with the same distance or the same place in an order come in the order of their keys.
+- An error has the number of the server, and its text only when it cannot quote a record.
+- A caller that stops closes its connection, and the server takes the open changes back.
+
+**PostgreSQL**
+
+- `sslmode=require` checks the certificate of the server.
+- NUL in a text, and a number that is too big for a `halfvec`, are errors before the statement is sent.
+- A filter for the items of a list works for texts, numbers, flags and JSON. For dates, times, UUIDs and decimals it is an error, because
+  JSON does not know when two of them are equal.
+- Two callers can create the same table at the same time.
+
+**SQL Server**
+
+- The driver is pure Rust and needs no ODBC. It signs in with a name and a password, or with a token of Microsoft Entra that the program
+  gives. `Authentication=...` in the address is an error.
+- One statement changes a record or inserts it. Python asks first and then writes.
+- A statement ends after 30 seconds without a sign of the server, if the program chooses no other limit.
+- A program can use the store with its own database connection.
+
+**DuckDB**
+
+- The library of DuckDB is a feature that is off. The program chooses if it compiles the library or links one that is there. It can also
+  give its own driver.
+- When a caller stops in the middle of a write, nothing of the write stays. Python finishes it.
+- A vector has numbers of 32 bits without another choice. Python takes 64 bits.
+- The database that a program gives has its own transactions. Python writes into an open transaction of the program.
+
+**Oracle**
+
+- The driver is the one of Oracle for Rust. It has only beta versions until now. It needs no client library, so the store has no feature.
+- The builder has a method for each option that the store uses. A program that needs another option of the driver opens the connections
+  itself.
+- Connections open when an operation needs them, so `ORACLE_MIN` and the other settings for a pool of the driver mean nothing.
+  `ORACLE_MAX` is the limit.
+- `ORACLE_ACCESS_TOKEN` does not count when the program gives a password. In Python the driver gets both.
+- When two callers make the same new record at the same time, the second write starts again and replaces the record. In Python it is an
+  error.
+- Texts are compared byte by byte, also when the database has another setting. So a write to the key `a` never changes the record `A`.
+- A text that is no UUID in a filter on a field of UUIDs is an error. In Python no record is equal to it.
+- A filter like `> 2.5` on a column of whole numbers is an error, as in Python. The other stores here can answer it.
+- The error of the server has its number. Its text is there only for kinds that cannot have a value of a record in it.
+
 ## Anthropic client
 
 **Contents and answers**

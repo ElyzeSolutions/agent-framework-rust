@@ -7,7 +7,7 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{
     BoxFuture, ChatContext, ChatOptions, ChatRequest, Middleware, MiddlewareFuture, MiddlewareSet,
-    Next, Stage, StreamWatch, Tool, ToolCall, ToolError, Values, from_fn,
+    Next, Stage, StreamWatch, Tool, ToolCall, ToolContext, ToolError, Values, from_fn,
 };
 use agent_framework_engine::RunEnd;
 use agent_framework_testkit::{
@@ -241,5 +241,43 @@ async fn one_batch_can_have_a_repair_an_end_a_failure_and_a_new_result() {
         assert_eq!(client.calls(), 1);
         let counts = tools.each_ref().map(Tool::call_count);
         assert_eq!(counts, [1, 0, 0, 1, 1]);
+    }
+}
+
+/// A tool that waits for the others can see that one of them ended the run. So it leaves out work that nobody will use.
+#[tokio::test]
+async fn a_later_tool_sees_that_the_run_ends() {
+    for is_ending in [false, true] {
+        let seen = Arc::new(Mutex::new(None));
+        let log = Arc::clone(&seen);
+        let look = move |_: JsonMap, context: ToolContext| {
+            *log.lock().unwrap() = Some(context.control.is_ending());
+            std::future::ready("seen")
+        };
+        let look = Tool::with_schema("look", "", json!({"type": "object"}), look).exclusive();
+        let ends = from_fn(move |call: &mut ToolCall, next| {
+            let ends = is_ending && call.tool().name() == "work";
+            Box::pin(async move {
+                next.run(call).await?;
+                if ends {
+                    Err(ToolError::EndRun(None))
+                } else {
+                    Ok(())
+                }
+            })
+        });
+        let client = FakeClient::new([
+            answer(vec![call("1", "work"), call("2", "look")]),
+            say("done"),
+        ]);
+        let play = Play::new(&client, options(&[gives("work", "ok"), look]));
+        let play = play.middleware(MiddlewareSet::new().with_tool(ends));
+        let ended = play.whole().await.unwrap();
+        assert_eq!(*seen.lock().unwrap(), Some(is_ending));
+        assert_eq!(client.calls(), if is_ending { 1 } else { 2 });
+        assert_eq!(
+            results(&ended.response.messages),
+            [("1", "ok"), ("2", "seen")]
+        );
     }
 }

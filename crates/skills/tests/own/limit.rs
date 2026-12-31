@@ -135,6 +135,18 @@ async fn reasoning_goes_with_its_call() {
     assert_eq!(list.visible().count(), 1);
 }
 
+/// Nobody can say which result belongs to which call. If one of them went away, the service would refuse the other one.
+#[tokio::test]
+async fn two_loads_with_one_id_stay() {
+    let [first, second] = [load("a", "a very long text"), load("a", "another text")];
+    let calls = [first[0].contents.clone(), second[0].contents.clone()];
+    let calls = Message::new(Role::ASSISTANT, calls.concat());
+    let messages = vec![calls, first[1].clone(), second[1].clone()];
+    let mut list = list([messages, answer()]);
+    assert_eq!(left(&mut list).await, ["a very long text", "another text"]);
+    assert_eq!(list.visible().count(), 4);
+}
+
 /// A part of these messages is something else, so all of it stays.
 #[tokio::test]
 async fn a_load_with_something_else_stays() {

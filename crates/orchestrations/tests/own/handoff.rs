@@ -275,3 +275,27 @@ fn a_setting_for_an_unknown_agent_is_an_error() {
         assert!(error.message().contains("'three'"), "{error}");
     }
 }
+
+/// The provider gave both calls the same id. The first one decides, as with two different ids.
+#[tokio::test]
+async fn two_handoffs_with_one_id_still_move_the_conversation() {
+    for ids in [["c1", "c2"], ["c1", "c1"]] {
+        let both = vec![
+            call("handoff_to_two", ids[0]),
+            call("handoff_to_three", ids[1]),
+        ];
+        let one = FakeClient::new([answer(both)]);
+        let (two, three) = (
+            FakeClient::new([say("I am two")]),
+            FakeClient::new([say("I am three")]),
+        );
+        let agents = [
+            agent(&one, "one", &[]),
+            agent(&two, "two", &[]),
+            agent(&three, "three", &[]),
+        ];
+        let builder = HandoffBuilder::new(&agents).start_agent("one");
+        streamed(builder.build().unwrap().run("Hello".to_owned())).await;
+        assert_eq!((two.calls(), three.calls()), (1, 0), "{ids:?}");
+    }
+}

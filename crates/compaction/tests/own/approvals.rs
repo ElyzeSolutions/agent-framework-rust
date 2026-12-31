@@ -67,6 +67,8 @@ fn an_answer_without_the_call_finds_its_request() {
         Message::user("next"),
     ];
     assert_eq!(approval_pairs(&messages), [(1, 3)]);
+    assert_eq!(open_approvals(&messages), [0; 0]);
+    assert_eq!(open_approvals(&messages[..3]), [1]);
     assert_eq!(groups(&messages), [0, 0, 2, 0, 0, 5]);
     // The person answered and the tool did its work. So the group is finished.
     let mut list = MessageList::from(messages.to_vec());
@@ -152,4 +154,76 @@ fn a_request_is_open_until_somebody_answers_it() {
     let mut odd = asks("a");
     odd.role = Role::USER;
     assert_eq!(open_approvals(&[odd, yes("z")]), [0; 0]);
+}
+
+/// A call with an id of the framework. The provider gives all of them the same id.
+fn same(id: &str) -> Content {
+    let mut call = call("x");
+    call.as_function_call_mut().unwrap().id = Some(id.to_owned());
+    call
+}
+
+fn result_of(id: &str) -> Message {
+    let mut result = answer("x");
+    let body = result.contents[0].as_function_result_mut().unwrap();
+    body.id = Some(id.to_owned());
+    result
+}
+
+#[test]
+fn two_requests_with_one_call_id_need_two_answers() {
+    let asks = |id: &str| {
+        let request = Content::approval_request(id, same(id));
+        Message::new(Role::ASSISTANT, vec![request])
+    };
+    let messages = [asks("1"), asks("2")];
+    assert_eq!(open_approvals(&messages), [0, 1]);
+    for (id, left) in [("1", 1), ("2", 0)] {
+        for call in [None, Some(same(id))] {
+            // The second time, the answer changes nothing.
+            let answers = [approves(id, call.clone()), approves(id, call)];
+            let answered = [&messages[..], &answers].concat();
+            assert_eq!(open_approvals(&answered), [left], "{id}");
+        }
+    }
+}
+
+/// Only the requests have the calls. A person answered one of them, and its tool ran.
+#[test]
+fn a_group_is_open_until_both_calls_with_one_call_id_have_their_result() {
+    let [first, second] = ["1", "2"].map(|id| Content::approval_request(id, same(id)));
+    let mut messages = vec![
+        Message::new(Role::ASSISTANT, vec![call("b"), first, second]),
+        answer("b"),
+        approves("1", Some(same("1"))),
+        result_of("1"),
+    ];
+    let is_compacted = |messages: &[Message]| {
+        let mut list = MessageList::from(messages.to_vec());
+        ToolResultCompactionStrategy::new(0).compact_now(&mut list)
+    };
+    assert!(!is_compacted(&messages), "nobody answered the second one");
+    messages.push(approves("2", Some(same("2"))));
+    assert!(!is_compacted(&messages), "the second tool did not run");
+    messages.push(result_of("2"));
+    assert!(is_compacted(&messages));
+    // Both results belong to the message with the requests, and the answer of the person between them too.
+    assert_eq!(groups(&messages)[..4], [0; 4]);
+    assert_eq!(groups(&messages)[5], 0);
+}
+
+/// A person says something between the calls and their results.
+#[test]
+fn results_find_their_calls_also_when_these_have_one_call_id() {
+    let round = |ids: [&str; 2]| {
+        let calls = Message::new(Role::ASSISTANT, ids.map(same).to_vec());
+        [
+            calls,
+            Message::user("wait"),
+            result_of(ids[1]),
+            result_of(ids[0]),
+        ]
+    };
+    let messages = [round(["1", "2"]), round(["3", "4"])].concat();
+    assert_eq!(groups(&messages), [0, 1, 0, 0, 4, 5, 4, 4]);
 }

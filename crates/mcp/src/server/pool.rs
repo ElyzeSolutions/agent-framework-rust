@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::Values;
 use agent_framework_core::types::Result;
+use tokio::task::JoinHandle;
 
 use super::Core;
 use super::connection::Connection;
@@ -12,12 +13,14 @@ use super::sign_in::Visit;
 use crate::credentials::{CallHeaders, Identity};
 use crate::link::SharedHeaders;
 
-#[derive(Default)]
-pub(crate) struct Pool(Mutex<Places>);
+#[derive(Clone, Default)]
+pub(crate) struct Pool(Arc<Mutex<Places>>);
 
 #[derive(Default)]
 struct Places {
     connections: HashMap<Identity, Place>,
+    /// Connections that lost their place and that still close. A close of the server waits for them too.
+    leaving: Vec<Arc<Connection>>,
     /// Grows with each use. The place with the lowest number waits longest.
     clock: u64,
 }
@@ -34,8 +37,8 @@ impl Pool {
 
     pub(crate) fn all(&self) -> Vec<Arc<Connection>> {
         let places = self.lock();
-        let places = places.connections.values();
-        places.map(|place| Arc::clone(&place.connection)).collect()
+        let placed = places.connections.values().map(|place| &place.connection);
+        placed.chain(&places.leaving).map(Arc::clone).collect()
     }
 
     /// The connection that all persons share, when it was used before.
@@ -67,6 +70,7 @@ impl Pool {
             let Some(place) = places.take_longest_unused() else {
                 break;
             };
+            places.leaving.push(Arc::clone(&place.connection));
             old.push(place.connection);
         }
         let connection = Arc::new(Connection::new(
@@ -84,8 +88,22 @@ impl Pool {
 
     /// Takes the connection of a person out. Somebody can still use it.
     fn take(&self, identity: &Identity) -> Option<Arc<Connection>> {
-        let place = self.lock().connections.remove(identity)?;
+        let mut places = self.lock();
+        let place = places.connections.remove(identity)?;
+        places.leaving.push(Arc::clone(&place.connection));
         Some(place.connection)
+    }
+
+    /// Closes a connection that lost its place, in a task of its own.
+    fn end(&self, connection: Arc<Connection>) -> JoinHandle<()> {
+        let pool = self.clone();
+        tokio::spawn(async move {
+            connection.close().await;
+            let mut places = pool.lock();
+            places
+                .leaving
+                .retain(|other| !Arc::ptr_eq(other, &connection));
+        })
     }
 }
 
@@ -110,7 +128,7 @@ impl Core {
         let limit = self.settings.max_people.get();
         let (connection, old) = self.pool.get(identity, principal, headers, limit);
         for old in old {
-            tokio::spawn(async move { old.close().await });
+            drop(self.pool.end(old));
         }
         let visit = Visit::new(connection);
         if self.settings.credentials.is_none() {
@@ -130,7 +148,8 @@ impl Core {
     pub(crate) async fn close_for(&self, values: &Values) -> Result<()> {
         let call = self.call_headers(values).await?;
         if let Some(connection) = self.pool.take(&Identity::of(&call)) {
-            connection.close().await;
+            // It ends without a value only when the runtime stops, and then the connection is gone too.
+            let _ = self.pool.end(connection).await;
         }
         Ok(())
     }

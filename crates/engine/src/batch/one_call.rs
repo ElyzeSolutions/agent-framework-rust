@@ -252,11 +252,12 @@ fn finish(
     };
     let error = match end {
         Ok(()) => {
-            let contents = output.unwrap_or_default();
+            let mut contents = output.unwrap_or_default();
             // A middleware can ask a person in the place of the tool. Then the tool did not run.
-            if let [request] = contents.as_slice()
+            if let [request] = contents.as_mut_slice()
                 && request.as_approval_request().is_some()
             {
+                result::adopt(request, call);
                 let waiting = Ended {
                     counts: false,
                     ..ended(contents, After::Next)
@@ -309,15 +310,19 @@ fn finish(
     }
 }
 
-/// The parts of a call that ends the run. A finished part or a request stays as it is; everything else becomes the result.
-fn last_result(call: &Content, contents: Vec<Content>) -> Vec<Content> {
+/// The parts of a call that ends the run. A finished part or a request stays, with the ids of this call: a middleware can have written
+/// the ids of another one. Everything else becomes the result.
+fn last_result(call: &Content, mut contents: Vec<Content>) -> Vec<Content> {
     let is_ready = |content: &Content| {
         content.user_input_request
             || content.as_function_result().is_some()
             || content.as_approval_request().is_some()
     };
-    match contents.as_slice() {
-        [content] if is_ready(content) => contents,
+    match contents.as_mut_slice() {
+        [content] if is_ready(content) => {
+            result::adopt(content, call);
+            contents
+        }
         _ => vec![result::of(call, contents)],
     }
 }

@@ -4,6 +4,7 @@
 mod agent_client;
 mod agent_tool;
 mod chat;
+mod closed_approvals;
 mod compaction;
 mod compaction_and_approvals;
 mod failed_runs;

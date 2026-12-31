@@ -27,6 +27,9 @@ pub fn handoff_tool_name(target_id: &str) -> String {
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(super) struct Called {
     call_id: String,
+    /// The framework id. Two calls can have the same `call_id`.
+    #[serde(default)]
+    id: String,
     target: String,
 }
 
@@ -38,20 +41,31 @@ pub(super) fn handoff_tool(target: &str, description: &str, memory: &Memory<Talk
     let (memory, name) = (memory.clone(), target.to_owned());
     let schema = json!({"type": "object", "properties": {}});
     let run = move |_: JsonMap, context: ToolContext| {
-        let end = give(&memory, &name, context.call_id);
+        let end = give(&memory, &name, context);
         std::future::ready(end)
     };
     Tool::with_schema(handoff_tool_name(target), description, schema, run)
 }
 
-fn give(memory: &Memory<Talk>, target: &str, call_id: String) -> Result<Vec<Content>, ToolError> {
+fn give(
+    memory: &Memory<Talk>,
+    target: &str,
+    context: ToolContext,
+) -> Result<Vec<Content>, ToolError> {
+    let ToolContext { id, call_id, .. } = context;
     if call_id.is_empty() {
         let text = "Generated handoff invocation is missing its function call ID.";
         return Err(ToolError::message(text));
     }
     let result = Content::text(json!({ RESULT_KEY: target }).to_string());
     let target = target.to_owned();
-    memory.with(|talk| talk.called.push(Called { call_id, target }));
+    memory.with(|talk| {
+        talk.called.push(Called {
+            call_id,
+            id,
+            target,
+        });
+    });
     Err(ToolError::EndRun(Some(vec![result])))
 }
 
@@ -66,7 +80,12 @@ pub(super) fn requested<'a>(
     let last = answer.messages.last()?;
     let mut results = last.contents.iter().filter_map(Content::as_function_result);
     let target = results.find_map(|result| {
-        let mut same = called.iter().filter(|one| one.call_id == result.call_id);
+        let is_other = |one: &Called| {
+            let own = result.id.as_ref();
+            !one.id.is_empty() && own.is_some_and(|own| *own != one.id)
+        };
+        let same = called.iter().filter(|one| one.call_id == result.call_id);
+        let mut same = same.filter(|one| !is_other(one));
         let (Some(call), None) = (same.next(), same.next()) else {
             return None;
         };

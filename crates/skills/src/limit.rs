@@ -187,7 +187,8 @@ fn load_at(visible: &Visible, start: usize, counter: &dyn Tokenizer) -> Option<L
     })
 }
 
-/// The ids of the calls, when the message has only calls that load text of a skill.
+/// The ids of the calls, when the message has only calls that load text of a skill. None for two calls with one id: nothing here says
+/// which result belongs to which call.
 fn load_calls(message: &Message) -> Option<HashSet<&str>> {
     let mut ids = HashSet::new();
     for content in &message.contents {
@@ -195,7 +196,9 @@ fn load_calls(message: &Message) -> Option<HashSet<&str>> {
             ContentKind::FunctionCall(call)
                 if [LOAD_SKILL, READ_SKILL_RESOURCE].contains(&call.name.as_str()) =>
             {
-                ids.insert(call.call_id.as_str());
+                if !ids.insert(call.call_id.as_str()) {
+                    return None;
+                }
             }
             ContentKind::Reasoning(_) => {}
             _ => return None,

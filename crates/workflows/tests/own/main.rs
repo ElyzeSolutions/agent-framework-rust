@@ -11,6 +11,7 @@ mod halts;
 mod host;
 mod host_runs;
 mod joins;
+mod merges;
 mod owner;
 mod questions;
 mod restores;

@@ -1,6 +1,6 @@
 //! Which skills the model can read in a request.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use agent_framework_core::types::{Content, Message};
 
@@ -16,16 +16,24 @@ use crate::skill::is_same_name;
 pub fn loaded_skills<'a>(messages: impl IntoIterator<Item = &'a Message>) -> Vec<String> {
     // A provider can use an id again, so the newest call with the id counts.
     let mut loads = HashSet::new();
+    // Also in one answer. There the framework id says which call it is.
+    let mut own: HashMap<&str, bool> = HashMap::new();
     let mut names: Vec<String> = Vec::new();
     for content in messages.into_iter().flat_map(|message| &message.contents) {
         if let Some(call) = content.as_function_call() {
-            if call.name == LOAD_SKILL {
+            let is_load = call.name == LOAD_SKILL;
+            own.extend(call.id.as_deref().map(|id| (id, is_load)));
+            if is_load {
                 loads.insert(call.call_id.as_str());
             } else {
                 loads.remove(call.call_id.as_str());
             }
         } else if let Some(result) = content.as_function_result()
-            && loads.contains(result.call_id.as_str())
+            && result
+                .id
+                .as_deref()
+                .and_then(|id| own.get(id).copied())
+                .unwrap_or_else(|| loads.contains(result.call_id.as_str()))
             && let Some(name) = skill_of(content)
             && !is_in(&names, name)
         {

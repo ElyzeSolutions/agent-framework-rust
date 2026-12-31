@@ -246,3 +246,48 @@ async fn the_progress_of_a_lost_call_does_not_mix_with_the_new_one() {
     };
     assert_eq!(late, None);
 }
+
+/// Asserts that the end of the server waits for the first link, which stands at this door.
+async fn ends_after(server: &McpServer, fake: &FakeServer, gate: &Gate) {
+    let end = {
+        let server = server.clone();
+        tokio::spawn(async move { server.close().await })
+    };
+    in_time(gate.arrival()).await;
+    settle().await;
+    let closed = |number: usize| fake.log().contains(&format!("close {number}"));
+    assert!(closed(2) && !closed(1), "{:?}", fake.log());
+    assert!(!end.is_finished(), "the first link still closes");
+    gate.open();
+    in_time(end).await.unwrap();
+    assert!(closed(1));
+}
+
+/// A program can delete the files of a server after its end. So no process of an old link may still run then.
+#[tokio::test]
+async fn the_end_of_the_server_waits_for_a_link_that_was_lost() {
+    for loss in LOSSES {
+        let fake = FakeServer::new().with_tools([tool("a")]);
+        let gate = Gate::new();
+        fake.stop_close(1, &gate);
+        let server = fake.server();
+        replace(&fake, &server, loss).await;
+        ends_after(&server, &fake, &gate).await;
+    }
+}
+
+#[tokio::test]
+async fn the_end_of_the_server_waits_for_a_person_who_lost_the_place() {
+    let fake = FakeServer::new().with_tools([tool("a")]);
+    let gate = Gate::new();
+    fake.stop_close(1, &gate);
+    let builder = fake.builder().credentials(crate::sign_in());
+    let one = std::num::NonZeroUsize::MIN;
+    let server = builder.max_people(one).build().unwrap();
+    for token in ["ann-1", "ben-1"] {
+        in_time(server.connect(&crate::run_of(token)))
+            .await
+            .unwrap();
+    }
+    ends_after(&server, &fake, &gate).await;
+}

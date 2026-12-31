@@ -32,6 +32,7 @@ pub(super) fn write<'a>(
     let mut writer = Writer {
         signatures,
         names: HashMap::new(),
+        own_names: HashMap::new(),
         nameless: VecDeque::new(),
     };
     let mut contents = Vec::new();
@@ -88,6 +89,8 @@ struct Writer<'a> {
     signatures: &'a Signatures,
     /// The name of the function of each call. A result needs it.
     names: HashMap<&'a str, &'a str>,
+    /// The same for the framework id with the id of the call. Two calls can have the same id of the provider.
+    own_names: HashMap<(&'a str, &'a str), &'a str>,
     /// The calls that came without an id, with the one that they got. Their results come in the same order.
     nameless: VecDeque<(String, &'a str)>,
 }
@@ -159,6 +162,9 @@ impl<'a> Writer<'a> {
             self.nameless.push_back((id.clone(), &call.name));
         } else if !call.name.is_empty() {
             self.names.insert(&call.call_id, &call.name);
+            if let Some(own) = call.id.as_deref() {
+                self.own_names.insert((own, &call.call_id), &call.name);
+            }
         }
         let mut part = part
             .filter(|part| part.contains_key("functionCall"))
@@ -180,7 +186,10 @@ impl<'a> Writer<'a> {
         if let Some(part) = hosted_result(content, result) {
             return Some(part);
         }
-        let known = self.names.get(result.call_id.as_str());
+        let call_id = result.call_id.as_str();
+        let own = result.id.as_deref();
+        let own = own.and_then(|own| self.own_names.get(&(own, call_id)));
+        let known = own.or_else(|| self.names.get(call_id));
         let known = known.map(|name| (result.call_id.clone(), *name));
         let known = known.or_else(|| {
             let is_nameless = result.call_id.is_empty();

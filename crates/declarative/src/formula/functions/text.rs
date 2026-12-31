@@ -197,6 +197,8 @@ fn concatenate(call: Call<'_>) -> Evaluated<'_> {
 fn join<'v>(call: Call<'v>, mut first: Option<Cow<'v, Value>>) -> Evaluated<'v> {
     let mut text = String::new();
     for index in 0..call.count() {
+        // Only the first argument can have its value already. It must not go to a later one.
+        let known = first.take();
         // Some authors write a text in single quotes. That is a name for the parser.
         if call.given.is_none()
             && let ExprKind::QuotedName(name) = &call.argument(index)?.kind
@@ -204,7 +206,7 @@ fn join<'v>(call: Call<'v>, mut first: Option<Cow<'v, Value>>) -> Evaluated<'v> 
             text.push_str(name);
             continue;
         }
-        let value = match first.take() {
+        let value = match known {
             Some(value) => value,
             None => call.value(index)?,
         };

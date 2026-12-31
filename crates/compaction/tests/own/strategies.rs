@@ -9,7 +9,7 @@ use agent_framework_compaction::{
 };
 use agent_framework_core::CompactionStrategy;
 use agent_framework_core::transcript::{CharacterEstimate, GroupKind, MessageList};
-use agent_framework_core::types::Message;
+use agent_framework_core::types::{Content, Message, Role};
 
 use crate::client::FakeClient;
 use crate::talk::{answer, calls, hidden, texts, with};
@@ -157,4 +157,52 @@ async fn a_message_without_a_link_is_not_lost() {
     assert_eq!(texts(&list), ["question", "answer"]);
     run.apply(list.take_changes());
     assert_eq!(hidden(run.entries()), [0; 0]);
+}
+
+/// A call with an id of the provider and one of the framework, and its result.
+fn call_and_result(id: &str, call_id: &str, tool: &str, text: &str) -> [Content; 2] {
+    let mut call = Content::function_call(call_id, tool, "{}");
+    call.as_function_call_mut().unwrap().id = Some(id.to_owned());
+    let mut result = Content::function_result(call_id, text);
+    result.as_function_result_mut().unwrap().id = Some(id.to_owned());
+    [call, result]
+}
+
+#[test]
+fn each_result_has_the_name_of_its_own_call() {
+    let [weather, sunny] = call_and_result("1", "x", "weather", "sunny");
+    let [balance, hundred] = call_and_result("2", "x", "balance", "100");
+    // The order of the results does not count.
+    for (results, text) in [
+        (
+            [&sunny, &hundred],
+            "[Tool results: weather: sunny; balance: 100]",
+        ),
+        (
+            [&hundred, &sunny],
+            "[Tool results: balance: 100; weather: sunny]",
+        ),
+    ] {
+        let calls = vec![weather.clone(), balance.clone()];
+        let mut list = MessageList::from(vec![
+            Message::new(Role::ASSISTANT, calls),
+            Message::tool(results.map(Clone::clone).to_vec()),
+        ]);
+        assert!(ToolResultCompactionStrategy::new(0).compact_now(&mut list));
+        assert_eq!(texts(&list), [text]);
+    }
+}
+
+/// Without ids of the framework, the first result belongs to the first call.
+#[test]
+fn results_with_one_id_have_the_order_of_their_calls() {
+    let call = |tool: &str| Content::function_call("x", tool, "{}");
+    let result = |text: &str| Content::function_result("x", text);
+    let mut list = MessageList::from(vec![
+        Message::new(Role::ASSISTANT, vec![call("weather"), call("balance")]),
+        Message::tool(vec![result("sunny"), result("100")]),
+    ]);
+    assert!(ToolResultCompactionStrategy::new(0).compact_now(&mut list));
+    let text = "[Tool results: weather: sunny; balance: 100]";
+    assert_eq!(texts(&list), [text]);
 }

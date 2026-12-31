@@ -301,3 +301,31 @@ async fn a_caller_who_leaves_does_not_wait_for_the_agent() {
     drop(events);
     until(1).await;
 }
+
+/// The service counts its calls from one in each answer. The agent ran the first call, and the caller must run the second one.
+#[tokio::test]
+async fn an_open_call_with_the_id_of_a_finished_one_reaches_the_caller() {
+    let call = |id: &str, name: &str| {
+        let mut call = FunctionCall::new("call_1", name, "{}");
+        call.id = Some(id.to_owned());
+        Content::from(call)
+    };
+    let mut found = Content::function_result("call_1", "found");
+    found.as_function_result_mut().unwrap().id = Some("a".to_owned());
+    let act = both(vec![
+        message(Role::ASSISTANT, vec![call("a", "look")]),
+        message(Role::TOOL, vec![found]),
+        message(Role::ASSISTANT, vec![call("b", "pay")]),
+    ]);
+    let server = server(&ActingAgent::new(act));
+    let whole = site(&server).post("/chat/completions", &body(false)).await;
+    let whole = whole.json();
+    let whole = &whole["choices"][0]["message"]["tool_calls"];
+    let (streamed, reason) = joined(&server).await;
+    assert_eq!(reason, "tool_calls");
+    for calls in [whole, &streamed["tool_calls"]] {
+        let calls = calls.as_array().unwrap().iter();
+        let names: Vec<_> = calls.map(|call| &call["function"]["name"]).collect();
+        assert_eq!(names, ["pay"]);
+    }
+}

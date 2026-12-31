@@ -82,6 +82,8 @@ features! {
     TOOLS_SHELL = 79, "tools.shell";
     /// Code of a model ran in the interpreter Monty.
     MONTY = 80, "monty";
+    /// Code of a model ran in a virtual machine of Hyperlight.
+    HYPERLIGHT = 81, "hyperlight";
     /// The memory in Azure Cosmos DB took part in a run.
     AZURE_COSMOS_MEMORY = 82, "azure_cosmos_memory";
     /// The client of NVIDIA sent a request.

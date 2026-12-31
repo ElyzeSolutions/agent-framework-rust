@@ -1443,6 +1443,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When the host sends work of the scheduler without its history or state, the app asks for all of it. It never starts a conversation
   again from nothing.
 - A program that stops gives its unfinished work back to the scheduler.
+- An answer of an entity that nobody can read ends the call with an error.
 - There is no mode for the deployment. `address_version` says which addresses new conversations get. The app goes on with the
   conversations of an older program when its agents have `with_old_sessions` or `with_old_proofs`.
 - A name of an agent with a sign that has a meaning in a route or an address is an error. So are two functions that differ only in

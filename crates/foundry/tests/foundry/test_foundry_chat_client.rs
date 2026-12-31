@@ -7,4 +7,5 @@ mod consent;
 mod reasoning;
 mod requests;
 mod setup;
+mod spans;
 mod tools;

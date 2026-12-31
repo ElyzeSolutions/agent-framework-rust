@@ -1,13 +1,18 @@
+use std::sync::Arc;
+
 use agent_framework_core::ChatOptions;
 use agent_framework_core::types::{ChatResponseUpdate, Content, Role};
 use agent_framework_testkit::Logs;
+use agent_framework_workflows::{AgentExecutor, WorkflowBuilder, WorkflowEvent};
+use futures_util::TryStreamExt as _;
 use http::StatusCode;
 use serde_json::{Value, json};
 
+use crate::agents::Script;
 use crate::answers::{added, body, with};
 use crate::consents::{shows_item, update};
 use crate::foundry::{client_of, consents, read, send};
-use crate::requests::{Service, hello};
+use crate::requests::{Service, hello, run};
 
 /// Has an error text in the log for an item with this link.
 fn refuses(link: Value, id: &str, reason: &str) {
@@ -170,4 +175,30 @@ fn test_consent_content_without_string_id_has_no_id() {
     let consents = consents(&whole_answer(json!(null)));
     assert_eq!(consents.len(), 1);
     assert_eq!(consents[0].get("id"), None);
+}
+
+/// The agent is a real one here: its client reads the consent out of the answer.
+#[test]
+fn test_workflow_pauses_for_oauth_consent_request() {
+    for is_streamed in [false, true] {
+        let link = json!("https://consent.example.com/auth");
+        let item = output_item(json!("oauth-item-wf"), link);
+        let script = Script::new([with(json!({"output": [item]}))]);
+        let agent = AgentExecutor::new(Arc::new(script.agent())).id("consent_exec");
+        let builder = WorkflowBuilder::new(agent.build().unwrap());
+        let workflow = builder.build().unwrap();
+        let start = workflow.run("connect my calendar".to_owned());
+        let events: Vec<WorkflowEvent> = run(async {
+            if is_streamed {
+                start.stream().try_collect().await.unwrap()
+            } else {
+                start.await.unwrap().events().to_vec()
+            }
+        });
+        let ids = events.iter().filter_map(|event| match event {
+            WorkflowEvent::Request(request) => Some(request.request_id.as_str()),
+            _ => None,
+        });
+        assert_eq!(ids.collect::<Vec<_>>(), ["oauth-item-wf"]);
+    }
 }

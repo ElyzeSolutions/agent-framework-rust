@@ -6,15 +6,18 @@ mod hidden_arguments;
 mod hostile_input;
 mod injection;
 mod late_messages;
+mod late_messages_kept;
 mod later_turns;
 mod limits;
 mod middleware;
+mod progress;
 mod question;
 mod recovery;
 mod requests;
 mod rules;
 mod stop;
 mod tasks;
+mod tool_gate;
 
 use std::sync::Arc;
 

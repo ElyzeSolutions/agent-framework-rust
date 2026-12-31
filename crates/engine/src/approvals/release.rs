@@ -62,7 +62,7 @@ impl Run {
                 return Err(self.abort_replay(slots, error).await);
             }
         };
-        let done = self.execute(plan.steps).await;
+        let done = self.execute(plan.steps, out).await;
         if let Some(error) = done.failure {
             return Err(self.abort_replay(done.calls, error).await);
         }
@@ -138,10 +138,10 @@ impl Run {
         let input: Vec<Message> = input.map(|entry| Message::clone(&entry.message)).collect();
         let settled = if self.service_conversation().is_some() && has_waiting(all.iter()) {
             // No history has the results of the host, and the service cannot get them yet.
-            self.store_finished(&all, Some(&input))?;
+            self.store_finished(&all, &held, Some(&input))?;
             None
         } else {
-            self.settle_end(&mut response, Some(input), outcome.is_ended)
+            self.settle_end(&mut response, &held, Some(input), outcome.is_ended)
                 .await?
         };
         self.accept_last(response);

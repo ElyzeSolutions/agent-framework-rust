@@ -228,19 +228,32 @@ fn missing_calls(units: &[Unit], found: &Correlation<'_>) -> Vec<Vec<Content>> {
         .collect()
 }
 
-/// The conversation as a model may see it: no request that a person answered, and no open call of a batch that waits.
+/// The conversation as a model may see it: no request that a person answered, no open call of a batch that
+/// waits, and each call once.
 pub(crate) fn clean(conversation: &mut Transcript) {
     let entries = conversation.entries();
     let is_about_approval = |content: &Content| {
         content.as_approval_request().is_some() || content.as_approval_response().is_some()
     };
-    if !parts(entries).any(|(_, _, content)| is_about_approval(content)) {
+    let mut ids = HashSet::new();
+    let calls = parts(entries).filter_map(|(_, _, content)| content.as_function_call());
+    let has_copy = calls
+        .filter_map(|call| call.id.as_deref())
+        .any(|id| !ids.insert(id));
+    if !has_copy && !parts(entries).any(|(_, _, content)| is_about_approval(content)) {
         return;
     }
     let found = correlate(entries.iter().map(|entry| &*entry.message));
     let mut rewrite = Rewrite::default();
     let mut waiting = HashSet::new();
     for call in &found.occurrences {
+        // A call can go to the host in a later run, when its tool changed. Then a history has it two times before its result. Behind
+        // the result, a call with the same id is a new one of a provider that uses its ids again.
+        let copies = call.calls.iter().skip(1);
+        let end = call.results.first();
+        rewrite
+            .drops
+            .extend(copies.filter(|copy| end.is_none_or(|end| *copy < end)));
         let is_answered =
             call.is_closed || (call.kind == Kind::Hosted && !call.responses.is_empty());
         if call.requests.is_empty() || (call.kind == Kind::Hosted && is_answered) {

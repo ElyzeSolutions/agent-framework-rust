@@ -3,7 +3,7 @@
 use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{Tool, ToolRunner};
 
-use super::{Executable, Step};
+use super::{Answered, Executable, Step};
 use crate::approvals::{CallRef, Held};
 use crate::contents::name_of;
 use crate::run::Run;
@@ -19,6 +19,8 @@ enum Owner {
     Loop,
     /// No tool has the name.
     Nobody,
+    /// A gate answered it already. Nobody waits for it.
+    Gate,
 }
 
 /// The calls of one answer, with what happens to each.
@@ -39,11 +41,30 @@ pub(crate) struct Sorted {
 ///
 /// A call has an unknown name, and the settings say that this stops the run. It wins over all pauses.
 pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
+    let answers = calls.iter().map(|_| None).collect();
+    sort(calls, answers, run)
+}
+
+/// The same for the calls of a new answer of the model. The gates look at them first.
+///
+/// # Errors
+///
+/// See [`classify`].
+pub(crate) fn classify_new(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
+    let answers = super::gates::ask(&calls, run);
+    sort(calls, answers, run)
+}
+
+fn sort(calls: Vec<Content>, answers: Vec<Option<Answered>>, run: &Run) -> Result<Sorted> {
     let tools = run.tools.snapshot();
     let config = &run.setup.config;
     let owners: Vec<Owner> = calls
         .iter()
-        .map(|call| owner(call, &tools, &config.host_tools))
+        .zip(&answers)
+        .map(|(call, answer)| match answer {
+            Some(_) => Owner::Gate,
+            None => owner(call, &tools, &config.host_tools),
+        })
         .collect();
     if config.stops_on_unknown_tool
         && let Some((call, _)) = calls
@@ -59,9 +80,14 @@ pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
     let can_wait = run.approval_session().is_some();
     let mut sorted = Sorted::default();
     if must_ask || has_host {
+        // Also the answered calls: their results wait with the others at a service, and all of them keep the order of the model.
         sorted.held.order = calls.iter().map(CallRef::of).collect();
     }
-    for (call, owner) in calls.into_iter().zip(owners) {
+    for ((call, owner), answer) in calls.into_iter().zip(owners).zip(answers) {
+        if let Some(answered) = answer {
+            sorted.steps.push(Step::Answered(Box::new(answered)));
+            continue;
+        }
         sorted.steps.push(match owner {
             Owner::Host => Step::Show(pause(call)),
             Owner::Loop if must_ask && can_wait => {

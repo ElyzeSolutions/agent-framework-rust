@@ -1,0 +1,54 @@
+[
+  {
+    "name": "model with a colon",
+    "method": "POST",
+    "url": "https://bedrock-runtime.us-east-1.amazonaws.com/model/anthropic.claude-haiku-4-5-v1%3A0/converse",
+    "body": "{\"messages\":[]}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "token": null,
+    "region": "us-east-1",
+    "service": "bedrock",
+    "date": "20261231T010203Z",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261231/us-east-1/bedrock/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=f236fe07767876abecd1c4e075054691bd4c4f18d47c90935a97eda9d7a1036c"
+  },
+  {
+    "name": "arn and token",
+    "method": "POST",
+    "url": "https://bedrock-runtime.eu-west-1.amazonaws.com/model/arn%3Aaws%3Abedrock%3Aeu-west-1%3A123456789012%3Aprompt%2FP1%3A1/converse-stream",
+    "body": "{\"text\":\"Zürich\"}",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "token": "tok/en+==",
+    "region": "eu-west-1",
+    "service": "bedrock",
+    "date": "20261231T010203Z",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261231/eu-west-1/bedrock/aws4_request, SignedHeaders=content-type;host;x-amz-date;x-amz-security-token, Signature=3b161cfcc37b456d2937e001f37f26ebe0bfc9001bc8e989cdd90c449a5f28ec"
+  },
+  {
+    "name": "query and port",
+    "method": "GET",
+    "url": "http://localhost:8080/a%20b/~c?b=2&a=x%20y&a=1&empty",
+    "body": "",
+    "headers": {},
+    "token": null,
+    "region": "us-west-2",
+    "service": "bedrock",
+    "date": "20261231T010203Z",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261231/us-west-2/bedrock/aws4_request, SignedHeaders=host;x-amz-date, Signature=a42f29f041848b50f009d9ed640b9d60128929ecb2fff6e20d762b4357b43d32"
+  },
+  {
+    "name": "no path",
+    "method": "GET",
+    "url": "https://example.amazonaws.com",
+    "body": "",
+    "headers": {},
+    "token": null,
+    "region": "us-east-1",
+    "service": "service",
+    "date": "20261231T010203Z",
+    "authorization": "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20261231/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=3afed8a97146f890aded257a46447c48c5a39b0c5d95a3551c158f203d2f746c"
+  }
+]

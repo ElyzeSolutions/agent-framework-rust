@@ -118,7 +118,7 @@ pub(super) fn check_conversation(fields: &JsonMap) -> Result<()> {
     Ok(())
 }
 
-fn set(fields: &mut JsonMap, key: &str, value: Option<impl Into<Value>>) {
+pub(crate) fn set(fields: &mut JsonMap, key: &str, value: Option<impl Into<Value>>) {
     if let Some(value) = value {
         fields.insert(key.to_owned(), value.into());
     }

@@ -5,6 +5,7 @@
 
 mod agent;
 mod chat;
+mod gate;
 mod set;
 mod tool;
 
@@ -14,6 +15,7 @@ use agent_framework_types::Error;
 
 pub use agent::AgentContext;
 pub use chat::ChatContext;
+pub use gate::{GateAnswer, ToolGate};
 pub use set::MiddlewareSet;
 pub use tool::{HiddenArguments, ToolCall};
 

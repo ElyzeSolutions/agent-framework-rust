@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::types::{Content, Error, FunctionCall, JsonMap};
 use agent_framework_core::{
-    Endpoint, MiddlewareFuture, Next, ResultProperties, RunEvent, Tool, ToolCall, ToolContext,
-    ToolError, ToolStatus,
+    Endpoint, MiddlewareFuture, Next, Progress, ResultProperties, RunEvent, Tool, ToolCall,
+    ToolContext, ToolError, ToolStatus,
 };
 
 use futures_util::FutureExt as _;
@@ -31,6 +31,8 @@ pub(super) struct Track {
     ended: Mutex<Option<Ended>>,
     /// The observer knows the start of the call and not its end.
     is_open: AtomicBool,
+    /// What the tool says about its work.
+    pub(super) progress: Progress,
 }
 
 impl Track {
@@ -42,6 +44,7 @@ impl Track {
 
     fn end(&self, ended: Ended) {
         *self.ended.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
+        self.progress.close();
         self.is_open.store(false, Ordering::Release);
     }
 }
@@ -81,7 +84,7 @@ pub(super) async fn one_call(
     }
     track.is_open.store(true, Ordering::Release);
     let id = crate::contents::id_of(&call).map(str::to_owned);
-    let (ended, status) = run_call(&scope, executable).await;
+    let (ended, status) = run_call(&scope, executable, &track.progress).await;
     let abort = match &ended.after {
         After::Abort(error) => Some(error.clone()),
         _ => None,
@@ -114,7 +117,11 @@ pub(super) fn started_event(call: &Content) -> RunEvent {
     )
 }
 
-async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) {
+async fn run_call(
+    scope: &Scope,
+    executable: Executable,
+    progress: &Progress,
+) -> (Ended, ToolStatus) {
     let Executable {
         call,
         tool,
@@ -129,7 +136,8 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
         return (ended, ToolStatus::Refused);
     };
     let is_counted = counts(Some(&tool));
-    let mut state = prepare(scope, &call, tool, approval);
+    let mut state = prepare(&scope.context, &call, tool, approval);
+    state.call.context.progress = progress.clone();
     let body = Body {
         checked: state.checked,
         approved: Approved::of(&call, &state.call),
@@ -163,17 +171,22 @@ fn panic_text(panic: &(dyn Any + Send)) -> String {
     format!("The tool panicked: {}", text.unwrap_or("no text"))
 }
 
-struct Prepared {
-    call: ToolCall,
+pub(super) struct Prepared {
+    pub(super) call: ToolCall,
     checked: Option<JsonMap>,
 }
 
 /// Middleware sees checked arguments when they are right, and the raw ones when they are not. Then it can repair them.
-fn prepare(scope: &Scope, call: &Content, tool: Tool, approval: Option<String>) -> Prepared {
+pub(super) fn prepare(
+    context: &ToolContext,
+    call: &Content,
+    tool: Tool,
+    approval: Option<String>,
+) -> Prepared {
     let body = call.as_function_call();
     let raw = body.map_or_default(FunctionCall::arguments_map);
     let checked = tool.check_arguments(raw.clone()).ok();
-    let mut context = scope.context.clone();
+    let mut context = context.clone();
     context.result_properties = ResultProperties::default();
     if let Some(body) = body {
         context.id = body.id.clone().unwrap_or_default();

@@ -33,7 +33,7 @@ use crate::run::Run;
 
 pub use digest::RequestKeys;
 pub use each_call::{CallHistory, NamedMessages, SaveEachCall, SavedCall};
-pub use gate::{HeldSaves, SaveGate};
+pub use gate::{HeldAnswer, HeldSaves, SaveGate};
 pub(crate) use record::Kept;
 pub(crate) use settle::has_waiting;
 pub use start::{RunInput, run_saved};

@@ -79,6 +79,19 @@ This file lists what this version does in another way on purpose.
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
 
+## Approvals of the harness
+
+- The first answer to a request counts. "Always" makes a rule only together with this answer.
+- An answer for a request that still waits in the queue, and that the caller did not see, has no effect. Python uses it, and also makes the
+  rule of an "always".
+- The scope "always" of an approval comes only from the caller. When the service of the model writes it into its request, it is removed.
+  In Python a plain yes copies it, and then it is a yes for all later calls.
+- A call that runs at the provider never matches a rule for a tool of the program, also when the provider does not name its server.
+- Two requests with one id are an error before the caller sees one of them.
+- A request goes out of the queue only when the caller gets it. When a run stops before it used the answers, they stay in the session.
+- A second run of a session that has an active run is an error. It cannot take the answers of the first one.
+- The tokens of the answer are the ones of all automatic runs, also when the run is not streamed. Python gives only the last ones.
+
 ## Anthropic client
 
 **Contents and answers**

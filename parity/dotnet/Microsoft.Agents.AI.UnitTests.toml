@@ -236,6 +236,11 @@ new = [
   # harness: a streamed run with automatic approvals reports the usage of all model calls, also when it stops at its limit (max_iterations = 3 gives four model calls).
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunStreamingAsync_AutoApprovalLoop_SurfacesUsageFromEveryInvocationAsync",
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunStreamingAsync_StopsAtIterationCap_AggregatesUsageAcrossEveryTurnAsync",
+  # harness: the same for a run that is not streamed. Python returns only the usage of the last automatic run there; Rust adds all, because the caller pays for all.
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AutoApprovalLoop_AggregatesUsageAcrossInvocationsAsync",
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_StopsAtIterationCap_AggregatesUsageAcrossEveryTurnAsync",
+  # harness: an 'always' for a request that waits in the queue and that the caller did not see has no effect. Python accepts it.
+  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AlwaysApproveWrapperForQueuedRequest_CreatesNoRuleAsync",
   # agents (saved history): two messages with different ids are different messages, also when the text is the same. Both are stored.
   "Compaction/ChatMessageContentEqualityTests.cs::ChatMessageContentEqualityTests::DifferentMessageIdReturnsFalse",
   # agents (saved history): the same id is enough. Role and contents do not count then. The Python test changes only the text, not the role.
@@ -2163,12 +2168,6 @@ tests = [
 ]
 
 [[skip]]
-reason = ".NET ignores 'always' for a request that is still in the queue and that the caller did not see. Python accepts it and makes the rule, because the request is already recorded in the session."
-tests = [
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AlwaysApproveWrapperForQueuedRequest_CreatesNoRuleAsync",
-]
-
-[[skip]]
 reason = "The .NET limit is an option of the approval agent, and at the limit the caller gets the open request. In Python the limit is max_iterations of the loop, and at the limit the model gives a last answer without tools."
 tests = [
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AutoApprovedToolRequestedForever_StopsAtIterationCapAsync",
@@ -2180,13 +2179,6 @@ tests = [
 reason = ".NET has a separate last turn at its limit of automatic runs, and this test repeats the check of double request ids for that turn. Python has one check for all turns, and Rust tests it with the other double id tests."
 tests = [
   "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_CappedResponseWithDifferentCallsUnderSameRequestId_ThrowsAsync",
-]
-
-[[skip]]
-reason = "In a run that is not streamed, .NET adds the usage of all automatic runs. Python returns only the usage of the last one, although its streamed run adds all."
-tests = [
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_AutoApprovalLoop_AggregatesUsageAcrossInvocationsAsync",
-  "Harness/ToolApproval/ToolApprovalAgentTests.cs::ToolApprovalAgentTests::RunAsync_StopsAtIterationCap_AggregatesUsageAcrossEveryTurnAsync",
 ]
 
 [[skip]]

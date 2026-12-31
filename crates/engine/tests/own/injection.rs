@@ -77,9 +77,9 @@ async fn a_message_stays_in_the_session_without_the_loop() {
     assert_eq!(waiting, ["wait"]);
 }
 
-/// The run took the message out of the session. So the error must have it, or nobody has it.
+/// The error shows what the run had. The session keeps the message for the next run.
 #[tokio::test]
-async fn a_failed_run_gives_the_messages_of_the_session_back() {
+async fn a_failed_run_shows_its_messages_and_the_session_keeps_them() {
     let session = Session::new();
     let first = during(&session, answer(vec![call("1", "work")]), "also this");
     let client = FakeClient::new([first]).then(Error::new(ErrorKind::ChatClient, "down"));
@@ -87,7 +87,7 @@ async fn a_failed_run_gives_the_messages_of_the_session_back() {
     let (played, waiting) = left(run, &session).await;
     let made = partial(&played.end.unwrap_err());
     assert_eq!(made.messages.last().unwrap().text(), "also this");
-    assert_eq!(waiting, [""; 0]);
+    assert_eq!(waiting, ["also this"]);
 }
 
 /// The service has the first answers in its conversation. Its last answer names none, so the next model call needs all messages again.

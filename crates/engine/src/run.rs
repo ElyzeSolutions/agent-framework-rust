@@ -11,7 +11,7 @@ use agent_framework_core::types::{
 use agent_framework_core::{
     ChatClient, ChatContext, ChatOptions, Compaction, Delivery, FinalReason, LiveTools,
     MessageSource, Middleware, PartialRun, RunControl, RunEvent, RunLimits, RunObserver, Session,
-    StopReason, StopToken, ToolCall, Values, Verdict, join_tools,
+    StopReason, StopToken, ToolCall, ToolGate, Values, Verdict, join_tools,
 };
 
 use crate::approvals::saved_budget;
@@ -32,6 +32,7 @@ pub(crate) struct Setup {
     pub(crate) values: Values,
     pub(crate) chat_middleware: Vec<Arc<dyn Middleware<ChatContext>>>,
     pub(crate) tool_middleware: Vec<Arc<dyn Middleware<ToolCall>>>,
+    pub(crate) gates: Vec<Arc<dyn ToolGate>>,
     pub(crate) compaction: Compaction,
     pub(crate) delivery: Delivery,
     pub(crate) control: RunControl,
@@ -146,6 +147,7 @@ impl Run {
                 values: request.values,
                 chat_middleware: middleware.chat,
                 tool_middleware: middleware.tool,
+                gates: middleware.gates,
                 compaction: request.compaction.or(&config.compaction),
                 delivery: request.delivery,
                 control: RunControl::default(),

@@ -8,11 +8,25 @@ use serde_json::{Value, json};
 
 use crate::bench::{Bench, End, Family, Notes, Todo, Turn, child_ended, failed, single};
 
+/// Which of the two targets of the seed comes first.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum First {
+    #[default]
+    Agent,
+    Child,
+}
+
+impl First {
+    fn child_if(is_child: bool) -> Self {
+        if is_child { Self::Child } else { Self::Agent }
+    }
+}
+
 /// How a test wants its workflow.
 #[derive(Clone, Copy, Default)]
 struct Shape {
     is_nested: bool,
-    is_child_first: bool,
+    first: First,
     has_two: bool,
     has_sibling: bool,
     most: Option<usize>,
@@ -96,7 +110,7 @@ fn mixed(shape: Shape, notes: &Notes) -> Workflow {
     let seed = seed(shape.has_two);
     let sub = SubWorkflow::new("sub", &inner(shape, "mixed", "b", notes));
     let sub = sub.propagate_requests().direct_output().build().unwrap();
-    let targets = if shape.is_child_first {
+    let targets = if shape.first == First::Child {
         [&sub, &parent, &writer]
     } else {
         [&parent, &writer, &sub]
@@ -168,7 +182,7 @@ fn downstream(shape: Shape, notes: &Notes) -> Workflow {
     let seed = seed(shape.has_two);
     let sub = SubWorkflow::new("sub", &inner(shape, "causal", "child", notes));
     let sub = sub.propagate_requests().build().unwrap();
-    let targets = if shape.is_child_first {
+    let targets = if shape.first == First::Child {
         [&sub, &parent, &writer]
     } else {
         [&parent, &writer, &sub]
@@ -234,7 +248,7 @@ async fn test_real_downstream_signaler_advances_two_waves_before_child_join_and_
     for case in 0..16 {
         let shape = Shape {
             is_nested: case & 1 != 0,
-            is_child_first: case & 2 != 0,
+            first: First::child_if(case & 2 != 0),
             has_two: true,
             ..Shape::default()
         };
@@ -293,7 +307,7 @@ async fn test_real_downstream_signaler_advances_two_waves_before_child_join_and_
 #[tokio::test]
 async fn test_ready_later_child_routes_to_collector_that_answers_earlier_child() {
     let shape = Shape {
-        is_child_first: true,
+        first: First::Child,
         has_two: true,
         ..Shape::default()
     };
@@ -462,7 +476,7 @@ async fn test_direct_signal_control_preserves_wave_state_and_outputs() {
     for case in 0..16 {
         let shape = Shape {
             is_nested: case & 1 != 0,
-            is_child_first: case & 2 != 0,
+            first: First::child_if(case & 2 != 0),
             has_two: true,
             ..Shape::default()
         };

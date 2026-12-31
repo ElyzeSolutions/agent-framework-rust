@@ -82,7 +82,7 @@ async fn test_registered_generic_request_matches_core_and_invalid_reply_remains_
         bench.same_after_restart("root", &turn).await;
         // An answer after the end does nothing.
         let late = bench.answer("root", "approval", right).await;
-        assert!(late.todo.is_empty());
+        assert_eq!(late.todo, []);
     }
 }
 
@@ -196,7 +196,7 @@ async fn test_response_handler_distinguishes_missing_payload_from_explicit_null(
 async fn test_unpublished_event_does_not_consume_a_different_pending_request() {
     let (mut bench, notes, _) = waiting(&DataType::list(i64::data_type())).await;
     let turn = bench.answer("root", "future-fixed-id", json!([1])).await;
-    assert!(turn.todo.is_empty());
+    assert_eq!(turn.todo, []);
     assert_eq!(
         (turn.requests(), notes.all()),
         (vec!["approval"], Vec::new())

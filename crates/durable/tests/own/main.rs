@@ -14,5 +14,6 @@ mod request;
 mod retention;
 mod runner;
 mod turn;
+mod workflow;
 mod workflow_halts;
 mod workflow_watch;

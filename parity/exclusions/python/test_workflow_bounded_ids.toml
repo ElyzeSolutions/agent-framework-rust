@@ -7,3 +7,9 @@ tests = [
 [[exclude]]
 reason = "The number of a child is an unsigned integer, so the compiler refuses each other value."
 tests = ["durabletask/tests/test_workflow_bounded_ids.py::test_invalid_ordinal_rejected"]
+
+[[exclude]]
+reason = "Python checks an id only when its client is one of the Durable Task Scheduler. In Rust the same rules count for each scheduler."
+tests = [
+  "durabletask/tests/test_workflow_bounded_ids.py::test_generic_client_keeps_unknown_backend_root_contract",
+]

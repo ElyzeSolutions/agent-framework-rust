@@ -161,6 +161,14 @@ new = [
   "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::AgentWithoutContextPipelineDoesNotReplayErrorResponsesAsync",
   "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::EntityPreservesButDoesNotCreateCompactionEntriesAsync",
   "AgentEntityHistoryTests.cs::AgentEntityHistoryTests::DraftSampleProfileTelemetryTests::DraftSampleProfileEvictsTranscriptButPreservesCompletionAndIdempotencyAsync",
+  # durabletask: agents and workflows on one worker, in each order.
+  "DurableConfigurationCompositionTests.cs::DurableConfigurationCompositionTests::ConfigureDurableAgentsThenWorkflows_RegistersBothAgentAndWorkflow",
+  "DurableConfigurationCompositionTests.cs::DurableConfigurationCompositionTests::ConfigureDurableWorkflowsThenAgents_RegistersBothAgentAndWorkflow",
+  "DurableConfigurationCompositionTests.cs::DurableConfigurationCompositionTests::ConfigureDurableWorkflowsThenAgents_PromotesWorkflowRegisteredAgentInsteadOfThrowing",
+  "DurableConfigurationCompositionTests.cs::DurableConfigurationCompositionTests::ConfigureDurableOptions_AllowsRequestPortAndSubworkflowAliasSharingNameWithAgent",
+  # durabletask: the failure of an agent ends the run.
+  "DurableAgentFailureDeliveryTests.cs::DurableAgentFailureDeliveryTests::DispatcherDoesNotReturnSuccessfulOutputForCommittedFailureAsync",
+  "DurableAgentFailureDeliveryTests.cs::DurableAgentFailureDeliveryTests::RunnerDoesNotRouteCommittedFailureToDownstreamExecutorAsync",
 ]
 
 [same]

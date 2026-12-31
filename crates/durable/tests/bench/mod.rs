@@ -8,6 +8,7 @@
 mod board;
 mod family;
 mod parts;
+mod shop;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -34,6 +35,7 @@ use serde_json::{Value, json};
 pub use board::*;
 pub use family::Family;
 pub use parts::*;
+pub use shop::Shop;
 
 /// An action that the scheduler must do now.
 #[derive(Debug, Clone, PartialEq)]

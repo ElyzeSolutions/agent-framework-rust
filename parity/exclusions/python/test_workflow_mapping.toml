@@ -1,0 +1,28 @@
+[[exclude]]
+reason = "The names in a JSON object are always texts in Rust, and a map with other keys gives an error in `serde` or a text."
+tests = [
+  "durabletask/tests/test_workflow_mapping.py::test_execute_workflow_activity_rejects_non_string_mapping_keys_before_serializing_results",
+  "durabletask/tests/test_workflow_mapping.py::test_generated_response_rejects_non_string_mapping_keys",
+  "durabletask/tests/test_workflow_mapping.py::test_registered_generated_agent_rejects_nested_non_string_keys_before_publishing",
+]
+
+[[exclude]]
+reason = "Python carries its objects as pickle, with their class names. In Rust a value is JSON with the name of its type, so nothing loads code."
+tests = [
+  "durabletask/tests/test_workflow_mapping.py::test_activity_preserves_native_typed_checkpoint_objects",
+  "durabletask/tests/test_workflow_mapping.py::test_typed_checkpoint_objects_still_roundtrip",
+  "durabletask/tests/test_workflow_mapping.py::test_workflow_json_accepts_shared_subtrees_and_opaque_checkpoint_envelopes_without_decoding",
+]
+
+[[exclude]]
+reason = "A JSON value in Rust cannot hold an object of the runtime or a cycle."
+tests = [
+  "durabletask/tests/test_workflow_mapping.py::test_workflow_json_rejects_nested_runtime_objects_before_encoder_coercion",
+  "durabletask/tests/test_workflow_mapping.py::test_workflow_json_rejects_cycles",
+]
+
+[[exclude]]
+reason = "The test is about the Python function that writes the answer of an agent with its class name. In Rust the answer has its own JSON form, see `test_response_roundtrip_fidelity`."
+tests = [
+  "durabletask/tests/test_workflow_mapping.py::test_generated_response_preserves_valid_json_and_serialized_model_values",
+]

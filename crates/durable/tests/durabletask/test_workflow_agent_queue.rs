@@ -31,7 +31,7 @@ async fn test_registered_agent_queue_is_fifo_without_repeating_consumed_messages
                     unreachable!("the inner workflow waits while the agent works")
                 };
                 let inner = single("queue-child", &Executor::function("child", run).unwrap());
-                build.edge(&seed, &SubWorkflow::new("sub", &inner).build().unwrap())
+                build.edge(&seed, SubWorkflow::new("sub", &inner).build().unwrap())
             } else {
                 build
             };
@@ -60,7 +60,7 @@ async fn test_registered_agent_queue_is_fifo_without_repeating_consumed_messages
             .iter()
             .map(|call| call.last().unwrap().trim_start_matches("user:"));
         assert_eq!(last.collect::<Vec<_>>(), texts);
-        assert!(turn.todo.is_empty());
+        assert_eq!(turn.todo, []);
         assert_eq!(turn.end.is_none(), has_child);
         assert_eq!(turn.status["subworkflows"].is_object(), has_child);
         bench.same_after_restart("root", &turn).await;

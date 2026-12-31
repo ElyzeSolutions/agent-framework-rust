@@ -83,8 +83,8 @@ mod test_selector_target_validation {
             let never = Condition::new("never", |_: &String| -> bool {
                 unreachable!("the condition belongs to another source")
             });
-            let switch = Switch::new().case(never, &noted("target_a", notes));
-            let switch = switch.otherwise(&noted("target_b", notes));
+            let switch = Switch::new().case(never, noted("target_a", notes));
+            let switch = switch.otherwise(noted("target_b", notes));
             let build = WorkflowBuilder::new(&source)
                 .name("routing")
                 .edge(&source, &other);

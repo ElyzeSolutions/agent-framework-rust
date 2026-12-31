@@ -192,7 +192,7 @@ mod test_serialization_roundtrip {
         assert_eq!(round_trip("hello".to_owned()).await, "hello");
         assert_eq!(round_trip(42_i64).await, 42);
         assert_eq!(round_trip(i64::MAX).await, i64::MAX);
-        let numbers = json!([null, 3.14, true, u64::MAX, 1.0]);
+        let numbers = json!([null, 2.5, true, u64::MAX, 1.0]);
         assert_eq!(
             round_trip(numbers.clone()).await.to_string(),
             numbers.to_string()

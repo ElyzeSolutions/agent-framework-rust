@@ -431,6 +431,8 @@ mod test_stream_workflow {
 }
 
 mod test_run_workflow {
+    use agent_framework_workflows::DataValue;
+
     use std::sync::Arc;
 
     use agent_framework_durable::Tasks;
@@ -461,7 +463,7 @@ mod test_run_workflow {
             .unwrap();
         let client = WorkflowClient::new(hub, "orders").unwrap();
         let outputs = in_time(client.run("hello")).await.unwrap();
-        let texts: Vec<String> = outputs.iter().filter_map(|output| output.get()).collect();
+        let texts: Vec<String> = outputs.iter().filter_map(DataValue::get).collect();
         assert_eq!(texts, ["hello>second"]);
         worker.stop().await.unwrap();
     }

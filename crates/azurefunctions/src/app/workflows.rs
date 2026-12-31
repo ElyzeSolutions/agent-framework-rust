@@ -18,7 +18,8 @@ use super::{AppSettings, invalid};
 #[derive(Clone, Default)]
 pub struct WorkflowOptions {
     /// The version of the workflow and of all workflows inside. Give a changed workflow a new one, and keep the old one in the app until
-    /// its runs ended.
+    /// its runs ended. The `host.json` then needs `"versionMatchStrategy": "None"` for `durableTask`, as [`host_json`](crate::host_json)
+    /// writes it: else the runs never begin.
     pub version: String,
     /// The workflow is a tool of the MCP server of the app. Default: no.
     pub mcp_tool: bool,

@@ -132,6 +132,8 @@ fn the_host_sends_each_request_as_json() {
     let handler = &host["customHandler"];
     assert_eq!(handler["enableForwardingHttpRequest"], false);
     assert_eq!(handler["description"]["defaultExecutablePath"], "my-app");
-    let store = &host["extensions"]["durableTask"]["storageProvider"];
-    assert_eq!(store["workItemFilteringEnabled"], true);
+    let durable = &host["extensions"]["durableTask"];
+    assert_eq!(durable["storageProvider"]["workItemFilteringEnabled"], true);
+    // With the rule of the host, a run of a workflow with a version waits for ever.
+    assert_eq!(durable["versionMatchStrategy"], "None");
 }

@@ -18,6 +18,8 @@ This file lists what this version does in another way on purpose.
 - A tool whose schema is not a JSON object is an error when a run takes the tool. In Python it is an error when the tool is made.
 - `ChatOptions::to_json` and `from_json` save the options, as in .NET. The tools are not in the JSON. A name that is not known is an
   error, so that a mistake in a file is seen. In Python the options are a plain dictionary.
+- After a required call, the model decides again, and the list of the tools that it may use stays. Python forgets the whole choice, so
+  the next answer can call a tool that the program did not allow. Without a list, no choice goes to the service, as in Python and .NET.
 
 ## Calls at the end of an answer
 

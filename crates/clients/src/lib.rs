@@ -29,7 +29,7 @@ pub use realtime::RealtimeToolClient;
 pub use reduced::ReducedClient;
 pub use routing::{
     Attempt, FailoverClient, OrderedRouter, Router, RoutingClient, RoutingContext,
-    ScoreAggregation, SemanticRouter, SemanticRouterBuilder, router_fn, shared_info,
+    ScoreAggregation, SemanticRouter, SemanticRouterBuilder, router_fn,
 };
 pub use select::{NearestTools, ToolSelectingClient, ToolSelector};
 

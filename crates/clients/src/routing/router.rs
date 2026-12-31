@@ -95,7 +95,7 @@ pub struct RoutingClient {
 impl RoutingClient {
     /// A client with this router.
     ///
-    /// `info` tells the run about all clients behind the router. [`shared_info`](super::shared_info) makes it from them.
+    /// `info` tells the run about all clients behind the router. [`ClientInfo::common`] makes it from theirs.
     pub fn new(router: impl Router + 'static, info: ClientInfo) -> Self {
         Self {
             router: Arc::new(router),

@@ -17,7 +17,7 @@ agent-framework-rust-engine.workspace = true
 agent-framework-rust-transcript.workspace = true
 # The contract itself: the points, the verdicts, how several of them are combined, and the records. It is a beta, and a new one can
 # change the contract, so a program gets exactly this one.
-agent-hooks-sdk = { version = "=0.1.0-beta.3", features = ["tokio-timeout"] }
+agent-hooks-sdk = { version = "=0.8.0-beta.1", features = ["tokio-timeout"] }
 async-trait.workspace = true
 futures-util.workspace = true
 serde_json.workspace = true

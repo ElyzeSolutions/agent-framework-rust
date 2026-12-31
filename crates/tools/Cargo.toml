@@ -15,11 +15,11 @@ name = "agent_framework_tools"
 agent-framework-rust-core.workspace = true
 base64.workspace = true
 # The patterns of a policy are written for Python: they can look ahead and back. It also stops a pattern that takes too long.
-fancy-regex = "0.17"
+fancy-regex = "0.21"
 regex.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 # The list of processes with their parents on macOS, which has no `/proc`, and the name of the system. The standard library has none.
-sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
 tracing.workspace = true

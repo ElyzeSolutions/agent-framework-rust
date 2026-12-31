@@ -36,8 +36,13 @@ mod run;
 mod tool_loop;
 mod usage;
 
+pub use approvals::pending::{
+    collected_approval_ids, pending_approval_ids, pending_approvals, queued_approval_ids,
+    waiting_host_calls,
+};
 pub use chain::{Replies, run_middleware};
 pub use config::LoopConfig;
+pub use contents::answer_to;
 pub use injection::{SessionInbox, enqueue_messages, pending_messages};
 pub use recovery::{
     CallHistory, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys, RunInput,

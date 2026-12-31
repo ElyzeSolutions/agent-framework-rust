@@ -1,0 +1,19 @@
+stream.turns[0].session.state._pending_function_settlement: expected nothing, got {"run_inputs_added":true,"runs":[{"input_messages":[{"additional_properties":{},"contents":[{"additional_properties":{},"text":"Weather in Bern?","type":"text"}... (976 characters) #91bdbccd9fc5d26f
+stream.turns[0].session.state.in_memory: expected {"_agent_framework_service_history_coverage":{"fingerprint":"<fingerprint>","identity":"[[\"continuation_token\",{\"response_id\":\"resp_2\"}]]"},"messages":[{"... (1385 characters), got nothing #3773d9ef7a6508c0
+stream.turns[1].session.state.in_memory.messages[1].author_name: expected "UnnamedAgent", got nothing
+stream.turns[1].session.state.in_memory.messages[2].author_name: expected "UnnamedAgent", got nothing
+stream.turns[1].session.state.in_memory.messages[3].author_name: expected "UnnamedAgent", got nothing
+stream.turns[1].session.state.in_memory.messages[3].contents[0].additional_properties.core: expected {"stream_part_id":"[\"openai\",\"msg_2_0\",\"content_index\",0]"}, got nothing
+stream.turns[1].session.state.in_memory.messages[3].contents[0].additional_properties.logprobs: expected [], got nothing
+stream.turns[1].session.state.in_memory.messages[3].contents[0].additional_properties.openai: expected {"content_index":0,"item_id":"msg_2_0","logprobs":[]}, got nothing
+stream.turns[1].session.state.in_memory.messages[3].contents[0].text: expected "It is sunny ", got "Short, please."
+stream.turns[1].session.state.in_memory.messages[3].message_id: expected "msg_2_0", got nothing
+stream.turns[1].session.state.in_memory.messages[3].role: expected "assistant", got "user"
+stream.turns[1].session.state.in_memory.messages[4].author_name: expected nothing, got "UnnamedAgent"
+stream.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.core: expected nothing, got {"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index\",0]"}
+stream.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.logprobs: expected nothing, got []
+stream.turns[1].session.state.in_memory.messages[4].contents[0].additional_properties.openai: expected nothing, got {"content_index":0,"item_id":"msg_3_0","logprobs":[]}
+stream.turns[1].session.state.in_memory.messages[4].contents[0].text: expected "Short, please.", got "Sun."
+stream.turns[1].session.state.in_memory.messages[4].message_id: expected nothing, got "msg_3_0"
+stream.turns[1].session.state.in_memory.messages[4].role: expected "user", got "assistant"
+stream.turns[1].session.state.in_memory.messages[5]: expected {"additional_properties":{},"author_name":"UnnamedAgent","contents":[{"additional_properties":{"core":{"stream_part_id":"[\"openai\",\"msg_3_0\",\"content_index... (335 characters), got nothing #6475078afe37facd

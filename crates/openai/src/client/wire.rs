@@ -27,7 +27,8 @@ pub(super) enum Scheme {
 /// What the client adds to a request.
 pub(super) struct Login {
     pub(super) headers: HeaderMap,
-    pub(super) key: Key,
+    /// `None` for a service without a key.
+    pub(super) key: Option<Key>,
     pub(super) scheme: Scheme,
 }
 
@@ -39,9 +40,9 @@ impl Login {
         }
     }
 
-    async fn key(&self) -> Result<HeaderValue, TransportError> {
+    async fn value(&self, key: &Key) -> Result<HeaderValue, TransportError> {
         let failed = |message: &str| TransportError::new(TransportErrorKind::Credential, message);
-        let key = self.key.value(AZURE_SCOPE).await;
+        let key = key.value(AZURE_SCOPE).await;
         let key = key.map_err(|error| failed("there is no access token").with_source(error))?;
         let text = match self.scheme {
             Scheme::Bearer => format!("Bearer {key}"),
@@ -77,8 +78,10 @@ impl Transport for Wire {
             headers.extend(std::mem::take(&mut request.headers));
             // A value of the program for this header wins.
             let name = self.login.header();
-            if !headers.contains_key(&name) {
-                headers.insert(name, self.login.key().await?);
+            if let Some(key) = &self.login.key
+                && !headers.contains_key(&name)
+            {
+                headers.insert(name, self.login.value(key).await?);
             }
             request.headers = headers;
             self.inner.send(request).await

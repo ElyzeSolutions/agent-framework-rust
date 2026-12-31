@@ -36,6 +36,7 @@ fn the_error_of_a_tool_is_not_shown() {
 fn a_signed_address_is_not_shown() {
     let signed = format!("https://files.example/a.png?sig={SECRET}");
     let consent = ConsentRequest {
+        id: Some("consent_1".into()),
         consent_link: signed.clone(),
     };
     let mut cited = Content::text("a");

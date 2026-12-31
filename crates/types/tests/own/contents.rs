@@ -235,3 +235,20 @@ fn the_data_of_the_program_is_hidden_only_while_a_value_is_written_for_a_model()
     assert!(std::panic::catch_unwind(write).is_err());
     assert!(has_secret());
 }
+
+#[test]
+fn a_consent_keeps_the_id_of_the_service() {
+    let json = json!({
+        "type": "oauth_consent_request",
+        "id": "oa1",
+        "consent_link": "https://c.example/x",
+        "user_input_request": true,
+        "additional_properties": {},
+    });
+    let content: Content = from_value(json.clone()).unwrap();
+    let ContentKind::ConsentRequest(request) = &content.kind else {
+        panic!("{content:?}")
+    };
+    assert_eq!(request.id.as_deref(), Some("oa1"));
+    assert_eq!(serde_json::to_value(&content).unwrap(), json);
+}

@@ -45,6 +45,14 @@ impl fmt::Debug for AnswerFacts {
 }
 
 impl AnswerFacts {
+    /// Only the headers.
+    pub(crate) fn with(headers: HeaderMap) -> Self {
+        Self {
+            headers,
+            ..Self::default()
+        }
+    }
+
     /// The facts in a raw value.
     #[must_use]
     pub fn of(raw: &Raw) -> Option<&Self> {
@@ -271,7 +279,7 @@ fn read_usage(usage: &Value) -> Option<UsageDetails> {
 }
 
 /// A Unix time as `2001-09-09T01:46:40.000000Z`.
-fn utc(seconds: f64) -> Option<String> {
+pub(crate) fn utc(seconds: f64) -> Option<String> {
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a time outside of the range becomes the nearest one, and the check below refuses it"

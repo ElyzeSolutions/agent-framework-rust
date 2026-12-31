@@ -20,9 +20,9 @@ const TIME_LIMIT: Duration = Duration::from_secs(60);
 
 /// A framework that can play a scenario.
 ///
-/// The Rust framework gets its place here: a type that builds the agent of the scenario and plays the turns. It tells the
-/// server about each turn with [`ModelServer::begin_turn`](crate::ModelServer::begin_turn) or with
-/// `POST <url>/versus/turn/<number>`, and it leaves [`TurnOutcome::requests`] empty.
+/// The runner of this framework is in the package `versus-rust`. A runner tells the server about each turn with
+/// [`ModelServer::begin_turn`](crate::ModelServer::begin_turn) or with `POST <url>/versus/turn/<number>`, and it leaves
+/// [`TurnOutcome::requests`] empty.
 pub trait Runner {
     /// Plays all turns against the model server at `url`.
     ///

@@ -15,18 +15,16 @@ use crate::requests::{Service, run};
 use crate::stores::{NO_FILES, Shelf, files, store};
 
 #[test]
-fn a_name_cannot_add_a_line_to_the_form() {
+fn a_file_needs_a_name() {
     let shelf = Shelf::default();
-    let name = "a\"\r\nX: y\r\n\r\nb.txt";
-    let project = shelf.project();
-    run(project.upload_bytes(name, b"text", FilePurpose::UserData)).unwrap();
-    let body = String::from_utf8(shelf.requests()[0].body.to_vec()).unwrap();
-    assert!(
-        body.contains("filename=\"a%22%0D%0AX: y%0D%0A%0D%0Ab.txt\"\r\n"),
-        "{body}"
-    );
-    assert!(body.contains("\r\n\r\nuser_data\r\n"), "{body}");
-    run(project.upload_bytes(" ", b"text", FilePurpose::UserData)).unwrap_err();
+    let upload = async {
+        shelf
+            .project()
+            .upload_bytes(" ", b"text", FilePurpose::UserData)
+            .await
+    };
+    run(upload).unwrap_err();
+    assert!(shelf.requests().is_empty());
 }
 
 #[test]

@@ -47,7 +47,6 @@ serde_json.workspace = true
 tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing.workspace = true
 # Separates the parts of an upload.
-uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }

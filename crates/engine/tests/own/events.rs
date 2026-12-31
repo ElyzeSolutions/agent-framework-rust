@@ -183,3 +183,84 @@ async fn it_learns_the_times_of_an_answer_and_a_broken_one_keeps_its_text() {
         [2, 3, 5]
     );
 }
+
+#[tokio::test]
+#[ignore = "finding 2"]
+async fn review_observer_failure_does_not_resubmit_accepted_results() {
+    let client = FakeClient::new([
+        with_conversation(answer(vec![call("1", "work")]), "first"),
+        with_conversation(say("done"), "accepted"),
+    ]);
+    let observer = Events::new().stop_when(|event| {
+        matches!(event, RunEvent::ModelCallEnded { index: 2, .. })
+            .then(|| Error::other("observer failed"))
+    });
+    let session = Session::new();
+    let error = Play::new(&client, options(&[gives("work", "ok")]))
+        .session(&session)
+        .request(|request| request.observer = Some(Arc::new(observer)))
+        .whole()
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "observer failed");
+    assert_eq!(
+        results(client.requests()[1].messages.visible()),
+        [("1", "ok")]
+    );
+    let sent = client.requests();
+    let submissions = sent
+        .iter()
+        .flat_map(|request| results(request.messages.visible()))
+        .collect::<Vec<_>>();
+    assert_eq!(submissions, [("1", "ok")]);
+    assert_eq!(session.service_id(), Some(serde_json::json!("accepted")));
+}
+
+#[tokio::test]
+#[ignore = "finding 3"]
+async fn review_session_observer_stop_preserves_unstarted_calls() {
+    let client = FakeClient::new([with_conversation(answer(vec![call("1", "work")]), "first")]);
+    let observer = Events::new()
+        .stop_when(|event| matches!(event, RunEvent::SessionChanged).then(|| Error::other("stop")));
+    let session = Session::new();
+    let work = gives("work", "ok");
+    let error = Play::new(&client, options(std::slice::from_ref(&work)))
+        .session(&session)
+        .request(|request| request.observer = Some(Arc::new(observer)))
+        .whole()
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "stop");
+    assert_eq!(session.service_id(), Some(serde_json::json!("first")));
+    assert_eq!(work.call_count(), 0);
+    let agent = agent_framework_testkit::TestAgent::new(&client, &[work]);
+    let restored = agent_framework_testkit::reloaded(&session);
+    agent.run(&restored, ["next"], false).await.end.unwrap();
+    let sent = client.requests();
+    assert_eq!(sent[1].options.conversation_id.as_deref(), Some("first"));
+    let answers = results(sent[1].messages.visible());
+    assert_eq!(answers.len(), 1);
+    assert_eq!(answers[0].0, "1");
+}
+
+#[tokio::test]
+#[ignore = "finding 9"]
+async fn review_vetoed_tool_start_has_an_end() {
+    let client = FakeClient::new([answer(vec![call("1", "work")])]);
+    let observer = Events::new().stop_when(|event| {
+        matches!(event, RunEvent::ToolStarted { .. }).then(|| Error::other("stop"))
+    });
+    let work = gives("work", "ok");
+    let error = Play::new(&client, options(std::slice::from_ref(&work)))
+        .request(|request| request.observer = Some(Arc::new(observer.clone())))
+        .whole()
+        .await
+        .unwrap_err();
+    assert_eq!(error.to_string(), "stop");
+    assert_eq!(work.call_count(), 0);
+    let events = observer.all();
+    let ends = events
+        .iter()
+        .filter(|event| matches!(event, RunEvent::ToolEnded { .. }));
+    assert_eq!(ends.count(), 1);
+}

@@ -14,6 +14,7 @@ mod kit;
 mod support;
 
 mod agent;
+mod cache;
 mod flood;
 mod limits;
 mod persons;

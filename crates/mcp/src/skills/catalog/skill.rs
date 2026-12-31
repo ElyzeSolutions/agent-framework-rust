@@ -26,6 +26,8 @@ pub(super) struct Shared {
     /// All metadata of the list.
     metadata: JsonMap,
     uri: String,
+    /// The bytes of the skill in the list.
+    bytes: usize,
     root: String,
     /// Nothing: the server has no list of the files, so nothing can be compared.
     files: Option<HashMap<String, Expected>>,
@@ -56,8 +58,9 @@ impl Shared {
             metadata: skill.metadata,
             files: files.transpose()?,
             uri: skill.uri,
+            bytes: skill.bytes,
             root,
-            documents: Cache::new(limits.resources, limits.bytes),
+            documents: Cache::new(&setup.store, limits.resources, limits.bytes),
             is_outdated: AtomicBool::new(false),
             until,
         })
@@ -65,6 +68,10 @@ impl Shared {
 
     pub(super) fn uri(&self) -> &str {
         &self.uri
+    }
+
+    pub(super) const fn bytes(&self) -> usize {
+        self.bytes
     }
 
     pub(super) const fn frontmatter(&self) -> &SkillFrontmatter {
@@ -112,6 +119,7 @@ impl Shared {
             }
             return Ok(Entry {
                 bytes: document.as_bytes().len(),
+                weight: document.weight(),
                 value: document,
                 until: until(received, setup.ttl_of(terms.ttl_ms)),
             });
@@ -121,9 +129,10 @@ impl Shared {
             skill = self.frontmatter.name(),
             "A file of a skill of an MCP server has a {difference} that differs from the list. The skill is loaded again before the next run."
         );
-        // The old text still belongs to this version of the skill, and the server has no other one. So it stays for ever.
+        // The old text still belongs to this version of the skill, and the server has no other one. So it stays while there is room.
         old.map(|old| Entry {
             bytes: old.as_bytes().len(),
+            weight: old.weight(),
             value: old,
             until: None,
         })

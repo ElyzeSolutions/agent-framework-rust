@@ -317,6 +317,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The cache of a catalog is shared, but each file is read with the sign-in of the run that found the skill.
 - An answer that does not say who may see it counts as private when persons sign in. In .NET it is public.
 - All pages of `skills/list` together have the limit of one answer. A file keeps at most 64 KiB of `_meta`.
+- The cache of a catalog has a limit for all skills and all keys together: 128 MiB and 10,000 entries (`CatalogCache`). What nobody used for
+  the longest time goes first. .NET has limits only for each skill and for the number of keys. When a file left the cache and the server
+  changed it, a run that has the old list gets an error in place of the old text.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.

@@ -12,7 +12,7 @@ mod loader;
 mod name;
 mod skill;
 
-pub use catalog::{CatalogLimits, CatalogParts, McpSkillCatalog};
+pub use catalog::{CatalogCache, CatalogLimits, CatalogParts, McpSkillCatalog};
 pub use skill::McpSkill;
 
 use std::sync::Arc;

@@ -910,7 +910,6 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a page of the results cannot be read, the results have the items so far and an error text.
 - An evaluation without items, without questions or with a pause of zero is an error before something is sent.
 - A list of evaluators that the program gives is never extended. .NET adds one for tools.
-- The scores of a workflow are not ready yet.
 
 **Embeddings**
 

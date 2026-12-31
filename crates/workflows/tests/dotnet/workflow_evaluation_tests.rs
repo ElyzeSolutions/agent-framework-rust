@@ -3,13 +3,14 @@
 use agent_framework_core::types::{
     AgentResponse, Content, ErrorKind, FunctionCall, FunctionResult, Message, Role,
 };
-use agent_framework_evaluation::{
-    ConversationSplit, EvalItem, WorkflowCase, WorkflowEvaluation, agent_items, overall_item,
+use agent_framework_evaluation::{ConversationSplit, EvalItem};
+use agent_framework_workflows::evaluation::{
+    WorkflowCase, WorkflowEvaluation, agent_items, overall_item,
 };
 use agent_framework_workflows::{Context, DataValue, Executor, WorkflowBuilder, WorkflowEvent};
 use serde_json::{Value, json};
 
-use crate::common::{Recorder, Speaker, chain, completed, done, invoked, output};
+use crate::evaluations::{Recorder, Speaker, chain, completed, done, invoked, output};
 
 /// An answer of an agent that does not say what it was asked.
 fn bare(answer: &str) -> WorkflowEvent {

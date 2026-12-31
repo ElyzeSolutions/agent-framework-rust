@@ -4,12 +4,12 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, Result, Role};
-use agent_framework_workflows::{
-    AgentExecutorRequest, AgentExecutorResponse, DataValue, Workflow, WorkflowData, WorkflowEvent,
-};
+use agent_framework_evaluation::EvalItem;
 use serde_json::Value;
 
-use crate::EvalItem;
+use crate::{
+    AgentExecutorRequest, AgentExecutorResponse, DataValue, Workflow, WorkflowData, WorkflowEvent,
+};
 
 /// One item for each answer of each agent in a workflow, by the id of its executor.
 ///

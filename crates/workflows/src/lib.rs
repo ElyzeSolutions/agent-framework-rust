@@ -32,7 +32,9 @@ mod workflow;
 pub use agent::{
     AgentContext, AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, AgentHost, RunValues,
 };
-pub use as_agent::{RequestInfoArguments, RunCheckpoints, WorkflowAgent, WorkflowAgentBuilder};
+pub use as_agent::{
+    RequestInfoArguments, RunCheckpoints, ShowSteps, WorkflowAgent, WorkflowAgentBuilder,
+};
 pub use checkpoint::{
     CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,
     latest_checkpoint,

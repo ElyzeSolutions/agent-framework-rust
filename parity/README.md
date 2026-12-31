@@ -4,7 +4,7 @@ This folder compares our tests with the tests of Microsoft Agent Framework. Each
 reason why it does not apply. The tool shows what is missing.
 
 ```bash
-cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason, private log lines
+cargo run -p parity -- check     # find mistakes: wrong names, reasons without a test, ignored tests without a reason, private log lines and spans
 cargo run -p parity -- report    # show each file: total, out of scope, excluded, written, by hand, conditional, open
 ```
 
@@ -88,7 +88,7 @@ files = ["EmbeddingTests.cs"]
 tests = ["AgentTests.cs::AgentTests::Method_WithNull_Throws"]
 ```
 
-## Log lines
+## Log lines and spans
 
 `check` also reads the log lines of all crates: `trace!`, `debug!`, `info!`, `warn!`, `error!` and `event!` below `crates/*/src`. The text
 of an error can repeat what a person, a model, a tool or a service wrote, so a line has it only when the program allows private data.
@@ -110,6 +110,9 @@ info!(left, "the request is smaller now");
 A value needs nothing when its own name shows that it is a fact, for example `count`, `status`, `kind`, `tool`, `run_id`, `is_new` or
 `items.len()`. The lists are in `src/log_lines/value.rs`. Everything else is a problem until a comment says why it is safe. The comment
 names the word, and it stands above the line or inside of it.
+
+The values of a span follow the same rule: `info_span!` and its sisters, and each `span.record(name, value)`. A comment there can start with
+`// Safe in a span:`. A value that can be private goes on a span only below a question for the switch, and the comment says so.
 
 An attribute `#[instrument]` needs `skip_all`, and it has neither `err` nor `ret`: they write arguments, errors and results.
 

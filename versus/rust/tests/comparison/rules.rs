@@ -137,7 +137,9 @@ reason = "a test"
     let folder = Folder::new(&format!("{rule}{ENTRY}"), OTHER);
     folder.judge().accept("").unwrap();
     let faults = folder.judge().check("").unwrap().faults;
-    let of_the_test = faults.iter().filter(|fault| fault.contains(".model"));
+    let of_the_test = faults
+        .iter()
+        .filter(|fault| fault.contains("turns[*].*.model"));
     assert_eq!(of_the_test.count(), 1, "{faults:?}");
 }
 

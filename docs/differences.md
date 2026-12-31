@@ -417,6 +417,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
 - The list of tools that the model loaded is in the session under a key of the framework (`_mcp.loaded.<server>`), so a screen cannot
   write it.
+- A tool that says that it failed gives only its text. Python also keeps the copy of the whole result for the program.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
   limit for the run starts new. In Python the used part is stored in the session.
 - A wrong setting is an error when the server is built, not at the first use.
@@ -1356,12 +1357,14 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **What a span says**
 
 - `error.type` is the kind of the error, for example `TimedOut`. Rust has no name of a class.
-- The status and the event `exception` have the text of an error only when the program allows private data. There is no stack trace.
+- The status and the event `exception` have the text of an error only when the program allows private data. There is no stack trace and no
+  `exception.escaped`. The layer of `tracing` adds the `level` and the `target` of the event.
 - A question for a person and an early end of a loop are no errors of the tool.
 - The arguments of a call without arguments are `{}`. Python writes `None`.
-- `server.address` is the host. The address has no user, no password and no path.
+- `server.address` is the host. The address has no user, no password and no path. A client that knows only its host gives no `server.port`.
 - A list of texts, for example the reasons of the end, is a text with JSON, because `tracing` has no lists.
-- The settings of a request are also on the span `chat`, as in .NET. Python has them only on the span of the agent.
+- The settings of a request are also on the span `chat`, as in .NET. Python has them only on the span of the agent. The span `chat`
+  also has `openai.api.type`, `gen_ai.request.stream` and `gen_ai.response.time_to_first_chunk`.
 - The tool definitions have the tools of the run too. The work of a compaction is not inside the span `chat`.
 - A stream that the program drops counts as closed early: the span has what is known, and the time is measured without an error.
 - The sum of a run has the tokens of its last request too, when the run ends early.
@@ -1378,6 +1381,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   It comes from .NET.
 - `LoggedClient` and `LoggedAgent` come from .NET. They write private data only when the program allows it, also on the level "trace".
 - The time until the first part of a stream and between two parts is measured, as in .NET.
+- An MCP connection belongs to all runs, so the text of an error while it opens or loads its lists follows the switch of the process. The
+  text of a failed call follows the switch of its run.
 
 **Workflows**
 
@@ -1391,6 +1396,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A message that a task of an executor sends belongs to the span of the executor.
 - A run that is stopped or dropped is no error on its span.
 - The texts of errors in the events of a run follow the telemetry switch, until the program decides with `sensitive_data`.
+- `message.type` is `standard` or `response`, and the types of messages have their own names, not the ones of Python classes.
+  `message.payload_type` is the type of the content. Python writes the type of the envelope, which is always the same.
 - `hide_span` leaves out one kind of span. It comes from .NET.
 
 **Exporters**

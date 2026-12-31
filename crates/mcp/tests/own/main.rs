@@ -24,6 +24,7 @@ mod sampling;
 mod secrets;
 mod skills;
 mod slow;
+mod spans;
 mod stops;
 mod toolset;
 mod trust;

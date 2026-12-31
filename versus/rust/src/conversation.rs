@@ -4,9 +4,8 @@ use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{AgentResponse, Content, Result as Outcome};
-use agent_framework_core::{AgentExt as _, Session};
+use agent_framework_core::{Agent, AgentExt as _, Session};
 use futures_util::StreamExt as _;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -16,36 +15,41 @@ use versus::{History, Mode, Scenario, Stop, Turn, TurnOutcome};
 
 use crate::errors::describe;
 use crate::options::chat_options;
+use crate::telemetry::Observed;
 use crate::tools::ToolLog;
-use crate::{Failure, agent, input};
+use crate::{Failure, agent, input, workflow};
 
 pub(crate) struct Conversation<'a> {
     scenario: &'a Scenario,
     mode: Mode,
     url: &'a str,
     log: ToolLog,
-    agent: ChatAgent,
+    agent: Arc<dyn Agent>,
     session: Option<Session>,
     /// All approval requests so far. The scenario names them by their number.
     requests: Vec<Content>,
     turns: Vec<TurnOutcome>,
+    /// The stores for `OpenTelemetry`, when the scenario asks for them.
+    observed: Option<Observed>,
 }
 
 /// A run that is ready to start, and who tells that its caller leaves.
-type Run<'a> = agent_framework_core::Run<'a, ChatAgent>;
+type Run<'a> = agent_framework_core::Run<'a, dyn Agent>;
 
 impl<'a> Conversation<'a> {
     pub(crate) fn start(scenario: &'a Scenario, mode: Mode, url: &'a str) -> Result<Self, Failure> {
         let log = ToolLog::default();
+        let observed = scenario.telemetry.map(Observed::start).transpose()?;
         Ok(Self {
             scenario,
             mode,
             url,
-            agent: agent::build(&scenario.agent, url, &log)?,
+            agent: build(scenario, url, &log, observed.as_ref())?,
             log,
             session: (scenario.agent.history != History::None).then(Session::new),
             requests: Vec::new(),
             turns: Vec::new(),
+            observed,
         })
     }
 
@@ -69,10 +73,13 @@ impl<'a> Conversation<'a> {
             _ => None,
         };
         let leaves = self.log.begin_turn(leave_at);
-        let agent = self.agent.clone();
-        let mut run = agent.run(messages).options(chat_options(&turn.options)?);
+        let agent = Arc::clone(&self.agent);
+        let mut run = (*agent).run(messages).options(chat_options(&turn.options)?);
         if let Some(session) = self.session.as_ref().filter(|_| !turn.without_session) {
             run = run.session(session);
+        }
+        if let Some(observed) = &self.observed {
+            run = run.value(observed.telemetry.clone());
         }
         let ended = match turn.mode.unwrap_or(self.mode) {
             Mode::Whole => whole(run, &leaves, &mut result).await,
@@ -85,6 +92,7 @@ impl<'a> Conversation<'a> {
         };
         result.error = kept.err().as_ref().map(describe);
         result.session = self.session.as_ref().map(to_json).transpose()?;
+        result.telemetry = self.observed.as_ref().map(Observed::take).transpose()?;
         self.turns.push(result);
         Ok(())
     }
@@ -93,7 +101,7 @@ impl<'a> Conversation<'a> {
     fn restart(&mut self) -> Result<(), Failure> {
         let session = self.session.take().as_ref().map(to_text).transpose()?;
         let requests = to_text(&std::mem::take(&mut self.requests))?;
-        self.agent = agent::build(&self.scenario.agent, self.url, &self.log)?;
+        self.agent = build(self.scenario, self.url, &self.log, self.observed.as_ref())?;
         self.session = session.as_deref().map(from_text).transpose()?;
         self.requests = from_text(&requests)?;
         Ok(())
@@ -115,6 +123,19 @@ impl<'a> Conversation<'a> {
             return Ok(Ok(()));
         }
         Ok(answer.parse().map(|value| result.structured = value))
+    }
+}
+
+fn build(
+    scenario: &Scenario,
+    url: &str,
+    log: &ToolLog,
+    observed: Option<&Observed>,
+) -> Result<Arc<dyn Agent>, Failure> {
+    let telemetry = observed.map(|observed| &observed.telemetry);
+    match &scenario.workflow {
+        Some(spec) => workflow::build(spec, url, log, telemetry),
+        None => Ok(Arc::new(agent::build(&scenario.agent, url, log)?)),
     }
 }
 

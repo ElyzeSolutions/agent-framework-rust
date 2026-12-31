@@ -70,6 +70,7 @@ impl Start<'_> {
     pub(crate) fn span(&self, telemetry: &Telemetry) -> Span {
         let (host, port) = place(self.address);
         let (label, model) = (self.label(), self.model());
+        // Safe in a span: `label` is the name of the operation.
         let span = tracing::info_span!(
             "gen_ai.request",
             otel.name = format_args!("{label} {model}"),
@@ -80,7 +81,7 @@ impl Start<'_> {
             gen_ai.provider.name = Empty,
             gen_ai.system = Empty,
             gen_ai.request.model = model,
-            gen_ai.request.choice.count = self.choices,
+            gen_ai.request.choice.count = self.choices.map(i64::from),
             gen_ai.request.stream = Empty,
             gen_ai.request.seed = Empty,
             gen_ai.request.temperature = Empty,
@@ -120,7 +121,8 @@ impl Start<'_> {
             agent_framework.request.additional_properties = Empty,
             agent_framework.response.additional_properties = Empty,
             server.address = host.as_deref(),
-            server.port = port,
+            // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.
+            server.port = port.map(i64::from),
             error.type = Empty,
         );
         span.record(provider_key(telemetry), self.provider());
@@ -187,8 +189,9 @@ impl Operation {
             self.span.record(names::RESPONSE_ID, id);
         }
         if let Some(reason) = finish_reason {
-            self.span
-                .record(names::FINISH_REASONS, json!([reason]).to_string());
+            let reasons = json!([reason]).to_string();
+            // Safe in a span: `reasons` are words of the protocol.
+            self.span.record(names::FINISH_REASONS, reasons);
         }
         if let Some(model) = model.filter(|model| !model.is_empty()) {
             self.span.record(names::RESPONSE_MODEL, model);

@@ -90,6 +90,7 @@ impl Facts {
         let words = words::sent(&message.action)?;
         let span = self.start(options).span(&self.telemetry);
         if self.telemetry.sink().is_recording(&span) {
+            // Safe in a span: `json` is here only when the switch for private data is on.
             span.record(names::INPUT_MESSAGES, json!([words]).to_string());
         }
         Some(span)
@@ -100,23 +101,27 @@ fn show(operation: &Operation, options: &RealtimeOptions) {
     let span = operation.span();
     span.record(SESSION_KIND, options.kind.as_str());
     if let Some(most) = options.max_output_tokens {
-        span.record(names::MAX_TOKENS, most);
+        span.record(names::MAX_TOKENS, i64::from(most));
     }
     if let Some(voice) = &options.voice {
+        // Safe in a span: `voice` is the name of a voice.
         span.record(VOICE, voice);
     }
     if !options.output_modalities.is_empty() {
         let modalities = Value::from(options.output_modalities.clone());
+        // Safe in a span: `modalities` are words of the protocol.
         span.record(OUTPUT_MODALITIES, modalities.to_string());
     }
     let tools = options.tools.as_deref().unwrap_or_default();
     if !operation.shows_content() {
         if let Some(tools) = tools::names(tools) {
+            // Safe in a span: `tools` has only types and names.
             span.record(names::TOOL_DEFINITIONS, tools);
         }
         return;
     }
     if let Some(tools) = tools::definitions(tools) {
+        // Safe in a span: `tools` is here only when the switch for private data is on.
         span.record(names::TOOL_DEFINITIONS, tools);
     }
     if let Some(text) = options
@@ -125,9 +130,11 @@ fn show(operation: &Operation, options: &RealtimeOptions) {
         .filter(|text| !text.is_empty())
     {
         let instructions = content::instructions(std::slice::from_ref(text));
+        // Safe in a span: `instructions` is here only when the switch for private data is on.
         span.record(names::SYSTEM_INSTRUCTIONS, instructions);
     }
     if let Some(options) = open_options(&options.extra) {
+        // Safe in a span: `options` is here only when the switch for private data is on.
         span.record(REQUEST_OPTIONS, options);
     }
 }

@@ -30,6 +30,7 @@ pub use digest::RequestKeys;
 pub use each_call::{CallHistory, NamedMessages, SaveEachCall, SavedCall};
 pub use gate::{HeldSaves, SaveGate};
 pub(crate) use record::Kept;
+pub(crate) use settle::has_waiting;
 pub use start::{RunInput, run_saved};
 
 /// The conversation id that says: the history of the program has this answer. The loop then sends only new messages.

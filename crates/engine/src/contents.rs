@@ -20,12 +20,32 @@ pub(crate) fn name_of(call: &Content) -> &str {
         .map_or("", |call| call.name.as_str())
 }
 
+/// True for the result of a tool or of the computer of the caller.
+pub(crate) fn is_result(content: &Content) -> bool {
+    matches!(
+        content.kind,
+        ContentKind::FunctionResult(_) | ContentKind::ComputerResult(_)
+    )
+}
+
 /// The framework id of a call or a result.
 pub(crate) fn id_of(content: &Content) -> Option<&str> {
     match &content.kind {
         ContentKind::FunctionCall(call) => call.id.as_deref(),
         ContentKind::FunctionResult(result) => result.id.as_deref(),
         _ => None,
+    }
+}
+
+/// Gives a result the framework id of its call, when it has none.
+pub(crate) fn give_id(result: &mut Content, id: Option<&str>) {
+    let own = match &mut result.kind {
+        ContentKind::FunctionResult(result) => &mut result.id,
+        ContentKind::ComputerResult(result) => &mut result.id,
+        _ => return,
+    };
+    if own.is_none() {
+        *own = id.map(str::to_owned);
     }
 }
 

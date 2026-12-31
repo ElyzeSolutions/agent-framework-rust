@@ -9,10 +9,12 @@ use super::rewrite::Rewrite;
 use super::store::{Held, store_more_requests};
 use crate::RunEnd;
 use crate::batch::classify::{Sorted, approval_request, classify, find, pause};
-use crate::batch::{Done, Executable, Step, result};
-use crate::contents::name_of;
+use crate::batch::result::NoResult;
+use crate::batch::{Done, Executable, Slot, Step, result};
+use crate::contents::{give_id, name_of};
 use crate::drive::Out;
 use crate::fold::{by_role, is_waiting, update};
+use crate::recovery::has_waiting;
 use crate::run::Run;
 
 /// The steps of all units, in one batch.
@@ -31,8 +33,6 @@ struct Outcome {
     all: Vec<Content>,
     /// The results for the model, for each unit.
     by_unit: Vec<Vec<Content>>,
-    /// The host gave a result for this batch.
-    has_known: bool,
     /// A tool ended the run.
     is_ended: bool,
 }
@@ -46,18 +46,24 @@ impl Run {
         mut rewrite: Rewrite,
         out: &Out,
     ) -> Result<Start> {
-        let Decision { units, rest, .. } = decision;
+        let Decision {
+            units,
+            rest,
+            saved_input,
+            ..
+        } = decision;
+        self.keep_waited(saved_input, known_results(&units));
         let places: Vec<usize> = units.iter().map(|unit| unit.place.0).collect();
-        let plan = match self.plan(units) {
-            Ok(plan) => plan,
-            Err((calls, error)) => {
-                let response = ChatResponse::default();
-                return Err(self.abort_unknown(response, calls, error).await);
+        let plan = match self.sort_deferred(&units) {
+            Ok(sorted) => self.plan(units, sorted),
+            Err(error) => {
+                let slots = stopped(units, &error);
+                return Err(self.abort_replay(slots, error).await);
             }
         };
         let done = self.execute(plan.steps).await;
         if let Some(error) = done.failure {
-            return Err(self.abort(ChatResponse::default(), done.calls, error).await);
+            return Err(self.abort_replay(done.calls, error).await);
         }
         self.budget.tool_calls = self.budget.tool_calls.saturating_add(done.count_ran());
         let mut outcome = Outcome::of(done, plan.owners, places.len());
@@ -98,6 +104,8 @@ impl Run {
         let requests = outcome.new.iter();
         let requests = requests.filter(|content| content.as_approval_request().is_some());
         let requests: Vec<Content> = requests.cloned().collect();
+        let mut all = outcome.all;
+        all.extend_from_slice(&rest);
         let mut shown = outcome.new;
         shown.extend(rest);
         let groups = by_role(shown);
@@ -112,13 +120,14 @@ impl Run {
         self.arrange_input();
         let input = self.conversation.entries().iter();
         let input: Vec<Message> = input.map(|entry| Message::clone(&entry.message)).collect();
-        if outcome.has_known && is_pause && self.service_conversation().is_some() {
+        let settled = if self.service_conversation().is_some() && has_waiting(all.iter()) {
             // No history has the results of the host, and the service cannot get them yet.
-            self.store_finished(&outcome.all, Some(&input))?;
-        }
-        let settled = self
-            .settle_end(&mut response, Some(input), outcome.is_ended)
-            .await?;
+            self.store_finished(&all, Some(&input))?;
+            None
+        } else {
+            self.settle_end(&mut response, Some(input), outcome.is_ended)
+                .await?
+        };
         self.accept_last(response);
         self.announce_session().await?;
         if let Some(settled) = settled {
@@ -151,12 +160,7 @@ impl Run {
         } else {
             0
         };
-        // With results of the host, the caller sends the whole batch again when the model call fails.
-        self.fresh_results = if outcome.has_known {
-            Vec::new()
-        } else {
-            results
-        };
+        self.fresh_results = results;
         self.made
             .extend(response.messages.into_iter().map(std::sync::Arc::new));
         self.announce_session().await?;
@@ -166,22 +170,31 @@ impl Run {
         Ok(())
     }
 
-    /// Decides again about the calls that waited for the host, because the tools can be others now. An error has these calls.
-    fn plan(&self, units: Vec<Unit>) -> std::result::Result<Plan, (Vec<Content>, Error)> {
-        let mut plan = Plan {
-            steps: Vec::new(),
-            owners: Vec::new(),
-            held: Held::default(),
-        };
-        for (number, unit) in units.into_iter().enumerate() {
+    /// Decides again about the calls that waited for the host, because the tools can be others now. The answer is for each unit.
+    fn sort_deferred(&self, units: &[Unit]) -> Result<Vec<Sorted>> {
+        let sort = |unit: &Unit| {
             let deferred = unit.parts.iter().filter_map(|part| match part {
                 Part::Deferred(call) => Some(call.clone()),
                 _ => None,
             });
             let deferred: Vec<Content> = deferred.collect();
-            let mut sorted = Sorted::default();
-            if !deferred.is_empty() && !self.has_no_tool_choice() {
-                sorted = classify(deferred.clone(), self).map_err(|error| (deferred, error))?;
+            if deferred.is_empty() || self.has_no_tool_choice() {
+                return Ok(Sorted::default());
+            }
+            classify(deferred, self)
+        };
+        units.iter().map(sort).collect()
+    }
+
+    /// The steps of all parts, in order.
+    fn plan(&self, units: Vec<Unit>, sorted: Vec<Sorted>) -> Plan {
+        let mut plan = Plan {
+            steps: Vec::new(),
+            owners: Vec::new(),
+            held: Held::default(),
+        };
+        for (number, (unit, sorted)) in units.into_iter().zip(sorted).enumerate() {
+            if !sorted.held.is_empty() {
                 plan.held = sorted.held;
             }
             let mut deferred = sorted.steps.into_iter();
@@ -197,13 +210,13 @@ impl Run {
                 plan.owners.push((number, is_known));
             }
         }
-        Ok(plan)
+        plan
     }
 
     /// Looks for the tool with the name in the record, among the tools of today.
     fn step_of(&self, part: Part) -> Step {
         let (call, is_approved) = match part {
-            Part::Known { result, .. } => return Step::Show(result),
+            Part::Known { result, .. } => return Step::Known(result),
             Part::Rejected(call) => return Step::Show(result::rejected(&call)),
             Part::Approved(call) => (call, true),
             Part::Hidden(call) | Part::Deferred(call) => (call, false),
@@ -233,6 +246,33 @@ impl Run {
     }
 }
 
+/// The calls of a batch that stopped before its start.
+fn stopped(units: Vec<Unit>, error: &Error) -> Vec<Slot> {
+    let slot = |part| match part {
+        Part::Approved(call) | Part::Hidden(call) | Part::Deferred(call) => {
+            let contents = vec![result::none(&call, NoResult::Unknown(error.message()))];
+            Slot::finished(call, contents)
+        }
+        Part::Rejected(call) => {
+            let contents = vec![result::rejected(&call)];
+            Slot::finished(call, contents)
+        }
+        Part::Known { result, .. } => Slot::known(result),
+    };
+    let parts = units.into_iter().flat_map(|unit| unit.parts);
+    parts.map(slot).collect()
+}
+
+/// The results that waited with a batch.
+fn known_results(units: &[Unit]) -> Vec<Content> {
+    let parts = units.iter().flat_map(|unit| &unit.parts);
+    let known = parts.filter_map(|part| match part {
+        Part::Known { result, .. } => Some(result.clone()),
+        _ => None,
+    });
+    known.collect()
+}
+
 fn response_of(groups: &[(Role, Vec<Content>)]) -> ChatResponse {
     let messages = groups.iter().cloned();
     let messages = messages.map(|(role, contents)| Message::new(role, contents));
@@ -245,7 +285,6 @@ impl Outcome {
             new: Vec::new(),
             all: Vec::new(),
             by_unit: vec![Vec::new(); units],
-            has_known: owners.iter().any(|(_, is_known)| *is_known),
             is_ended: done.is_ended(),
         };
         for ((unit, is_known), contents) in owners.into_iter().zip(ids_kept(done)) {
@@ -271,11 +310,7 @@ fn ids_kept(done: Done) -> impl Iterator<Item = Vec<Content>> {
         let is_call = slot.call.as_function_call().is_some();
         let mut contents = slot.ended.map_or_default(|ended| ended.contents);
         for content in contents.iter_mut().filter(|_| is_call) {
-            if let Some(result) = content.as_function_result_mut()
-                && result.id.is_none()
-            {
-                result.id.clone_from(&id);
-            }
+            give_id(content, id.as_deref());
         }
         contents
     })

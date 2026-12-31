@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use super::settlement::{self, Input};
 use crate::batch::result::{self, NoResult};
+use crate::contents::is_result;
 
 /// The calls of one batch.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -69,7 +70,6 @@ impl OpenCall {
 }
 
 fn only_results(contents: impl IntoIterator<Item = Content>) -> Vec<Content> {
-    let is_result = |content: &Content| content.as_function_result().is_some();
     contents.into_iter().filter(is_result).collect()
 }
 

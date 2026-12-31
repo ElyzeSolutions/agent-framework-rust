@@ -10,7 +10,7 @@ use super::bind::{Bound, bind};
 use super::correlate::Place;
 use super::mixed::{Answer, stage};
 use super::state::{Approvals, CallRef, Group, Item, ItemKind, Pause, call_in, request_id};
-use crate::contents::is_hosted_approval;
+use crate::contents::{give_id, is_hosted_approval};
 
 /// What the run may do.
 #[derive(Debug, Default)]
@@ -162,7 +162,8 @@ fn take_pause(
                 decisions.extend(Bound::from_saved(&response).map(|bound| (place, bound)));
             }
             (ItemKind::Host | ItemKind::Result, Some(response)) => {
-                let (request, result) = (item.request.map(Box::new), response);
+                let (request, mut result) = (item.request.map(Box::new), response);
+                give_id(&mut result, call.id.as_deref());
                 parts.push(Part::Known {
                     call,
                     request,

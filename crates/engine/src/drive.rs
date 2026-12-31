@@ -49,7 +49,6 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
     if let Start::End(end) = Box::pin(run.resolve_input(out)).await? {
         return Ok(end);
     }
-    run.record_resumed()?;
     if !run.has_no_tool_choice() {
         run.check_limits();
     }

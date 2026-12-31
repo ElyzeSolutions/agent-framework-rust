@@ -11,7 +11,7 @@ use agent_framework_core::{Session, keys};
 use super::correlate::Place;
 use super::mixed::is_same;
 use super::state::{Approvals, CallRef, Group, Item, ItemKind, Pause, request_id};
-use crate::contents::is_hosted_approval;
+use crate::contents::{is_hosted_approval, is_result};
 use crate::run::Run;
 
 /// The calls of a batch that could run and wait for others. The caller gets no request for them.
@@ -67,8 +67,8 @@ impl Run {
         })
     }
 
-    /// A tool ended the run or asked for a consent while other calls of its batch wait. The service cannot get the results yet, so
-    /// they wait in the session with the input that no model call has carried.
+    /// Some calls of a batch have a result, and others wait. The service cannot get the results yet, so they wait in the session with
+    /// the input that no model call has carried.
     pub(crate) fn store_finished(
         &self,
         contents: &[Content],
@@ -77,10 +77,14 @@ impl Run {
         let Some(session) = self.approval_session() else {
             return Ok(());
         };
+        if !contents.iter().any(is_result) {
+            self.forget_open_batch();
+            return Ok(());
+        }
         let items: Vec<Item> = contents
             .iter()
             .filter_map(|content| match &content.kind {
-                ContentKind::FunctionResult(_) => Some(Item::finished(content)),
+                _ if is_result(content) => Some(Item::finished(content)),
                 ContentKind::ApprovalRequest(_) => Some(Item::waiting(ItemKind::Approval, content)),
                 _ => is_for_host(content).then(|| Item::waiting(ItemKind::Host, content)),
             })
@@ -105,7 +109,10 @@ impl Run {
                 messages,
                 ..Pause::default()
             });
-        })
+        })?;
+        // The results are here now. A second copy would give the service two results for one call.
+        self.forget_open_batch();
+        Ok(())
     }
 }
 

@@ -44,9 +44,12 @@ fn is_approval(content: &Content) -> bool {
 /// The number of the message, and the number of the content in it.
 type Place = (usize, usize);
 
-/// A decision, and the request that it answers.
-struct Decision<'a> {
+/// A request or a decision that waits for the result of its call.
+struct Waiting<'a> {
     id: &'a str,
+    /// The framework id of the call.
+    call: Option<&'a str>,
+    /// For a decision: the request that it answers.
     request: Option<Request<'a>>,
 }
 
@@ -67,8 +70,8 @@ struct Ledger<'a> {
     request_of_call: HashMap<&'a str, &'a str>,
     closed_requests: HashSet<Place>,
     /// The order of requests and decisions for each `call_id`.
-    requests_in_order: HashMap<&'a str, VecDeque<&'a str>>,
-    decisions_in_order: HashMap<&'a str, VecDeque<Decision<'a>>>,
+    requests_in_order: HashMap<&'a str, VecDeque<Waiting<'a>>>,
+    decisions_in_order: HashMap<&'a str, VecDeque<Waiting<'a>>>,
 }
 
 impl<'a> Ledger<'a> {
@@ -83,8 +86,8 @@ impl<'a> Ledger<'a> {
                     }
                     ContentKind::ApprovalResponse(decision) => ledger.decide(decision, place),
                     _ => {
-                        if let Some(call_id) = finished_call(content) {
-                            ledger.finish(call_id);
+                        if let Some((call_id, id)) = finished_call(content) {
+                            ledger.finish(call_id, id);
                         }
                     }
                 }
@@ -108,7 +111,11 @@ impl<'a> Ledger<'a> {
             self.open_requests.insert(id, place);
             self.requests.insert(id, Request { id, place });
             let waiting = self.requests_in_order.entry(call.call_id).or_default();
-            waiting.push_back(id);
+            waiting.push_back(Waiting {
+                id,
+                call: call.id,
+                request: None,
+            });
             if let Some(call) = call.id {
                 self.request_of_call.insert(call, id);
             }
@@ -136,14 +143,20 @@ impl<'a> Ledger<'a> {
         if !self.open_decisions.contains_key(id) {
             self.open_decisions.insert(id, place);
             let waiting = self.decisions_in_order.entry(call.call_id).or_default();
-            waiting.push_back(Decision { id, request });
+            waiting.push_back(Waiting {
+                id,
+                call: call.id,
+                request,
+            });
         }
     }
 
     /// A result closes the first open decision for the call, else the first open request.
-    fn finish(&mut self, call_id: &str) {
+    ///
+    /// Two calls can have the same `call_id`. When both sides have a framework id, it says which call this is.
+    fn finish(&mut self, call_id: &str, id: Option<&str>) {
         let decisions = self.decisions_in_order.get_mut(call_id);
-        for decision in decisions.into_iter().flat_map(until_empty) {
+        for decision in decisions.into_iter().flat_map(|all| until_empty(all, id)) {
             if self.open_decisions.remove(decision.id).is_some() {
                 if let Some(request) = decision.request {
                     self.closed_requests.insert(request.place);
@@ -153,8 +166,8 @@ impl<'a> Ledger<'a> {
             }
         }
         let requests = self.requests_in_order.get_mut(call_id);
-        for id in requests.into_iter().flat_map(until_empty) {
-            if let Some(place) = self.open_requests.remove(id) {
+        for request in requests.into_iter().flat_map(|all| until_empty(all, id)) {
+            if let Some(place) = self.open_requests.remove(request.id) {
                 self.closed_requests.insert(place);
                 return;
             }
@@ -162,9 +175,23 @@ impl<'a> Ledger<'a> {
     }
 }
 
-/// Takes one item after the other from the front. What nobody asked for stays.
-fn until_empty<T>(queue: &mut VecDeque<T>) -> impl Iterator<Item = T> {
-    std::iter::from_fn(|| queue.pop_front())
+/// Takes one item after the other that can be about the call with this framework id: first the ones that name it, then from the front.
+/// What nobody asked for stays.
+fn until_empty<'a>(
+    queue: &mut VecDeque<Waiting<'a>>,
+    id: Option<&str>,
+) -> impl Iterator<Item = Waiting<'a>> {
+    std::iter::from_fn(move || {
+        let exact = queue
+            .iter()
+            .position(|one| one.call.is_some() && one.call == id);
+        let place = exact.or_else(|| {
+            queue
+                .iter()
+                .position(|one| one.call.is_none() || id.is_none())
+        });
+        queue.remove(place?)
+    })
 }
 
 fn is_replacement(content: &Content) -> bool {
@@ -197,11 +224,14 @@ impl<'a> Call<'a> {
     }
 }
 
-/// The `call_id` of a call that needs no decision any more: it has a result, or it asks a person something else now.
-fn finished_call(content: &Content) -> Option<&str> {
-    match &content.kind {
-        ContentKind::FunctionResult(result) => Some(&result.call_id),
+/// The `call_id` and the framework id of a call that needs no decision any more: it has a result, or it asks a person something else now.
+fn finished_call(content: &Content) -> Option<(&str, Option<&str>)> {
+    let call_id: Option<&str> = match &content.kind {
+        ContentKind::FunctionResult(result) => {
+            return Some((&result.call_id, result.id.as_deref()));
+        }
         _ if !content.user_input_request => None,
+        // The framework id of a question can be one of the tool itself.
         ContentKind::FunctionCall(call) => Some(&call.call_id),
         ContentKind::ComputerCall(call) => Some(&call.call_id),
         ContentKind::McpCall(call) => Some(&call.call_id),
@@ -209,5 +239,6 @@ fn finished_call(content: &Content) -> Option<&str> {
         ContentKind::CodeInterpreterCall(call) => call.call_id.as_deref(),
         ContentKind::ShellCall(call) => call.call_id.as_deref(),
         _ => None,
-    }
+    };
+    call_id.map(|call_id| (call_id, None))
 }

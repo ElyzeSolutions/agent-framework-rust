@@ -54,6 +54,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - An approval ends only a call that this run opened. A result goes to the newest call of its id that has none. In Python an id that comes
   back in a later turn can get the result of the old one.
 - A question is saved before the client sees it, and the snapshot before `MESSAGES_SNAPSHOT` goes out. A person can answer at once.
+- In the result of an MCP tool that a client sends, only texts and media with an address count for the model. A file of the model service, a
+  property, or another part is left out, because the client can make it up. Parts from the store stay as they are.
 - Approvals of a session that nobody uses are forgotten after 7 days.
 - The state for the model keeps letters that are not ASCII. Python writes them as `\u....`.
 - A partial text of a predicted state can have escaped quotes. Python cuts the text at the first one.

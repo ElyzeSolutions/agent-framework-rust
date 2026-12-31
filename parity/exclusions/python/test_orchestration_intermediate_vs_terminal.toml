@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python only: a parameter that does not exist is an error at run time. The Rust compiler refuses it."
+tests = [
+  "orchestrations/tests/test_orchestration_intermediate_vs_terminal.py::test_participant_output_config_rejects_final_output_from_parameter",
+]

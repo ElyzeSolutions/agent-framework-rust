@@ -1,6 +1,6 @@
 //! Compaction around a run: of the loaded context, and of the stored history.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
@@ -110,16 +110,18 @@ impl CompactionProvider {
             return Ok(());
         }
         let mut transcript = Transcript::new();
-        let mut sources = HashMap::new();
+        let mut sources: Sources = HashMap::new();
         for (source, messages) in turn.take_context() {
             for message in messages {
-                let key = transcript.push(message, Origin::Context(Arc::clone(&source)));
-                sources.insert(key, Arc::clone(&source));
+                let message = Arc::new(message);
+                let origin = Origin::Context(Arc::clone(&source));
+                let key = transcript.push(Arc::clone(&message), origin);
+                sources.insert(key, (Arc::clone(&source), message));
             }
         }
         let list = self.run(&transcript, strategy, Phase::BeforeRun).await?;
         drop(transcript);
-        let summaries = summary_sources(list.entries(), &sources);
+        let summaries = originals(list.entries(), &sources);
 
         let mut context: Vec<(Arc<str>, Vec<Message>)> = Vec::new();
         for entry in list
@@ -128,19 +130,16 @@ impl CompactionProvider {
             .filter(|entry| !entry.is_excluded())
         {
             let known = entry.key().and_then(|key| sources.get(&key));
-            let source = known.map_or_else(
-                || {
-                    let summary = entry.message.message_id.as_deref();
-                    let only = summary
-                        .and_then(|id| summaries.get(id))
-                        .filter(|sources| sources.len() == 1);
-                    only.and_then(|sources| sources.first()).unwrap_or(&self.id)
-                },
-                |source| source,
-            );
-            let source = Arc::clone(source);
+            let known = known.map(|(source, _)| Arc::clone(source));
             let is_new = known.is_none();
             let mut message = with_marks(entry);
+            let source = known.unwrap_or_else(|| {
+                let id = message.message_id.clone().unwrap_or_default();
+                let originals = summaries.get(&id).map_or(&[][..], Vec::as_slice);
+                let source = only_source(originals).unwrap_or(&self.id);
+                turn.set_replaced(source, id, first_originals(turn, originals));
+                Arc::clone(source)
+            });
             if is_new {
                 name_source(&mut message, &source);
             }
@@ -253,13 +252,35 @@ fn name_source(message: &mut Message, source: &str) {
     }
 }
 
-/// For each new summary the providers of all messages that it replaces, also through other new summaries.
+/// The messages of the context, each one with the id of its provider.
+type Sources = HashMap<MessageKey, NamedMessage>;
+type NamedMessage = (Arc<str>, Arc<Message>);
+
+/// The provider of all these messages, when it is only one.
+fn only_source(originals: &[NamedMessage]) -> Option<&Arc<str>> {
+    let (first, _) = originals.first()?;
+    let mut others = originals.iter();
+    others.all(|(source, _)| source == first).then_some(first)
+}
+
+/// The messages that a provider gave. An original of this step can be a summary of an earlier one.
+fn first_originals(turn: &Turn, originals: &[NamedMessage]) -> Vec<NamedMessage> {
+    let mut first = Vec::with_capacity(originals.len());
+    for (source, message) in originals {
+        match turn.replaced(source, message) {
+            // Nobody knows the origin of a part, so nobody knows it of the whole.
+            Some([]) => return Vec::new(),
+            Some(earlier) => first.extend(earlier.iter().cloned()),
+            None => first.push((Arc::clone(source), Arc::clone(message))),
+        }
+    }
+    first
+}
+
+/// For each new summary all messages that it replaces, also through other new summaries.
 ///
 /// A summary with an unknown source is not here: its text must not go into the history of another provider.
-fn summary_sources(
-    entries: &[Entry],
-    sources: &HashMap<MessageKey, Arc<str>>,
-) -> HashMap<String, BTreeSet<Arc<str>>> {
+fn originals(entries: &[Entry], sources: &Sources) -> HashMap<String, Vec<NamedMessage>> {
     let mut replaced: HashMap<&str, Vec<&Entry>> = HashMap::new();
     for entry in entries {
         if let Some(summary) = entry
@@ -273,7 +294,7 @@ fn summary_sources(
     }
     let mut found = HashMap::new();
     for summary in replaced.keys() {
-        let mut names = BTreeSet::new();
+        let mut messages = Vec::new();
         let mut seen = HashSet::new();
         let mut open = vec![*summary];
         let mut is_known = true;
@@ -285,15 +306,15 @@ fn summary_sources(
                 break;
             };
             for entry in entries {
-                if let Some(source) = entry.key().and_then(|key| sources.get(&key)) {
-                    names.insert(Arc::clone(source));
+                if let Some(message) = entry.key().and_then(|key| sources.get(&key)) {
+                    messages.push(message.clone());
                 } else if let Some(inner) = entry.message.message_id.as_deref() {
                     open.push(inner);
                 }
             }
         }
         if is_known {
-            found.insert((*summary).to_owned(), names);
+            found.insert((*summary).to_owned(), messages);
         }
     }
     found

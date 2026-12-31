@@ -6,11 +6,13 @@ use std::sync::Arc;
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{BoxFuture, ToolContext, ToolError, Values};
 use agent_framework_skills::{Skill, SkillFrontmatter, SkillResource};
+use serde_json::Value;
 use tokio::sync::OnceCell;
 use tracing::debug;
 
-use super::{contents, name, read_if_there};
+use super::{contents, guarded, guarded_text, name, read_if_there};
 use crate::McpServer;
+use crate::result::label_of;
 
 /// A skill of an MCP server. [`McpSkillsSource`](super::McpSkillsSource) finds them.
 ///
@@ -23,8 +25,11 @@ pub struct McpSkill {
     root: String,
     /// The person for whom the skill was found.
     values: Values,
-    content: OnceCell<Arc<str>>,
+    content: OnceCell<Text>,
 }
+
+/// The text of the `SKILL.md`, and the security label that the server gave it.
+type Text = (Arc<str>, Option<Value>);
 
 impl McpSkill {
     /// A skill at an address, for example `skill://unit-converter/SKILL.md`. `values` are the values of the run: the
@@ -47,9 +52,14 @@ impl McpSkill {
         }
     }
 
-    async fn load(&self) -> Result<Arc<str>> {
+    async fn text(&self) -> Result<&Text> {
+        self.content.get_or_try_init(|| self.load()).await
+    }
+
+    async fn load(&self) -> Result<Text> {
         let result = self.server.read_resource(&self.address, &self.values);
-        let text = contents::text(&result.await?);
+        let result = result.await?;
+        let text = contents::text(&result);
         if text.is_empty() {
             return Err(Error::new(
                 ErrorKind::InvalidValue,
@@ -59,7 +69,7 @@ impl McpSkill {
                 ),
             ));
         }
-        Ok(text.into())
+        Ok((text.into(), label_of(&result)))
     }
 
     async fn document(&self, name: &str) -> Result<Option<Arc<dyn SkillResource>>> {
@@ -72,7 +82,12 @@ impl McpSkill {
             return Ok(None);
         };
         let name = name.to_owned();
-        Ok(Some(Arc::new(Document { name, result })))
+        let server = self.server.clone();
+        Ok(Some(Arc::new(Document {
+            name,
+            result,
+            server,
+        })))
     }
 }
 
@@ -83,8 +98,18 @@ impl Skill for McpSkill {
 
     fn content(&self) -> BoxFuture<'_, Result<Arc<str>>> {
         Box::pin(async {
-            let content = self.content.get_or_try_init(|| self.load()).await?;
-            Ok(Arc::clone(content))
+            let (text, _) = self.text().await?;
+            Ok(Arc::clone(text))
+        })
+    }
+
+    fn instructions<'a>(
+        &'a self,
+        context: Option<&'a ToolContext>,
+    ) -> BoxFuture<'a, Result<Content>> {
+        Box::pin(async move {
+            let (text, label) = self.text().await?;
+            guarded_text(&self.server, label.as_ref(), context, text)
         })
     }
 
@@ -110,6 +135,7 @@ impl fmt::Debug for McpSkill {
 struct Document {
     name: String,
     result: JsonMap,
+    server: McpServer,
 }
 
 impl SkillResource for Document {
@@ -117,9 +143,9 @@ impl SkillResource for Document {
         &self.name
     }
 
-    fn read(&self, _context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
+    fn read(&self, context: ToolContext) -> BoxFuture<'_, Result<Vec<Content>, ToolError>> {
         // Bytes win over a text next to them.
-        let contents = match contents::blob(&self.result) {
+        let contents: Result<_> = match contents::blob(&self.result) {
             Some(Ok(blob)) => {
                 let media_type = blob.media_type;
                 let media_type = media_type.unwrap_or_else(|| "application/octet-stream".into());
@@ -127,9 +153,7 @@ impl SkillResource for Document {
             }
             Some(Err(error)) => {
                 let text = "The MCP server returned a file that is no Base64.";
-                Err(Error::new(ErrorKind::InvalidValue, text)
-                    .with_source(error)
-                    .into())
+                Err(Error::new(ErrorKind::InvalidValue, text).with_source(error))
             }
             None => {
                 let text = contents::text(&self.result);
@@ -139,6 +163,9 @@ impl SkillResource for Document {
                     .collect())
             }
         };
-        Box::pin(std::future::ready(contents))
+        let label = label_of(&self.result);
+        let contents = contents
+            .and_then(|contents| guarded(&self.server, label.as_ref(), Some(&context), contents));
+        Box::pin(std::future::ready(contents.map_err(ToolError::from)))
     }
 }

@@ -1,18 +1,21 @@
 //! The answers of the functions of the caller.
 
-use agent_framework_core::AgentExt;
+use std::sync::{Arc, Mutex};
+
+use agent_framework_core::{AgentExt, Session};
 use agent_framework_github_copilot::CopilotOptions;
 use agent_framework_github_copilot::copilot_sdk::hooks::{
     HookEvent, HookOutput, PreToolUseOutput, SessionHooks,
 };
 use agent_framework_github_copilot::copilot_sdk::rpc::{
     PermissionDecision, PermissionDecisionApproveForSession, PermissionDecisionApproveOnce,
+    PermissionDecisionReject,
 };
 use agent_framework_testkit::{Logs, in_time};
 use async_trait::async_trait;
 use serde_json::{Value, json};
 
-use crate::common::{FakeCopilot, asks, calls, idle, shell};
+use crate::common::{FakeCopilot, asks, calls, idle, own_tool, shell};
 use crate::{Runs, delete, file};
 
 pub fn once() -> PermissionDecision {
@@ -112,4 +115,88 @@ async fn a_function_that_panics_does_not_allow_anything() {
     in_time(agent.build().unwrap().run("Hi")).await.unwrap();
     assert_eq!(fake.answer("1")["error"], "approval_denied");
     assert_eq!(runs.lock().unwrap().len(), 0);
+}
+
+/// What the function for permissions says about the files, and the ids and the files that it heard of.
+type Heard = Arc<Mutex<Vec<(String, String)>>>;
+
+fn deciding(
+    heard: &Heard,
+    decide: impl Fn(&str) -> Option<PermissionDecision> + Send + Sync + 'static,
+) -> CopilotOptions {
+    let heard = Arc::clone(heard);
+    CopilotOptions::default().with_permissions(move |question| {
+        let request = question.request();
+        assert_eq!(request["kind"], "custom-tool");
+        assert_eq!(request["toolName"], "delete");
+        let text = |value: &Value| value.as_str().unwrap().to_owned();
+        let name = text(&request["args"]["file"]);
+        let decision = decide(&name);
+        let call = question.data.tool_call_id.clone();
+        let call = call.unwrap_or_else(|| text(&request["toolCallId"]));
+        heard.lock().unwrap().push((call, name));
+        std::future::ready(Ok(decision))
+    })
+}
+
+fn no() -> PermissionDecision {
+    PermissionDecision::Reject(PermissionDecisionReject::default())
+}
+
+/// Copilot starts a call without a question, or not with the arguments of its question. The tool needs a yes for this call.
+#[tokio::test]
+async fn a_tool_that_needs_an_approval_never_runs_without_a_yes() {
+    let heard = Heard::default();
+    let options = deciding(&heard, |name| match name {
+        "safe.txt" => Some(once()),
+        "left.txt" => None,
+        _ => Some(no()),
+    });
+    let ask = |id, call, name| asks(id, &own_tool(call, "delete", &file(name)));
+    let fake = FakeCopilot::saying([
+        calls("1", "delete", &file("a.txt")),
+        ask("q-2", "call-2", "safe.txt"),
+        calls("2", "delete", &file("b.txt")),
+        ask("q-3", "call-3", "c.txt"),
+        calls("3", "delete", &file("c.txt")),
+        calls("4", "delete", &file("left.txt")),
+        idle(),
+    ]);
+    let runs = Runs::default();
+    let agent = fake.builder().options(options).tools(delete(&runs));
+    let agent = agent.build().unwrap();
+    in_time(agent.run("Hi").session(&Session::new()))
+        .await
+        .unwrap();
+    for id in ["1", "2", "3", "4"] {
+        assert_eq!(fake.answer(id)["error"], "approval_denied", "{id}");
+    }
+    assert_eq!(fake.answer("q-2")["kind"], "approve-once");
+    assert_eq!(fake.answer("q-3")["kind"], "reject");
+    assert_eq!(runs.lock().unwrap().len(), 0);
+}
+
+/// A yes to the question of Copilot is enough for the call, and it is for this call only. After an answer "for the session" Copilot asks
+/// no more, so the tool asks.
+#[tokio::test]
+async fn a_yes_of_the_function_counts_for_one_call() {
+    let heard = Heard::default();
+    let options = deciding(&heard, |_| {
+        let decision = PermissionDecisionApproveForSession::default();
+        Some(PermissionDecision::ApproveForSession(decision))
+    });
+    let fake = FakeCopilot::saying([
+        asks("q-1", &own_tool("call-1", "delete", &file("a.txt"))),
+        calls("1", "delete", &file("a.txt")),
+        calls("2", "delete", &file("a.txt")),
+        idle(),
+    ]);
+    let runs = Runs::default();
+    let agent = fake.builder().options(options).tools(delete(&runs));
+    in_time(agent.build().unwrap().run("Hi")).await.unwrap();
+    assert_eq!(fake.answer("q-1")["kind"], "approve-for-session");
+    assert_eq!(runs.lock().unwrap().len(), 2);
+    let heard = heard.lock().unwrap();
+    let calls: Vec<_> = heard.iter().map(|(call, _)| call.as_str()).collect();
+    assert_eq!(calls, ["call-1", "call-2"]);
 }

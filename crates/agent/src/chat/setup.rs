@@ -116,9 +116,11 @@ pub(super) async fn prepare(
     let mut middleware = settings.middleware.clone();
     middleware.extend(std::mem::take(&mut request.middleware));
     let values = values_of_run(agent, &middleware, request.values);
-    if settings.saves_each_call {
-        let histories = Arc::new(Histories(providers.clone()));
-        let own = SaveEachCall::new(histories, turn.session.clone(), conversation.service_keeps);
+    let calls = settings
+        .saves_each_call
+        .then(|| Arc::new(Histories::new(providers.clone())));
+    if let Some(calls) = calls.clone() {
+        let own = SaveEachCall::new(calls, turn.session.clone(), conversation.service_keeps);
         middleware = middleware.with_chat(match &gate {
             Some(gate) => own.with_gate(gate.clone()),
             None => own,
@@ -153,6 +155,7 @@ pub(super) async fn prepare(
         providers,
         turn,
         mode,
+        calls,
         end: end.unwrap_or_default(),
         gate,
         lease,

@@ -6,6 +6,7 @@ use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Raw, Resul
 use agent_framework_core::{AgentInfo, AgentStream, BoxFuture, RunLease, StreamWatch, Turn};
 use agent_framework_engine::{LoopAnswer, LoopStream, SaveGate, run_saved};
 
+use super::each_call::Histories;
 use super::record::{ToolRecord, with_last_update};
 use crate::{HistoryMode, Providers, RunEnd};
 
@@ -36,6 +37,8 @@ pub(super) struct Save {
     pub(super) providers: Providers,
     pub(super) turn: Turn,
     pub(super) mode: HistoryMode,
+    /// What the loop saved after each call.
+    pub(super) calls: Option<Arc<Histories>>,
     pub(super) end: RunEnd,
     /// A middleware holds the saves back until it allowed the answer.
     pub(super) gate: Option<SaveGate>,
@@ -121,6 +124,7 @@ impl Save {
             providers,
             turn,
             mode,
+            calls,
             end,
             gate,
             lease,
@@ -133,6 +137,14 @@ impl Save {
                 let context = saved.context.iter().flat_map(|(_, messages)| messages);
                 let messages = context.chain(&saved.input).chain(&saved.answer.messages);
                 run_saved(&saved.session, messages)
+            };
+            // A run that still waits for other answers of a person did not call the model, so nobody saved its input.
+            let is_paused = run_end(&saved.answer) == Some(agent_framework_engine::RunEnd::Paused);
+            let is_unsaved = calls.is_some_and(|calls| !calls.has_saved());
+            let mode = if is_paused && is_unsaved {
+                HistoryMode::AtEnd
+            } else {
+                mode
             };
             providers.after_run(&saved, mode, end, &input_saved).await?;
             run_saved(&saved.session, [])

@@ -391,6 +391,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 **Contents and answers**
 
 - A block of an unknown type stays in its place as an unknown content, and the next request sends it back. Python leaves it out.
+- A tool of the program can have `code_execution` in its name, for example `audit_code_execution`. Python takes its call for code of the
+  sandbox, and nobody runs the tool. A `tool_use` with the name `code_execution_tool` still means the sandbox, as a test of Python asks,
+  but only when the program has no tool with this name.
 - The code that the sandbox of the service runs is also in a streamed answer. It comes when its block ends, and it is JSON. Python
   drops it from a stream, and writes it in the form of a Python dictionary in a whole answer.
 - The arguments of a tool of an MCP server are in the final answer of a stream. Python drops them.

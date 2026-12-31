@@ -182,23 +182,28 @@ fn start(program: &Framework) -> Result<Measured, String> {
 
 /// The machine and the versions, because the numbers belong to them.
 fn machine() -> String {
-    let processor = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
-    let processor = processor
-        .lines()
-        .find_map(|line| line.strip_prefix("model name"))
-        .map_or("an unknown processor", |name| {
-            name.trim_start_matches([' ', '\t', ':'])
-        });
-    let version = |program: &str| {
-        let output = Command::new(program).arg("--version").output();
-        let output = output.map(|output| String::from_utf8_lossy(&output.stdout).into_owned());
-        output.unwrap_or_default().trim().to_owned()
+    let name = processor().unwrap_or_else(|| "an unknown processor".to_owned());
+    let system = std::env::consts::OS;
+    let compiler = said("rustc", &["--version"]).unwrap_or_default();
+    format!("{name}, {system}, {compiler}\n\n")
+}
+
+/// Linux has a file with the name, and macOS a program that says it.
+fn processor() -> Option<String> {
+    let Ok(file) = std::fs::read_to_string("/proc/cpuinfo") else {
+        return said("sysctl", &["-n", "machdep.cpu.brand_string"]);
     };
-    format!(
-        "{processor}, {}, {}\n\n",
-        std::env::consts::OS,
-        version("rustc")
-    )
+    let name = file
+        .lines()
+        .find_map(|line| line.strip_prefix("model name"))?;
+    Some(name.trim_start_matches([' ', '\t', ':']).to_owned())
+}
+
+/// What a program writes, when it writes something.
+fn said(program: &str, arguments: &[&str]) -> Option<String> {
+    let output = Command::new(program).args(arguments).output().ok()?;
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    (!text.is_empty()).then_some(text)
 }
 
 fn row(lines: &mut String, cells: &[String]) {

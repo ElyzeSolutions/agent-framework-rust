@@ -66,6 +66,7 @@ tests = ["azure-documentdb/tests/azure_documentdb/test_settings.py::test_injecte
 reason = "A connection in Rust closes when the last store or collection that uses it goes away. Nobody has to say who owns it."
 tests = ["azure-documentdb/tests/azure_documentdb/test_settings.py::test_created_client_closes_once"]
 
+[[exclude]]
 reason = "The address is a text or a secret here, so the compiler refuses numbers, bytes and maps."
 tests = ["duckdb/tests/duckdb/test_settings.py::test_invalid_uri_rejected_without_echoing_value"]
 

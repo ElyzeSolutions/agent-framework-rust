@@ -18,6 +18,7 @@ tests = ["qdrant/tests/qdrant/test_collection.py::test_invalid_collection_argume
 reason = "A value of a record in Rust is JSON, which has lists and no tuples. A tuple in a type becomes a list."
 tests = ["qdrant/tests/qdrant/test_collection.py::test_dictionary_tuple_payloads"]
 
+[[exclude]]
 reason = "A read by key has no parameter to leave records out, so the compiler refuses this call."
 tests = ["duckdb/tests/duckdb/test_collection.py::test_key_retrieval_rejects_skip"]
 

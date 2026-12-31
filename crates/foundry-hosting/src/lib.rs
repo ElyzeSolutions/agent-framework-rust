@@ -8,6 +8,7 @@
 //! - [`RequestContext`] and [`RequestScope`]: who asks. Both come from headers that only the service writes, never from the body.
 //! - [`StateStores`]: the state store of the project, or files on your own machine.
 //! - [`FoundrySessions`]: the sessions of an agent in this store. Two requests at the same time never mix.
+//! - [`bind_hosted_user`] and [`hosted_user_id`]: the user that a saved session belongs to.
 //! - [`WorkflowSource`], [`WorkflowStates`] and [`HostedWorkflowRun`]: a workflow for each request, and its saved state between them.
 //! - [`OpenTurns`]: the turns that work now, so that the server waits for them at its end.
 //! - [`issue_approvals`] and [`bind_approvals`]: a question to the user, which one answer closes.
@@ -23,6 +24,7 @@ mod failure;
 mod hash;
 pub mod headers;
 mod open;
+mod person;
 mod refusal;
 mod server;
 mod sessions;
@@ -40,6 +42,7 @@ pub use config::{HostConfig, LiveConfig};
 pub use context::{CallId, RequestContext, RequestScope};
 pub use failure::log_failure;
 pub use open::{OpenTurn, OpenTurns};
+pub use person::{bind_hosted_user, hosted_user_id};
 pub use refusal::{InvalidHostedRequest, RefusalKind, SessionConflict, is_session_conflict};
 pub use server::{
     ErrorSource, FoundryServer, Protocol, RestoredSession, error_response, request_context,

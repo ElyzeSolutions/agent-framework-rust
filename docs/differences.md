@@ -1512,6 +1512,17 @@ framework, so a .NET program cannot read it.
   reads for the caller of now, and refuses another person.
 - A prompt of a toolbox runs with the sign-in of the person who uses it. A tool of another person does not run at all.
 
+**What the Foundry hosts keep**
+
+- The names in the state store are the ones of Python, so Python and Rust hosts can share a project. .NET has other names: it hashes the
+  keys, adds the identity of the agent, and still reads its older names. A .NET host does not find the sessions of this one.
+- A stored session that is empty or damaged is an error, as in Python. .NET starts a new session, and the person loses the conversation
+  without a word.
+- A conversation of a workflow has one last state. .NET keeps an index, and one conversation can have several ends.
+- A state of a workflow that another container has changed or deleted during the cleanup is a line for `debug` and no warning.
+- `bind_hosted_user` writes the user into a new session and refuses the session for another user later. It comes from .NET. The error has
+  no name of a user.
+
 **The hosts for the Invocations protocol**
 
 - A host in the service needs its state store. Without one it does not start.

@@ -168,7 +168,7 @@ fn adopt(content: &mut Content, call: &Content) {
             }
         }
         ContentKind::ApprovalRequest(request) if request.id.is_empty() => request.id = id,
-        ContentKind::ApprovalRequest(_) | ContentKind::ConsentRequest(_) => {}
+        ContentKind::ApprovalRequest(_) => {}
         _ if content.user_input_request => mark_question(content, &call.call_id, &id),
         _ => {}
     }

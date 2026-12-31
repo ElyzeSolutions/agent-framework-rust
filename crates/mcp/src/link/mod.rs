@@ -123,6 +123,20 @@ pub struct LinkSetup {
     pub max_response_bytes: usize,
 }
 
+impl LinkSetup {
+    /// A setup with this host, without headers, and with an answer limit of 16 MiB.
+    #[must_use]
+    pub fn new(host: Arc<dyn McpHost>) -> Self {
+        Self {
+            host,
+            headers: SharedHeaders::default(),
+            offers_sampling: false,
+            offers_tasks: false,
+            max_response_bytes: 16 * 1024 * 1024,
+        }
+    }
+}
+
 /// Headers that can change while a connection is open. `Debug` shows only their names.
 #[derive(Clone, Default)]
 pub struct SharedHeaders(Arc<RwLock<HeaderMap>>);

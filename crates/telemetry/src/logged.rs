@@ -53,6 +53,14 @@ impl ChatClient for LoggedClient {
     fn close(&self) -> BoxFuture<'_, Result<()>> {
         self.0.close()
     }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        self.0.web_search_tool()
+    }
+
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        self.0.shell_tool(tool)
+    }
 }
 
 /// An agent that writes a log line when a run starts and when it ends. The lines are as the ones of [`LoggedClient`].

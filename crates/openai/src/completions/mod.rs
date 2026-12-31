@@ -150,13 +150,17 @@ impl OpenAiChatCompletionClient {
 }
 
 impl Inner {
+    /// Only Azure refuses the search on the web. A program that names another provider knows what its service can do.
+    fn has_web_search(&self) -> bool {
+        self.sender.service.provider != "azure.ai.openai"
+    }
+
     fn prepare(&self, request: &ChatRequest) -> Result<CompletionBody> {
         let writer = Writer {
             model: self.sender.service.model.as_deref(),
             functions: &self.functions,
             dialect: self.dialect.as_ref(),
-            // Only Azure refuses the search on the web. A program that names another provider knows what its service can do.
-            has_web_search: self.sender.service.provider != "azure.ai.openai",
+            has_web_search: self.has_web_search(),
         };
         writer.write(request)
     }
@@ -200,6 +204,10 @@ impl ChatClient for OpenAiChatCompletionClient {
         let mut stream = ChatStream::from_future(async move { client.open(request).await });
         stream.follow(&stop);
         stream
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        self.0.has_web_search().then(|| web_search(JsonMap::new()))
     }
 }
 

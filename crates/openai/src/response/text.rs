@@ -94,7 +94,7 @@ pub(super) fn citations(annotations: Vec<Annotation>, place: Place<'_>) -> Conte
 const OUTPUT_KIND: &str = "model_output_kind";
 
 /// Marks a text as a refusal. A refusal is an answer of the model and no error.
-pub(super) fn refusal(mut content: Content) -> Content {
+pub(crate) fn refusal(mut content: Content) -> Content {
     let props = with_property(
         &content.additional_properties,
         "core",

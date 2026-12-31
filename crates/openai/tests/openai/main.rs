@@ -7,6 +7,8 @@
 
 #[path = "../common/answers.rs"]
 mod answers;
+#[path = "../common/completions.rs"]
+mod completions;
 #[path = "../../../types/tests/core/logs.rs"]
 mod logs;
 #[path = "../common/requests.rs"]
@@ -15,4 +17,7 @@ mod test_exceptions;
 mod test_injected_client_model;
 mod test_openai_chat_client;
 mod test_openai_chat_client_azure;
+mod test_openai_chat_completion_client;
+mod test_openai_chat_completion_client_azure;
+mod test_openai_chat_completion_client_base;
 mod test_openai_shared;

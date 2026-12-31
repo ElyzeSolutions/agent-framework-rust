@@ -49,7 +49,7 @@ impl ServiceError {
     }
 
     /// Reads an event or a body with an error. The details are in the field `error`, or beside it.
-    pub(super) fn read(body: &Value) -> Self {
+    pub(crate) fn read(body: &Value) -> Self {
         let Some(error) = body.field("error").filter(|error| is_said(error)) else {
             return Self::of(body);
         };
@@ -63,7 +63,7 @@ impl ServiceError {
     }
 
     /// Reads the error object of the service.
-    pub(super) fn of(error: &Value) -> Self {
+    pub(crate) fn of(error: &Value) -> Self {
         let code = error.field("code").map(|code| match code {
             Value::String(text) => text.clone(),
             other => other.to_string(),
@@ -253,7 +253,7 @@ pub fn service_error(status: StatusCode, headers: &HeaderMap, body: &[u8]) -> Er
 }
 
 /// The JSON of a body. The page or the plain text of a gateway becomes a text.
-pub(super) fn body_value(body: &[u8]) -> Value {
+pub(crate) fn body_value(body: &[u8]) -> Value {
     serde_json::from_slice(body).unwrap_or_else(|_| {
         let text = String::from_utf8_lossy(body);
         match text.trim() {
@@ -278,13 +278,13 @@ pub fn no_answer(error: TransportError) -> Error {
 }
 
 /// The error of a call, with its cause.
-pub(super) fn failed(cause: impl std::error::Error + Send + Sync + 'static) -> Error {
+pub(crate) fn failed(cause: impl std::error::Error + Send + Sync + 'static) -> Error {
     let message = format!("The service failed to complete the prompt: {cause}");
     Error::new(ErrorKind::ChatClient, message).with_source(cause)
 }
 
 /// The service sent something that is not an answer.
-pub(super) fn unreadable(cause: impl std::error::Error + Send + Sync + 'static) -> Error {
+pub(crate) fn unreadable(cause: impl std::error::Error + Send + Sync + 'static) -> Error {
     let message = format!(
         "The service failed to complete the prompt: its answer has an unknown form: {cause}"
     );
@@ -292,7 +292,7 @@ pub(super) fn unreadable(cause: impl std::error::Error + Send + Sync + 'static) 
 }
 
 /// The body ended before the answer did.
-pub(super) fn interrupted(detail: Interrupted, cause: Option<TransportError>) -> Error {
+pub(crate) fn interrupted(detail: Interrupted, cause: Option<TransportError>) -> Error {
     let mut message = String::from(
         "The service failed to complete the prompt: the answer was cut before its end",
     );

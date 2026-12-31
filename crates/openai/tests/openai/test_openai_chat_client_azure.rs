@@ -12,13 +12,14 @@ use agent_framework_transport::BoxFuture;
 
 use crate::requests::{Service, hello, send};
 
-const ENDPOINT: &str = "https://test-endpoint.openai.azure.com";
+pub(crate) const ENDPOINT: &str = "https://test-endpoint.openai.azure.com";
 
 /// The variables of Azure. A test leaves some of them out or adds others.
 pub(crate) fn environment(without: &[&str]) -> Environment {
     let all = [
         ("AZURE_OPENAI_ENDPOINT", ENDPOINT),
         ("AZURE_OPENAI_CHAT_MODEL", "test_responses_deployment"),
+        ("AZURE_OPENAI_CHAT_COMPLETION_MODEL", "test_chat_deployment"),
         ("AZURE_OPENAI_MODEL", "test_deployment"),
         ("AZURE_OPENAI_API_KEY", "test_api_key"),
         ("AZURE_OPENAI_API_VERSION", "2024-12-01-preview"),
@@ -29,7 +30,7 @@ pub(crate) fn environment(without: &[&str]) -> Environment {
     })
 }
 
-fn with_openai(environment: Environment) -> Environment {
+pub(crate) fn with_openai(environment: Environment) -> Environment {
     environment
         .with("OPENAI_API_KEY", "test-dummy-key")
         .with("OPENAI_MODEL", "gpt-5")
@@ -130,7 +131,7 @@ fn test_init_does_not_fall_back_to_openai_model_for_azure_env() {
 }
 
 /// Writes down for which scope the client wants a token.
-struct Asked(Arc<Mutex<Vec<String>>>);
+pub(crate) struct Asked(pub(crate) Arc<Mutex<Vec<String>>>);
 
 impl TokenCredential for Asked {
     fn token<'a>(&'a self, scope: &'a str) -> BoxFuture<'a, Result<String, CredentialError>> {

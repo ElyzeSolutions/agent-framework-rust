@@ -1,0 +1,5011 @@
+{
+ "requests": [
+  {
+   "why": "a conversation with a call",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": "rules"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    },
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "one"
+      },
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      },
+      {
+       "type": "text",
+       "text": "two"
+      }
+     ]
+    },
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "more"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "rules"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     },
+     {
+      "role": "assistant",
+      "content": "one",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "two"
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "ok"
+     },
+     {
+      "role": "user",
+      "content": "more"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "two texts of a person",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "a"
+     },
+     {
+      "role": "user",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "two texts of the model",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     },
+     {
+      "role": "assistant",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a text, a call, a text and a call",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "function_call",
+       "call_id": "1",
+       "name": "f",
+       "arguments": "{}"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      },
+      {
+       "type": "function_call",
+       "call_id": "2",
+       "name": "f",
+       "arguments": "{}"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a",
+      "tool_calls": [
+       {
+        "id": "1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "b",
+      "tool_calls": [
+       {
+        "id": "2",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a call, a text and a text",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ],
+      "content": "a"
+     },
+     {
+      "role": "assistant",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an empty text",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": ""
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": ""
+     },
+     {
+      "role": "user",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "only an empty text",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": ""
+     },
+     {
+      "role": "user",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an empty system text",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": ""
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a blank system text",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": " "
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": " "
+     },
+     {
+      "role": "user",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a system message with an image",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "uri",
+       "uri": "https://x.test/a.png",
+       "media_type": "image/png"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "a"
+     },
+     {
+      "role": "user",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a system message with a mark",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a",
+       "additional_properties": {
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": [
+       {
+        "type": "text",
+        "text": "a",
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       },
+       {
+        "type": "text",
+        "text": "b"
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a system message in the middle",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    },
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": "rules"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "a"
+     },
+     {
+      "role": "system",
+      "content": "rules"
+     },
+     {
+      "role": "user",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "another role",
+   "messages": [
+    {
+     "role": "critic",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "critic",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a text and an image",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "uri",
+       "uri": "https://x.test/a.png",
+       "media_type": "image/png"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "a"
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "image_url",
+        "image_url": {
+         "url": "https://x.test/a.png"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an image of the model",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "uri",
+       "uri": "https://x.test/a.png",
+       "media_type": "image/png"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      },
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     },
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "image_url",
+        "image_url": {
+         "url": "https://x.test/a.png"
+        }
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "b",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a mark on one of two texts",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text",
+       "text": "b",
+       "additional_properties": {
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "a"
+     },
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "text",
+        "text": "b",
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a call of a person",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "a"
+     },
+     {
+      "role": "user",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "user",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a call of a tool message",
+   "messages": [
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "tool",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a call with an object",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": {
+        "b": 1,
+        "a": "é"
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{\"b\": 1, \"a\": \"\\u00e9\"}"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a call without arguments",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": null
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": null
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a call with an empty text",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": ""
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": ""
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a result of a person",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "a"
+     },
+     {
+      "role": "user",
+      "tool_call_id": "call_1",
+      "content": "ok"
+     },
+     {
+      "role": "user",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a result of the model",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      },
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "tool_call_id": "call_1",
+      "content": "ok"
+     },
+     {
+      "role": "assistant",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "two results",
+   "messages": [
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_result",
+       "call_id": "1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      },
+      {
+       "type": "function_result",
+       "call_id": "2",
+       "result": "no",
+       "items": [
+        {
+         "type": "text",
+         "text": "no"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "tool",
+      "tool_call_id": "1",
+      "content": "ok"
+     },
+     {
+      "role": "tool",
+      "tool_call_id": "2",
+      "content": "no"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a result with a text beside it",
+   "messages": [
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "ok"
+     },
+     {
+      "role": "tool",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a result without a value",
+   "messages": [
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": null,
+       "items": null
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": ""
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a result with more texts",
+   "messages": [
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "a"
+        },
+        {
+         "type": "text",
+         "text": ""
+        },
+        {
+         "type": "text",
+         "text": "b"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "a\n\nb"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a result with only an image",
+   "messages": [
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "",
+       "items": [
+        {
+         "type": "uri",
+         "uri": "https://x.test/a.png",
+         "media_type": "image/png"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": ""
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a result with a name",
+   "messages": [
+    {
+     "role": "tool",
+     "contents": [
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      }
+     ],
+     "author_name": "Bob"
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "tool",
+      "tool_call_id": "call_1",
+      "content": "ok"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a thought before a text",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "text": "thinking"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "thinking"
+     },
+     {
+      "role": "assistant",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a thought after a text",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text_reasoning",
+       "text": "thinking"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     },
+     {
+      "role": "assistant",
+      "content": "thinking"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a thought between two texts",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text_reasoning",
+       "text": "thinking"
+      },
+      {
+       "type": "text",
+       "text": "b"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     },
+     {
+      "role": "assistant",
+      "content": "thinking"
+     },
+     {
+      "role": "assistant",
+      "content": "b"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a thought before a call",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "text": "thinking"
+      },
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "thinking"
+     },
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an empty thought",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "text": ""
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": ""
+     },
+     {
+      "role": "assistant",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a thought without anything",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a thought with a text and details",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "protected_data": "[1]",
+       "text": "thinking"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a",
+      "reasoning_details": [
+       1
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "details before a thought",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "protected_data": "[1]"
+      },
+      {
+       "type": "text_reasoning",
+       "text": "thinking"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "thinking",
+      "reasoning_details": [
+       1
+      ]
+     },
+     {
+      "role": "assistant",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "two details",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "protected_data": "[1]"
+      },
+      {
+       "type": "text_reasoning",
+       "protected_data": "[2]"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a",
+      "reasoning_details": [
+       2
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "details around a text",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "protected_data": "[1]"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text_reasoning",
+       "protected_data": "[2]"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a",
+      "reasoning_details": [
+       2
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "details before a result",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "protected_data": "[1]"
+      },
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "tool_call_id": "call_1",
+      "content": "ok",
+      "reasoning_details": [
+       1
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "details after a result",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      },
+      {
+       "type": "text_reasoning",
+       "protected_data": "[1]"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     },
+     {
+      "role": "assistant",
+      "tool_call_id": "call_1",
+      "content": "ok",
+      "reasoning_details": [
+       1
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "details that are null",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "protected_data": "null"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "details in the message",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      }
+     ],
+     "additional_properties": {
+      "reasoning_details": [
+       1
+      ]
+     }
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "reasoning_details": [
+       1
+      ],
+      "content": "a",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "details in the message and in a content",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "text_reasoning",
+       "protected_data": "[2]"
+      }
+     ],
+     "additional_properties": {
+      "reasoning_details": [
+       1
+      ]
+     }
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "reasoning_details": [
+       2
+      ],
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a refusal and a call",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      },
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ],
+      "refusal": "no"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a call and a refusal",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "function_call",
+       "call_id": "call_1",
+       "name": "f",
+       "arguments": "{}"
+      },
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "tool_calls": [
+       {
+        "id": "call_1",
+        "type": "function",
+        "function": {
+         "name": "f",
+         "arguments": "{}"
+        }
+       }
+      ],
+      "refusal": "no"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "two refusals",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      },
+      {
+       "type": "text",
+       "text": "never",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": null,
+      "refusal": "nonever"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a refusal and an image",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "uri",
+       "uri": "https://x.test/a.png",
+       "media_type": "image/png"
+      },
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "a"
+       },
+       {
+        "type": "image_url",
+        "image_url": {
+         "url": "https://x.test/a.png"
+        }
+       }
+      ],
+      "refusal": "no"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a refusal and a result",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      },
+      {
+       "type": "function_result",
+       "call_id": "call_1",
+       "result": "ok",
+       "items": [
+        {
+         "type": "text",
+         "text": "ok"
+        }
+       ]
+      },
+      {
+       "type": "text",
+       "text": "b"
+      },
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a\nb",
+      "refusal": "no"
+     },
+     {
+      "role": "assistant",
+      "tool_call_id": "call_1",
+      "content": "ok"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a refusal and details",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text_reasoning",
+       "protected_data": "[1]"
+      },
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "",
+      "reasoning_details": [
+       1
+      ],
+      "refusal": "no"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a refusal with a name",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ],
+     "author_name": "Bob"
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": null,
+      "name": "Bob",
+      "refusal": "no"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a refusal with a mark",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a",
+       "additional_properties": {
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      },
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": [
+       {
+        "type": "text",
+        "text": "a",
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      ],
+      "refusal": "no"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a refusal in a system message",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": "no",
+       "additional_properties": {
+        "model_output_kind": "refusal"
+       }
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "no"
+     },
+     {
+      "role": "user",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an error",
+   "messages": [
+    {
+     "role": "assistant",
+     "contents": [
+      {
+       "type": "error",
+       "message": "x"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "assistant",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a file on the web",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "uri",
+       "uri": "https://x.test/a.pdf",
+       "media_type": "application/pdf"
+      },
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "a"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an image type in large letters",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "uri",
+       "uri": "https://x.test/a",
+       "media_type": "IMAGE/PNG"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "image_url",
+        "image_url": {
+         "url": "https://x.test/a"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a sound on the web",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "uri",
+       "uri": "https://x.test/a.wav",
+       "media_type": "audio/wav"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_audio",
+        "input_audio": {
+         "data": "https://x.test/a.wav",
+         "format": "wav"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a sound with a codec",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "data",
+       "uri": "data:audio/wav;codecs=1;base64,AAAA",
+       "media_type": "audio/wav;codecs=1"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_audio",
+        "input_audio": {
+         "data": "AAAA",
+         "format": "wav"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a sound with a mark",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "data",
+       "uri": "data:audio/wav;base64,AAAA",
+       "media_type": "audio/wav",
+       "additional_properties": {
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "input_audio",
+        "input_audio": {
+         "data": "AAAA",
+         "format": "wav"
+        },
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a file with a mark",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "data",
+       "uri": "data:application/pdf;base64,AAAA",
+       "media_type": "application/pdf",
+       "additional_properties": {
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": [
+       {
+        "type": "file",
+        "file": {
+         "file_data": "data:application/pdf;base64,AAAA"
+        },
+        "prompt_cache_breakpoint": {
+         "mode": "explicit"
+        }
+       }
+      ]
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a video",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "data",
+       "uri": "data:video/mp4;base64,AAAA",
+       "media_type": "video/mp4"
+      },
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    }
+   ],
+   "options": {},
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "x"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "instructions",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "instructions": "rules"
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "rules"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "blank instructions",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "instructions": " "
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a list of instructions",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "instructions": [
+     "a",
+     "b"
+    ]
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "a"
+     },
+     {
+      "role": "system",
+      "content": "b"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a list with one blank text",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "instructions": [
+     "a",
+     "",
+     "b"
+    ]
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "a"
+     },
+     {
+      "role": "system",
+      "content": "b"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "instructions that are there",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": "a"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "instructions": [
+     "a",
+     "b"
+    ]
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "a"
+     },
+     {
+      "role": "system",
+      "content": "b"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "instructions and another system text",
+   "messages": [
+    {
+     "role": "system",
+     "contents": [
+      {
+       "type": "text",
+       "text": "x"
+      }
+     ]
+    },
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "instructions": "a"
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "system",
+      "content": "a"
+     },
+     {
+      "role": "system",
+      "content": "x"
+     },
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "options with numbers",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "temperature": 0.5,
+    "top_p": 1.0,
+    "max_tokens": 5,
+    "seed": 1,
+    "frequency_penalty": 0.1,
+    "presence_penalty": -0.1,
+    "logit_bias": {
+     "5": 1
+    }
+   },
+   "body": {
+    "temperature": 0.5,
+    "top_p": 1.0,
+    "seed": 1,
+    "frequency_penalty": 0.1,
+    "presence_penalty": -0.1,
+    "logit_bias": {
+     "5": 1
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "max_completion_tokens": 5,
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "options with texts",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "user": "u",
+    "store": true,
+    "metadata": {
+     "a": "b"
+    },
+    "stop": [
+     "x"
+    ],
+    "service_tier": "flex",
+    "modalities": [
+     "text"
+    ],
+    "prediction": {
+     "type": "content",
+     "content": "a"
+    }
+   },
+   "body": {
+    "user": "u",
+    "store": true,
+    "metadata": {
+     "a": "b"
+    },
+    "stop": [
+     "x"
+    ],
+    "service_tier": "flex",
+    "modalities": [
+     "text"
+    ],
+    "prediction": {
+     "type": "content",
+     "content": "a"
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "another model",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "model": "other"
+   },
+   "body": {
+    "model": "other",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ]
+   }
+  },
+  {
+   "why": "an empty model",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "model": ""
+   },
+   "body": {
+    "model": "test-model",
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ]
+   }
+  },
+  {
+   "why": "options that are null",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "temperature": null,
+    "tools": null,
+    "tool_choice": null
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a tool",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "f",
+       "description": "Does it.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "b": {
+          "type": "string"
+         },
+         "a": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "b"
+        ]
+       }
+      }
+     }
+    ],
+    "tool_choice": "auto"
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model",
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "f",
+       "description": "Does it.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "b": {
+          "type": "string"
+         },
+         "a": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "b"
+        ]
+       }
+      }
+     }
+    ],
+    "tool_choice": "auto"
+   }
+  },
+  {
+   "why": "a choice without tools",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "tool_choice": "auto"
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an empty list of tools",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "tools": [],
+    "tool_choice": "required"
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a tool and more calls",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "f",
+       "description": "Does it.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "b": {
+          "type": "string"
+         },
+         "a": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "b"
+        ]
+       }
+      }
+     }
+    ],
+    "allow_multiple_tool_calls": false
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "parallel_tool_calls": false,
+    "model": "test-model",
+    "tools": [
+     {
+      "type": "function",
+      "function": {
+       "name": "f",
+       "description": "Does it.",
+       "parameters": {
+        "type": "object",
+        "properties": {
+         "b": {
+          "type": "string"
+         },
+         "a": {
+          "type": "integer"
+         }
+        },
+        "required": [
+         "b"
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "why": "a text as the form",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "response_format": {
+     "type": "text"
+    }
+   },
+   "body": {
+    "response_format": {
+     "type": "text"
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a form with a schema beside the type",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "response_format": {
+     "type": "json_schema",
+     "schema": {
+      "type": "object"
+     }
+    }
+   },
+   "body": {
+    "response_format": {
+     "type": "json_schema",
+     "schema": {
+      "type": "object"
+     }
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a schema with other fields",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "response_format": {
+     "type": "object",
+     "additionalProperties": true,
+     "title": "A b!"
+    }
+   },
+   "body": {
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "A b!",
+      "schema": {
+       "type": "object",
+       "additionalProperties": true
+      },
+      "strict": true
+     }
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a schema with a description",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "response_format": {
+     "properties": {
+      "a": {
+       "type": "object",
+       "properties": {}
+      }
+     },
+     "description": "d"
+    }
+   },
+   "body": {
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "response",
+      "schema": {
+       "properties": {
+        "a": {
+         "type": "object",
+         "properties": {}
+        }
+       },
+       "description": "d"
+      },
+      "strict": true
+     }
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a schema with parts",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "response_format": {
+     "anyOf": [
+      {
+       "type": "string"
+      }
+     ]
+    }
+   },
+   "body": {
+    "response_format": {
+     "type": "json_schema",
+     "json_schema": {
+      "name": "response",
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        }
+       ]
+      },
+      "strict": true
+     }
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "an empty form",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "response_format": {}
+   },
+   "body": {
+    "response_format": {},
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "another form",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "response_format": {
+     "type": "grammar"
+    }
+   },
+   "body": {
+    "response_format": {
+     "type": "grammar"
+    },
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "a conversation",
+   "messages": [
+    {
+     "role": "user",
+     "contents": [
+      {
+       "type": "text",
+       "text": "hi"
+      }
+     ]
+    }
+   ],
+   "options": {
+    "conversation_id": "c"
+   },
+   "body": {
+    "messages": [
+     {
+      "role": "user",
+      "content": "hi"
+     }
+    ],
+    "model": "test-model"
+   }
+  },
+  {
+   "why": "no messages",
+   "messages": [],
+   "options": {},
+   "error": "Messages are required for chat completions"
+  }
+ ],
+ "answers": [
+  {
+   "why": "a text",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "hi"
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "hi",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "an empty text",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": ""
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": []
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "nothing",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": null
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": []
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "a call",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": null,
+       "tool_calls": [
+        {
+         "id": "c1",
+         "type": "function",
+         "function": {
+          "name": "f",
+          "arguments": "{}"
+         }
+        }
+       ]
+      },
+      "finish_reason": "tool_calls"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "function_call",
+        "call_id": "c1",
+        "name": "f",
+        "arguments": "{}",
+        "hosted": false,
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "tool_calls",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "a text and two calls",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a",
+       "tool_calls": [
+        {
+         "id": "c1",
+         "type": "function",
+         "function": {
+          "name": "f",
+          "arguments": "{}"
+         }
+        },
+        {
+         "id": "c2",
+         "type": "function",
+         "function": {
+          "name": "g",
+          "arguments": ""
+         }
+        }
+       ]
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       },
+       {
+        "type": "function_call",
+        "call_id": "c1",
+        "name": "f",
+        "arguments": "{}",
+        "hosted": false,
+        "additional_properties": {}
+       },
+       {
+        "type": "function_call",
+        "call_id": "c2",
+        "name": "g",
+        "arguments": "",
+        "hosted": false,
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "a tool of another kind",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a",
+       "tool_calls": [
+        {
+         "id": "c2",
+         "type": "custom",
+         "custom": {
+          "name": "g",
+          "input": "x"
+         }
+        }
+       ]
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "a refusal",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": null,
+       "refusal": "no"
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "no",
+        "additional_properties": {
+         "core": {
+          "model_output_kind": "refusal"
+         },
+         "model_output_kind": "refusal"
+        }
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "a text and a refusal",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a",
+       "refusal": "no"
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       },
+       {
+        "type": "text",
+        "text": "no",
+        "additional_properties": {
+         "core": {
+          "model_output_kind": "refusal"
+         },
+         "model_output_kind": "refusal"
+        }
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "details",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a",
+       "reasoning_details": [
+        {
+         "text": "é"
+        }
+       ]
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       },
+       {
+        "type": "text_reasoning",
+        "protected_data": "[{\"text\": \"\\u00e9\"}]",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "empty details",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a",
+       "reasoning_details": []
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "a text, a call and details",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a",
+       "tool_calls": [
+        {
+         "id": "c1",
+         "type": "function",
+         "function": {
+          "name": "f",
+          "arguments": "{}"
+         }
+        }
+       ],
+       "reasoning_details": [
+        1
+       ]
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       },
+       {
+        "type": "function_call",
+        "call_id": "c1",
+        "name": "f",
+        "arguments": "{}",
+        "hosted": false,
+        "additional_properties": {}
+       },
+       {
+        "type": "text_reasoning",
+        "protected_data": "[1]",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "the counts",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "usage": {
+     "prompt_tokens": 5,
+     "completion_tokens": 3,
+     "total_tokens": 8,
+     "prompt_tokens_details": {
+      "cached_tokens": 2,
+      "audio_tokens": 0
+     },
+     "completion_tokens_details": {
+      "reasoning_tokens": 1
+     }
+    }
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": {
+     "input_token_count": 5,
+     "output_token_count": 3,
+     "total_token_count": 8,
+     "completion/reasoning_tokens": 1,
+     "reasoning_output_token_count": 1,
+     "prompt/audio_tokens": 0,
+     "prompt/cached_tokens": 2,
+     "cache_read_input_token_count": 2
+    },
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "a fingerprint",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a"
+      },
+      "finish_reason": "stop"
+     }
+    ],
+    "system_fingerprint": "fp"
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": "fp",
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "the end by length",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a"
+      },
+      "finish_reason": "length"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "length",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  },
+  {
+   "why": "two choices",
+   "body": {
+    "id": "a1",
+    "object": "chat.completion",
+    "created": 1700000000,
+    "model": "m",
+    "choices": [
+     {
+      "index": 0,
+      "message": {
+       "role": "assistant",
+       "content": "a"
+      },
+      "finish_reason": "length"
+     },
+     {
+      "index": 1,
+      "message": {
+       "role": "assistant",
+       "content": "b"
+      },
+      "finish_reason": "stop"
+     }
+    ]
+   },
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     },
+     {
+      "role": "assistant",
+      "message_id": null,
+      "contents": [
+       {
+        "type": "text",
+        "text": "b",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null,
+     "logprobs": null
+    }
+   }
+  }
+ ],
+ "streams": [
+  {
+   "why": "a text",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "role": "assistant",
+        "content": ""
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "a"
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "b"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "ab",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "a text and the counts",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "a"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [],
+     "usage": {
+      "prompt_tokens": 5,
+      "completion_tokens": 3,
+      "total_tokens": 8,
+      "prompt_tokens_details": {
+       "cached_tokens": 2,
+       "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 1
+      }
+     }
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": {
+     "input_token_count": 5,
+     "output_token_count": 3,
+     "total_token_count": 8,
+     "completion/reasoning_tokens": 1,
+     "reasoning_output_token_count": 1,
+     "prompt/audio_tokens": 0,
+     "prompt/cached_tokens": 2,
+     "cache_read_input_token_count": 2
+    },
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "counts in each piece",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "a"
+       },
+       "finish_reason": null
+      }
+     ],
+     "usage": {
+      "prompt_tokens": 5,
+      "completion_tokens": 1,
+      "total_tokens": 6
+     }
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "b"
+       },
+       "finish_reason": "stop"
+      }
+     ],
+     "usage": {
+      "prompt_tokens": 5,
+      "completion_tokens": 3,
+      "total_tokens": 8,
+      "prompt_tokens_details": {
+       "cached_tokens": 2,
+       "audio_tokens": 0
+      },
+      "completion_tokens_details": {
+       "reasoning_tokens": 1
+      }
+     }
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "ab",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": {
+     "input_token_count": 5,
+     "output_token_count": 3,
+     "total_token_count": 8,
+     "completion/reasoning_tokens": 1,
+     "reasoning_output_token_count": 1,
+     "prompt/audio_tokens": 0,
+     "prompt/cached_tokens": 2,
+     "cache_read_input_token_count": 2
+    },
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "a call",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "tool_calls": [
+         {
+          "index": 0,
+          "id": "c1",
+          "type": "function",
+          "function": {
+           "name": "f",
+           "arguments": ""
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "tool_calls": [
+         {
+          "index": 0,
+          "function": {
+           "arguments": "{\"a\":"
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "tool_calls": [
+         {
+          "index": 0,
+          "function": {
+           "arguments": "1}"
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {},
+       "finish_reason": "tool_calls"
+      }
+     ]
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "function_call",
+        "call_id": "c1",
+        "name": "f",
+        "arguments": "{\"a\":1}",
+        "hosted": false,
+        "additional_properties": {
+         "openai": {
+          "tool_call_index": 0,
+          "tool_call_choice_index": 0
+         },
+         "tool_call_index": 0,
+         "tool_call_choice_index": 0
+        }
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "tool_calls",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "two calls in turns",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "tool_calls": [
+         {
+          "index": 0,
+          "id": "c1",
+          "type": "function",
+          "function": {
+           "name": "f",
+           "arguments": "{\"a\""
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "tool_calls": [
+         {
+          "index": 1,
+          "id": "c2",
+          "type": "function",
+          "function": {
+           "name": "g",
+           "arguments": "{\"b\""
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "tool_calls": [
+         {
+          "index": 0,
+          "function": {
+           "arguments": ":1}"
+          }
+         },
+         {
+          "index": 1,
+          "function": {
+           "arguments": ":2}"
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {},
+       "finish_reason": "tool_calls"
+      }
+     ]
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "function_call",
+        "call_id": "c1",
+        "name": "f",
+        "arguments": "{\"a\":1}",
+        "hosted": false,
+        "additional_properties": {
+         "openai": {
+          "tool_call_index": 0,
+          "tool_call_choice_index": 0
+         },
+         "tool_call_index": 0,
+         "tool_call_choice_index": 0
+        }
+       },
+       {
+        "type": "function_call",
+        "call_id": "c2",
+        "name": "g",
+        "arguments": "{\"b\":2}",
+        "hosted": false,
+        "additional_properties": {
+         "openai": {
+          "tool_call_index": 1,
+          "tool_call_choice_index": 0
+         },
+         "tool_call_index": 1,
+         "tool_call_choice_index": 0
+        }
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "tool_calls",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "a text and a call",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "a"
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "tool_calls": [
+         {
+          "index": 0,
+          "id": "c1",
+          "type": "function",
+          "function": {
+           "name": "f",
+           "arguments": "{}"
+          }
+         }
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "b"
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {},
+       "finish_reason": "tool_calls"
+      }
+     ]
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       },
+       {
+        "type": "function_call",
+        "call_id": "c1",
+        "name": "f",
+        "arguments": "{}",
+        "hosted": false,
+        "additional_properties": {
+         "openai": {
+          "tool_call_index": 0,
+          "tool_call_choice_index": 0
+         },
+         "tool_call_index": 0,
+         "tool_call_choice_index": 0
+        }
+       },
+       {
+        "type": "text",
+        "text": "b",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "tool_calls",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "a refusal",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "refusal": "n"
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "refusal": "o"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "no",
+        "additional_properties": {
+         "core": {
+          "model_output_kind": "refusal"
+         },
+         "model_output_kind": "refusal"
+        }
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "a text and a refusal",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "a"
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "refusal": "no"
+       },
+       "finish_reason": "stop"
+      }
+     ]
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       },
+       {
+        "type": "text",
+        "text": "no",
+        "additional_properties": {
+         "core": {
+          "model_output_kind": "refusal"
+         },
+         "model_output_kind": "refusal"
+        }
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "details",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "a",
+        "reasoning_details": [
+         1
+        ]
+       },
+       "finish_reason": null
+      }
+     ]
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {},
+       "finish_reason": "stop"
+      }
+     ]
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       },
+       {
+        "type": "text_reasoning",
+        "protected_data": "[1]",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": null
+    }
+   }
+  },
+  {
+   "why": "a fingerprint",
+   "chunks": [
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {
+        "content": "a"
+       },
+       "finish_reason": null
+      }
+     ],
+     "system_fingerprint": "fp"
+    },
+    {
+     "id": "a1",
+     "object": "chat.completion.chunk",
+     "created": 1700000000,
+     "model": "m",
+     "choices": [
+      {
+       "index": 0,
+       "delta": {},
+       "finish_reason": "stop"
+      }
+     ],
+     "system_fingerprint": "fp"
+    }
+   ],
+   "answer": {
+    "messages": [
+     {
+      "role": "assistant",
+      "message_id": "a1",
+      "contents": [
+       {
+        "type": "text",
+        "text": "a",
+        "additional_properties": {}
+       }
+      ]
+     }
+    ],
+    "response_id": "a1",
+    "created_at": "2023-11-14T22:13:20.000000Z",
+    "model": "m",
+    "finish_reason": "stop",
+    "usage": null,
+    "properties": {
+     "system_fingerprint": "fp"
+    }
+   }
+  }
+ ]
+}

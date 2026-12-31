@@ -21,7 +21,7 @@ pub use send::ExtraHeaders;
 pub use settings::Service;
 
 pub(crate) use api::Api;
-pub(crate) use send::Sender;
+pub(crate) use send::{Sender, describe};
 
 use crate::request::{Dialect, OpenAi, RequestBody, ToolCache, Writer};
 use crate::response::AnswerHook;

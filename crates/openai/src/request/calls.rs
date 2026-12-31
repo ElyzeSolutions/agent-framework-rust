@@ -45,7 +45,7 @@ pub(super) fn call(
 }
 
 /// The arguments as JSON text. The service takes nothing else.
-fn arguments(arguments: Option<&Arguments>) -> String {
+pub(crate) fn arguments(arguments: Option<&Arguments>) -> String {
     match arguments {
         None => "{}".to_owned(),
         Some(Arguments::Text(text)) => text.clone(),
@@ -189,6 +189,6 @@ fn rich_output(result: &FunctionResult) -> Result<Option<Vec<Value>>> {
 }
 
 /// JSON as the model knows it from the Python version.
-pub(super) fn json_text(value: &Value) -> String {
+pub(crate) fn json_text(value: &Value) -> String {
     spaced_json(value, Letters::Ascii, false)
 }

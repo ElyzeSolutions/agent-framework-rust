@@ -55,6 +55,12 @@ impl Workflow {
         })))
     }
 
+    /// True when both values are the same workflow, not only two with the same name and the same graph.
+    #[must_use]
+    pub fn is_same(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// Runs the workflow with a new message. See [`WorkflowRun`].
     pub fn run(&self, message: impl WorkflowData) -> WorkflowRun {
         WorkflowRun::new(self, Some(message.into_value()))

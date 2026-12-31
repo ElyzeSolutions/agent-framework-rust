@@ -79,11 +79,11 @@ impl RunObserver for AtEvent {
 pub(super) struct Chat {
     pub(super) name: String,
     way: Way,
-    place: SweptPlace,
+    pub(super) place: SweptPlace,
     change: Option<Change>,
     /// The names of the tools that ran since the older turns.
     ran: Arc<Mutex<Vec<&'static str>>>,
-    session: Session,
+    pub(super) session: Session,
 }
 
 fn call(id: &str, name: &str) -> Content {

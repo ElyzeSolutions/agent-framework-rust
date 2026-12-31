@@ -22,7 +22,12 @@ pub struct Shop {
 
 impl Shop {
     pub fn new(name: &str, make: impl Fn() -> Workflow + Send + Sync + 'static) -> Self {
-        let (hub, tasks) = (MemoryHub::new(), tasks_of(make));
+        Self::of(name, tasks_of(make))
+    }
+
+    /// A shop with these tasks. The client has the workflow with this name.
+    pub fn of(name: &str, tasks: Arc<Tasks>) -> Self {
+        let hub = MemoryHub::new();
         let client = WorkflowClient::new(hub.clone(), name).unwrap();
         Self {
             worker: worker(&hub, &tasks),

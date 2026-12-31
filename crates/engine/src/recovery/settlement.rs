@@ -1,12 +1,14 @@
 //! The record of tool results that no history has yet. It is in the session, in the form of the Python version.
 
+use std::collections::HashSet;
+
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Message, Result, Role};
 use agent_framework_core::{Session, keys};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::answer::is_same;
-use super::digest::{Counted, keys_of, results_of};
+use super::digest::{Counted, keys_of, results_for, results_of};
 use super::held_turn::HeldTurn;
 
 const DAMAGED: &str = "The session contains an invalid pending function-settlement record.";
@@ -333,7 +335,14 @@ pub(super) fn forget<'a>(
     session: &Session,
     messages: impl IntoIterator<Item = &'a Message>,
 ) -> Result<()> {
-    if is_covered(session, || results_of(messages))? {
+    let is_covered = look(session, |record| {
+        record.is_some_and(|record| {
+            let own = record.results().filter_map(Content::as_function_result);
+            let own: HashSet<&str> = own.map(|result| result.call_id.as_str()).collect();
+            record.is_covered_by(results_for(messages, |id| own.contains(id)))
+        })
+    })?;
+    if is_covered {
         session.remove(keys::SETTLEMENT);
     }
     Ok(())

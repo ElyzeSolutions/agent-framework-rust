@@ -59,6 +59,21 @@ pub(crate) fn complete(decision: PermissionDecision, question: &Value) -> Permis
     }
 }
 
+/// Whether this decision allows the call that the question is about. A kind that nobody knows here is no yes.
+pub(crate) fn is_yes(decision: &PermissionDecision) -> bool {
+    use PermissionDecision as Kind;
+    matches!(
+        decision,
+        Kind::ApproveOnce(_)
+            | Kind::ApproveForSession(_)
+            | Kind::ApproveForLocation(_)
+            | Kind::ApprovePermanently(_)
+            | Kind::Approved(_)
+            | Kind::ApprovedForSession(_)
+            | Kind::ApprovedForLocation(_)
+    )
+}
+
 pub(crate) fn once() -> PermissionDecision {
     PermissionDecision::ApproveOnce(PermissionDecisionApproveOnce::default())
 }

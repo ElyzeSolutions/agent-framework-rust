@@ -76,6 +76,55 @@ async fn a_line_has_a_limit() {
     }
 }
 
+/// A service that never ends must not fill the memory, also with parts that say nothing.
+#[tokio::test]
+async fn an_answer_has_a_limit_for_its_size_and_its_activities() {
+    let many = events(&vec![activity("typing", "word ", "1"); 6]);
+    let silent = events(&vec![json!({ "type": "event" }); 6]);
+    let empty = "\n".repeat(400);
+    let few = StreamLimits {
+        activities: 5,
+        ..StreamLimits::default()
+    };
+    let short = StreamLimits {
+        answer: 300,
+        ..StreamLimits::default()
+    };
+    for (text, limits, expected) in [
+        (&many, few, "more than 5 activities"),
+        (&silent, few, "more than 5 activities"),
+        (&many, short, "longer than 300 bytes"),
+        (&empty, short, "longer than 300 bytes"),
+    ] {
+        for is_streamed in [false, true] {
+            let service = Service::default().then_text(StatusCode::OK, text);
+            let agent = service.agent_with(|client| client.with_limits(limits));
+            let session = conversation("c");
+            let run = agent.run("hello").session(&session);
+            let end = if is_streamed {
+                run.stream().finish().await
+            } else {
+                run.await
+            };
+            let error = end.unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::AgentInvalidResponse);
+            assert!(error.to_string().contains(expected), "{error}");
+        }
+    }
+    // As many as allowed are fine.
+    let service = Service::default().then_text(StatusCode::OK, &many);
+    let six = StreamLimits {
+        activities: 6,
+        answer: many.len(),
+        ..StreamLimits::default()
+    };
+    let agent = service.agent_with(|client| client.with_limits(six));
+    let session = conversation("c");
+    let stream = agent.run("hello").session(&session).stream();
+    let answer = stream.finish().await.unwrap();
+    assert_eq!(answer.text(), "word ".repeat(6));
+}
+
 #[tokio::test]
 async fn what_came_before_a_broken_activity_arrives() {
     let text =
@@ -295,4 +344,20 @@ async fn middleware_of_a_run_is_around_the_agent() {
         assert_eq!(answer.text(), if calls == 0 { "" } else { "answer" });
         assert_eq!(service.requests().len(), calls);
     }
+}
+
+#[tokio::test]
+async fn a_part_of_spaces_stays_between_two_words() {
+    let service = Service::default().then(&[
+        activity("typing", " ", "1"),
+        activity("typing", "one", "1"),
+        activity("typing", " \n", "1"),
+        activity("typing", "two", "1"),
+    ]);
+    let stream = service
+        .agent()
+        .run("hello")
+        .session(&conversation("c"))
+        .stream();
+    assert_eq!(in_time(stream.finish()).await.unwrap().text(), "one \ntwo");
 }

@@ -4,9 +4,11 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::types::Result;
+
 use crate::RemoteTool;
 
-type Decide = Arc<dyn Fn(&RemoteTool) -> bool + Send + Sync>;
+type Decide = Arc<dyn Fn(&RemoteTool) -> Result<bool> + Send + Sync>;
 
 /// Which tools and prompts of a server need the yes of a person before each call.
 #[derive(Clone, Default)]
@@ -19,17 +21,28 @@ pub enum Approval {
     /// It depends on the name.
     Lists(ApprovalLists),
     /// The program decides for each one, also again when the server changes its list. `true`: a person must say yes.
+    ///
+    /// A tool that runs without a yes is checked again before each call, with the newest list. When the list did not load, or the
+    /// tool needs a yes now, the call is an error.
     Decide(Decide),
 }
 
 impl Approval {
     /// Decides with a function. `true`: a person must say yes.
     pub fn decide(decide: impl Fn(&RemoteTool) -> bool + Send + Sync + 'static) -> Self {
+        Self::try_decide(move |tool| Ok(decide(tool)))
+    }
+
+    /// Decides with a function that can fail, for example because the server describes its rule in a wrong way. After an error the
+    /// whole list does not load.
+    pub fn try_decide(
+        decide: impl Fn(&RemoteTool) -> Result<bool> + Send + Sync + 'static,
+    ) -> Self {
         Self::Decide(Arc::new(decide))
     }
 
-    pub(crate) fn is_needed(&self, tool: &RemoteTool) -> bool {
-        match self {
+    pub(crate) fn is_needed(&self, tool: &RemoteTool) -> Result<bool> {
+        Ok(match self {
             Self::Never => false,
             Self::Always => true,
             Self::Lists(lists) => {
@@ -41,8 +54,8 @@ impl Approval {
                     lists.default == Some(true)
                 }
             }
-            Self::Decide(decide) => decide(tool),
-        }
+            Self::Decide(decide) => return decide(tool),
+        })
     }
 
     /// All names in the lists.

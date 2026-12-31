@@ -49,6 +49,8 @@ mod memory;
 pub mod providers;
 mod scalar;
 pub mod store;
+#[cfg(feature = "testing")]
+pub mod testing;
 pub mod tools;
 
 pub use agent_framework_core::embedding::{Bits, Vector};

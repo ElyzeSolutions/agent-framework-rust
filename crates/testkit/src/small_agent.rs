@@ -6,8 +6,8 @@ use agent_framework_core::transcript::{Entry, MessageList, Origin};
 use agent_framework_core::types::{AgentResponse, ChatResponse, Message, Result};
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatContext, ChatOptions, Compaction, ContextProvider, Delivery,
-    History, MessageSource, Middleware, MiddlewareSet, SaveContext, Session, StopToken, Tool,
-    ToolCall, Turn, Values,
+    History, MessageSource, Middleware, MiddlewareSet, RunObserver, SaveContext, Session,
+    StopToken, Tool, ToolCall, Turn, Values,
 };
 use agent_framework_engine::{
     CallHistory, HistoryOwner, LoopAnswer, LoopConfig, LoopRequest, LoopStream, NamedMessages,
@@ -38,6 +38,8 @@ pub struct TestAgent {
     pub stop: StopToken,
     /// Gives the runs messages while they work.
     pub late_messages: Option<Arc<dyn MessageSource>>,
+    /// Sees the steps of the runs.
+    pub observer: Option<Arc<dyn RunObserver>>,
     /// Values of the program for the tools.
     pub values: Values,
     providers: Vec<Arc<dyn ContextProvider>>,
@@ -64,6 +66,7 @@ impl TestAgent {
             gate: None,
             stop: StopToken::new(),
             late_messages: None,
+            observer: None,
             values: Values::default(),
             providers: Vec::new(),
         }
@@ -135,6 +138,7 @@ impl TestAgent {
         let mut turn = Turn::default();
         turn.session = session.clone();
         turn.input.clone_from(&start.new);
+        turn.continues = options.conversation_id.is_some();
         for provider in &self.providers {
             match provider.as_history() {
                 None => provider.before_run(&mut turn).await?,
@@ -168,6 +172,9 @@ impl TestAgent {
         entries.extend(start.entries_left());
         let input = turn.input.iter().cloned();
         entries.extend(input.map(|message| Entry::new(message, Origin::Input)));
+        for provider in &self.providers {
+            provider.context_ready(&mut turn, &list)?;
+        }
         let mut middleware = self.middleware.clone();
         if self.saves_each_call {
             let own = SaveEachCall::new(Arc::new(histories), session.clone(), service_keeps);
@@ -199,6 +206,7 @@ impl TestAgent {
             compaction: self.compaction.clone(),
             stop: self.stop.clone(),
             late_messages: self.late_messages.clone(),
+            observer: self.observer.clone(),
             values: self.values.clone(),
             ..LoopRequest::default()
         };

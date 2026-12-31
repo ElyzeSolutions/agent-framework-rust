@@ -1,6 +1,6 @@
 //! Questions about the parts of a message.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
 use agent_framework_core::types::{Content, ContentKind, FunctionCall, Message};
@@ -135,35 +135,66 @@ pub fn answer_to(request: &Content, answer: impl Into<String>) -> Option<Content
 
 /// The calls of an answer that have no result yet, in the order of the model.
 ///
-/// A result closes the earliest open call before it with the same `call_id`, because a provider can use a `call_id` again.
+/// A provider can use a `call_id` again. So a result closes the call that its framework id names. A result that names none closes the
+/// earliest call before it that is still open.
 pub(crate) fn open_calls(messages: &[Message]) -> Vec<Content> {
-    let mut calls: Vec<Option<&Content>> = Vec::new();
-    let mut open: HashMap<&str, VecDeque<usize>> = HashMap::new();
-    let mut seen = HashSet::new();
-    for content in messages.iter().flat_map(|message| &message.contents) {
+    let mut calls: Vec<One<'_>> = Vec::new();
+    let mut by_id: HashMap<&str, usize> = HashMap::new();
+    let mut by_call: HashMap<&str, VecDeque<usize>> = HashMap::new();
+    let mut unnamed = Vec::new();
+    let contents = messages.iter().flat_map(|message| &message.contents);
+    for (place, content) in contents.enumerate() {
         if let Some(result) = content.as_function_result() {
-            let place = open
-                .get_mut(result.call_id.as_str())
-                .and_then(VecDeque::pop_front);
-            if let Some(slot) = place.and_then(|place| calls.get_mut(place)) {
-                *slot = None;
+            let named = result.id.as_deref().and_then(|id| by_id.get(id));
+            let named = named.and_then(|index| calls.get_mut(*index));
+            match named.filter(|call| call.call_id == result.call_id) {
+                Some(call) => call.is_open = false,
+                None => unnamed.push((place, result.call_id.as_str())),
             }
+        } else if let Some(call) = content.as_function_call() {
+            if let Some(id) = call.id.as_deref() {
+                if by_id.contains_key(id) {
+                    continue;
+                }
+                by_id.insert(id, calls.len());
+            }
+            by_call
+                .entry(&call.call_id)
+                .or_default()
+                .push_back(calls.len());
+            calls.push(One {
+                place,
+                content,
+                call_id: &call.call_id,
+                is_open: true,
+            });
         }
-        let Some(call) = content
-            .as_function_call()
-            .filter(|_| is_actionable(content))
-        else {
+    }
+    for (place, call_id) in unnamed {
+        let Some(same) = by_call.get_mut(call_id) else {
             continue;
         };
-        if call.id.as_deref().is_some_and(|id| !seen.insert(id)) {
-            continue;
+        while let Some(call) = same.front().and_then(|index| calls.get_mut(*index)) {
+            if call.is_open && call.place > place {
+                break;
+            }
+            same.pop_front();
+            if std::mem::take(&mut call.is_open) {
+                break;
+            }
         }
-        open.entry(&call.call_id)
-            .or_default()
-            .push_back(calls.len());
-        calls.push(Some(content));
     }
-    calls.into_iter().flatten().cloned().collect()
+    let open = calls.into_iter().filter(|call| call.is_open);
+    let open = open.map(|call| call.content);
+    open.filter(|call| is_actionable(call)).cloned().collect()
+}
+
+/// A call in [`open_calls`].
+struct One<'a> {
+    place: usize,
+    content: &'a Content,
+    call_id: &'a str,
+    is_open: bool,
 }
 
 /// All parts of some messages.

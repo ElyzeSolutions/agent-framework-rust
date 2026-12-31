@@ -6,6 +6,7 @@ mod approvals;
 #[expect(dead_code, reason = "the other tests use more of it")]
 mod common;
 mod decisions;
+mod identity;
 #[cfg(unix)]
 mod processes;
 mod programs;

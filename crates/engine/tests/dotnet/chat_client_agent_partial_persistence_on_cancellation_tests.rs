@@ -111,7 +111,12 @@ fn weather() -> Tool {
 async fn run_streaming_async_flag_enabled_per_service_call_persistence_approved_tool_then_cancellation_next_turn_does_not_settle_call_again_async()
  {
     let answers = vec![calls(&[("call1", "GetWeather")]), part_of_text("It is sun")];
-    approve_and_stop(answers, &[weather().needs_approval()], &["call1"]).await;
+    Box::pin(approve_and_stop(
+        answers,
+        &[weather().needs_approval()],
+        &["call1"],
+    ))
+    .await;
 }
 
 #[tokio::test]
@@ -124,7 +129,7 @@ async fn run_streaming_async_flag_enabled_per_service_call_persistence_approved_
         part_of_text("It is sun"),
     ];
     let tools = [weather().needs_approval(), time];
-    approve_and_stop(answers, &tools, &["call1", "call2"]).await;
+    Box::pin(approve_and_stop(answers, &tools, &["call1", "call2"])).await;
 }
 
 #[tokio::test]
@@ -135,5 +140,10 @@ async fn run_streaming_async_flag_enabled_per_service_call_persistence_auto_appr
         calls(&[("call1", "BookTrip"), ("call2", "GetWeather")]),
         part_of_text("Your trip is bo"),
     ];
-    approve_and_stop(answers, &[book, weather()], &["call1", "call2"]).await;
+    Box::pin(approve_and_stop(
+        answers,
+        &[book, weather()],
+        &["call1", "call2"],
+    ))
+    .await;
 }

@@ -29,6 +29,8 @@ pub(crate) struct Open {
 }
 
 pub(crate) struct Connection {
+    /// The person of the connection, when the credentials name one.
+    pub(crate) principal: Option<String>,
     pub(crate) headers: SharedHeaders,
     /// The lock is held while a link opens. So several calls open only one.
     pub(crate) open: tokio::sync::Mutex<Option<Arc<Open>>>,
@@ -53,8 +55,9 @@ struct Work {
 }
 
 impl Connection {
-    pub(crate) fn new(headers: SharedHeaders) -> Self {
+    pub(crate) fn new(principal: Option<String>, headers: SharedHeaders) -> Self {
         Self {
+            principal,
             headers,
             open: tokio::sync::Mutex::new(None),
             closing: Mutex::default(),
@@ -72,6 +75,12 @@ impl Connection {
 
     pub(crate) fn set_catalog(&self, catalog: Catalog) {
         *self.catalog.lock().unwrap_or_else(PoisonError::into_inner) = Arc::new(catalog);
+    }
+
+    /// Says that a list can be old. The next use loads it again.
+    pub(crate) fn distrust(&self, kind: RemoteKind) {
+        let mut catalog = self.catalog.lock().unwrap_or_else(PoisonError::into_inner);
+        Arc::make_mut(&mut catalog).set_generation(kind, None);
     }
 
     fn work(&self) -> MutexGuard<'_, Work> {

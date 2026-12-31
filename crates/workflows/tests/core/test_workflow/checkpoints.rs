@@ -231,9 +231,12 @@ async fn test_resolve_pause_checkpoint_id_requires_run_scoped_change_without_sto
     assert_eq!(workflow.new_checkpoint_id(), None);
     // A checkpoint of an earlier run does not belong to a run that saves none.
     let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let answer = || workflow.resume().answer("approval-1", "yes".to_owned());
+    answer().await.unwrap();
     let run = workflow.run("go".to_owned()).storage(storage);
     run.await.unwrap();
     assert!(workflow.new_checkpoint_id().is_some());
+    answer().await.unwrap();
     workflow.run("go".to_owned()).await.unwrap();
     assert!(workflow.last_checkpoint_id().is_some());
     assert_eq!(workflow.new_checkpoint_id(), None);

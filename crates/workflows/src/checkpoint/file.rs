@@ -10,7 +10,7 @@ use agent_framework_core::types::{Error, Result};
 use tokio::sync::{Mutex as Turn, OwnedMutexGuard};
 use tracing::{debug, warn};
 
-use super::memory::{cannot_encode, not_found};
+use super::memory::{encode, not_found};
 use super::{CheckpointStorage, WorkflowCheckpoint, checkpoint_error};
 
 /// Saves each checkpoint as `<id>.json` in one folder.
@@ -178,11 +178,11 @@ impl CheckpointStorage for FileCheckpointStorage {
         Box::pin(async move {
             let id = checkpoint.checkpoint_id.clone();
             let path = self.path(&id)?;
-            let json = serde_json::to_vec_pretty(checkpoint).map_err(cannot_encode)?;
+            let json = encode(checkpoint)?;
             let turn: OwnedMutexGuard<()> = line(&path).lock_owned().await;
             // The turn goes into the work. So when the caller goes away, the next save still waits until this file is written.
             blocking(move || {
-                let result = write(&path, &json);
+                let result = write(&path, json.as_bytes());
                 drop(turn);
                 result.map_err(|error| failed("A checkpoint cannot be saved", error))
             })

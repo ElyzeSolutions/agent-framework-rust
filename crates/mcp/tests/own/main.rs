@@ -18,6 +18,8 @@ mod cache;
 mod elicitation;
 mod flood;
 mod limits;
+#[cfg(feature = "oauth")]
+mod oauth;
 mod persons;
 mod policy;
 mod process;

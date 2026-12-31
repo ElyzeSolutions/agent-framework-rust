@@ -397,6 +397,17 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   Python repeats it. A request that never went out is repeated one time, as in Python.
 - A redirect to another origin is an error. Python follows it without the headers of the person.
 - An ended sign-in is `McpError::SignInNeeded` in the causes of the error. A run without a sign-in sends nothing.
+- When a server refuses a token (HTTP status 401, or 403 with `insufficient_scope`), `Credentials::headers_after` can give a new one, and the
+  same request goes out again. The refusal names the missing rights. The headers must name the person (`CallHeaders::of`). Python leaves this
+  to the HTTP client of the program.
+- With the feature `oauth`, `oauth::SignIn` has the complete sign-in: it finds the authorization server, registers the program, shows the
+  page through the program and keeps the tokens in its store. Python gives a program the provider of the MCP SDK (`OAuthClientProvider`) for
+  its HTTP client. These rules are stricter than there:
+  - A server without `S256` in its metadata gets no sign-in, and no address is guessed when the metadata are missing.
+  - An address of a server in the internet must have `https` and no private number. The program can name the servers that it trusts.
+  - Each person has an own sign-in in the store. One refresh or page of a person is open at a time.
+  - A token that the server refuses is refreshed first. A page opens only when this does not help, or when a right is missing.
+  - A right that the server did not give is not asked for again.
 - A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
 - `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
@@ -407,6 +418,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   its own call when the server asked in place of a result.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
+- The token of the person is taken out of the text of an error when a server repeats it there. Python gives the text to the model as it is.
 - The values of the headers are taken out of the log lines of a server. A line has a limit, and a server can write 600 lines in a minute.
 
 **Lists and results**

@@ -17,6 +17,7 @@ fn docs() -> Result<McpServer> {
 ## Features
 
 - `skills`: the skills of a server. On by default.
+- `oauth`: the complete sign-in of a person at the authorization server of an MCP server.
 
 ## More
 

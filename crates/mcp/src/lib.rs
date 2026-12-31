@@ -26,7 +26,8 @@
 //! [`McpServerBuilder::elicitation`].
 //!
 //! **Sign-in.** [`Credentials`] gives the headers of the person before each call. They never go into a session, a span or a log. A
-//! sign-in that ended is [`McpError::SignInNeeded`] in the chain of causes of the error.
+//! sign-in that ended is [`McpError::SignInNeeded`] in the chain of causes of the error. With the feature `oauth`, the module `oauth` has the
+//! complete sign-in of a person at the authorization server of an MCP server.
 //!
 //! **Logs.** The SDK below, the crate `rmcp`, writes each whole message at the level `trace`: arguments, results and errors. Keep that
 //! level off for the target `rmcp` where the log must not have private data.
@@ -41,6 +42,8 @@ mod error;
 mod guard;
 mod link;
 mod names;
+#[cfg(feature = "oauth")]
+pub mod oauth;
 mod on_demand;
 mod progress;
 mod questions;

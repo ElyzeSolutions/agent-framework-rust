@@ -30,6 +30,8 @@ required-features = ["skills"]
 
 [features]
 default = ["skills"]
+# The complete sign-in at the authorization server of a server.
+oauth = ["dep:sha2", "dep:uuid"]
 # Skills that a server has.
 skills = [
   "dep:agent-framework-rust-skills",
@@ -58,6 +60,7 @@ sse-stream.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "rt", "sync", "time"] }
 tracing.workspace = true
+uuid = { workspace = true, optional = true }
 
 [dev-dependencies]
 agent-framework-rust-agent = { path = "../agent" }

@@ -50,7 +50,7 @@ needs, for example a database, and it passed, it counts as `by hand`. This is a 
 test is not a part of each check. "Tests by hand" below shows how to save the result.
 
 A test below `#[cfg(...)]`, or with `#[cfg_attr(..., ignore = "reason")]`, counts as conditional: the source does not show if it
-runs. With saved results it counts as written when it ran. `#[cfg(test)]` is no condition.
+runs. With `--results` it counts as written when it ran, and with a file in `results/` as `by hand`. `#[cfg(test)]` is no condition.
 
 ## The files
 
@@ -61,7 +61,7 @@ runs. With saved results it counts as written when it ran. `#[cfg(test)]` is no 
 | `scope.toml` | The Python files that belong to version 1, and those that do not, with a reason |
 | `exclusions/python/<file>.toml` | Python tests in the scope that have no meaning in Rust |
 | `dotnet/<project>.toml` | One answer for each .NET test |
-| `results/<date>.txt` | The results of ignored tests that somebody ran on this day |
+| `results/<date>.txt` | The results of tests with real servers on this day. `versus/real-servers.sh` writes them |
 
 A test in `exclusions/` and `dotnet/` starts with the name of its Python package:
 
@@ -143,14 +143,20 @@ Save both outputs of `cargo test`, because the names of the test targets are in 
 
 ### Tests by hand
 
-1. Start what the test needs. The reason of its `#[ignore]` names it.
-2. Run `cargo test -p <crate> --no-fail-fast -- --ignored`.
-3. Copy the lines `Running tests/<target>/main.rs` and `test ... ok` or `test ... FAILED` into `results/<date>.txt`, for example
-   `results/2026-12-31.txt`. Leave out the folder in brackets, addresses and passwords. A line with `#` can name the version of the server.
+[`versus/real-servers.sh`](../versus/real-servers.sh) starts the servers in containers, one after the other, runs the tests against them
+and writes `results/<date>.txt`. It needs Docker.
+
+```bash
+versus/real-servers.sh                 # each server
+versus/real-servers.sh redis qdrant    # only these
+```
+
+A server that needs an account is not in it. To save the result of such a test, copy the lines `Running tests/<target>/main.rs` and
+`test ... ok` or `test ... FAILED` into the file by hand. Leave out the folder in brackets, addresses and passwords.
 
 The report reads these files each time, and the newest result of a test counts. A failure there keeps the test open. The files say
-nothing about a test without `#[ignore]`. Nothing checks that the code is still the same, so run a test again when you change what it
-covers.
+nothing about a test that is a part of each check. Nothing notices that the code is not the same any more, so run a test again when you
+change what it covers.
 
 The numbers are not reliable while `check` finds a problem. The report says so on standard error, in Markdown and in JSON.
 

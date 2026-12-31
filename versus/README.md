@@ -25,6 +25,7 @@ The area folders in `scenarios/` are `basics`, `recorded`, `history`, `approvals
 `steering`, `limits`, `compaction` and `telemetry`.
 
 [clients](clients/README.md) is another check: the official Python clients talk to the servers of this framework.
+[real-servers.sh](real-servers.sh) runs the ignored tests against real databases and emulators: [Tests](../docs/development.md#tests).
 
 ## Run it
 

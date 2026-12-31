@@ -34,14 +34,26 @@ A test that comes from Microsoft keeps its name. The file `packages/core/tests/c
 `test_tools` in the test target `core`, a Python class becomes a module, and the function keeps its name.
 [parity/README.md](../parity/README.md) explains the report that compares both lists.
 
-A test that needs a real service has `#[ignore = "needs ..."]`, and no check runs it. Whoever runs one saves the result in
-[parity/results](../parity/README.md#tests-by-hand).
+A test that needs a real server has `#[ignore = "needs ..."]`, and no check runs it. This command starts each server in a container with
+Docker, runs its tests and saves the results in [parity/results](../parity/README.md#tests-by-hand):
+
+```bash
+versus/real-servers.sh           # all of them, one after the other
+versus/real-servers.sh redis     # one of them
+```
+
+It has Azurite, the emulators of Azure Cosmos DB and of the Durable Task Scheduler, DocumentDB, DuckDB, the Azure Functions host, MongoDB
+with Atlas Search, Oracle, PostgreSQL, PowerShell, Qdrant, Redis and SQL Server. PowerShell must be on the machine. SQL Server runs only with
+`ACCEPT_EULA=Y`, because its licence needs your word.
 
 ### Never proven for real
 
-| What | Test | What is missing |
+| What | Test | What somebody needs |
 | --- | --- | --- |
-| Vector search in Azure Cosmos DB | `agent-framework-rust-cosmos`: `vectors::a_real_account_follows_the_contract` | A real account. On 31 December 2026 the emulator refused each index of vectors but `diskANN`, so the test failed there. |
-| The end of a process and its children on Windows with `taskkill` | `agent-framework-rust-tools`: both tests in `test_shell_killtree::windows` | A run on Windows. The other machines do not even compile them. Start the workflow `Windows` with `tools`. |
+| Vector search in Azure Cosmos DB with the indexes `quantizedFlat` (the default) and `flat` | `agent-framework-rust-cosmos`: `vectors::a_real_account_follows_the_contract` | An account with vector search. The emulator refuses each index but `diskANN` with the status 400, and with `diskANN` it does not give the rules for vectors of a container back, so the store refuses the container. |
+| Azure AI Search | `agent-framework-rust-azure-ai-search`: `test_conformance`, the ignored test | A search service and its key. There is no emulator. |
+| The end of a process and its children on Windows with `taskkill` | `agent-framework-rust-tools`: both tests in `test_shell_killtree::windows` | A run on Windows: start the workflow `Windows` with `tools`. The other machines do not even compile these tests. |
+| Folders behind a junction on Windows | `agent-framework-rust-harness`: two tests in `test_harness_file_access::links` | A run on Windows: start the workflow `Windows` with `harness`. |
+| The services of Azure behind the emulators, with a sign-in of Microsoft Entra: Storage, DocumentDB, the Durable Task Scheduler and Functions | None | An account of Azure. The emulators have a public key or no sign-in. |
 
-Remove a line when the test passed.
+Remove a line when the test passed. No test calls a real model.

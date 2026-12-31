@@ -165,10 +165,7 @@ impl Agent for Mirror {
             values.get::<RunCheckpoints>().is_some() || values.get::<RunValues>().is_some(),
         );
         let answer = Message::assistant(text).into();
-        AgentStream::from_response_with(
-            answer,
-            |answer: &agent_framework_core::types::AgentResponse| answer.to_updates(),
-        )
+        AgentStream::from_response_with(answer, |answer: &AgentResponse| answer.to_updates())
     }
 }
 

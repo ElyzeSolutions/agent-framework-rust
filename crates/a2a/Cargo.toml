@@ -14,9 +14,9 @@ name = "agent_framework_a2a"
 [features]
 default = ["client", "hosting", "server"]
 # Call an agent on another machine.
-client = ["dep:a2a-client", "dep:reqwest"]
+client = ["dep:a2a-client", "dep:agent-framework-rust-agent", "dep:reqwest"]
 # Offer an agent to others.
-server = ["dep:a2a-server", "dep:async-trait", "dep:axum", "dep:tokio"]
+server = ["dep:a2a-server", "dep:agent-framework-rust-agent", "dep:async-trait", "dep:axum", "dep:tokio"]
 # Turn messages and answers into parts by hand, and make a card of an agent.
 hosting = ["dep:agent-framework-rust-skills", "dep:schemars", "dep:serde_path_to_error"]
 
@@ -24,7 +24,7 @@ hosting = ["dep:agent-framework-rust-skills", "dep:schemars", "dep:serde_path_to
 a2a = { package = "a2a-lf", version = "0.4.4" }
 a2a-client = { package = "a2a-client-lf", version = "0.3.1", optional = true }
 a2a-server = { package = "a2a-server-lf", version = "0.6.1", default-features = false, optional = true }
-agent-framework-rust-agent.workspace = true
+agent-framework-rust-agent = { workspace = true, optional = true }
 agent-framework-rust-core.workspace = true
 agent-framework-rust-skills = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }

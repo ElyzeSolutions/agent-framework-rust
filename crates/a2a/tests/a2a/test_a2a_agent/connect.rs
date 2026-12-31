@@ -1,17 +1,17 @@
 //! Settings and connections.
 
-use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent_framework_a2a::protocol::*;
+use agent_framework_a2a::transport::Transport;
 use agent_framework_a2a::transport::auth::AuthInterceptor;
-use agent_framework_a2a::transport::{Transport, TransportFactory};
 use agent_framework_a2a::{A2AAgent, A2AAgentBuilder, Timeouts};
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{Agent as _, AgentExt as _, Session};
 use serde_json::{Value, json};
 
 use crate::http::{Got, Reply, Server};
+use crate::kind::Kind;
 use crate::remote::*;
 
 /// An answer with a message in the form of JSON-RPC.
@@ -46,51 +46,6 @@ fn card(interfaces: Vec<AgentInterface>) -> AgentCard {
         security_schemes: None,
         security_requirements: None,
         signatures: None,
-    }
-}
-
-/// A kind of connection that writes down who asks for it.
-#[derive(Clone)]
-struct Kind {
-    name: &'static str,
-    /// The first calls fail.
-    failures: usize,
-    asked: Arc<Mutex<Vec<(String, String)>>>,
-}
-
-impl Kind {
-    fn new(name: &'static str, failures: usize) -> Self {
-        let asked = Arc::default();
-        Self {
-            name,
-            failures,
-            asked,
-        }
-    }
-
-    /// The addresses and the kinds.
-    fn asked(&self) -> Vec<(String, String)> {
-        self.asked.lock().unwrap().clone()
-    }
-}
-
-#[async_trait::async_trait]
-impl TransportFactory for Kind {
-    fn protocol(&self) -> &str {
-        self.name
-    }
-
-    async fn create(
-        &self,
-        _: &AgentCard,
-        interface: &AgentInterface,
-    ) -> Result<Box<dyn Transport>, A2AError> {
-        let mut asked = self.asked.lock().unwrap();
-        asked.push((interface.url.clone(), interface.protocol_binding.clone()));
-        if asked.len() <= self.failures {
-            return Err(A2AError::internal("no compatible transports found"));
-        }
-        Ok(Box::new(Remote::default()))
     }
 }
 

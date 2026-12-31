@@ -21,6 +21,7 @@ pub(crate) fn joined<const N: usize>(metadata: [&Wire; N]) -> JsonMap {
 }
 
 /// The open properties of an answer. There are none without metadata.
+#[cfg(any(feature = "client", feature = "hosting", feature = "server"))]
 pub(crate) fn properties(metadata: JsonMap) -> Option<JsonMap> {
     if metadata.is_empty() {
         return None;

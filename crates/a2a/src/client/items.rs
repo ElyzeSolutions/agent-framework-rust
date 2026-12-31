@@ -66,12 +66,13 @@ impl Reader {
         update
     }
 
-    /// An answer without a task.
+    /// An answer without a task. It always is one of the agent: with another role its text would look like words of the user in the
+    /// next run. The Python version takes the role that the other agent wrote.
     pub(super) fn message(&self, message: WireMessage) -> Result<AgentResponseUpdate> {
         let contents = contents_from_parts(&message.parts, Some(MergeMode::Replace))?;
         let id = message.message_id.clone();
         let mut update = self.update(Draft {
-            role: role_of(&message.role),
+            role: Role::ASSISTANT,
             response_id: if id.is_empty() {
                 Uuid::new_v4().to_string()
             } else {

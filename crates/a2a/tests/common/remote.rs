@@ -23,6 +23,7 @@ struct State {
     task: Option<Answer<Task>>,
     refuses_streams: bool,
     request: Option<SendMessageRequest>,
+    asked: Vec<String>,
 }
 
 /// A clone is the same agent.
@@ -62,6 +63,11 @@ impl Remote {
     /// The last request with a message.
     pub fn request(&self) -> SendMessageRequest {
         self.change(|state| state.request.clone()).unwrap()
+    }
+
+    /// The ids of the tasks that were followed or read.
+    pub fn asked(&self) -> Vec<String> {
+        self.change(|state| state.asked.clone())
     }
 
     /// The last message.
@@ -126,17 +132,19 @@ impl Transport for Remote {
         self.stream()
     }
 
-    async fn get_task(&self, _: &ServiceParams, _: &GetTaskRequest) -> Answer<Task> {
+    async fn get_task(&self, _: &ServiceParams, request: &GetTaskRequest) -> Answer<Task> {
         self.call("get");
+        self.change(|state| state.asked.push(request.id.clone()));
         self.change(|state| state.task.clone()).unwrap()
     }
 
     async fn subscribe_to_task(
         &self,
         _: &ServiceParams,
-        _: &SubscribeToTaskRequest,
+        request: &SubscribeToTaskRequest,
     ) -> Answer<BoxStream<'static, Answer<StreamResponse>>> {
         self.call("subscribe");
+        self.change(|state| state.asked.push(request.id.clone()));
         self.stream()
     }
 

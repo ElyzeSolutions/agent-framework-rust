@@ -42,4 +42,5 @@ pub use serve::{
 };
 
 /// The key in the metadata of a request that has the forwarded values.
+#[cfg(any(feature = "client", feature = "server"))]
 const FORWARDED: &str = "agent_framework";

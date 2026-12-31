@@ -106,7 +106,7 @@ async fn get_streaming_response_async_with_image_generation_tool_replaces_tool()
 #[tokio::test]
 async fn get_response_async_with_empty_tools_does_not_modify() {
     let (names, _) = ask(Vec::new(), Delivery::Whole).await;
-    assert!(names.is_empty());
+    assert_eq!(names, Vec::<String>::new());
 }
 
 const CALL: &str = "image-call-id";

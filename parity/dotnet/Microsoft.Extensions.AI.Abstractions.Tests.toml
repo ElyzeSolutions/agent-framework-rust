@@ -1251,3 +1251,26 @@ tests = [
   "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::CanWrite_ReturnsFalse",
   "Files/HostedFileDownloadStreamTests.cs::HostedFileDownloadStreamTests::WriteApis_ThrowNotSupportedException",
 ]
+
+[[skip]]
+reason = "Python has no common options for reasoning. The caller gives the `reasoning` object of the service, and it goes there unchanged, which has its own test."
+tests = [
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_Roundtrips",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_NullProperties_Roundtrips",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_EffortOnly_Roundtrips",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_OutputOnly_Roundtrips",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_AllEffortValues_SerializeAsStrings",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonSerialization_AllOutputValues_SerializeAsStrings",
+  "ChatCompletion/ReasoningOptionsTests.cs::ReasoningOptionsTests::JsonDeserialization_KnownPayload",
+]
+
+[[skip]]
+reason = "In .NET a search tool lists the tools that it hides and their namespace. In Rust each tool says this itself (`Tool::deferred` and its group), and the search tool is JSON of the service. The tests of the requests check both."
+tests = [
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Constructor_Roundtrips",
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::DeferredTools_Roundtrips",
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Namespace_Roundtrips",
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::Namespace_DefaultsToNull",
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::NamespaceDescription_Roundtrips",
+  "Tools/HostedToolSearchToolTests.cs::HostedToolSearchToolTests::NamespaceDescription_DefaultsToNull",
+]

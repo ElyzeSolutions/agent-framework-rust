@@ -891,3 +891,10 @@ tests = [
   "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::UseImageGeneration_ServiceProviderIntegration_Works",
   "ChatCompletion/ImageGeneratingChatClientTests.cs::ImageGeneratingChatClientTests::UseImageGeneration_WithConfigureCallback_CallsCallback",
 ]
+
+[[skip]]
+reason = "Python behaves differently: a strategy keeps the call of a tool together with its result, because the model needs both. The strategy for tool results makes them short. The .NET reducer drops all calls and results."
+tests = [
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_IgnoresFunctionCallsAndResults",
+  "ChatReduction/MessageCountingChatReducerTests.cs::MessageCountingChatReducerTests::ReduceAsync_HandlesOnlyFunctionMessages",
+]

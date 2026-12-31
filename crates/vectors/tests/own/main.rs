@@ -2,4 +2,5 @@
 #![cfg(test)]
 
 mod faulty;
+mod shared_cache;
 mod test_conformance;

@@ -29,6 +29,8 @@ agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["schema", "testkit"] }
 agent-framework-rust-skills.workspace = true
 agent-framework-rust-testkit = { workspace = true, features = ["agent"] }
+# Counts the allocations of a run: the only number for copies that is the same on each machine.
+allocation-counter = "0.8"
 schemars.workspace = true
 tempfile = "3"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }

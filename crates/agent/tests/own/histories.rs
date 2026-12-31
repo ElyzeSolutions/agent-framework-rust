@@ -174,3 +174,30 @@ async fn a_long_session_does_not_make_a_save_slower() {
     assert!(start.elapsed() < Duration::from_secs(30));
     assert_eq!(history.load(&session).await.unwrap().len(), 20_000);
 }
+
+#[tokio::test]
+#[ignore = "finding 2"]
+async fn replay_of_visible_history_does_not_duplicate_a_compacted_turn() {
+    let (_folder, file, session) = files();
+    let initial = [
+        Message::user("question"),
+        Message::assistant("draft").with_property("_excluded", true),
+        Message::assistant("answer"),
+    ];
+    let mut duplicated = Vec::new();
+    let stores: [Box<dyn HistoryStore>; 2] = [
+        Box::new(SessionHistory::new().skip_excluded()),
+        Box::new(file.skip_excluded()),
+    ];
+    for store in stores {
+        store.save(&session, &initial).await.unwrap();
+        let mut replay = store.load(&session).await.unwrap();
+        replay.push(Message::user("next"));
+        store.save(&session, &replay).await.unwrap();
+        let actual = store.load(&session).await.unwrap();
+        if actual != replay {
+            duplicated.push((store.id().to_owned(), texts(&actual)));
+        }
+    }
+    assert!(duplicated.is_empty(), "{duplicated:?}");
+}

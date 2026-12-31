@@ -142,7 +142,8 @@ async fn deep_json_does_not_break_the_program() {
 async fn an_error_shows_no_key_of_an_address() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let place = listener.local_addr().unwrap();
-    drop(listener);
+    // It closes each connection without an answer.
+    tokio::spawn(async move { while listener.accept().await.is_ok() {} });
     let url = format!("http://name:SECRET@{place}/agent?code=SECRET");
     for binding in ["JSONRPC", "HTTP+JSON"] {
         let builder = A2AAgent::builder().url(&url).bindings([binding]);

@@ -104,17 +104,17 @@ async fn the_binding_http_json_works_too() {
 async fn a_run_knows_its_request() {
     let agent = FakeAgent::saying("Hi");
     let site = site(&agent).await;
-    let params = with(text("Hello"), "/metadata", json!({"secret": "abc"}));
+    let params = with(text("Hello"), "/metadata", json!({"secret": "PRIVATE"}));
     let params = with(params, "/configuration", json!({"historyLength": 3}));
     let task = site.result("", "SendMessage", &params).await["task"].take();
     let request = &agent.requests()[0];
     let known = request.values.get::<A2ARequest>().unwrap();
     assert_eq!(known.task_id.as_deref(), task["id"].as_str());
     assert_eq!(known.context_id, task["contextId"].as_str().unwrap());
-    assert_eq!(known.metadata["secret"], "abc");
+    assert_eq!(known.metadata["secret"], "PRIVATE");
     let configuration = known.configuration.as_ref().unwrap();
     assert_eq!(configuration.history_length, Some(3));
-    assert!(!format!("{known:?}").contains("abc"));
+    assert!(!format!("{known:?}").contains("PRIVATE"));
 }
 
 #[tokio::test]

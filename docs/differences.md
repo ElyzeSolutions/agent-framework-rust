@@ -62,6 +62,45 @@ This file lists what this version does in another way on purpose.
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
 
+## MCP servers
+
+**Connections and persons**
+
+- Each person has a connection and lists of their own, so persons do not wait for each other. Python has one connection and makes it new
+  when the person changes.
+- A call whose connection ended while it was open is not repeated: the server can have done the work already, for example a payment.
+  Python repeats it. A request that never went out is repeated one time, as in Python.
+- A redirect to another origin is an error. Python follows it without the headers of the person.
+- An ended sign-in is `McpError::SignInNeeded` in the causes of the error. A run without a sign-in sends nothing.
+- `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
+  ones, as in Python.
+- The values of the headers are taken out of the log lines of a server, and a line has a limit.
+
+**Lists and results**
+
+- An answer of a server has a limit of 16 MiB, and all pages of a list together have the same one.
+- `max_result_chars` limits the text for the model of a result, a prompt and an error.
+- The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
+  limit for the run starts new. In Python the used part is stored in the session.
+- A wrong setting is an error when the server is built, not at the first use.
+- An image that goes back to a server in an answer of the model is Base64, as the protocol says. Python sends the `data:` address.
+- A server that asks a person to fill a form gets the answer "decline".
+
+**Skills of a server**
+
+- `McpSkillsSource` reads the skills index, as Python. `McpSkillCatalog` uses the list of the protocol, as .NET. The program chooses one.
+- The cache of a catalog is shared, but each file is read with the sign-in of the run that found the skill.
+- An answer that does not say who may see it counts as private when persons sign in. In .NET it is public.
+- A ZIP file can use only the methods "stored" and "deflated".
+- Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
+- The settings of a server for the skills extension must be a JSON object. .NET also takes other values.
+- `ChatAgent::open` does not connect a server with credentials. Only a run says who asks, so the first run of each person connects.
+  `ChatAgent::tools` does not show the tools of such a server.
+
+**Only in this version**
+
+- `McpToolset` gives an agent the tools of many servers. One that is down, slow or without a sign-in does not stop the others.
+
 ## Approvals in the tool loop
 
 - An answer always runs the call that the session recorded, and only after the framework id of the call fits. This check cannot be
@@ -78,3 +117,31 @@ This file lists what this version does in another way on purpose.
 - A result that belongs to no call does not go to the model.
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
+
+## Anthropic client
+
+**Contents and answers**
+
+- A block of an unknown type stays in its place as an unknown content, and the next request sends it back. Python leaves it out.
+- The code that the sandbox of the service runs is also in a streamed answer. It comes when its block ends, and it is JSON. Python
+  drops it from a stream, and writes it in the form of a Python dictionary in a whole answer.
+- The arguments of a tool of an MCP server are in the final answer of a stream. Python drops them.
+- When the service pauses an answer that has a part of an unknown type, the caller gets the paused answer. The client cannot send back
+  all that the service wrote.
+- An error of the editor in the sandbox shows its text, or its code when there is no text.
+- A message without any content that the service can read is left out. Python sends an empty message, and the service refuses it.
+- A stream that is cut is an error, also when it has only text. Python gives the part that came as a complete answer. A stream without its
+  last event is complete when the service said why the answer ended.
+- An error inside of a stream has the kind that its type names, for example for a wrong key.
+
+**Requests**
+
+- One client serves the Claude API, Microsoft Foundry, Amazon Bedrock and Google Vertex AI. Python has a class for each.
+- At Bedrock and Vertex AI, the beta feature of the MCP connector is only in a request with an MCP server. These platforms refuse beta
+  features that they do not know.
+- All nested objects of the schema of an answer are closed. Python closes only the outer one, and the service refuses the request. An
+  inner object that is open on purpose is an error that names the place.
+- When there are more than four marks for the prompt cache, the last cache points of the messages count.
+- When a tool is hidden until the model searches for it, the client adds the search of the service.
+- Options that the service does not have give a warning.
+- Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.

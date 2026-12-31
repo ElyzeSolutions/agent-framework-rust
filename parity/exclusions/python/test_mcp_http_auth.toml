@@ -1,0 +1,40 @@
+[[exclude]]
+reason = "All persons share one connection in Python, so a call of another person waits until the connection changes. In Rust each person has a connection, so nobody waits and there is no order to test."
+tests = [
+  "core/tests/core/test_mcp_http_auth.py::test_header_admission_timeout_never_dispatches_the_waiting_call",
+  "core/tests/core/test_mcp_http_auth.py::test_header_admission_none_waits_until_identity_transition_can_finish",
+  "core/tests/core/test_mcp_http_auth.py::test_run_preparation_uses_the_header_admission_budget",
+  "core/tests/core/test_mcp_http_auth.py::test_header_admission_budget_does_not_wrap_the_admitted_rpc",
+  "core/tests/core/test_mcp_http_auth.py::test_recovery_budget_includes_waiting_for_other_active_attempts",
+  "core/tests/core/test_mcp_http_auth.py::test_same_invocation_reentry_keeps_outer_operation_active",
+  "core/tests/core/test_mcp_http_auth.py::test_nested_same_identity_call_can_finish_ahead_of_waiting_identity_change",
+  "core/tests/core/test_mcp_http_auth.py::test_nested_exclusive_operation_fails_instead_of_waiting_on_its_parent",
+]
+
+[[exclude]]
+reason = "Python keeps the headers of a call in a context variable, and the test checks who can still read them. The Rust version passes the headers as arguments."
+tests = [
+  "core/tests/core/test_mcp_http_auth.py::test_direct_prompt_in_detached_child_does_not_reuse_completed_invocation_headers",
+  "core/tests/core/test_mcp_http_auth.py::test_request_header_snapshot_cannot_be_reused_by_another_tool_owner",
+]
+
+[[exclude]]
+reason = "Python adds headers with a hook on an HTTP client that the program can share, and must guard each way around it. In Rust each connection has its own client and gets the headers directly."
+tests = [
+  "core/tests/core/test_mcp_http_auth.py::test_alternate_http_request_entry_point_keeps_owner_and_header_snapshot",
+  "core/tests/core/test_mcp_http_auth.py::test_unwrapped_http_sending_methods_fail_before_sending",
+  "core/tests/core/test_mcp_http_auth.py::test_failed_connect_removes_only_its_own_authentication_hook",
+  "core/tests/core/test_mcp_http_auth.py::test_prepared_transport_hook_is_removed_on_close",
+]
+
+[[exclude]]
+reason = "A connection in Python has a task that owns it, and the test cancels the caller while this task hands over the result. In Rust the caller opens the connection itself."
+tests = [
+  "core/tests/core/test_mcp_http_auth.py::test_connect_cancelled_during_result_delivery_releases_session",
+]
+
+[[exclude]]
+reason = "The test replaces the connection of the program in a tool that exists. In Rust the program makes a new server for a new connection."
+tests = [
+  "core/tests/core/test_mcp_http_auth.py::test_replacing_supplied_session_invalidates_bound_header_identity",
+]

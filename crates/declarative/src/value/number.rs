@@ -6,6 +6,8 @@ use std::fmt;
 use rust_decimal::Decimal;
 use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
 
+use super::date::{DateKind, Moment};
+
 /// One number. It is always finite.
 #[derive(Clone, Copy)]
 pub struct Number(Kind);
@@ -16,6 +18,8 @@ enum Kind {
     Decimal(Decimal),
     /// A number that came as a floating point number, or a result with one.
     Float(f64),
+    /// A date inside of a formula. No value outside has it.
+    Moment(Moment),
 }
 
 /// One of the operations with two numbers.
@@ -37,6 +41,26 @@ impl Number {
 
     pub(crate) const fn from_decimal(value: Decimal) -> Self {
         Self(Kind::Decimal(value))
+    }
+
+    /// The date as its number of days.
+    fn plain(self) -> Kind {
+        match self.0 {
+            Kind::Moment(moment) => Kind::Decimal(moment.days()),
+            kind => kind,
+        }
+    }
+
+    /// The same number without being a date.
+    pub(crate) fn as_plain(self) -> Self {
+        Self(self.plain())
+    }
+
+    pub(crate) fn as_moment(self) -> Option<Moment> {
+        match self.0 {
+            Kind::Moment(moment) => Some(moment),
+            Kind::Decimal(_) | Kind::Float(_) => None,
+        }
     }
 
     /// Reads digits with an optional sign, fraction and exponent.
@@ -70,6 +94,7 @@ impl Number {
             // Without the zeros at the end, equal decimals give the same number.
             Kind::Decimal(value) => value.normalize().to_f64().unwrap_or_default(),
             Kind::Float(value) => value,
+            Kind::Moment(moment) => moment.days().to_f64().unwrap_or_default(),
         }
     }
 
@@ -91,6 +116,7 @@ impl Number {
         match self.0 {
             Kind::Decimal(value) => value.fract().is_zero(),
             Kind::Float(value) => value.fract() == 0.0,
+            Kind::Moment(moment) => moment.days().fract().is_zero(),
         }
     }
 
@@ -100,6 +126,7 @@ impl Number {
         match self.0 {
             Kind::Decimal(value) => value.is_zero(),
             Kind::Float(value) => value == 0.0,
+            Kind::Moment(moment) => moment.millis() == 0,
         }
     }
 
@@ -114,6 +141,7 @@ impl Number {
         match self.0 {
             Kind::Decimal(value) => Some(value),
             Kind::Float(value) => Decimal::from_f64(value),
+            Kind::Moment(moment) => Some(moment.days()),
         }
     }
 
@@ -126,14 +154,46 @@ impl Number {
         match self.0 {
             Kind::Decimal(value) => Some(Self(Kind::Decimal(decimal(value)))),
             Kind::Float(value) => Self::from_f64(float(value)),
+            Kind::Moment(moment) => Some(Self::from_decimal(decimal(moment.days()))),
         }
     }
 
-    pub(crate) fn negated(self) -> Self {
-        Self(match self.0 {
+    /// None: the date is outside of the calendar.
+    pub(crate) fn negated(self) -> Option<Self> {
+        Some(Self(match self.0 {
             Kind::Decimal(value) => Kind::Decimal(-value),
             Kind::Float(value) => Kind::Float(-value),
-        })
+            Kind::Moment(moment) => Kind::Moment(moment.negated()?),
+        }))
+    }
+
+    /// True for a sum or a difference that is a date again. The difference of two dates is a number.
+    fn makes_date(self, operation: Operation, other: Self) -> bool {
+        let is_time = |number: Self| {
+            let moment = number.as_moment();
+            moment.map(|moment| moment.kind() == DateKind::Time)
+        };
+        match (operation, is_time(self), is_time(other)) {
+            (Operation::Subtract, Some(left), Some(right)) => left != right,
+            (Operation::Add | Operation::Subtract, left, right) => {
+                left.is_some() || right.is_some()
+            }
+            _ => false,
+        }
+    }
+
+    /// The sum of a date and a time or a number of days, or the difference.
+    fn calculate_date(self, operation: Operation, other: Self) -> Option<Self> {
+        let is_sum = operation == Operation::Add;
+        let moment = match (self.as_moment(), other.as_moment()) {
+            (Some(left), Some(right)) if is_sum => left.plus(right),
+            (Some(left), Some(right)) if left.kind() != DateKind::Time => left.minus_time(right),
+            (Some(left), None) if is_sum => left.plus_days(other.to_decimal()?),
+            (Some(left), None) => left.plus_days(-other.to_decimal()?),
+            (None, Some(right)) if is_sum => right.plus_days(self.to_decimal()?),
+            _ => None,
+        };
+        moment.map(Self::from)
     }
 
     /// None: the result is too large, or a division by zero.
@@ -141,7 +201,10 @@ impl Number {
         if matches!(operation, Operation::Divide | Operation::Remainder) && other.is_zero() {
             return None;
         }
-        if let (Kind::Decimal(left), Kind::Decimal(right)) = (self.0, other.0) {
+        if self.makes_date(operation, other) {
+            return self.calculate_date(operation, other);
+        }
+        if let (Kind::Decimal(left), Kind::Decimal(right)) = (self.plain(), other.plain()) {
             let result = match operation {
                 Operation::Add => left.checked_add(right),
                 Operation::Subtract => left.checked_sub(right),
@@ -177,7 +240,7 @@ impl Number {
     /// A whole decimal is a whole number in JSON. Everything else is a number with a fraction.
     #[must_use]
     pub fn to_json(self) -> serde_json::Number {
-        if let Kind::Decimal(value) = self.0
+        if let Kind::Decimal(value) = self.plain()
             && value.fract().is_zero()
         {
             if let Some(whole) = value.to_i64() {
@@ -189,6 +252,12 @@ impl Number {
         }
         // Always finite, so the zero is never used.
         serde_json::Number::from_f64(self.as_f64()).unwrap_or_else(|| 0.into())
+    }
+}
+
+impl From<Moment> for Number {
+    fn from(moment: Moment) -> Self {
+        Self(Kind::Moment(moment))
     }
 }
 
@@ -206,7 +275,7 @@ impl PartialEq for Number {
 
 impl PartialOrd for Number {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        match (self.0, other.0) {
+        match (self.plain(), other.plain()) {
             (Kind::Decimal(left), Kind::Decimal(right)) => left.partial_cmp(&right),
             _ => self.as_f64().partial_cmp(&other.as_f64()),
         }
@@ -230,6 +299,7 @@ impl fmt::Display for Number {
         match self.0 {
             Kind::Decimal(value) => value.normalize().fmt(f),
             Kind::Float(value) => value.fmt(f),
+            Kind::Moment(moment) => moment.fmt(f),
         }
     }
 }

@@ -249,19 +249,14 @@ impl WorkflowClient {
                     state.id
                 )));
             }
-            // The id of a request can look like a path, and the request itself counts first.
-            let shown = shown(&state);
-            let is_own = shown
-                .pending_requests
-                .iter()
-                .any(|one| one.request_id == rest);
-            let Some(hop) = split_request_id(rest).filter(|_| !is_own) else {
+            let Some(hop) = split_request_id(rest) else {
                 break;
             };
             let runs = shown.subworkflows.get(hop.executor);
             let runs = runs.is_some_and(|runs| runs.contains_key(&hop.ordinal.to_string()));
             let child = if runs {
                 self.child(&state, hop.executor, hop.ordinal).await?
+            let shown = shown(&state);
             } else {
                 None
             };

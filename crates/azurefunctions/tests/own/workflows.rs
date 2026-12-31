@@ -147,6 +147,11 @@ async fn a_step_and_the_status_give_the_same_address() {
                 let place = values.get::<WorkflowPlace>().unwrap();
                 let links = WorkflowLinks::of(place).with_prefix(RoutePrefix::default());
                 let links = links.with_base_url("https://example.test/");
+                assert!(
+                    links
+                        .respond("a~0~b")?
+                        .ends_with("/respond/root/sub~0~a~~0~~b")
+                );
                 notes.add(links.respond("approval")?);
                 notes.add(links.status()?);
                 ctx.send(json!("which one?"));

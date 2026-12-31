@@ -1,5 +1,6 @@
 use agent_framework_durable::names::{
-    answer_event_name, check_instance_id, message_id, parse_message_id,
+    answer_event_name, check_instance_id, message_id, parse_message_id, public_request_id,
+    qualify_request_id, split_request_id,
 };
 use agent_framework_durable::{AddressVersion, AgentSessionId, DurableSession};
 use serde_json::json;
@@ -113,4 +114,44 @@ fn each_request_has_an_event_name_that_the_scheduler_takes() {
     }
     let different: std::collections::HashSet<&String> = names.iter().collect();
     assert_eq!(different.len(), other.len());
+}
+
+/// An id of a program cannot look like the address of another question.
+#[test]
+fn each_request_has_an_address_of_its_own() {
+    for id in ["approve", "auto::0", "turn/content", "é", &"x".repeat(512)] {
+        assert_eq!(public_request_id(id), id);
+    }
+    let made = answer_event_name("turn/content");
+    let long = "x".repeat(513);
+    let ids = [
+        "sub~0~approve",
+        "sub~~0~~approve",
+        "~",
+        "~~",
+        "~0~approve",
+        "sub~0",
+        "approve",
+        &*made,
+        &*made.to_uppercase(),
+        "dafxrq_v1_",
+        &*long,
+        &*public_request_id(&long),
+    ];
+    let mut addresses = Vec::new();
+    for id in ids {
+        let own = public_request_id(id);
+        assert_eq!(split_request_id(&own), None, "{id}");
+        let below = qualify_request_id("sub", 0, &own);
+        let hop = split_request_id(&below).unwrap();
+        assert_eq!((hop.executor, hop.ordinal, hop.request), ("sub", 0, &*own));
+        assert!(own.len() <= 1024, "{id}");
+        addresses.extend([own, below]);
+    }
+    let count = addresses.len();
+    let events: std::collections::HashSet<String> = addresses
+        .iter()
+        .map(|address| answer_event_name(address).to_lowercase())
+        .collect();
+    assert_eq!(events.len(), count);
 }

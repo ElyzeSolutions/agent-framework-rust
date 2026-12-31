@@ -1,0 +1,38 @@
+[package]
+name = "agent-framework-rust-copilotstudio"
+description = "An agent of Microsoft Copilot Studio in Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_copilotstudio"
+
+[features]
+default = ["reqwest"]
+# Open the connection with the ready transport, from settings and a token.
+reqwest = ["agent-framework-rust-transport/reqwest"]
+
+[dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-core.workspace = true
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+bytes.workspace = true
+futures-util.workspace = true
+http.workspace = true
+percent-encoding.workspace = true
+serde_json.workspace = true
+# One sign-in at a time.
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-testkit.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

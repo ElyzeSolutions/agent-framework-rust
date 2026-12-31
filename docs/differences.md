@@ -145,3 +145,19 @@ This file lists what this version does in another way on purpose.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
+
+## Copilot Studio agent
+
+- The token comes from the program: a text, a function that gives it for each request, or a `SignIn` of the program. Python signs the
+  person in with the library MSAL one time, and an agent that lives longer than the token stops working. There is no such library of
+  Microsoft for Rust. The order is the same: first a saved sign-in, then the person.
+- The right that a sign-in asks for belongs to the chosen cloud. Python asks for the public cloud also when the agent is in another
+  one.
+- A line of an answer can have 2 MiB. Python gives the number 1 MiB to its HTTP library, and this library stops at two times the number.
+- The token goes only to an address with `https`, and each id is one part of the path. Python writes ids from a saved session into the
+  address as they are.
+- The client sends each request to the address of the settings. The newest client for Python first asks the service for the address.
+- An answer has the id of the agent, its time and the finish reason `stop`, as in .NET. In a stream the last part of the text has the
+  finish reason, so each part waits for the next one.
+- A second run of a session that is still busy is an error. In Python two first runs start two conversations.
+- The agent takes no context providers. Python takes them and never calls them. Middleware of a run works; Python does not call it.

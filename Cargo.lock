@@ -71,6 +71,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-framework-rust-copilotstudio"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-transport",
+ "bytes",
+ "futures-util",
+ "http",
+ "percent-encoding",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "agent-framework-rust-core"
 version = "0.1.0"
 dependencies = [

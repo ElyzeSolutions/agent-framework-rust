@@ -1,0 +1,103 @@
+name: Release
+
+# Only by hand. Without `publish` it builds each package and shows what is missing on crates.io, and it changes nothing.
+# docs/releasing.md explains the steps.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version in Cargo.toml, for example 0.2.0."
+        type: string
+        required: true
+      publish:
+        description: "Upload the crates and make the tag."
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Compare the version
+        run: |
+          found=$(cargo metadata --locked --no-deps --format-version 1 |
+            jq -r '[.packages[] | select(.publish != []) | .version] | unique | join(" ")')
+          [ "$found" = "$VERSION" ] || { echo "Cargo.toml has the version $found"; exit 1; }
+          grep -qxF "## $VERSION" CHANGELOG.md || { echo "CHANGELOG.md has no part '## $VERSION'"; exit 1; }
+      - name: Build each package
+        run: cargo publish --locked --workspace --dry-run
+      - name: Show the state on crates.io
+        run: .github/publish.sh list | sed 's/^/    /' | tee -a "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' && !github.event.repository.private }}
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # A person allows each release here.
+    environment: crates-io
+    permissions:
+      contents: read
+      # crates.io gives a token for this workflow, and no token is saved.
+      id-token: write
+    env:
+      KNOWN_ONLY: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Rust
+        run: rustup show active-toolchain || rustup toolchain install
+      # A token lives for 30 minutes. crates.io takes 30 versions at once and then one in each minute, so one token is too short.
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: first
+      - name: Upload the crates
+        run: .github/publish.sh upload 25
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.first.outputs.token }}
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: second
+      - name: Upload the rest
+        run: .github/publish.sh upload 25
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.second.outputs.token }}
+      - name: Check that nothing is missing
+        run: .github/publish.sh check
+
+  tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      # For the tag and the release on GitHub.
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Make the tag and the release
+        run: |
+          awk -v start="## $VERSION" '$0 == start { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

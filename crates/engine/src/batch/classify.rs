@@ -77,7 +77,7 @@ pub(crate) fn classify(calls: Vec<Content>, run: &Run) -> Result<Sorted> {
             _ => Step::Run(Executable {
                 tool: find(name_of(&call), &tools),
                 call,
-                is_approved: false,
+                approval: None,
             }),
         });
     }

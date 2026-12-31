@@ -25,8 +25,8 @@ pub(crate) struct Executable {
     pub(crate) call: Content,
     /// `None`: no tool has the name of the call.
     pub(crate) tool: Option<agent_framework_core::Tool>,
-    /// A person approved exactly these arguments.
-    pub(crate) is_approved: bool,
+    /// A person approved exactly these arguments. This is the id of the request.
+    pub(crate) approval: Option<String>,
 }
 
 /// How one call ended.

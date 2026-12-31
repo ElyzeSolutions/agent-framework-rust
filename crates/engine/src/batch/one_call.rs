@@ -57,15 +57,7 @@ impl Endpoint<ToolCall> for Body {
     fn call<'a>(&'a self, call: &'a mut ToolCall) -> MiddlewareFuture<'a, ToolCall> {
         Box::pin(async move {
             self.approved.check(&call.arguments)?;
-            if self.checked.as_ref() != Some(&call.arguments) {
-                call.arguments = call.tool().check_arguments(call.arguments.clone())?;
-            }
-            let work = call
-                .tool()
-                .run(call.arguments.clone(), call.context.clone());
-            let output = work.await?;
-            call.output = Some(output);
-            Ok(())
+            call.run_tool(self.checked.as_ref()).await
         })
     }
 }
@@ -126,7 +118,7 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
     let Executable {
         call,
         tool,
-        is_approved,
+        approval,
     } = executable;
     let Some(tool) = tool else {
         let ended = Ended {
@@ -137,7 +129,7 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
         return (ended, ToolStatus::Refused);
     };
     let is_counted = counts(Some(&tool));
-    let mut state = prepare(scope, &call, tool, is_approved);
+    let mut state = prepare(scope, &call, tool, approval);
     let body = Body {
         checked: state.checked,
         approved: Approved::of(&call, &state.call),
@@ -177,7 +169,7 @@ struct Prepared {
 }
 
 /// Middleware sees checked arguments when they are right, and the raw ones when they are not. Then it can repair them.
-fn prepare(scope: &Scope, call: &Content, tool: Tool, is_approved: bool) -> Prepared {
+fn prepare(scope: &Scope, call: &Content, tool: Tool, approval: Option<String>) -> Prepared {
     let body = call.as_function_call();
     let raw = body.map_or_default(FunctionCall::arguments_map);
     let checked = tool.check_arguments(raw.clone()).ok();
@@ -189,7 +181,10 @@ fn prepare(scope: &Scope, call: &Content, tool: Tool, is_approved: bool) -> Prep
     }
     let call = ToolCall::new(tool, checked.clone().unwrap_or(raw), context);
     Prepared {
-        call: if is_approved { call.approved() } else { call },
+        call: match approval {
+            Some(request_id) => call.approved().answers(request_id),
+            None => call,
+        },
         checked,
     }
 }

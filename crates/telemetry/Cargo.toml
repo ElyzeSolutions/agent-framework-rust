@@ -11,13 +11,20 @@ repository.workspace = true
 [lib]
 name = "agent_framework_telemetry"
 
+[features]
+default = ["media"]
+# Traces of the clients for images, speech, files and live sessions.
+media = ["dep:agent-framework-rust-media"]
+
 [dependencies]
 agent-framework-rust-core.workspace = true
+agent-framework-rust-media = { workspace = true, optional = true }
 futures-util.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+bytes.workspace = true
 agent-framework-rust-testkit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
 

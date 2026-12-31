@@ -272,6 +272,48 @@ new = [
   "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_TerminateOnUnknownCalls_False_SendsError",
   "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_TerminateOnUnknownCalls_StopsLoop",
   "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_UnknownFunction_SendsErrorByDefault",
+  # A span and a time for each request about files.
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::AdditionalProperties_NotTaggedWhenSensitiveDataDisabled",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::AdditionalProperties_TaggedWhenSensitiveDataEnabled",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::DeleteAsync_OnError_SetsErrorStatus",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::DeleteAsync_TracesExpectedData",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::DownloadAsync_OnError_SetsErrorStatus",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::DownloadAsync_TracesExpectedData",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::GetFileInfoAsync_OnError_SetsErrorStatus",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::GetFileInfoAsync_TracesExpectedData",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::ListFilesAsync_OnIterationError_SetsErrorStatus",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::ListFilesAsync_TracesExpectedData",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::NoListeners_NoActivityCreated",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::NoMetadata_ServerTagsAbsent",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::UploadAsync_OnError_SetsErrorStatus",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::UploadAsync_TracesExpectedData",
+  # A span for each request for images, with the size, the count, the tokens, and private data only when the program allows it.
+  "Image/OpenTelemetryImageGeneratorTests.cs::OpenTelemetryImageGeneratorTests::ExceptionLogged_Async",
+  "Image/OpenTelemetryImageGeneratorTests.cs::OpenTelemetryImageGeneratorTests::ExpectedInformationLogged_Async",
+  # A span for each answer in a live session, and with private data one for each message of the program.
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::AudioBufferAppendMessage_LoggedAsInputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::AudioBufferCommitMessage_LoggedAsInputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ContentPartsInClientMessage_LoggedWithModality",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ConversationItemCreateWithTextContent_LoggedAsInputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ExpectedInformationLogged_GetStreamingResponseAsync",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::GetStreamingResponseAsync_TracesError",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::GetStreamingResponseAsync_TracesErrorFromResponse",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::InputAudioTranscriptionMessage_LoggedAsOutputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::NoListeners_NoActivityCreated",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::OutputTextAudioMessage_LoggedAsOutputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ResponseCreateMessageWithInstructions_LoggedAsInputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ResponseCreateMessageWithItems_LoggedAsInputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ServerErrorMessage_LoggedAsOutputMessage",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ToolCallContentInClientMessages_LoggedAsInputMessages",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ToolCallContentInServerMessages_LoggedAsOutputMessages",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::ToolContentNotLoggedWithoutSensitiveData",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::TranscriptionSessionKind_Logged",
+  # A span for each transcription, whole or in parts.
+  "SpeechToText/OpenTelemetrySpeechToTextClientTests.cs::OpenTelemetrySpeechToTextClientTests::ExceptionLogged_Async",
+  "SpeechToText/OpenTelemetrySpeechToTextClientTests.cs::OpenTelemetrySpeechToTextClientTests::ExpectedInformationLogged_Async",
+  # A span for each speech, whole or in parts. The sound is never in it.
+  "TextToSpeech/OpenTelemetryTextToSpeechClientTests.cs::OpenTelemetryTextToSpeechClientTests::ExceptionLogged_Async",
+  "TextToSpeech/OpenTelemetryTextToSpeechClientTests.cs::OpenTelemetryTextToSpeechClientTests::ExpectedInformationLogged_Async",
 ]
 
 # The Python test with the same behavior.
@@ -1000,4 +1042,22 @@ tests = [
 reason = "Rust behaves as a run of an agent does, in Python too: after too many failures the model answers without tools. An error would end the talk with the person."
 tests = [
   "Realtime/FunctionInvokingRealtimeClientTests.cs::FunctionInvokingRealtimeClientTests::GetStreamingResponseAsync_ConsecutiveErrors_ExceedsLimit_Throws",
+]
+
+[[skip]]
+reason = "Rust has no null and no GetService; the layer has no builder of its own, and a second drop is not possible."
+tests = [
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::InvalidArgs_Throws",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::GetService_ReturnsActivitySource",
+  "Files/OpenTelemetryHostedFileClientTests.cs::OpenTelemetryHostedFileClientTests::UseOpenTelemetry_NullBuilder_Throws",
+  "Image/OpenTelemetryImageGeneratorTests.cs::OpenTelemetryImageGeneratorTests::InvalidArgs_Throws",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::InvalidArgs_Throws",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::SessionUpdateMessage_NullOptions_Throws",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::GetService_ReturnsActivitySource",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::GetService_ReturnsSelf",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::UseOpenTelemetry_NullBuilder_Throws",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::UseOpenTelemetry_BuildsPipeline",
+  "Realtime/OpenTelemetryRealtimeClientTests.cs::OpenTelemetryRealtimeClientTests::DisposeAsync_CanBeCalledMultipleTimes",
+  "SpeechToText/OpenTelemetrySpeechToTextClientTests.cs::OpenTelemetrySpeechToTextClientTests::InvalidArgs_Throws",
+  "TextToSpeech/OpenTelemetryTextToSpeechClientTests.cs::OpenTelemetryTextToSpeechClientTests::InvalidArgs_Throws",
 ]

@@ -2,6 +2,7 @@
 //!
 //! - [`ObservedClient`] tells about each request to a model. The tool loop puts it around its client by itself.
 //! - [`RunSpan`] tells about a run of an agent.
+//! - `ObservedMedia` tells about the clients for images, speech, files and live sessions. It needs the feature `media`.
 //! - [`LoggedClient`] and [`LoggedAgent`] write log lines, for a program that has no place for spans.
 //!
 //! Spans go to `tracing`. Measurements and messages go to a [`TelemetrySink`](agent_framework_core::telemetry::TelemetrySink). The
@@ -12,6 +13,8 @@ mod chat;
 mod content;
 mod events;
 mod logged;
+#[cfg(feature = "media")]
+mod media;
 mod operation;
 mod record;
 mod settings;
@@ -21,4 +24,6 @@ mod usage;
 pub use agent::{AGENT_PROVIDER, RunFacts, RunSpan};
 pub use chat::ObservedClient;
 pub use logged::{LoggedAgent, LoggedClient};
+#[cfg(feature = "media")]
+pub use media::ObservedMedia;
 pub use record::TelemetryConversation;

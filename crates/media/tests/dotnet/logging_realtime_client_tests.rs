@@ -74,15 +74,14 @@ async fn get_streaming_response_async_logs_messages_received() {
     assert!(!with_content.concat().contains("AQID"));
 }
 
-/// The last line after a failure of this kind, when a message is sent or read.
-async fn last_line(kind: ErrorKind, reads: bool) -> (Level, String) {
+/// The last line after a failure of this kind, when this message is sent, or when the program reads.
+async fn last_line(kind: ErrorKind, message: Option<ClientMessage>) -> (Level, String) {
     let error = Error::new(kind, "private-value");
     let session = open(FakeSession::failing(error)).await;
     let logs = Logs::start();
-    let end = if reads {
-        session.receive().finish().await
-    } else {
-        session.send(helpful()).await
+    let end = match message {
+        Some(message) => session.send(message).await,
+        None => session.receive().finish().await,
     };
     assert_eq!(end.unwrap_err().kind(), kind);
     let mut lines = logs.lines();
@@ -90,34 +89,44 @@ async fn last_line(kind: ErrorKind, reads: bool) -> (Level, String) {
     lines.pop().unwrap()
 }
 
-async fn logs_cancellation(reads: bool) {
-    let (level, line) = last_line(ErrorKind::Cancelled, reads).await;
+async fn logs_cancellation(message: Option<ClientMessage>) {
+    let (level, line) = last_line(ErrorKind::Cancelled, message).await;
     assert_eq!(level, Level::DEBUG);
     assert!(line.contains("was stopped"), "{line}");
 }
 
-async fn logs_errors(reads: bool) {
-    let (level, line) = last_line(ErrorKind::Integration, reads).await;
+async fn logs_errors(message: Option<ClientMessage>) {
+    let (level, line) = last_line(ErrorKind::Integration, message).await;
     assert_eq!(level, Level::WARN);
     assert!(line.contains("failed"), "{line}");
 }
 
 #[tokio::test]
+async fn send_async_logs_cancellation() {
+    logs_cancellation(Some(ClientMessage::commit_audio())).await;
+}
+
+#[tokio::test]
+async fn send_async_logs_errors() {
+    logs_errors(Some(ClientMessage::commit_audio())).await;
+}
+
+#[tokio::test]
 async fn send_async_session_update_message_logs_cancellation() {
-    logs_cancellation(false).await;
+    logs_cancellation(Some(helpful())).await;
 }
 
 #[tokio::test]
 async fn send_async_session_update_message_logs_errors() {
-    logs_errors(false).await;
+    logs_errors(Some(helpful())).await;
 }
 
 #[tokio::test]
 async fn get_streaming_response_async_logs_cancellation() {
-    logs_cancellation(true).await;
+    logs_cancellation(None).await;
 }
 
 #[tokio::test]
 async fn get_streaming_response_async_logs_errors() {
-    logs_errors(true).await;
+    logs_errors(None).await;
 }

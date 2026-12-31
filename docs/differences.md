@@ -531,6 +531,20 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - The text of an event that is no JSON is in no error, because it can be private.
 - The older names of the events are read too, because other services with the same API still send them.
 
+**Traces of images, speech, files and live sessions** (`ObservedMedia`)
+
+- The names are the ones of .NET. The kind of a span is `internal`, as in Python; only a request about files has `client`.
+- The open options of a request are one attribute with JSON, only with private data, and without headers and query. .NET makes an
+  attribute of each one.
+- In a live session the span of an answer starts when the answer starts. In .NET each span has no length, and its times count from the
+  start of the reader.
+- Each answer has only its own words, one time each. .NET repeats all messages since the start of the reader in each span, and the parts
+  of a text and then the whole text. In a long talk this grows with the square of the messages.
+- The sound of the model is only named. One answer has several MB.
+- A session that does not open has a span with the error. .NET tells nothing.
+- The tokens of sound and of text are only on the span. In .NET they are also in the measurement of the tokens, so a sum over it counts
+  them two times.
+
 **Tools in live sessions** (`RealtimeToolClient`)
 
 - The reader gets the next messages while a tool works, so the sound does not stop. .NET reads nothing until the tool ends.

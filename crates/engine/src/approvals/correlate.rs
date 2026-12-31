@@ -253,11 +253,10 @@ impl<'a> Correlation<'a> {
         self.end_batch_of(index);
     }
 
-    /// The call that a result without a match by id answers. A result with an id is not for a call of the host with another id.
+    /// The call that a result without a match by id answers. Two framework ids are two calls.
     fn next_open(&self, call_id: &str, id: Option<&str>) -> Option<usize> {
-        self.open.first(call_id, |class| {
-            id.is_none() || class.kind != Kind::Host || !class.has_id
-        })
+        self.open
+            .first(call_id, |class| id.is_none() || !class.has_id)
     }
 
     fn add(

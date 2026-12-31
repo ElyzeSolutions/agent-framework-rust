@@ -56,6 +56,7 @@ pub type Replay = JournalReader<Arc<str>>;
 
 /// The place of a run. When the run ends in any way, it ends the journal.
 #[derive(Debug)]
+#[must_use = "the journal of the run ends when this value is dropped"]
 pub(super) struct ActivePlace {
     rows: Arc<Mutex<Rows>>,
     id: String,

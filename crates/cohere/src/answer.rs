@@ -50,25 +50,30 @@ pub(crate) fn read(body: &[u8], inputs: usize) -> Result<Answer> {
         let text = format!("Cohere returned {received} float embeddings for {inputs} inputs.");
         Error::new(ErrorKind::IntegrationInvalidResponse, text)
     })?;
+    // The parser makes an infinite number of one that is too large, except with its feature `float_roundtrip`.
+    if !vectors.iter().flatten().all(|number| number.is_finite()) {
+        let text = "Cohere returned a number that is too large for a vector.";
+        return Err(Error::new(ErrorKind::IntegrationInvalidResponse, text));
+    }
     let units = body.meta.and_then(|meta| meta.billed_units);
     // Cohere counts texts and images apart. Both are input of the model.
     let tokens = units.and_then(|units| {
         let counts = [units.input_tokens, units.image_tokens];
-        counts
-            .into_iter()
-            .flatten()
-            .map(whole)
-            .reduce(i64::saturating_add)
+        // Without one of them, the sum would be wrong.
+        let counts: Option<Vec<_>> = counts.into_iter().flatten().map(whole).collect();
+        counts?.into_iter().reduce(i64::saturating_add)
     });
     Ok(Answer { vectors, tokens })
 }
 
+/// `None`: no integer can hold the number.
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "a count of tokens has no fraction, and a cast stops at the largest number"
+    reason = "a count of tokens has no fraction, and the check keeps it inside of the range"
 )]
-fn whole(count: f64) -> i64 {
-    count as i64
+fn whole(count: f64) -> Option<i64> {
+    const LIMIT: f64 = 9_223_372_036_854_775_808.0;
+    (-LIMIT..LIMIT).contains(&count).then_some(count as i64)
 }
 
 /// The error for a status that is no success. The cause is a [`ServiceError`].

@@ -28,3 +28,4 @@ mod tool_results;
 mod tool_span;
 mod tool_unions;
 mod trace_context;
+mod vectors;

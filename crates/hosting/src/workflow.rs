@@ -285,6 +285,7 @@ async fn remove_unfinished(storage: &dyn CheckpointStorage, name: &str) -> Resul
 }
 
 /// One turn of a conversation with a workflow. Other turns with the same key wait until it is dropped.
+#[must_use = "the next turn of this workflow starts when this value is dropped"]
 pub struct OpenWorkflow {
     workflow: Workflow,
     storage: Arc<dyn CheckpointStorage>,

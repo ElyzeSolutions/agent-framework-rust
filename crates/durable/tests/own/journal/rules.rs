@@ -315,3 +315,22 @@ async fn debug_shows_no_text_of_the_conversation() {
     let shown = format!("{shown} {turn:?} {saved:?} {store:?} {journal:?} {finished:?}");
     assert!(!shown.contains(secret), "{shown}");
 }
+
+#[tokio::test]
+async fn the_longest_times_are_only_very_long() {
+    let (_folder, stores) = stores();
+    for store in stores {
+        let (mut journal, clock) = journal(store);
+        (journal.lease, journal.keep) = (Duration::MAX, Duration::MAX);
+        let turn = ours(journal.claim(&key()).await.unwrap());
+        clock.advance(Duration::from_hours(24 * 365));
+        let claim = journal.claim(&key()).await.unwrap();
+        assert!(matches!(claim, Claim::Busy(_)));
+        turn.finish(json!(1)).await.unwrap();
+        let claim = journal.claim(&key()).await.unwrap();
+        assert!(matches!(claim, Claim::Finished(answer) if answer == json!(1)));
+        let session = "@dafx-writer@k1";
+        journal.forget_session(session, clock.wall()).await.unwrap();
+        ours(journal.claim(&key()).await.unwrap());
+    }
+}

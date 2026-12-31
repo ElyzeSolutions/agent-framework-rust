@@ -65,8 +65,8 @@ struct Thread {
     /// Open questions by each of their ids. A newer question can have the id of an old one.
     open: HashMap<String, ApprovalId>,
     over: HashMap<String, ApprovalId>,
-    /// The approvals in the session of the agent, and when they are forgotten.
-    session: Option<(Instant, JsonMap)>,
+    /// The approvals in the session of the agent, and when they are forgotten. A time that no clock can show never comes.
+    session: Option<(Option<Instant>, JsonMap)>,
     /// The calls with a kept yes that nobody used in time. The agent can still have the yes in its session.
     outdated: BTreeSet<String>,
 }
@@ -318,12 +318,18 @@ impl Book {
         session.map(|(_, state)| state)
     }
 
-    pub(super) fn set_session(&mut self, thread: &ApprovalThread, state: JsonMap, until: Instant) {
+    pub(super) fn set_session(
+        &mut self,
+        thread: &ApprovalThread,
+        state: JsonMap,
+        until: Option<Instant>,
+    ) {
         let known = self.threads.get_mut(thread);
         let mut outdated = known.map_or_else(BTreeSet::new, |it| std::mem::take(&mut it.outdated));
         outdated.retain(|call| has_answer(&state, call));
         self.remove_session(thread);
-        self.sessions_due.insert((until, thread.clone()));
+        let due = until.map(|until| (until, thread.clone()));
+        self.sessions_due.extend(due);
         self.sessions_in_scope.add(thread.scope());
         let known = self.threads.entry(thread.clone()).or_default();
         known.session = Some((until, state));
@@ -336,7 +342,9 @@ impl Book {
         };
         known.outdated.clear();
         if let Some((due, _)) = known.session.take() {
-            self.sessions_due.remove(&(due, thread.clone()));
+            if let Some(due) = due {
+                self.sessions_due.remove(&(due, thread.clone()));
+            }
             self.sessions_in_scope.remove(thread.scope());
         }
         if known.is_empty() {

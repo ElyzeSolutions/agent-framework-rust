@@ -29,6 +29,7 @@ impl Default for Turns {
 
 /// A turn. It lasts until all copies are gone.
 #[derive(Debug, Clone)]
+#[must_use = "the drop gives the place back"]
 pub struct Turn(Arc<OwnedSemaphorePermit>);
 
 /// The turns of the calls around this one. It is a value of the run, so it also reaches an agent inside of a tool.

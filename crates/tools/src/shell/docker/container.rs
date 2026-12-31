@@ -117,7 +117,7 @@ impl Container {
 
     /// Removes the container of a session.
     pub(super) async fn remove(&mut self) {
-        let result = self.remove_once(self.time * 2).await;
+        let result = self.remove_once(self.time.saturating_mul(2)).await;
         let name = &self.name;
         if !is_ok(&result) {
             let problem = problem(&result);
@@ -211,11 +211,14 @@ fn start_removal(binary: &str, name: &str) -> Option<Child> {
 
 /// Waits for a program and ends it after this time. The answer says whether it ended well.
 fn ended(mut child: Child, time: Duration) -> bool {
-    let until = Instant::now() + time;
+    // A time that no clock can show never ends.
+    let until = Instant::now().checked_add(time);
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return status.success(),
-            Ok(None) if Instant::now() < until => std::thread::sleep(POLL),
+            Ok(None) if until.is_none_or(|until| Instant::now() < until) => {
+                std::thread::sleep(POLL);
+            }
             Ok(None) | Err(_) => {
                 // It can end in this moment. The wait collects it in both cases.
                 let _ = child.kill();

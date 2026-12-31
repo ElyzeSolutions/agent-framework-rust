@@ -56,26 +56,44 @@ impl Embedder {
                 self.dimensions
             )));
         };
-        let numbers = numbers.into_iter();
-        Ok(match element {
-            "FLOAT64" => numbers.flat_map(f64::to_le_bytes).collect(),
-            "FLOAT16" => numbers
-                .flat_map(|number| f16::from_f64(number).to_le_bytes())
-                .collect(),
-            "BFLOAT16" => numbers
-                .flat_map(|number| bf16::from_f64(number).to_le_bytes())
-                .collect(),
-            _ => numbers.flat_map(small).collect(),
+        let bytes = match element {
+            "FLOAT64" => bytes_of(numbers, |number| Some(number.to_le_bytes())),
+            "FLOAT16" => bytes_of(numbers, |number| {
+                let small = f16::from_f64(number);
+                small.is_finite().then(|| small.to_le_bytes())
+            }),
+            "BFLOAT16" => bytes_of(numbers, |number| {
+                let small = bf16::from_f64(number);
+                small.is_finite().then(|| small.to_le_bytes())
+            }),
+            _ => bytes_of(numbers, |number| {
+                let small = small(number);
+                small.is_finite().then(|| small.to_le_bytes())
+            }),
+        };
+        bytes.ok_or_else(|| {
+            wrong_answer(format!(
+                "The embedder gave a number that is too large for the type {element} of the index."
+            ))
         })
     }
 }
 
+/// `None`: the type of the index cannot hold a number.
+fn bytes_of<const N: usize>(
+    numbers: Vec<f64>,
+    encode: impl Fn(f64) -> Option<[u8; N]>,
+) -> Option<Vec<u8>> {
+    let parts: Option<Vec<_>> = numbers.into_iter().map(encode).collect();
+    Some(parts?.concat())
+}
+
 #[expect(
     clippy::cast_possible_truncation,
-    reason = "the index has 32 bit floats, as nearly all models"
+    reason = "the index has 32 bit floats, as nearly all models; the caller checks the size"
 )]
-fn small(number: f64) -> [u8; 4] {
-    (number as f32).to_le_bytes()
+fn small(number: f64) -> f32 {
+    number as f32
 }
 
 fn wrong_answer(text: String) -> Error {

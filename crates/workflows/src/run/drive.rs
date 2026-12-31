@@ -65,6 +65,7 @@ const BUSY: &str =
     "Workflow is already running; concurrent runs are not allowed on the same instance.";
 
 /// One agent works with the workflow. It looks at the state before its run and after it, so nobody else can run in between.
+#[must_use = "others can run the workflow when this value is dropped"]
 pub struct Hold(Workflow);
 
 impl Hold {

@@ -312,8 +312,7 @@ impl ApprovalStore {
         if book.session(thread).is_none() && book.sessions(thread.scope()) >= self.limits.max {
             return Err(ApprovalError::Full);
         }
-        let now = self.clock.now();
-        let until = now.checked_add(self.limits.uncertain).unwrap_or(now);
+        let until = self.clock.now().checked_add(self.limits.uncertain);
         book.set_session(thread, state, until);
         Ok(())
     }

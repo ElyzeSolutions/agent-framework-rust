@@ -321,3 +321,16 @@ fn the_agents_of_a_workflow_and_its_output_get_a_run_each() {
     });
     assert_eq!(answers.collect::<Vec<_>>(), ["A plan", "A trip", "A trip"]);
 }
+
+/// The largest 32 bit number would be a wrong score. A part without a weight does not count at all.
+#[test]
+fn a_score_that_is_too_large_is_none() {
+    let part = |score: Value, weight: Value| json!({"id": "a", "score": score, "applicable": true, "weight": weight});
+    let parts = [part(json!(1e300), json!(2.5)), part(json!(3), json!(-1e10))];
+    let sample = json!({"properties": {"rubric_scores": parts}});
+    let score = json!({"name": "my-rubric", "score": 0.5, "passed": true, "sample": sample});
+    let mut results = results_of(json!([{"id": "1", "status": "pass", "results": [score]}]));
+    let found = results.items.remove(0).scores.remove(0).dimensions;
+    assert_eq!(found.len(), 1);
+    assert_eq!((found[0].score, found[0].weight), (None, 2));
+}

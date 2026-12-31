@@ -48,7 +48,7 @@ fn step<I: WorkflowData, O: WorkflowData>(
     name: &'static str,
     work: fn(I) -> Result<O>,
 ) -> WorkflowState {
-    let build = move || {
+    let build = move || -> Result<Workflow> {
         let step = Executor::function(name, move |input: I, ctx: Context<(), O>| async move {
             ctx.output(work(input)?);
             Ok(())
@@ -98,7 +98,7 @@ async fn test_workflow_tool_derives_object_schema_and_runs_workflow() {
     let tool = repeating();
 
     let list = tool.list_tools().await.unwrap();
-    let result = call(&tool, "repeat_text", &json!({"text": "go", "repeat": 2}));
+    let result = call(&tool, "repeat_text", &json!({"text": "go", "repeat": 2})).await;
 
     let description = list.tools[0].description.as_deref();
     assert_eq!(
@@ -112,7 +112,7 @@ async fn test_workflow_tool_derives_object_schema_and_runs_workflow() {
     let mut required: Vec<_> = schema["required"].as_array().unwrap().clone();
     required.sort_by_key(Value::to_string);
     assert_eq!(required, ["repeat", "text"]);
-    assert_eq!(text(&result.await.unwrap()), "gogo");
+    assert_eq!(text(&result.unwrap()), "gogo");
 }
 
 #[tokio::test]
@@ -235,7 +235,7 @@ async fn test_workflow_tool_returns_generic_error_result_on_execution_failure() 
 
 #[tokio::test]
 async fn test_workflow_tool_returns_generic_error_result_when_factory_fails() {
-    let make = async || Err(Error::new(ErrorKind::Agent, SECRET));
+    let make = async || Err::<Workflow, _>(Error::new(ErrorKind::Agent, SECRET));
     fails_in_general(WorkflowState::new("broken", make)).await;
 }
 
@@ -255,7 +255,7 @@ async fn test_workflow_tool_returns_error_result_when_workflow_requests_external
 #[tokio::test]
 async fn test_workflow_tool_serves_both_protocol_eras() {
     for (way, version) in [(Way::Auto, "2026-07-28"), (Way::Legacy, "2025-11-25")] {
-        let (client, _task) = connect(repeating(), way).await;
+        let (client, _task) = connect(repeating().into(), way).await;
         let list = in_time(client.list_tools(None)).await.unwrap();
         let mut request = CallToolRequestParams::new("repeat_text");
         request.arguments = arguments(&json!({"text": "go", "repeat": 2}));

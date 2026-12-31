@@ -40,12 +40,12 @@ async fn part_of_answer(content: Content) -> Value {
     answer["output"][0]["content"][0].clone()
 }
 
-fn messages(input: Value) -> Vec<Message> {
-    messages_from_responses_input(&input).unwrap()
+fn messages(input: &Value) -> Vec<Message> {
+    messages_from_responses_input(input).unwrap()
 }
 
-fn refused(input: Value) -> String {
-    messages_from_responses_input(&input)
+fn refused(input: &Value) -> String {
+    messages_from_responses_input(input)
         .unwrap_err()
         .to_json()
         .to_string()
@@ -75,7 +75,8 @@ fn to_response_usage_maps_cached_and_reasoning_tokens() {
             "input_tokens": 20,
             "output_tokens": 8,
             "total_tokens": 28,
-            "input_tokens_details": {"cached_tokens": cached.unwrap_or(0)},
+            // The newest form of the API has the second count, as in Python.
+            "input_tokens_details": {"cached_tokens": cached.unwrap_or(0), "cache_write_tokens": 0},
             "output_tokens_details": {"reasoning_tokens": reasoning.unwrap_or(0)},
         });
         let shown = write(vec![Content::text("Ok")], Some(usage));
@@ -132,8 +133,8 @@ async fn to_response_includes_reasoning_item_only_when_requested() {
     assert!(id(&thought["output"][0]).starts_with("rs_"));
 }
 
-fn part(part: Value) -> Content {
-    let read = messages(json!([{"role": "user", "content": [part]}]));
+fn part(part: &Value) -> Content {
+    let read = messages(&json!([{"role": "user", "content": [part]}]));
     read[0].contents[0].clone()
 }
 
@@ -149,7 +150,7 @@ async fn audio_item_converts_to_agent_content_and_back() {
     ] {
         let sound =
             json!({"type": "input_audio", "input_audio": {"data": "AQI=", "format": given}});
-        let content = part(sound);
+        let content = part(&sound);
         assert_eq!(content.to_json()["uri"], format!("data:{kind};base64,AQI="));
         let again = part_of_answer(content).await;
         assert_eq!(
@@ -165,7 +166,7 @@ async fn inline_attachment_round_trip_preserves_bytes_and_wire_metadata() {
         json!({"type": "input_image", "image_url": "data:image/png;base64,AQI=", "detail": "high"}),
         json!({"type": "input_file", "file_data": "data:application/pdf;base64,AQI=", "filename": "notes.pdf"}),
     ] {
-        let content = part(expected.clone());
+        let content = part(&expected);
         assert!(
             content.to_json()["uri"]
                 .as_str()
@@ -183,24 +184,24 @@ fn items_deserialize_ignores_unrecognized_discriminator() {
         json!({"type": "future_item", "id": "msg_1"}),
         json!({"type": null, "id": "msg_1"}),
     ] {
-        refused(json!([item]));
+        refused(&json!([item]));
     }
 }
 
 #[test]
 fn items_deserialize_ignores_unknown_type() {
-    let error = refused(json!([{"type": "future_item", "id": "msg_future"}]));
+    let error = refused(&json!([{"type": "future_item", "id": "msg_future"}]));
     assert!(error.contains("future_item"), "{error}");
 }
 
 #[test]
 fn items_deserialize_rejects_missing_discriminator() {
-    refused(json!([{"id": "msg_missing_type"}]));
+    refused(&json!([{"id": "msg_missing_type"}]));
 }
 
 #[test]
 fn items_deserialize_rejects_missing_type() {
-    refused(json!([{"id": "msg_previous"}]));
+    refused(&json!([{"id": "msg_previous"}]));
 }
 
 #[tokio::test]
@@ -245,7 +246,7 @@ async fn items_round_trip_preserves_typed_tool_payload() {
 fn message_items_round_trip_preserves_role_and_text() {
     for role in ["user", "assistant", "system", "developer"] {
         let read =
-            messages(json!([{"type": "message", "role": role, "content": "Check the forecast."}]));
+            messages(&json!([{"type": "message", "role": role, "content": "Check the forecast."}]));
         assert_eq!(read.len(), 1);
         assert_eq!(read[0].role.as_str(), role);
         assert_eq!(read[0].contents[0].as_text(), Some("Check the forecast."));
@@ -254,7 +255,7 @@ fn message_items_round_trip_preserves_role_and_text() {
 
 #[test]
 fn message_items_round_trip_preserves_multipart_content() {
-    let read = messages(json!([{"type": "message", "role": "user", "content": [
+    let read = messages(&json!([{"type": "message", "role": "user", "content": [
         {"type": "input_text", "text": "Describe the diagram using the notes."},
         {"type": "input_image", "image_url": "https://example.com/diagram.png", "detail": "low"},
         {"type": "input_file", "file_id": "file_notes"},
@@ -274,7 +275,7 @@ fn message_items_round_trip_preserves_multipart_content() {
 #[test]
 fn function_items_to_chat_messages_preserves_arguments_and_call_id() {
     let arguments = "{\"city\":\"Oslo\",\"days\":2,\"metric\":true,\"alerts\":false,\"locale\":null,\"hours\":[9,12]}";
-    let read = messages(json!([
+    let read = messages(&json!([
         {"type": "function_call", "id": "msg_call", "call_id": "call_weather", "name": "lookup_weather", "arguments": arguments},
         {"type": "function_call_output", "id": "msg_output", "call_id": "call_weather", "output": "Sunny"},
     ]));
@@ -297,9 +298,9 @@ fn function_items_to_chat_messages_preserves_arguments_and_call_id() {
 
 #[test]
 fn message_items_deserialize_rejects_invalid_role() {
-    let error = refused(json!([{"type": "message", "content": "Hello"}]));
+    let error = refused(&json!([{"type": "message", "content": "Hello"}]));
     assert!(error.contains("role"), "{error}");
-    let error = refused(json!([{"type": "message", "role": "observer", "content": "Hello"}]));
+    let error = refused(&json!([{"type": "message", "role": "observer", "content": "Hello"}]));
     assert!(error.contains("role"), "{error}");
 }
 

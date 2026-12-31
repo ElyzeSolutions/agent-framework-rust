@@ -16,6 +16,10 @@ use tokio::sync::Semaphore;
 use crate::common::{ana, arguments, text};
 use crate::server::{asking, connect};
 
+fn gate(permits: usize) -> Arc<Semaphore> {
+    Arc::new(Semaphore::new(permits))
+}
+
 /// Counts its runs in the state of the workflow, and waits for a permit.
 fn counting(gate: &Arc<Semaphore>, entered: &Arc<Semaphore>) -> WorkflowState {
     let (gate, entered) = (Arc::clone(gate), Arc::clone(entered));
@@ -44,14 +48,14 @@ fn tool(gate: &Arc<Semaphore>, entered: &Arc<Semaphore>) -> WorkflowMcpTool {
 
 #[tokio::test]
 async fn calls_at_once_share_nothing() {
-    let (gate, entered) = (Arc::default(), Arc::default());
-    let tool = tool(&gate, &entered);
+    let (closed, entered) = (gate(0), gate(0));
+    let tool = tool(&closed, &entered);
     let stop = StopToken::new();
     let call = || tool.call_tool("count_it", arguments(&json!({"task": "a"})), &stop);
     let both = async { tokio::join!(call(), call()) };
     let release = async {
         entered.acquire_many(2).await.unwrap().forget();
-        gate.add_permits(1);
+        closed.add_permits(1);
     };
     let ((one, two), ()) = in_time(async { tokio::join!(both, release) }).await;
     assert_eq!(text(&one.unwrap()), "1");
@@ -60,8 +64,8 @@ async fn calls_at_once_share_nothing() {
 
 #[tokio::test]
 async fn a_stopped_call_ends_its_workflow() {
-    let (gate, entered) = (Arc::default(), Arc::default());
-    let tool = tool(&gate, &entered);
+    let (closed, entered) = (gate(0), gate(0));
+    let tool = tool(&closed, &entered);
     let stop = StopToken::new();
     let call = tool.call_tool("count_it", arguments(&json!({"task": "a"})), &stop);
     let halt = async {
@@ -71,12 +75,12 @@ async fn a_stopped_call_ends_its_workflow() {
     let (end, ()) = in_time(async { tokio::join!(call, halt) }).await;
     assert_eq!(end.unwrap().is_error, Some(true));
     // The test, the function and its first workflow, which never runs, have the gate. The workflow of the call is gone.
-    assert_eq!(Arc::strong_count(&gate), 3);
+    assert_eq!(Arc::strong_count(&closed), 3);
 }
 
 #[tokio::test]
 async fn a_workflow_with_another_input_is_refused() {
-    let state = counting(&Arc::default(), &Arc::default());
+    let state = counting(&gate(0), &gate(0));
     let tool = WorkflowMcpTool::builder::<bool>(state).build().unwrap();
     let logs = Logs::start();
     let error = tool.definition().await.unwrap_err();
@@ -96,13 +100,10 @@ async fn a_workflow_with_another_input_is_refused() {
 
 #[tokio::test]
 async fn an_agent_and_a_workflow_are_in_one_server() {
-    let gate = Arc::new(Semaphore::new(1));
+    let open = gate(1);
     let agent = AgentMcpTool::builder(AgentState::new(ActingAgent::saying("ok")));
     let agent = agent.name("agent").description("d").build().unwrap();
-    let tools = [
-        McpTool::from(agent),
-        McpTool::from(tool(&gate, &Arc::default())),
-    ];
+    let tools = [McpTool::from(agent), McpTool::from(tool(&open, &gate(0)))];
     let owners = McpOwnerRule::new(|_| Some(ana()));
     let client = connect(AgentMcpServer::new(tools, owners).unwrap()).await;
     for (name, expected) in [("agent", "ok"), ("count_it", "1")] {
@@ -116,9 +117,8 @@ async fn each_kind_of_output_has_its_form() {
     let step = Executor::function(
         "step",
         |_: String, ctx: Context<(), DataValue>| async move {
-            let mut answer = AgentResponse::default();
-            answer.messages = vec![Message::user("a question"), Message::assistant("an answer")];
-            ctx.output(DataValue::new(answer));
+            let messages = vec![Message::user("a question"), Message::assistant("an answer")];
+            ctx.output(DataValue::new(AgentResponse::new(messages)));
             ctx.output(DataValue::new(Message::assistant("a message")));
             ctx.output(DataValue::new(vec![Message::assistant("in a list")]));
             ctx.output(DataValue::new("a text".to_owned()));
@@ -128,7 +128,7 @@ async fn each_kind_of_output_has_its_form() {
             Ok(())
         },
     );
-    let flow = WorkflowBuilder::new(&step.unwrap()).name("flow").build();
+    let flow = WorkflowBuilder::new(step.unwrap()).name("flow").build();
     let result = in_time(async { flow.unwrap().run("go".to_owned()).await }).await;
     let blocks = mcp_from_workflow(&result.unwrap()).unwrap();
     let texts: Vec<_> = blocks

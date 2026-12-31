@@ -6,4 +6,5 @@ mod chat_completions;
 mod chat_messages;
 mod conversations;
 #[path = "../common/site.rs"]
+#[expect(dead_code, reason = "other tests use more of it")]
 mod site;

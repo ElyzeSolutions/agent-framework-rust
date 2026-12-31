@@ -124,7 +124,7 @@ pub enum Way {
 
 pub type Client = RunningService<RoleClient, ()>;
 
-pub async fn connect(tool: impl Into<McpTool>, way: Way) -> (Client, impl Drop + use<>) {
+pub async fn connect(tool: McpTool, way: Way) -> (Client, impl Drop + use<>) {
     let server = AgentMcpServer::new([tool], McpOwnerRule::new(|_| Some(ana()))).unwrap();
     let (here, there) = tokio::io::duplex(64 * 1024);
     let task = tokio::spawn(async move {
@@ -194,7 +194,7 @@ async fn check(way: Way, session: &str, given: &Value, is_valid: bool) {
         let stop = StopToken::new();
         in_time(tool.call_tool(&ana(), "agent", arguments(&given), &stop)).await
     } else {
-        let (server, _task) = connect(tool.clone(), way).await;
+        let (server, _task) = connect(tool.clone().into(), way).await;
         let version = &server.peer_info().unwrap().protocol_version;
         let expected = if way == Way::Auto {
             "2026-07-28"
@@ -221,7 +221,7 @@ async fn check(way: Way, session: &str, given: &Value, is_valid: bool) {
     }
     let result = result.unwrap_or_else(|error| panic!("{given}: {error}"));
     assert_eq!(result.is_error, Some(false));
-    assert!(!result.content.is_empty());
+    assert_ne!(result.content.len(), 0);
     let requests = client.requests();
     assert_eq!(requests.len(), 1);
     let options = &requests[0].options;

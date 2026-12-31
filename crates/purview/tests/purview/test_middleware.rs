@@ -11,7 +11,6 @@ use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Message, R
 use agent_framework_core::{AgentContext, AgentInfo, AgentStream, RunRequest};
 use agent_framework_purview::{PurviewPolicyMiddleware, PurviewSettings};
 use agent_framework_testkit::in_time;
-use futures_util::StreamExt as _;
 
 use crate::support::play::{Checks, Passed, pass};
 

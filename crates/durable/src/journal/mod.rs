@@ -163,12 +163,16 @@ impl Journal {
         self.store.remove(key).await
     }
 
-    /// Removes all notes of a session that is gone.
+    /// Removes the notes of a session that ended at this time. What was written later belongs to a new conversation with the same name.
     ///
     /// # Errors
     /// The store does not answer.
-    pub async fn forget_session(&self, session: &str) -> Result<()> {
-        self.store.remove_session(session).await
+    pub async fn forget_session(&self, session: &str, end: SystemTime) -> Result<()> {
+        self.store.remove_session(session, end + self.keep).await
+    }
+
+    pub(crate) fn now(&self) -> SystemTime {
+        self.clock.wall()
     }
 
     /// True once in an hour, for all clones together, and the first time.

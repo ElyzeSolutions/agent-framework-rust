@@ -18,6 +18,8 @@ This file lists what this version does in another way on purpose.
 - A tool whose schema is not a JSON object is an error when a run takes the tool. In Python it is an error when the tool is made.
 - `ChatOptions::to_json` and `from_json` save the options, as in .NET. The tools are not in the JSON. A name that is not known is an
   error, so that a mistake in a file is seen. In Python the options are a plain dictionary.
+- After a required call, the model decides again, and the list of the tools that it may use stays. Python forgets the whole choice, so
+  the next answer can call a tool that the program did not allow. Without a list, no choice goes to the service, as in Python and .NET.
 
 ## Calls at the end of an answer
 
@@ -255,6 +257,14 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   credentials, leave the tenant out without a word, so the token can be of another tenant. `OneTenant` names the tenant of such a
   credential.
 
+## Sign-in to Azure
+
+- Python programs give a client a credential of `azure-identity`. `AzureCredential` does the same work with the official library for Rust.
+- `AzureCredential::default_chain` knows an app with a secret, a workload identity, a managed identity, the Azure CLI and the Azure
+  Developer CLI. The chain of Python knows more, for example Visual Studio Code and PowerShell. The library for Rust does not have them.
+- An app with a certificate is an error with a reason. The other ways of the library work with `AzureCredential::from_library`.
+- `AZURE_TOKEN_CREDENTIALS` with a value that nobody knows is an error, and the chain does not start.
+
 ## Azure Content Understanding
 
 **Requests**
@@ -438,6 +448,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
   text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
   its own call when the server asked in place of a result.
+- The arguments of a command that starts a server are in no error, log line, `Debug` text or target, because one of them can be a key. The
+  texts have the program and the number of its arguments. Python shows the whole command line in the error of a failed start.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
 - The token of the person is taken out of the text of an error when a server repeats it there. Python gives the text to the model as it is.
@@ -551,6 +563,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
 - A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+- A call to one of the `host_tools` meets its gates and its approval also when the request has no tools, as in .NET. Python gives such a call
+  back without a question, and with one other tool in the request it asks. Only a call that no list knows goes back as it is.
 
 ## Calls, results and the observer
 
@@ -1393,7 +1407,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **All parts**
 
 - A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
-- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command. When
+  the connection does not open, the words are in no place: that command has the password.
 - Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
 
 **History**
@@ -1491,6 +1506,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A wrong protocol, compression, time, address or certificate is an error at the start.
 - The extension of VS Code gets no headers. Python sends it the ones of the environment.
 - No request follows a redirect, so a header with a key stays with its service.
+- With HTTP, the log lines of the OpenTelemetry library have only the scheme, the host and the port of the address. The rest can hold a key.
 - The program can also give own certificates as texts (`otlp_certificate`, `otlp_identity`). The files of `OTEL_EXPORTER_OTLP_CERTIFICATE`,
   `OTEL_EXPORTER_OTLP_CLIENT_CERTIFICATE` and `OTEL_EXPORTER_OTLP_CLIENT_KEY` are read one time, at the start.
 - What the program says about headers and compression wins over the variables of the process, also when it says "none".
@@ -2172,6 +2188,12 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
+- The notes about a turn go away when the scheduler gives out the state that has the turn. A `delete` with a journal ends the
+  conversation first, and the entity then sends itself the signal `forget_notes`, which removes the notes from before the delete. It comes
+  again until the store has done it. Without a journal there is no signal.
+- An item that `Runner` runs keeps its place until its code ends, also when the caller drops the request. `stop` waits for it.
+- The live events have a number for each run of a turn. So a reader that comes back after a long time changes to the new run, and a late
+  event of an older run does not count.
 - `CosmosJournal` (crate `agent-framework-rust-cosmos`, feature `journal`) is the journal for workers on more than one machine. The notes
   about one turn have at most 2 MB there. A turn with more fails with a clear error.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
@@ -2184,6 +2206,11 @@ framework, so a .NET program cannot read it.
 - A number that does not fit into 64 bits is a float, and a counter with a decimal point has the precision of a float: Python counts its
   digits. A state with such a counter above 2^53 has another digest here, so its migration is refused.
 - The size of a state is the length of its compact JSON in UTF-8.
+- The proofs that a turn finished have a limit: 30 days and 1,000 turns, see `with_proof_limit`. In Python and .NET they stay for ever, and
+  after some thousand turns they alone are larger than a state can be, so the conversation takes no more turns. The state notes the time
+  of the last proof that went. A request from before that time gets the error `RequestTooOld` and does not run. A request without
+  `created_at` has no time, so it runs. A proof stays for one hour at least.
+- The notes about messages that came with an id have no limit, as in Python. They grow only when a caller sends such messages.
 - Retention removes the oldest groups and counts the bytes of each. A call with an open question to a person protects its group.
 - The numbers about retention have the names, the units and the meter of Python, and no other switch than the one of the telemetry. An
   operation with an answer always says `returned` and `unknown`: the scheduler saves the state after the answer, and the entity never

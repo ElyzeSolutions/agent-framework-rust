@@ -5,7 +5,6 @@ use agent_framework_core::types::{AgentResponse, Message, Result, UsageDetails};
 use agent_framework_core::{AgentExt as _, AgentStream, ChatClient as _, ChatRequest, Session};
 use agent_framework_telemetry::{ObservedClient, TelemetryConversation};
 use agent_framework_testkit::{Recorder, SpanRecord};
-use futures_util::StreamExt as _;
 
 use super::small_agent::{SmallAgent, parts};
 use super::{Probe, SENSITIVE};

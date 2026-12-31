@@ -142,7 +142,10 @@ async fn a_removal_with_a_lost_answer_is_done() {
     }
     let is_deletion = |seen: &Seen| seen.is_batch() && !seen.operations("Delete").is_empty();
     fake.trouble(is_deletion, Trouble::LostAnswer);
-    store.remove_session("s").await.unwrap();
+    store
+        .remove_session("s", clock.wall() + HOUR)
+        .await
+        .unwrap();
     assert_eq!(fake.documents("notes").len(), 0);
     store.remove(&TurnKey::new("s", "1")).await.unwrap();
 }
@@ -164,7 +167,10 @@ async fn a_document_of_another_kind_stays() {
     fake.put("notes", other);
     clock.advance(HOUR * 2);
     store.purge(clock.wall()).await.unwrap();
-    store.remove_session("s").await.unwrap();
+    store
+        .remove_session("s", clock.wall() + HOUR)
+        .await
+        .unwrap();
     assert_eq!(fake.documents("notes").len(), 1);
 }
 
@@ -203,6 +209,9 @@ async fn the_journal_works_on_the_service() {
     journal.purge().await.unwrap();
     assert!(store.read(&other).await.unwrap().is_none());
     ours(journal.claim(&other).await.unwrap());
-    journal.forget_session(&session).await.unwrap();
+    journal
+        .forget_session(&session, clock.wall())
+        .await
+        .unwrap();
     assert!(store.read(&other).await.unwrap().is_none());
 }

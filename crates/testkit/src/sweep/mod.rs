@@ -11,15 +11,15 @@ mod troubles;
 use std::sync::Arc;
 
 use agent_framework_agent::ChatAgentBuilder;
-use agent_framework_core::HistoryStore;
 use agent_framework_core::types::Message;
+use agent_framework_core::{HistoryStore, Session};
 use futures_util::{StreamExt as _, stream};
 
 pub use troubles::{TroubledHistory, WriteTrouble, WriteTroubles};
 
 use chat::{Chat, Way, asks, uses_tool};
 
-use crate::say;
+use crate::{reloaded, say};
 
 /// No run of the sweep has so many steps or writes.
 const MOST: usize = 80;
@@ -31,6 +31,7 @@ const AT_ONCE: usize = 12;
 pub struct SweptPlace {
     open: Box<dyn Fn() -> Arc<dyn HistoryStore>>,
     troubles: WriteTroubles,
+    is_in_session: bool,
 }
 
 impl SweptPlace {
@@ -42,7 +43,16 @@ impl SweptPlace {
         Self {
             open: Box::new(move || Arc::new(open())),
             troubles: troubles.clone(),
+            is_in_session: false,
         }
+    }
+
+    /// Says that the store keeps everything in the session. The older turns are then in a copy of the session, so the sweep plays them
+    /// one time and not for each case. That is much quicker.
+    #[must_use]
+    pub fn in_session(mut self) -> Self {
+        self.is_in_session = true;
+        self
     }
 }
 
@@ -109,8 +119,9 @@ impl<F: AsyncFn() -> SweptPlace> HistorySweep<F> {
     }
 
     async fn each_number(&self, end: End, way: Way) {
+        let mut older = None;
         for number in 1..MOST {
-            if !self.is_reached(end, way, number).await {
+            if !self.is_reached(end, way, number, &mut older).await {
                 assert!(number > 1, "{end:?} {way:?}: nothing happened");
                 return;
             }
@@ -118,12 +129,26 @@ impl<F: AsyncFn() -> SweptPlace> HistorySweep<F> {
         panic!("{end:?} {way:?}: the run has more steps than the sweep");
     }
 
-    /// One conversation. `false`: the run has no step with this number.
-    async fn is_reached(&self, end: End, way: Way, number: usize) -> bool {
+    /// One conversation. `false`: the run has no step with this number. `older` keeps the session after the older turns, when the
+    /// history is in it.
+    async fn is_reached(
+        &self,
+        end: End,
+        way: Way,
+        number: usize,
+        older: &mut Option<Session>,
+    ) -> bool {
         let place = (self.place)().await;
         let name = format!("{end:?} {number} {way:?}");
         let mut chat = Chat::new(place, way, self.change.clone(), name);
-        chat.older_turns().await;
+        if let Some(older) = older {
+            chat.session = reloaded(older);
+        } else {
+            chat.older_turns().await;
+            if chat.place.is_in_session {
+                *older = Some(reloaded(&chat.session));
+            }
+        }
         if !chat.run_to(end, number).await {
             return false;
         }

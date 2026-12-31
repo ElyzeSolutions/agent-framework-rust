@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_core::{BoxFuture, ChatClient, ChatRequest};
+use agent_framework_core::{BoxFuture, ChatClient, ChatRequest, share};
 
 use crate::McpError;
 
@@ -52,9 +52,9 @@ pub struct Sampling {
 impl Sampling {
     /// Uses this client. Until [`Sampling::approve_with`] sets an approval, each request is refused.
     #[must_use]
-    pub fn new(client: Arc<dyn ChatClient>) -> Self {
+    pub fn new(client: impl ChatClient + 'static) -> Self {
         Self {
-            client,
+            client: share(client, |it| it),
             approval: None,
             on_failure: None,
             max_tokens: NonZeroU32::new(4096),

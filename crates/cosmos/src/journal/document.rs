@@ -1,7 +1,7 @@
 //! The form of a note in the container.
 
 use std::fmt::Write as _;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_durable::journal::{JournalNote, TurnKey};
@@ -42,25 +42,24 @@ pub(super) fn hash(text: &str) -> String {
     hash
 }
 
-/// Full seconds since 1970.
-pub(super) fn seconds(time: SystemTime) -> u64 {
-    time.duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs()
+/// Seconds since 1970, with milliseconds.
+pub(super) fn seconds(time: SystemTime) -> f64 {
+    let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
+    Duration::new(since.as_secs(), since.subsec_millis() * 1_000_000).as_secs_f64()
 }
 
 /// The document of a note.
 pub(super) fn write(place: &Place, note: JournalNote) -> Result<JsonMap> {
-    let expires = seconds(note.expires).saturating_add(1);
-    // The service counts from its own clock. It takes no zero, and no more than 31 bits.
-    let rest = expires.saturating_sub(seconds(SystemTime::now()));
-    let rest = rest.clamp(1, i32::MAX.unsigned_abs().into());
+    // The service counts from its own clock, in full seconds. It takes no zero, and no more than 31 bits.
+    let rest = note.expires.duration_since(SystemTime::now());
+    let rest = rest.unwrap_or_default().as_secs().saturating_add(1);
+    let rest = rest.min(i32::MAX.unsigned_abs().into());
     let mut document = JsonMap::new();
     let fields: [(&str, Value); 6] = [
         ("id", place.id.as_str().into()),
         ("session", place.session.as_str().into()),
         ("kind", KIND.into()),
-        ("expires", expires.into()),
+        ("expires", seconds(note.expires).into()),
         ("ttl", rest.into()),
         ("text", note.text.into()),
     ];

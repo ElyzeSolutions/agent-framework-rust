@@ -27,11 +27,24 @@ const LOOK: Duration = Duration::from_millis(500);
 
 /// Sends the events of one run of a turn.
 struct LiveSink {
-    run: String,
+    run: Run,
     queue: mpsc::Sender<LiveEvent>,
     pump: Pump,
     /// An event found no place.
     is_behind: AtomicBool,
+}
+
+/// Who writes the events.
+#[derive(Clone)]
+struct Run {
+    id: String,
+    order: u64,
+}
+
+impl Run {
+    fn event(&self, kind: LiveKind) -> LiveEvent {
+        LiveEvent::new(self.id.as_str(), kind).with_order(self.order)
+    }
 }
 
 /// The task ends with the turn.
@@ -44,9 +57,10 @@ impl Drop for Pump {
 }
 
 impl LiveSink {
-    fn open(channel: Arc<dyn LiveChannel>, turn: TurnKey) -> Self {
+    fn open(channel: Arc<dyn LiveChannel>, turn: TurnKey, order: u64) -> Self {
         let (queue, events) = mpsc::channel(QUEUE);
-        let run = uuid::Uuid::new_v4().simple().to_string();
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        let run = Run { id, order };
         let pump = pump(channel, turn, run.clone(), events);
         Self {
             run,
@@ -66,7 +80,7 @@ impl LiveSink {
     }
 
     async fn send(&self, kind: LiveKind) {
-        let event = |kind| LiveEvent::new(self.run.as_str(), kind);
+        let event = |kind| self.run.event(kind);
         if self.is_behind.load(Ordering::Relaxed) {
             if self.queue.try_send(event(LiveKind::Missing)).is_err() {
                 return;
@@ -84,14 +98,14 @@ impl LiveSink {
 async fn pump(
     channel: Arc<dyn LiveChannel>,
     turn: TurnKey,
-    run: String,
+    run: Run,
     mut events: mpsc::Receiver<LiveEvent>,
 ) {
     let mut is_lost = false;
     loop {
         let mut batch = Vec::new();
         if is_lost {
-            batch.push(LiveEvent::new(run.as_str(), LiveKind::Missing));
+            batch.push(run.event(LiveKind::Missing));
         }
         if events.recv_many(&mut batch, BATCH).await == 0 {
             return;
@@ -120,9 +134,10 @@ pub(crate) struct LiveTurn {
 
 impl LiveTurn {
     /// Tells the readers that the agent starts. When somebody asked for the stop before, the token has it already.
-    pub(crate) async fn open(channel: Arc<dyn LiveChannel>, turn: TurnKey) -> Self {
+    /// `order` is higher for a later run of the turn.
+    pub(crate) async fn open(channel: Arc<dyn LiveChannel>, turn: TurnKey, order: u64) -> Self {
         let live = Self {
-            sink: LiveSink::open(Arc::clone(&channel), turn.clone()),
+            sink: LiveSink::open(Arc::clone(&channel), turn.clone(), order),
             channel,
             turn,
             stop: StopToken::new(),

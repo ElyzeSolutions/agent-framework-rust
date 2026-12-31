@@ -8,7 +8,6 @@ use agent_framework_core::{ChatClient as _, ChatOptions, StopToken};
 use agent_framework_testkit::{check_no_local_call, tool};
 use agent_framework_transport::Body;
 use bytes::Bytes;
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use crate::answers::{

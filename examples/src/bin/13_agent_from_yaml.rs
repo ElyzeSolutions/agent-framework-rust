@@ -2,9 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::Result;
-use agent_framework_core::{AgentExt, ChatClient, Tool};
-use agent_framework_declarative::AgentFactory;
+use agent_framework::declarative::AgentFactory;
+use agent_framework::{AgentExt, ChatClient, Result, Tool};
 use schemars::JsonSchema;
 use serde::Deserialize;
 

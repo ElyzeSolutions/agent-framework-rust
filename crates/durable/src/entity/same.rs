@@ -40,6 +40,7 @@ impl DurableAgent {
             && one.retention == two.retention
             && one.state_limit == two.state_limit
             && one.window == two.window
+            && one.proofs == two.proofs
             && one.time_to_live == two.time_to_live
             && one.check_pause == two.check_pause
     }

@@ -2,11 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::ChatAgent;
-use agent_framework_core::types::Result;
-use agent_framework_core::{
-    AgentExt, BoxFuture, ChatClient, ContextProvider, FinishedTurn, Session, Turn,
-};
+use agent_framework::core::{BoxFuture, FinishedTurn, Turn};
+use agent_framework::{AgentExt, ChatAgent, ChatClient, ContextProvider, Result, Session};
 
 /// One provider serves many sessions, so the name is in the session and not here.
 struct UserMemory;

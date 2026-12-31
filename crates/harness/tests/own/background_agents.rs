@@ -14,7 +14,6 @@ use agent_framework_harness::BackgroundAgentsProvider;
 use agent_framework_harness::background::{BackgroundTaskStatus, BackgroundTasks};
 use agent_framework_harness::looping::{AgentLoop, BackgroundTasksRunning};
 use agent_framework_testkit::{ActingAgent, FakeClient, in_time, restored, say};
-use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
 use crate::background::{Desk, Gate, Worker, provider, until};

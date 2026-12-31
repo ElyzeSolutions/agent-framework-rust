@@ -6,7 +6,6 @@ use agent_framework_claude::{ClaudeOptions, Hook, PermissionAnswer};
 use agent_framework_core::types::{ErrorKind, JsonMap};
 use agent_framework_core::{AgentExt, Session, StopToken, Tool, ToolContext, ToolError};
 use agent_framework_testkit::in_time;
-use futures_util::StreamExt;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 

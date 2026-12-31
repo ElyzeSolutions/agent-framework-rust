@@ -82,7 +82,7 @@ async fn a_new_summary_never_has_the_id_of_an_old_one() {
 #[test]
 fn an_empty_prompt_is_the_default_one() {
     let client = FakeClient::saying("s");
-    let strategy = SummarizationStrategy::new(Arc::clone(&client) as _).with_prompt("");
+    let strategy = SummarizationStrategy::new(Arc::clone(&client)).with_prompt("");
     let strategy = strategy.with_target_count(1).unwrap().with_threshold(0);
     let mut list = MessageList::from(vec![Message::user("a"), Message::user("b")]);
     let (changed, _) = crate::logs::logs_of(agent_framework_core::CompactionStrategy::compact(

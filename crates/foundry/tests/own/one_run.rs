@@ -9,7 +9,6 @@ use agent_framework_core::{
     AgentContext, AgentExt as _, Middleware, MiddlewareFuture, MiddlewareSet, Next, Session,
 };
 use agent_framework_foundry::FoundryAgent;
-use futures_util::StreamExt as _;
 use serde_json::json;
 
 use crate::agents::{Script, answered};

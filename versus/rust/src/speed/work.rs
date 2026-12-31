@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{AgentResponse, Content, Message, Role};
 use agent_framework_core::{AgentExt as _, Session};
-use futures_util::StreamExt as _;
 use futures_util::future::try_join_all;
 use rustix::time::{ClockId, clock_gettime};
 use tokio::runtime::Builder;

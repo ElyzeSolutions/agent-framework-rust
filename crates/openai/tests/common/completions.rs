@@ -8,7 +8,6 @@ use agent_framework_openai::client::Environment;
 use agent_framework_openai::completions::{
     CompletionDialect, OpenAiChatCompletionClient, OpenAiChatCompletionClientBuilder,
 };
-use futures_util::StreamExt as _;
 use http::StatusCode;
 use serde_json::{Value, json};
 

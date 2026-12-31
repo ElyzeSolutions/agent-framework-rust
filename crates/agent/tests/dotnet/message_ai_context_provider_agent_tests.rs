@@ -4,7 +4,6 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::AgentExt as _;
 use agent_framework_core::types::Content;
 use agent_framework_testkit::{FakeClient, Reply, in_time, update};
-use futures_util::StreamExt as _;
 
 use crate::support::{Probe, Seen};
 

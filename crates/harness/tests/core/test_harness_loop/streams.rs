@@ -12,7 +12,6 @@ use agent_framework_core::{
 };
 use agent_framework_harness::looping::{AgentLoop, GO_ON, LoopRound};
 use agent_framework_testkit::{AgentPlayed, in_time, update};
-use futures_util::StreamExt as _;
 
 use super::{COMPLETE, alone, always, asked, goes, has, is_open, looping};
 use crate::talk::Talk;

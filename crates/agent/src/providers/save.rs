@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Message, Result};
-use agent_framework_core::{History, SaveContext, Session, keys};
+use agent_framework_core::{History, MessageFilter, SaveContext, Session, keys};
 
 use super::Providers;
 use crate::history::without_deferred_results;
@@ -54,15 +54,20 @@ impl Providers {
             }
         }
         if history.save_input {
-            messages.extend_from_slice(part.input);
+            let filter = history.filter_input.as_ref();
+            messages.extend(MessageFilter::apply(filter, part.input.to_vec()));
         }
         if history.save_answers {
             // A store that is only written, for example for an audit, gets the whole answer.
-            if history.load && history.save_input && session.contains(keys::DEFERRED_RESULTS) {
-                messages.extend(without_deferred_results(part.answer));
+            let is_partial =
+                history.load && history.save_input && session.contains(keys::DEFERRED_RESULTS);
+            let answers = if is_partial {
+                without_deferred_results(part.answer)
             } else {
-                messages.extend_from_slice(part.answer);
-            }
+                part.answer.to_vec()
+            };
+            let filter = history.filter_answers.as_ref();
+            messages.extend(MessageFilter::apply(filter, answers));
         }
         if !messages.is_empty() {
             history.store.save(session, &messages).await?;

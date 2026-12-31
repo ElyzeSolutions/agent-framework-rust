@@ -1,8 +1,8 @@
 //! Runs a strategy on the list of one model call, or on a stored history.
 
-use agent_framework_core::Compaction;
 use agent_framework_core::transcript::MessageList;
 use agent_framework_core::types::Result;
+use agent_framework_core::{Compaction, CompactionContext};
 
 use crate::annotate::{annotate, visible_tokens};
 use crate::scope::Scope;
@@ -58,6 +58,20 @@ pub async fn apply_compaction(
     compaction: &Compaction,
     phase: Phase,
 ) -> Result<Outcome> {
+    apply_compaction_with(list, compaction, phase, &CompactionContext::default()).await
+}
+
+/// The same as [`apply_compaction`], and the strategy knows more about the request, for example its limit of tokens.
+///
+/// # Errors
+///
+/// The error of the strategy, unchanged. The list is then as it was before.
+pub async fn apply_compaction_with(
+    list: &mut MessageList,
+    compaction: &Compaction,
+    phase: Phase,
+    context: &CompactionContext,
+) -> Result<Outcome> {
     let strategy = compaction.strategy.as_ref();
     let own = || strategy.and_then(|strategy| strategy.tokenizer());
     let tokenizer = compaction.tokenizer.clone().or_else(own);
@@ -75,7 +89,7 @@ pub async fn apply_compaction(
     let (messages_before, tokens_before) = size(scope.list());
     let mut changed = false;
     if let Some(strategy) = strategy {
-        changed = strategy.compact(scope.list()).await?;
+        changed = strategy.compact_with(scope.list(), context).await?;
         if changed {
             annotate(scope.list(), tokenizer);
         }

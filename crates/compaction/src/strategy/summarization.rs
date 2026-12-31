@@ -1,12 +1,14 @@
 //! Lets a model write a summary of old messages.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use agent_framework_core::transcript::{CharacterEstimate, GroupKind, MessageList, Tokenizer};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{
-    BoxFuture, ChatClient, ChatOptions, ChatRequest, CompactionStrategy, Delivery,
+    BoxFuture, ChatClient, ChatOptions, ChatRequest, CompactionContext, CompactionStrategy,
+    Delivery, PreparedCompaction,
 };
 
 use super::{Pins, SharedTokenizer, require, select_summary_input};
@@ -38,6 +40,9 @@ const TOO_MANY_FAILURES: u32 = 3;
 ///
 /// The summary stays in the conversation, and the model trusts it like each other answer. So use a client that you trust as much as
 /// the main one: a bad summary can bring instructions into the conversation.
+///
+/// A program can also ask for the summary beside the run, with [`prepare`](CompactionStrategy::prepare). It starts at half of the
+/// threshold, so the summary is ready when a request needs it.
 ///
 /// When the client fails, nothing changes and the run goes on. The third failure in a row is an error in the log.
 pub struct SummarizationStrategy {
@@ -122,14 +127,14 @@ impl SummarizationStrategy {
         self
     }
 
-    /// The visible groups that are too old to stay.
-    fn old_groups(&self, groups: &Groups<'_>) -> Vec<usize> {
+    /// The visible groups that are too old to stay, when there are more messages than the target and the threshold.
+    fn old_groups(&self, groups: &Groups<'_>, threshold: usize) -> Vec<usize> {
         let talk: Vec<_> = groups
             .visible()
             .filter(|group| group.kind() != GroupKind::System)
             .collect();
         let total: usize = talk.iter().map(GroupRef::visible_messages).sum();
-        if total <= self.target.saturating_add(self.threshold) {
+        if total <= self.target.saturating_add(threshold) {
             return Vec::new();
         }
         let mut kept = 0;
@@ -147,11 +152,15 @@ impl SummarizationStrategy {
             .collect()
     }
 
-    async fn summarize(&self, list: &mut MessageList) -> Result<bool> {
-        let mut groups = Groups::of(list, Some(self.tokenizer.as_ref()));
-        let old = self.old_groups(&groups);
+    /// Lets the model write a summary of the old groups. The answer has these groups too.
+    async fn write(
+        &self,
+        groups: &Groups<'_>,
+        threshold: usize,
+    ) -> Result<Option<(Vec<usize>, Message)>> {
+        let old = self.old_groups(groups, threshold);
         if old.is_empty() {
-            return Ok(false);
+            return Ok(None);
         }
         let messages: Vec<Vec<&Message>> = old
             .iter()
@@ -172,7 +181,7 @@ impl SummarizationStrategy {
                 "Skipping summarization compaction: no complete message group fits within max_summary_input_tokens."
             );
             self.failed();
-            return Ok(false);
+            return Ok(None);
         }
         let covered: Vec<_> = input
             .groups
@@ -188,18 +197,40 @@ impl SummarizationStrategy {
                     "Skipping summarization compaction: summary generation failed ({error})."
                 );
                 self.failed();
-                return Ok(false);
+                return Ok(None);
             }
         };
         if summary.is_empty() {
             tracing::warn!("Skipping summarization compaction: summarizer returned no text.");
             self.failed();
-            return Ok(false);
+            return Ok(None);
         }
         self.failures.store(0, Ordering::Relaxed);
-        let id = format!("summary_{}", groups.messages());
-        groups.summarize(&covered, id, summary, reason::SUMMARIZED);
-        Ok(groups.finish())
+        let summary = Message::assistant(summary).with_id(summary_id(groups));
+        Ok(Some((covered, summary)))
+    }
+
+    /// The groups of a prepared summary, when it covers each of them completely and all of them can go.
+    fn covered_groups(
+        &self,
+        groups: &Groups<'_>,
+        prepared: &PreparedCompaction,
+    ) -> Option<Vec<usize>> {
+        let ids: HashSet<&str> = prepared.covers.iter().map(String::as_str).collect();
+        let mut covered = Vec::new();
+        for group in groups.visible() {
+            let visible = group.entries().filter(|entry| !entry.is_excluded());
+            let known = visible.filter_map(|entry| entry.message.message_id.as_deref());
+            let known = known.filter(|id| ids.contains(id)).count();
+            if known == 0 {
+                continue;
+            }
+            if known < group.visible_messages() || self.pins.hold(&group) {
+                return None;
+            }
+            covered.push(group.index());
+        }
+        Some(covered)
     }
 
     async fn ask(&self, conversation: String) -> Result<String, Error> {
@@ -235,13 +266,61 @@ impl CompactionStrategy for SummarizationStrategy {
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
             let mut scope = Scope::open(messages);
-            let changed = self.summarize(scope.list()).await?;
+            let mut groups = Groups::of(scope.list(), Some(self.tokenizer.as_ref()));
+            if let Some((old, summary)) = self.write(&groups, self.threshold).await? {
+                groups.summarize_as(&old, summary, reason::SUMMARIZED);
+            }
+            let changed = groups.finish();
             scope.close();
             Ok(changed)
         })
     }
 
+    fn prepare<'a>(
+        &'a self,
+        mut messages: MessageList,
+        _: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<Option<PreparedCompaction>>> {
+        Box::pin(async move {
+            // The ids are the same ones that the run gives to these messages later.
+            let mut scope = Scope::open(&mut messages);
+            let groups = Groups::of(scope.list(), Some(self.tokenizer.as_ref()));
+            let Some((old, summary)) = self.write(&groups, self.threshold / 2).await? else {
+                return Ok(None);
+            };
+            let old = old.iter().filter_map(|index| groups.get(*index));
+            let covers = old
+                .flat_map(|group| group.entries())
+                .filter(|entry| !entry.is_excluded())
+                .filter_map(|entry| entry.message.message_id.clone());
+            Ok(Some(PreparedCompaction::new(summary, covers.collect())))
+        })
+    }
+
+    fn apply(&self, prepared: &PreparedCompaction, messages: &mut MessageList) -> bool {
+        let mut scope = Scope::open(messages);
+        if !prepared.fits(scope.list()) {
+            return false;
+        }
+        let mut groups = Groups::of(scope.list(), Some(self.tokenizer.as_ref()));
+        let Some(covered) = self.covered_groups(&groups, prepared) else {
+            return false;
+        };
+        let mut summary = prepared.summary.clone();
+        if summary.message_id.as_ref().is_none_or(String::is_empty) {
+            summary = summary.with_id(summary_id(&groups));
+        }
+        groups.summarize_as(&covered, summary, reason::SUMMARIZED);
+        let changed = groups.finish();
+        scope.close();
+        changed
+    }
+
     fn tokenizer(&self) -> Option<Arc<dyn Tokenizer>> {
         Some(Arc::clone(&self.tokenizer))
     }
+}
+
+fn summary_id(groups: &Groups<'_>) -> String {
+    format!("summary_{}", groups.messages())
 }

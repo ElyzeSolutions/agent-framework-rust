@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::transcript::{GroupKind, MessageList, Tokenizer};
 use agent_framework_core::types::Result;
-use agent_framework_core::{BoxFuture, CompactionStrategy};
+use agent_framework_core::{BoxFuture, CompactionContext, CompactionStrategy, PreparedCompaction};
 
 use super::{Pins, SharedTokenizer};
 use crate::groups::{GroupRef, Groups};
@@ -15,6 +15,8 @@ use crate::scope::Scope;
 ///
 /// When they are not enough, it hides the oldest groups, and at last instructions. The newest group always stays, so the list can
 /// still be too large.
+///
+/// When the run knows the limit of the request, the messages and all other parts of the request together stay below that one too.
 pub struct TokenBudgetComposedStrategy {
     budget: u64,
     strategies: Vec<Arc<dyn CompactionStrategy>>,
@@ -57,14 +59,21 @@ impl TokenBudgetComposedStrategy {
         Groups::of(list, Some(self.tokenizer.as_ref()))
     }
 
-    async fn run(&self, list: &mut MessageList) -> Result<bool> {
-        if self.groups(list).visible_tokens() <= self.budget {
+    /// The tokens for the messages of this request.
+    fn budget(&self, context: &CompactionContext) -> u64 {
+        let room = |limit: u64| limit.saturating_sub(context.fixed_tokens);
+        self.budget.min(context.token_limit.map_or(u64::MAX, room))
+    }
+
+    async fn run(&self, list: &mut MessageList, context: &CompactionContext) -> Result<bool> {
+        let budget = self.budget(context);
+        if self.groups(list).visible_tokens() <= budget {
             return Ok(false);
         }
         let mut changed = false;
         for strategy in &self.strategies {
-            changed |= strategy.compact(list).await?;
-            if self.stops_early && self.groups(list).visible_tokens() <= self.budget {
+            changed |= strategy.compact_with(list, context).await?;
+            if self.stops_early && self.groups(list).visible_tokens() <= budget {
                 return Ok(changed);
             }
         }
@@ -83,7 +92,7 @@ impl TokenBudgetComposedStrategy {
                 .iter()
                 .filter(|(_, is_system)| *is_system == are_system)
             {
-                if groups.visible_tokens() <= self.budget {
+                if groups.visible_tokens() <= budget {
                     break;
                 }
                 groups.exclude(*index, reason);
@@ -100,11 +109,47 @@ impl CompactionStrategy for TokenBudgetComposedStrategy {
 
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
+            self.compact_with(messages, &CompactionContext::default())
+                .await
+        })
+    }
+
+    fn compact_with<'a>(
+        &'a self,
+        messages: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
             let mut scope = Scope::open(messages);
-            let changed = self.run(scope.list()).await?;
+            let changed = self.run(scope.list(), context).await?;
             scope.close();
             Ok(changed)
         })
+    }
+
+    /// From half of the budget on, the first strategy that has a summary gives it.
+    fn prepare<'a>(
+        &'a self,
+        mut messages: MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<Option<PreparedCompaction>>> {
+        Box::pin(async move {
+            if self.groups(&mut messages).visible_tokens() <= self.budget(context) / 2 {
+                return Ok(None);
+            }
+            for strategy in &self.strategies {
+                let prepared = strategy.prepare(messages.clone(), context).await?;
+                if prepared.is_some() {
+                    return Ok(prepared);
+                }
+            }
+            Ok(None)
+        })
+    }
+
+    fn apply(&self, prepared: &PreparedCompaction, messages: &mut MessageList) -> bool {
+        let mut strategies = self.strategies.iter();
+        strategies.any(|strategy| strategy.apply(prepared, messages))
     }
 
     fn tokenizer(&self) -> Option<Arc<dyn Tokenizer>> {

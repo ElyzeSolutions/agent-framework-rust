@@ -4,6 +4,7 @@
 //! result are one group, and a group is never cut.
 //!
 //! - [`apply_compaction`]: runs a strategy before a model call. [`MessageList::take_changes`] then has the decisions for the run.
+//! - [`apply_compaction_with`]: the same, with the limit and the other tokens of the request.
 //! - The strategies: [`TruncationStrategy`], [`SlidingWindowStrategy`], [`ToolResultCompactionStrategy`],
 //!   [`SelectiveToolCallCompactionStrategy`], [`SummarizationStrategy`], and [`TokenBudgetComposedStrategy`] and
 //!   [`ContextWindowCompactionStrategy`], which join several steps.
@@ -33,7 +34,7 @@ mod summary_text;
 mod token_text;
 
 pub use annotate::{annotate, annotate_from, extend, visible_tokens};
-pub use apply::{Outcome, Phase, apply_compaction};
+pub use apply::{Outcome, Phase, apply_compaction, apply_compaction_with};
 pub use groups::{GroupRef, Groups};
 pub use links::approval_pairs;
 pub use pairs::{CallPair, ContentPlace, call_result_pairs, completed_calls, new_requests};

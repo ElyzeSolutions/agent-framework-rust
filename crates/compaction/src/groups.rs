@@ -36,6 +36,7 @@ struct Group {
     kind: GroupKind,
     turn: usize,
     visible: usize,
+    is_pinned: bool,
 }
 
 /// One group of a list.
@@ -62,8 +63,9 @@ impl<'a> Groups<'a> {
                 groups.push(Group {
                     places: Vec::new(),
                     kind: mark.kind,
-                    turn: turns.next(mark.kind),
+                    turn: turns.next(mark.kind, entry.marks.turn.as_deref()),
                     visible: 0,
+                    is_pinned: false,
                 });
                 groups.len() - 1
             });
@@ -71,6 +73,7 @@ impl<'a> Groups<'a> {
                 continue;
             };
             group.places.push(place);
+            group.is_pinned |= entry.marks.pinned;
             if !entry.is_excluded() {
                 group.visible += 1;
                 visible_messages += 1;
@@ -159,10 +162,11 @@ impl<'a> Groups<'a> {
         Some(needed.unwrap_or(last).index)
     }
 
-    /// Hides a group. The answer is true when the model saw it before.
+    /// Hides a group. The answer is true when the model saw it before. A group with a pinned message stays.
     pub fn exclude(&mut self, index: usize, reason: impl Into<Cow<'static, str>>) -> bool {
         let reason = Reason(reason.into());
-        let Some(group) = self.groups.get(index).filter(|group| group.visible > 0) else {
+        let is_free = |group: &&Group| group.visible > 0 && !group.is_pinned;
+        let Some(group) = self.groups.get(index).filter(is_free) else {
             return false;
         };
         for place in group.places.clone() {
@@ -194,7 +198,8 @@ impl<'a> Groups<'a> {
 
     /// Hides groups and puts an answer of the assistant before the first one. The summary and its sources know each other.
     ///
-    /// The id gets a number at its end when another message has it already. The answer is the final id.
+    /// The id gets a number at its end when another message has it already. The answer is the final id. A group with a pinned
+    /// message stays, and the summary does not cover it.
     pub fn summarize(
         &mut self,
         groups: &[usize],
@@ -202,7 +207,19 @@ impl<'a> Groups<'a> {
         text: impl Into<String>,
         reason: impl Into<Cow<'static, str>>,
     ) -> Option<String> {
-        let mut places = self.places(groups);
+        let summary = Message::assistant(text.into()).with_id(id);
+        self.summarize_as(groups, summary, reason)
+    }
+
+    /// The same with a finished message.
+    pub(crate) fn summarize_as(
+        &mut self,
+        groups: &[usize],
+        summary: Message,
+        reason: impl Into<Cow<'static, str>>,
+    ) -> Option<String> {
+        let groups = self.free(groups);
+        let mut places = self.places(&groups);
         places.retain(|place| {
             !self
                 .list
@@ -210,13 +227,7 @@ impl<'a> Groups<'a> {
                 .get(*place)
                 .is_none_or(Entry::is_excluded)
         });
-        self.cover(
-            groups,
-            &places,
-            id.into(),
-            text.into(),
-            &Reason(reason.into()),
-        )
+        self.cover(&groups, &places, summary, &Reason(reason.into()))
     }
 
     /// The same, but the summary also covers messages of the groups that were hidden before.
@@ -227,8 +238,20 @@ impl<'a> Groups<'a> {
         text: String,
         reason: &'static str,
     ) -> Option<String> {
-        let places = self.places(groups);
-        self.cover(groups, &places, id, text, &Reason(Cow::Borrowed(reason)))
+        let groups = self.free(groups);
+        let places = self.places(&groups);
+        let summary = Message::assistant(text).with_id(id);
+        self.cover(&groups, &places, summary, &Reason(Cow::Borrowed(reason)))
+    }
+
+    /// The groups without the pinned ones.
+    fn free(&self, groups: &[usize]) -> Vec<usize> {
+        let is_free = |index: &usize| {
+            self.groups
+                .get(*index)
+                .is_some_and(|group| !group.is_pinned)
+        };
+        groups.iter().copied().filter(is_free).collect()
     }
 
     fn places(&self, groups: &[usize]) -> Vec<usize> {
@@ -242,8 +265,7 @@ impl<'a> Groups<'a> {
         &mut self,
         groups: &[usize],
         places: &[usize],
-        id: String,
-        text: String,
+        summary: Message,
         reason: &Reason,
     ) -> Option<String> {
         places.first()?;
@@ -258,7 +280,7 @@ impl<'a> Groups<'a> {
                 .filter_map(|entry| entry.message.message_id.clone())
                 .collect()
         });
-        let id = ids.take(id);
+        let id = ids.take(summary.message_id.clone().unwrap_or_default());
 
         let sources: Vec<_> = places
             .iter()
@@ -278,7 +300,7 @@ impl<'a> Groups<'a> {
                 mark.summary_of_groups.push(group.id.clone());
             }
         }
-        let summary = Message::assistant(text).with_id(id.clone());
+        let summary = summary.with_id(id.clone());
         let mut entry = Entry::new(with_origins(summary, messages()), Origin::ThisCall);
         entry.marks.group = Some(mark);
         self.summaries.push((first, entry));
@@ -335,10 +357,17 @@ impl<'a> GroupRef<'a> {
         self.group.kind
     }
 
-    /// The number of the turn. A turn starts with a message of a person; turn 0 is all before the first one.
+    /// The number of the turn. A turn starts with a message of a person; turn 0 is all before the first one. When messages say their
+    /// turn in their marks, that counts.
     #[must_use]
     pub fn turn(&self) -> usize {
         self.group.turn
+    }
+
+    /// True when a message of the group is pinned. No strategy can hide the group.
+    #[must_use]
+    pub fn is_pinned(&self) -> bool {
+        self.group.is_pinned
     }
 
     /// True when the model sees a message of this group.
@@ -392,17 +421,25 @@ pub(crate) fn insert_all(entries: &mut Vec<Entry>, mut new: Vec<(usize, Entry)>)
     entries.extend(new.map(|(_, entry)| entry));
 }
 
-/// Counts turns. Several messages of a person in a row are one turn.
+/// Counts turns. The marks of the messages decide. Without them, several messages of a person in a row are one turn.
 #[derive(Default)]
-struct Turns {
+struct Turns<'a> {
     turn: usize,
+    last: usize,
     is_in_question: bool,
+    known: HashMap<&'a str, usize>,
 }
 
-impl Turns {
-    fn next(&mut self, kind: GroupKind) -> usize {
-        if kind == GroupKind::User && !self.is_in_question {
-            self.turn += 1;
+impl<'a> Turns<'a> {
+    fn next(&mut self, kind: GroupKind, id: Option<&'a str>) -> usize {
+        if let Some(id) = id {
+            self.turn = *self.known.entry(id).or_insert_with(|| {
+                self.last += 1;
+                self.last
+            });
+        } else if kind == GroupKind::User && !self.is_in_question {
+            self.last += 1;
+            self.turn = self.last;
         }
         if kind != GroupKind::System {
             self.is_in_question = kind == GroupKind::User;

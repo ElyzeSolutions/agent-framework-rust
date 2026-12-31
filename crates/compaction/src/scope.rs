@@ -23,6 +23,7 @@ impl<'a> Scope<'a> {
         let earlier = list.take_changes();
         let before = list.entries().to_vec();
         show_lost_sources(list.entries_mut());
+        show_pinned(list.entries_mut());
         Self {
             list,
             before,
@@ -39,6 +40,7 @@ impl<'a> Scope<'a> {
     pub(crate) fn close(mut self) -> usize {
         self.is_open = false;
         ensure_ids(self.list);
+        show_pinned(self.list.entries_mut());
         let recorded: HashSet<_> = self.earlier.iter().filter_map(summary_id).collect();
         let (decisions, rejected) = decisions(&self.before, self.list.entries(), &recorded);
         // Marks and summaries of a strategy inside of this one are in the new decisions already.
@@ -81,6 +83,20 @@ fn summary_id(change: &Change) -> Option<&str> {
     match change {
         Change::Summary { message, .. } => message.message_id.as_deref(),
         _ => None,
+    }
+}
+
+/// Shows each pinned message and its group, also when a strategy does not know pins.
+fn show_pinned(entries: &mut [Entry]) {
+    let group = |entry: &Entry| entry.marks.group.as_ref().map(|group| group.id.clone());
+    let pinned = entries.iter().filter(|entry| entry.marks.pinned);
+    let groups: HashSet<_> = pinned.filter_map(group).collect();
+    for entry in entries.iter_mut().filter(|entry| entry.is_excluded()) {
+        if entry.marks.pinned
+            || (!groups.is_empty() && group(entry).is_some_and(|id| groups.contains(&id)))
+        {
+            undo(&mut entry.marks, None);
+        }
     }
 }
 

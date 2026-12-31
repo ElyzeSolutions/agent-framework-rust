@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::transcript::{CharacterEstimate, MessageList, Tokenizer};
 use agent_framework_core::types::Result;
-use agent_framework_core::{BoxFuture, CompactionStrategy};
+use agent_framework_core::{BoxFuture, CompactionContext, CompactionStrategy};
 
 use super::{ToolResultCompactionStrategy, TruncationStrategy, require};
 use crate::groups::{GroupRef, Groups};
@@ -13,6 +13,8 @@ use crate::scope::Scope;
 /// Makes the list smaller in two steps, by the size of the window of the model.
 ///
 /// At half of the room for input, old tool calls become short texts. At 80 percent, the oldest groups go.
+///
+/// When the run knows the limit of the request or the tokens of its instructions and tools, the room is smaller.
 #[derive(Clone)]
 pub struct ContextWindowCompactionStrategy {
     window: u64,
@@ -148,6 +150,20 @@ impl ContextWindowCompactionStrategy {
         Groups::of(list, Some(self.tokenizer.as_ref()))
     }
 
+    /// The same strategy with the room that this request has for messages.
+    fn within(&self, context: &CompactionContext) -> Result<Self> {
+        let input = self.limits.input;
+        let input = input.min(context.token_limit.unwrap_or(input));
+        // Without any room, each group that can go must go.
+        let input = input.saturating_sub(context.fixed_tokens).max(1);
+        let mut strategy = self.clone();
+        strategy.limits = Limits::new(input, self.tool_part, self.truncation_part);
+        let limit = strategy.limits.truncation.max(1);
+        let target = strategy.limits.tools.max(1);
+        strategy.truncation.set_limits(limit, target)?;
+        Ok(strategy)
+    }
+
     /// Runs the strategy at once. It only computes, so a program without async code can use it.
     pub fn compact_now(&self, messages: &mut MessageList) -> bool {
         let mut scope = Scope::open(messages);
@@ -207,6 +223,19 @@ impl CompactionStrategy for ContextWindowCompactionStrategy {
 
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move { Ok(self.compact_now(messages)) })
+    }
+
+    fn compact_with<'a>(
+        &'a self,
+        messages: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
+            if context.token_limit.is_none() && context.fixed_tokens == 0 {
+                return Ok(self.compact_now(messages));
+            }
+            Ok(self.within(context)?.compact_now(messages))
+        })
     }
 
     fn tokenizer(&self) -> Option<Arc<dyn Tokenizer>> {

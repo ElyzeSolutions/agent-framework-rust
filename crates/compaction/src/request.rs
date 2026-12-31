@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use agent_framework_core::transcript::Tokenizer;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Letters, Result, spaced_json};
 use agent_framework_core::{
-    ChatOptions, ChatRequest, ClientInfo, Compaction, CompactionStrategy, Instructions,
-    ResponseFormat, Tool, ToolRunner,
+    ChatOptions, ChatRequest, ClientInfo, Compaction, CompactionContext, CompactionStrategy,
+    Instructions, ResponseFormat, Tool, ToolRunner, ToolVisibility,
 };
 use serde_json::Value;
 
 use crate::annotate::{annotate, visible_tokens};
-use crate::apply::{Phase, apply_compaction};
+use crate::apply::{Phase, apply_compaction_with};
 use crate::scope::Scope;
 
 /// The id that means "the program keeps the history here".
@@ -46,6 +46,7 @@ impl RequestTokens {
 pub struct RequestCounter {
     tokenizer: Arc<dyn Tokenizer>,
     per_item: u64,
+    has_tool_search: bool,
     tools: Mutex<HashMap<ToolKey, (Weak<Value>, u64)>>,
 }
 
@@ -67,6 +68,7 @@ impl RequestCounter {
         Self {
             tokenizer,
             per_item: 0,
+            has_tool_search: false,
             tools: Mutex::default(),
         }
     }
@@ -75,6 +77,13 @@ impl RequestCounter {
     #[must_use]
     pub fn with_tokens_per_item(mut self, tokens: u64) -> Self {
         self.per_item = tokens;
+        self
+    }
+
+    /// The service searches for deferred tools itself, so they take no place in the request.
+    #[must_use]
+    pub fn with_tool_search(mut self) -> Self {
+        self.has_tool_search = true;
         self
     }
 
@@ -121,7 +130,11 @@ impl RequestCounter {
                 strategy: Some(Arc::clone(step)),
                 tokenizer: Some(Arc::clone(&self.tokenizer)),
             };
-            if apply_compaction(&mut request.messages, &compaction, Phase::InRun)
+            let mut context = CompactionContext::new(request.call.clone());
+            context.token_limit = Some(limit);
+            // The tokens per message count here too, because a strategy does not know them.
+            context.fixed_tokens = tokens.total() - visible_tokens(&request.messages);
+            if apply_compaction_with(&mut request.messages, &compaction, Phase::InRun, &context)
                 .await?
                 .changed
             {
@@ -174,6 +187,9 @@ impl RequestCounter {
         let mut total = 0;
         for tool in tools {
             let spec = tool.spec();
+            if self.has_tool_search && spec.visibility == ToolVisibility::Deferred {
+                continue;
+            }
             let mut text = DefaultHasher::new();
             (&spec.name, &spec.description).hash(&mut text);
             let count = |schema: &Value| {

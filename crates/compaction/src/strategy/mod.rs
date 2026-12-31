@@ -37,7 +37,7 @@ use crate::scope::Scope;
 /// A counter that several strategies share.
 pub(crate) type SharedTokenizer = Arc<dyn Tokenizer>;
 
-/// Groups that a program keeps.
+/// Groups that a program keeps with a rule. A group with a pinned message stays too.
 #[derive(Clone, Default)]
 pub(crate) struct Pins(Vec<Pin>);
 
@@ -49,7 +49,7 @@ impl Pins {
     }
 
     fn hold(&self, group: &GroupRef<'_>) -> bool {
-        self.0.iter().any(|pin| pin(group))
+        group.is_pinned() || self.0.iter().any(|pin| pin(group))
     }
 }
 

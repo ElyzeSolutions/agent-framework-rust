@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::transcript::{Change, Entry, MessageKey, MessageList, Tokenizer};
 use agent_framework_core::types::{Content, JsonMap, Message, Result};
-use agent_framework_core::{BoxFuture, CompactionStrategy, Tool};
+use agent_framework_core::{BoxFuture, CompactionContext, CompactionStrategy, Tool};
 use serde_json::{Value, json};
 
 use super::require;
@@ -97,7 +97,7 @@ impl AgentTriggeredCompactionStrategy {
         &self.tool
     }
 
-    async fn run(&self, list: &mut MessageList) -> Result<bool> {
+    async fn run(&self, list: &mut MessageList, context: &CompactionContext) -> Result<bool> {
         annotate(list, None);
         let Some(request) = Request::find(list.entries(), self.tool.name()) else {
             return Ok(false);
@@ -110,10 +110,9 @@ impl AgentTriggeredCompactionStrategy {
             }
         }
         // On an error the caller puts the old list back, so the request is still open.
-        let changed = self.strategy.compact(list).await?;
+        let changed = self.strategy.compact_with(list, context).await?;
         // The own group of the request is hidden here, so each visible message is another one.
-        let hides_trigger =
-            self.hides_trigger && request.is_alone && list.visible().next().is_some();
+        let hides_trigger = self.hides_trigger && request.can_go && list.visible().next().is_some();
         let shown = request
             .hidden()
             .filter(|place| !hides_trigger || !request.group.contains(place));
@@ -130,8 +129,8 @@ struct Request {
     older: Vec<usize>,
     /// The calls that ask: the message and the content.
     calls: Vec<(usize, usize)>,
-    /// The group has no other tool call.
-    is_alone: bool,
+    /// The group has no other tool call, and no program keeps it.
+    can_go: bool,
 }
 
 impl Request {
@@ -177,8 +176,9 @@ impl Request {
         });
         let mut older: Vec<_> = older.flatten().collect();
         older.sort_unstable();
+        let is_pinned = |place: &usize| entries.get(*place).is_some_and(|entry| entry.marks.pinned);
         Some(Self {
-            is_alone: has_only_calls_of(entries, &group, tool),
+            can_go: has_only_calls_of(entries, &group, tool) && !group.iter().any(is_pinned),
             older,
             calls,
             group,
@@ -338,8 +338,19 @@ impl CompactionStrategy for AgentTriggeredCompactionStrategy {
 
     fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
         Box::pin(async move {
+            self.compact_with(messages, &CompactionContext::default())
+                .await
+        })
+    }
+
+    fn compact_with<'a>(
+        &'a self,
+        messages: &'a mut MessageList,
+        context: &'a CompactionContext,
+    ) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
             let mut scope = Scope::open(messages);
-            let changed = self.run(scope.list()).await?;
+            let changed = self.run(scope.list(), context).await?;
             scope.close();
             Ok(changed)
         })

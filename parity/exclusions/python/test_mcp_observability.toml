@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python accepts an older session of the program together with a command. The Rust version has no such session."
+tests = [
+  "core/tests/core/test_mcp_observability.py::test_mcp_stdio_tool_with_command_and_supplied_session_preserves_pipe_transport",
+]

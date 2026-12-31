@@ -4,7 +4,6 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::telemetry::FreshProcess;
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{StopToken, ToolContext};
 use agent_framework_tools::shell::{
@@ -217,15 +216,4 @@ async fn values_of_variables_are_not_in_the_debug_text() {
         text.contains("AF_TOKEN") && !text.contains("secret-value"),
         "{text}"
     );
-}
-
-#[tokio::test]
-async fn a_command_marks_the_use_of_the_shell_tools() {
-    let process = FreshProcess::start();
-    let folder = tempdir().unwrap();
-    let tool = tool(options(folder.path()));
-    assert_eq!(process.token(), None);
-    tool.run("true", None).await.unwrap();
-    // The bit 79 of the public list.
-    assert_eq!(process.token().as_deref(), Some("v1.80000000000000000000"));
 }

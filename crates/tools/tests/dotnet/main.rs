@@ -8,6 +8,7 @@ mod container_user_tests;
 mod docker_shell_executor_tests;
 #[path = "../tools/executors.rs"]
 mod executors;
+mod feature_usage_activation_tests;
 mod file_mount_helper_tests;
 mod file_mount_tests;
 mod head_tail_buffer_tests;

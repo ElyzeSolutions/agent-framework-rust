@@ -8,6 +8,8 @@ new = [
   "DockerShellExecutorTests.cs::DockerShellExecutorTests::BuildRunArgvStateless_PreservesWorkspaceAndEnvironmentAsync",
   # A program can choose the name of the container.
   "DockerShellExecutorTests.cs::DockerShellExecutorTests::Ctor_RespectsExplicitContainerNameAsync",
+  # tracing: a command marks the shell tools in the feature mask, with the number of the list of Python.
+  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_MarksFeatureUsageAsync",
   # The buffer never splits a letter, it keeps everything up to its exact limit, and with no space it still says how much is missing.
   "HeadTailBufferTests.cs::HeadTailBufferTests::Append_MultiByteUtf8_RespectsByteBudgetAndNeverSplitsRunes",
   "HeadTailBufferTests.cs::HeadTailBufferTests::Append_MultiByteUtf8_ExactlyAtCap_PreservesOrderAndAllContent",
@@ -176,10 +178,4 @@ tests = [
 reason = "A text of C# can have half a letter in it (one part of a surrogate pair). A text in Rust cannot."
 tests = [
   "ShellSessionTests.cs::ShellSessionTests::TruncateHeadTail_UnpairedHighSurrogate_DoesNotMisalignByteCount",
-]
-
-[[skip]]
-reason = "Marks in the telemetry of Microsoft which features a program uses. The Rust version sends no such marks."
-tests = [
-  "FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_MarksFeatureUsageAsync",
 ]

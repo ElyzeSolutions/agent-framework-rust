@@ -16,6 +16,7 @@
 - Spans, measurements and log lines for agents, model calls and tools, with the names of the GenAI conventions of OpenTelemetry. Private texts are only there when the program allows it.
 - Spans for workflows: build, run, executors, edges and messages, with links from an executor to the senders of its messages, also after a restart from a checkpoint.
 - A log line has the text of an error, of a model, a tool or a service only when the program allows private data. Without it, it has the kind of the error and the status, the code and the request id of the service. `telemetry::log_text` and `log_private` do the same for your own lines.
+- The exporters take own certificates from the program or from the usual variables, and the compression `deflate`.
 - The crate `agent-framework-rust-opentelemetry` brings them to OpenTelemetry, and `agent-framework-rust-exporters` sets up OTLP, the console and the resource from the usual variables.
 - Requests to the model name the framework in `User-Agent`. Requests to Azure also say which features the process used. Two variables switch it off, the same ones as in Python.
 - Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment, of a profile or of your own source, or use an API key. A wrong clock of the machine is corrected.

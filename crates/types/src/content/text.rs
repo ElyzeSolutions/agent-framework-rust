@@ -41,6 +41,9 @@ pub struct ErrorContent {
 /// A person must give a consent on a page before the work can go on.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct ConsentRequest {
+    /// The id that the service gave to the request.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// The address of the page.
     pub consent_link: String,
 }

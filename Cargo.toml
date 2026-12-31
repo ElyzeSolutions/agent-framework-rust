@@ -25,6 +25,7 @@ agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }
 agent-framework-rust-mcp = { path = "crates/mcp", version = "0.1.0" }
 agent-framework-rust-mem0 = { path = "crates/mem0", version = "0.1.0" }
+agent-framework-rust-mongodb = { path = "crates/mongodb", version = "0.1.0" }
 agent-framework-rust-nvidia = { path = "crates/nvidia", version = "0.1.0" }
 agent-framework-rust-openai = { path = "crates/openai", version = "0.1.0" }
 agent-framework-rust-telemetry = { path = "crates/telemetry", version = "0.1.0" }
@@ -42,6 +43,7 @@ futures-core = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 hmac = "0.13"
 http = "1"
+mongodb = { version = "3.11", default-features = false, features = ["bson-3", "compat-3-3-0", "dns-resolver", "rustls-tls"] }
 percent-encoding = "2"
 reqwest = { version = "0.13", default-features = false, features = ["http2", "rustls", "stream"] }
 regex = "1"

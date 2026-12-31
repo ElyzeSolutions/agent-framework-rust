@@ -20,3 +20,5 @@
 - A client of the Embeddings API, at OpenAI, at Azure and at other services with the same API.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
 - Agents on other machines over the A2A protocol, and a server that offers an agent to others: with tasks, streams, conversations, separate callers, and a card with the skills of the agent.
+- Vector stores for Qdrant, Azure AI Search and Azure Cosmos DB over HTTP, and for MongoDB with its driver. Each one is an own crate, or a part of one, and passes the conformance tests.
+- Context for an agent from an index or a knowledge base of Azure AI Search.

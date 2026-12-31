@@ -412,3 +412,44 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - The skills of a card are only the ones that the program names. Python takes them from the providers of the agent.
 - A schema with references is followed to find the types of an input.
+
+## Vector stores
+
+- An error of a service has its code, not its words, because the words can repeat values of a record. A program can read them in the
+  cause of the error.
+- A store takes a client or a connection of the program and never closes it. The last user of a connection closes it.
+- A batch that fails in the middle says how many records are written.
+- Results are complete before the program gets the first one.
+- A definition, an option or a name that the service would refuse is an error before a request.
+
+## Qdrant
+
+- The keys are whole numbers with a sign, so the biggest key is smaller than in Python.
+- Only the HTTP interface is used. There is no store in a local folder.
+- Fields with a time or a UUID can have an index, and a list has the index of its items.
+- A list in the order of the keys is possible. Each other order is an error.
+
+## Azure AI Search
+
+- The program chooses the version of the API. A feature of a preview needs a version of a preview, and the check comes before a request.
+- The parts of an index have the names of the REST interface.
+- A threshold for a search has a kind and a value.
+- **Context from an index.** The identity of a person goes with a search in an index too, not only with a knowledge base. A knowledge
+  source with a hostile name is an error. Empty texts are left out. Runs that start together make a knowledge base one time.
+
+## Azure Cosmos DB as a vector store
+
+- A data field without an index is not in the index of the container. A filter or an order needs an indexed field.
+- A filter on a time, a duration, a decimal, bytes or a UUID is an error. Python answers that nothing fits.
+- A row without a score is left out, and a wrong score is an error.
+- A container that is not there is an error, a record that is not there is not.
+
+## MongoDB
+
+- The key of the type `ObjectId` is a text of 24 letters in the records, so each record type can have it.
+- `ends_with` means the real end of a text. In Python it also fits before a line break at the end.
+- A time keeps milliseconds and needs a zone.
+- A filter with an object is an error, because the server compares the order of the names too.
+- All indexes of a collection are made first, and then the store waits for them.
+- One write or deletion is tried again after a lost connection or a new primary server.
+- `null` for an option is the same as no option.

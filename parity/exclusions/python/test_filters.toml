@@ -1,0 +1,3 @@
+[[exclude]]
+reason = "Python has three more kinds of lists for a field. In Rust a field has one kind, as in JSON."
+tests = ["mongodb/tests/mongodb/test_filters.py::test_non_list_collection_fields_reject_filters"]

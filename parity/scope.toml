@@ -637,10 +637,13 @@ in = [
 [mongodb]
 in = [
   "tests/mongodb/test_filters.py",
-  "tests/mongodb/test_integration.py",
   "tests/mongodb/test_settings.py",
   "tests/mongodb/test_vector_store.py",
 ]
+
+[[mongodb.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/mongodb/test_integration.py"]
 
 [monty]
 in = [

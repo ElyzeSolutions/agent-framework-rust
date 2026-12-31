@@ -58,3 +58,11 @@ tests = [
   "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_injected_proxy_accepts_matching_name",
   "azure-cosmos/tests/azure_cosmos/test_vector_store.py::test_rejects_multiple_injected_clients",
 ]
+
+[[exclude]]
+reason = "Python cannot make JSON of an ObjectId, so a typed record needs a codec. In Rust the key is a text of 24 letters, which each record can have."
+tests = ["mongodb/tests/mongodb/test_vector_store.py::test_default_typed_object_id_codec_fails_before_write"]
+
+[[exclude]]
+reason = "A search asks for one record or more. The framework refuses zero before the store gets the search."
+tests = ["mongodb/tests/mongodb/test_vector_store.py::test_zero_top_search_validates_but_does_not_aggregate"]

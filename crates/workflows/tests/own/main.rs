@@ -10,8 +10,10 @@ mod functions;
 mod halts;
 mod host;
 mod host_runs;
+mod joins;
 mod owner;
 mod questions;
+mod restores;
 mod runs;
 #[path = "../common/evaluations.rs"]
 mod scored;

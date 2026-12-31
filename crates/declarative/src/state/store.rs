@@ -4,10 +4,14 @@ use agent_framework_core::types::{JsonMap, Result};
 
 use super::size::{Size, StateLimits};
 use super::{WorkflowState, exact, path};
+use crate::formula::FormulaRandom;
 use crate::value::{Record, Value};
 
 /// Where the loops keep their place. No path of an author leads here.
 pub(super) const LOOPS: &str = "_declarative_loop_state";
+
+/// Where the random numbers keep their place. It is no part of the data, so no formula can read it.
+const RANDOM: &str = "_declarative_random_state";
 
 pub(super) fn new_data(inputs: Record) -> Record {
     let id = uuid::Uuid::new_v4().to_string();
@@ -66,9 +70,11 @@ impl WorkflowState {
     /// The state as JSON, for a checkpoint. The allowed values are not in it.
     #[must_use]
     pub fn to_json(&self) -> JsonMap {
-        saved(&self.data)
+        let mut json: JsonMap = saved(&self.data)
             .map(|(name, value)| (name.to_owned(), exact::save(value)))
-            .collect()
+            .collect();
+        json.insert(RANDOM.to_owned(), self.random.to_json().into());
+        json
     }
 
     /// Reads the JSON of [`Self::to_json`].
@@ -95,6 +101,8 @@ impl WorkflowState {
         if let Some(loops) = json.get(LOOPS) {
             data.insert(LOOPS, exact::load(loops));
         }
-        Self::of_data(data, limits)
+        // A state of another framework has no such place.
+        let random = json.get(RANDOM).and_then(FormulaRandom::from_json);
+        Ok(Self::of_data(data, limits)?.formula_random(random.unwrap_or_default()))
     }
 }

@@ -35,3 +35,62 @@ Text(DateTime(2024,1,5,14,3,9),"ShortDate") => "1/5/2024" => "914ort5ate"
 # Microsoft knows the kinds before it runs. Here nothing is the day zero, and a date is also a number for a power.
 DateAdd(Blank(),1) => "1899-12-31T00:00:00" => error
 Date(2024,1,5)^1 => 45296 => error
+# Here a formula has kinds only when it runs. Microsoft compares and changes the kinds before, so some formulas are an error there, and a
+# replacement gets the kind of the value before it: 13 is true, "25" or a date.
+IfError(1/0, FirstError.Kind = ErrorKind.Div0) => true => 1
+IfError(DateValue("x"), FirstError.Kind) => 25 => "1900-01-24"
+IfError(Index([1],5), FirstError.Kind) => 25 => blank
+IfError(Error({Message:"m"}), FirstError.Kind) => 25 => error
+IfError(Error({Kind:ErrorKind.Custom,Message:"a",x:1}),FirstError.Message) => "a" => error
+IsError(Error([])) => true => error
+Sin([]) => [] => error
+StdevP([1,2,3]) => 0.816496580927726 => error
+StdevP([{a:1}],a,a) => 0 => error
+Summarize([{g:"x",v:1}],g,Blank() As s) => [{"g": "x", "s": blank}] => error
+SortByColumns([{a:1},{a:2},{a:3}],a,[]) => [1, 2, 3] => error
+SortByColumns([{a:1},{a:2},{a:3}],a,["3"]) => [1, 2, 3] => error
+Patch({a:1},{a:"x"}) => {"a": "x"} => error
+Patch({a:{x:1,y:2}},{a:{x:3}}) => {"a": {"x": 3}} => error
+# A row of a table with one column is its value.
+LookUp([1,2] As T, T.Value=2) => 2 => {"Value": 2}
+# Nothing is a table without rows, as everywhere else.
+AddColumns(Blank(),b,1) => [] => error
+DropColumns(Blank(),a) => [] => error
+ShowColumns(Blank(),a) => [] => error
+RenameColumns(Blank(),a,x) => [] => error
+SortByColumns(Blank(),a) => [] => error
+Summarize(Blank(),g) => [] => error
+# Without a table, `Concat` joins its arguments, as in the package of Python. So there is no row that has a `Value`.
+Concat(ColumnNames(Blank()), Value) => error => blank
+# The name of a column or of an order can also be a text.
+AddColumns([{a:1},{a:2}],"b",a*10) => [{"a": 1, "b": 10}, {"a": 2, "b": 20}] => error
+DropColumns([{a:1,b:2}],"a") => [2] => error
+ShowColumns([{a:1,b:2,c:3}],"a") => [1] => error
+RenameColumns([{a:1,b:2}],"a","x") => [{"b": 2, "x": 1}] => error
+SortByColumns([{a:2},{a:1},{a:3}],a,"descending") => [3, 2, 1] => error
+Summarize([{g:"x",v:1},{g:"y",v:2},{g:"x",v:3}],"g") => ["x", "y"] => error
+# Microsoft takes only an untyped object, and no program can give one to it. Here each record is one.
+ColumnNames({a:1,b:2}) => ["a", "b"] => error
+Column({a:1},"a") => 1 => error
+# The kind of an error is a number. Python cannot read the value of Microsoft.
+ErrorKind.Custom => 1000 => error
+ErrorKind.Div0 => 13 => error
+Text(ErrorKind.Div0) => "13" => "Div0"
+# An own text, and never the value that is wrong.
+IfError(1/0 & "",FirstError.Message) => "The formula divides by zero" => "Invalid operation: division by zero."
+IfError(Text(1/0),FirstError.Message) => "The formula divides by zero" => "Invalid operation: division by zero."
+IfError(Text(Value("a")),FirstError.Message) => "The text is not a number" => "The value 'a' cannot be converted to a number."
+IfError(Text(Sqrt(-1)),FirstError.Message) => "The calculation has no result or a too large one" => "The function 'Sqrt' returned a non-finite number."
+IfError(Error({Kind:"Custom",Message:"a"}),FirstError.Message) => "The text is not a number" => "The value 'Custom' cannot be converted to a number."
+# A calculation stops at its first error, and so does a table. Microsoft goes on, and keeps the error in the row.
+IfError(1/0 + Value("a"), CountRows(AllErrors)) => 1 => 2
+IfError(ForAll([1,0],1/Value),"x") => "x" => blank
+IfError(ForAll([1,0],1/Value),AllErrors) => [{"Details": blank, "Kind": 13, "Message": "The formula divides by zero", "Observed": blank, "Source": blank}] => blank
+CountRows(Sqrt([4,-9])) => error => 2
+# A character is one, also when .NET needs two places for it.
+Len(UniChar(128512)) => 1 => 2
+# A number that is too large for a decimal is a floating point number.
+Sin(1e200) => -0.6439687185395058 => error
+# A GUID is a text. Its form with numbers in the notation of C is not known.
+GUID("0F8FAD5B-D9CB-469F-A165-70867728950E") = "0f8fad5b-d9cb-469f-a165-70867728950e" => true => error
+GUID("{0x0f8fad5b,0xd9cb,0x469f,{0xa1,0x65,0x70,0x86,0x77,0x28,0x95,0x0e}}") => error => "0f8fad5b-d9cb-469f-a165-70867728950e"

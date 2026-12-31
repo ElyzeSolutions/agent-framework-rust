@@ -1522,6 +1522,13 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   graphs. A workflow without a name takes each checkpoint of an equal graph, as in Python.
 - The order of the sources of a join, and the order of the targets of a selection, belong to the signature of the graph.
 - A checkpoint that cannot be read is always the same kind of error, and it has the reason.
+- A checkpoint writes down the order in which the sources sent their messages (`_message_sources` in its facts), because the order decides
+  what a join gets. Python trusts the order of the names in the JSON object, which a database or another program can change. An older
+  checkpoint without this list gives the sources in the order of their names.
+- A restore that fails changes nothing: the state, the messages, the joins, the open requests and the states of the executors are as
+  before. In Python the state, and the executors that came before the failure, are already new. To go back, a workflow that worked before
+  calls `on_save` one more time before the restore. Two things cannot go back: an executor with `on_restore` that cannot save its state
+  or whose workflow never worked before (the error names it), and a restore that is dropped in the middle.
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
   saved. The checkpoint before it stays the last good one.
@@ -1545,6 +1552,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - `Condition::takes`, `Condition::refuses`, `Selection::all_when` and `Executor::aggregate` come from .NET. So do the texts at edges.
 - `Context::halt` comes from .NET (`RequestHaltAsync`): the run ends after its round, and an event `halted` says who ended it. In Rust the
   messages, the open requests and the half-full joins of the ended run go away, so the next run starts clean. In .NET they stay.
+- A run that fails or is dropped in a round leaves no message in a join, also not from its good rounds. What a good run left there stays.
+  In Python a later run gets a list with a message of the failed one. After a failed run of a checkpoint that had messages in flight, the
+  joins are empty; the checkpoint still has them. What a workflow inside of an executor finished stays, as the memory of an executor does.
 - `Context::get_or_set_state` comes from .NET (`ReadOrInitStateAsync`).
 
 **Agents in a workflow**
@@ -2300,14 +2310,22 @@ framework, so a .NET program cannot read it.
   replay, so they must always give the same result and must not wait.
 - The program gives a function that builds the workflow, and each step gets a new one. A step refuses a workflow that another step had,
   because an executor can keep values of another person. Python shares one workflow between all runs of a worker.
-- All names of a workflow are checked before the first one goes to the worker. Two workflows can share an inner workflow or two names of
-  one agent only when the settings of the agents are the same.
+- All names of a workflow are checked before the first one goes to the worker. One inner workflow can stand at several places. Two
+  different ones with the same name are an error, also when their graphs are equal, as in Python: the scheduler finds the code by the
+  name. A function that builds a workflow makes a different one each time. So when two outer workflows on one worker have the same one
+  inside, the second one says it with `DurableWorkflow::sharing`. In Python both have the same object.
 - `WorkflowClient` always has the name of its workflow, and refuses a wrong name when it is made. In Python the name can be missing, or
   each call can give another one. An unknown run is an error for `outputs` and `stream`.
 - The rules for the id of a run count for each scheduler. Python checks them only for the Durable Task Scheduler.
 - The scheduler takes only events with a short and plain name. The answer to a request with another id, for example with a `/`, a space
   or more than 100 characters, goes under a name made from the hash of the id. Python sends the id itself, and the scheduler refuses it.
-- Two requests with the same id in one run get different ids: the second one ends with `#2`.
+- Two requests with the same id in one run get different ids: the second one ends with `#2`. The events, the status and `requests` all show
+  the id that `answer` needs.
+- The id `sub~0~approve` always means the request `approve` of the first run inside of the executor `sub`. A client sees an own request
+  whose id has a `~` with a double one, `sub~~0~~approve`. An id that begins with `dafxrq_v1_`, or that has more than 512 bytes, becomes a
+  hash. `WorkflowPlace::request_id` and `names::public_request_id` give this form. In Python the own request and the one of the child have
+  the same id. No published version had other ids. A run of an older development version that waits for a request with such an id cannot
+  take the answer any more: end it and start it again. All other runs go on.
 - The status has the open requests as a list, and events without the data of an executor. It has at most 512 KiB; older events go away, and
   a reader that missed some gets a warning with their number. The outputs of the run are always complete.
 - The status is `running` as long as a step works, also when a question is open, and `waiting_for_human_input` after that.
@@ -2330,7 +2348,10 @@ framework, so a .NET program cannot read it.
   inner workflows, and at last the outputs or the error. Python has only the events.
 - The result of a run has its outputs and not all its events, as in Python. The status keeps the last events. When a reader comes too late,
   it gets a warning with the number of lost events. .NET keeps all events in the result.
-- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top.
+- Open requests count in the 512 KiB of the status, so events make room for them. In Python they come on top. When the requests alone are
+  too large, the largest ones have `CutData` in the place of their question: its type, its size and the first 200 characters of a text.
+  The run still has the whole question and takes the answer. The status shows how many requests or inner runs have no room at all, and
+  they come back when others are done. `DurableWorkflow::with_status_limit` sets another limit.
 - An unknown instance is an error of the stream. .NET gives an empty stream, and Python waits.
 - `Context::halt` ends a durable run after its round, as in .NET, also from an inner workflow. The outputs of the round count, and an open
   request closes. An inner run that still works goes on alone, because an orchestration cannot stop another one.
@@ -2369,8 +2390,10 @@ framework, so a .NET program cannot read it.
 
 **Formulas**
 
-- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the samples and tests of Python and
-  .NET use. Each other function is an error with its name and its place, never a wrong value.
+- There is no engine of Microsoft for Rust. This one has the syntax of PowerFx and the functions that the engine of Microsoft has in Python
+  and .NET, with a few exceptions. `Trace` and `Refresh` are not there: the engine of Microsoft refuses them in a formula, too. `AsType` is
+  not there: it needs a table of a connected data source. `RGBA`, `ColorValue`, `ColorFade` and `Color` are not there: a color cannot leave
+  a formula in Python, and no action takes one. An unknown function is an error with its name and its place, never a wrong value.
 - A name that nobody set is blank, also in the middle of a formula.
 - The result of a formula with a date is a text in the form of ISO 8601: `2024-01-05`, `2024-01-05T14:30:00` or `14:30:00`. Python gives a
   `datetime`. Each function, operator and format also takes such a text as the date, so a formula after a restart gives the same value.
@@ -2380,7 +2403,19 @@ framework, so a .NET program cannot read it.
 - Formats, names of months and signs of numbers are the ones of .NET for English, German, French, Italian, Spanish, Portuguese and Dutch.
   Another language is an error. Microsoft writes English then. Before `AM` and `PM` there is a normal space.
 - A text that is no time, such as `TimeValue("25:00")`, is an error. The engine of Microsoft makes `01:00` of it.
-- `crates/declarative/tests/own/powerfx/` has about 1,000 formulas with the value of the engine of Microsoft, and the ones that differ.
+- `Rand`, `RandBetween`, `Shuffle` and `GUID` get their numbers from the state of the run. A step that runs again after a restart chooses the
+  same values, and `formula_random` sets the source for a test. In Python and .NET each evaluation chooses again.
+- The kinds of values are known only when a formula runs, because the state comes from data. So `Column` and `ColumnNames` read each record,
+  `Patch` can change the kind of a field, a column can miss in some rows, and the name of a column can also be a text: `"age"`. A column that
+  is in no row is an error.
+- `ErrorKind.Div0` is the number 13, and `Text(ErrorKind.Div0)` is `13`. `FirstError.Message` has the text of this crate for its own errors.
+  `Source`, `Observed` and `Details` are blank.
+- The error of a run shows the text of `Error("No stock")`, because the author wrote it. For `Error(Local.answer)` it says only that the
+  formula made the error, because the value can be private. The formula itself reads the whole text with `FirstError.Message`.
+- An error in one row of `ForAll` is the error of the whole function. The engine of Microsoft keeps it in the row.
+- A character counts as one, also an emoji. .NET counts two for it.
+- The new values of a table and a record count for the limit of work of a formula, so a formula cannot fill the memory.
+- `crates/declarative/tests/own/powerfx/` has about 2,400 formulas with the value of the engine of Microsoft, and the ones that differ.
 - Numbers have 28 digits and are exact: `0.1 + 0.2` is `0.3`. They stay exact in a checkpoint.
 - The message functions give records with `role` and `text`.
 - A formula that cannot be read gives a warning at the build, and an error when an action gets there, as in Python.
@@ -2492,8 +2527,9 @@ framework, so a .NET program cannot read it.
 - An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer after the end
   has the status 409, as in Python. .NET has 400.
 - The status and the answer to a question are always JSON. Only the start gives a text to a caller that wants one.
-- A status shows no events, because the host refuses more than 16 KB. An approval in it says which arguments the program sets, and does
-  not show what the model wrote there.
+- A status shows no events, because the host ends a run whose status has more than 16 KiB in UTF-16. When the open questions are larger,
+  the status keeps their ids and cuts their data (`CutData`), so a caller can still answer. In Python the run fails. An approval in the
+  status says which arguments the program sets, and does not show what the model wrote there.
 - The agents of a workflow have no route and no tool, and `health` does not name them. `AppSettings::workflow_agents` and
   `WorkflowOptions::configure` have their durable settings.
 - A workflow is a tool of the MCP server only with `WorkflowOptions::mcp_tool`. When the time is over, for example because a person must

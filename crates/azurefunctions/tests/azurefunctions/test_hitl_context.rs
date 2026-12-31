@@ -110,9 +110,12 @@ mod test_url_builders {
 
     #[test]
     fn test_build_respond_url_accepts_qualified_id() {
-        let links = links("wf", "inst-1").with_base_url("https://app.example.com");
+        // The way to an inner run is no part of the id that a step gives: such an id could look like the question of another run.
+        let links = links("wf", "inst-1")
+            .with_path("reviewer~0~")
+            .with_base_url("https://app.example.com");
         assert_eq!(
-            links.respond("reviewer~0~req-9").unwrap(),
+            links.respond("req-9").unwrap(),
             "https://app.example.com/api/workflow/wf/respond/inst-1/reviewer~0~req-9"
         );
     }

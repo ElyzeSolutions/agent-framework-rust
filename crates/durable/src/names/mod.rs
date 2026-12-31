@@ -10,8 +10,8 @@ mod workflow;
 pub use address::{AddressVersion, AgentSessionId, PREFIX};
 pub(crate) use child::is_event_name;
 pub use child::{
-    REQUEST_SEPARATOR, RequestHop, answer_event_name, child_instance_id, qualify_request_id,
-    split_request_id,
+    REQUEST_SEPARATOR, RequestHop, answer_event_name, child_instance_id, public_request_id,
+    qualify_request_id, split_request_id,
 };
 pub use workflow::{
     MAX_EXECUTOR_ID, WORKFLOW_INPUT, activity_name, check_executor_id, check_instance_id,

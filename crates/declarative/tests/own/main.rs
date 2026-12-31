@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod formula;
+mod functions;
 mod holders;
 mod hostile;
 mod http;

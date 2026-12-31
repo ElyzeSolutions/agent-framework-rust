@@ -2,6 +2,7 @@
 //!
 //! - [`ChatLayers`]: puts layers around a client.
 //! - [`CachedClient`]: the same request gets the same answer, without the model. A [`CacheScope`] says who may share an answer.
+//! - [`DecisionLayers`]: puts layers around a client for closed questions. A `DecisionDefinition` makes the questions from a Rust type.
 //! - [`RoutingClient`]: a [`Router`] chooses the client of each request, for example the [`SemanticRouter`].
 //! - [`FailoverClient`]: another client takes over when one fails.
 //! - [`ImageGeneratingClient`]: the image tool of a service works with every model.
@@ -12,6 +13,7 @@
 //! Each layer is a [`ChatClient`](agent_framework_core::ChatClient) of its own.
 
 mod cache;
+mod decisions;
 mod hash;
 mod images;
 mod layers;
@@ -23,6 +25,12 @@ mod select;
 mod similar;
 
 pub use cache::{CacheScope, CachedClient, MemoryStore};
+#[cfg(feature = "schema")]
+pub use decisions::{
+    Decision, DecisionDefinition, DecisionDefinitionBuilder, DecisionField, UnansweredQuestions,
+    candidates_of,
+};
+pub use decisions::{DecisionClientBuilder, DecisionLayers};
 pub use images::{ImageGeneratingClient, ImageView};
 pub use layers::{ChatClientBuilder, ChatLayers};
 pub use realtime::RealtimeToolClient;

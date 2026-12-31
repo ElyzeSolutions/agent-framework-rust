@@ -67,10 +67,7 @@ fn nested() -> Vec<Content> {
             call_id: "m".to_owned(),
             output: Some(ToolOutput::List(vec![output])),
         }),
-        secret(ApprovalRequest {
-            id: "a".to_owned(),
-            function_call: Box::new(call),
-        }),
+        secret(ApprovalRequest::new("a", call)),
     ]
 }
 

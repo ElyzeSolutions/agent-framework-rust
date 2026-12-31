@@ -12,11 +12,23 @@ const FILES: [(&str, &str); 4] = [
 
 /// A file that a person sent. Its bytes are still at Telegram.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TelegramFile {
     /// The id for the method `getFile` of the Bot API.
     pub file_id: String,
     /// The type of the file. For a document, the app of the sender chose it.
     pub media_type: String,
+}
+
+impl TelegramFile {
+    /// A file with its id at Telegram.
+    #[must_use]
+    pub fn new(file_id: impl Into<String>, media_type: impl Into<String>) -> Self {
+        Self {
+            file_id: file_id.into(),
+            media_type: media_type.into(),
+        }
+    }
 }
 
 fn object<'a>(value: &'a Value, key: &str) -> Option<&'a Value> {

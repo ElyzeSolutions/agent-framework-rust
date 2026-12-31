@@ -18,23 +18,21 @@ fn content() -> ContentToProcess {
         version: "1.0".to_owned(),
     };
     let content = PurviewContent::text("Test content");
-    ContentToProcess {
-        content_entries: vec![ContentEntry::conversation(
+    ContentToProcess::new(
+        vec![ContentEntry::conversation(
             "msg-123",
             content,
             "Test message",
         )],
-        activity_metadata: ActivityMetadata {
-            activity: Activity::UPLOAD_TEXT,
-        },
-        device_metadata: DeviceMetadata::default(),
-        protected_app_metadata: ProtectedAppMetadata {
-            name: app.name.clone(),
-            version: app.version.clone(),
-            application_location: PolicyLocation::new(PolicyLocation::APPLICATION, "app-123"),
-        },
-        integrated_app_metadata: app,
-    }
+        ActivityMetadata::new(Activity::UPLOAD_TEXT),
+        DeviceMetadata::default(),
+        app,
+        ProtectedAppMetadata::new(
+            app.name.clone(),
+            app.version.clone(),
+            PolicyLocation::new(PolicyLocation::APPLICATION, "app-123"),
+        ),
+    )
 }
 
 fn question() -> ProcessContentRequest {

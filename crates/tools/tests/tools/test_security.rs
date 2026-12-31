@@ -26,10 +26,7 @@ const PATTERNS: [&str; 12] = [
 
 /// Only asks the policy. No command of this file runs, except the last one.
 fn is_denied(policy: &ShellPolicy, command: &str) -> bool {
-    let request = ShellRequest {
-        command: command.to_owned(),
-        workdir: None,
-    };
+    let request = ShellRequest::new(command);
     matches!(policy.evaluate(&request), ShellDecision::Deny(_))
 }
 

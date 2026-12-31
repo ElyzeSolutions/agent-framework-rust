@@ -50,9 +50,10 @@ impl Questions {
 
     /// The requests as a client sees them.
     pub(super) fn shown(&self) -> Vec<RequestInfo> {
-        let shown = self.open.iter().map(|question| RequestInfo {
-            request_id: question.name.clone(),
-            ..question.request.clone()
+        let shown = self.open.iter().map(|question| {
+            let mut request = question.request.clone();
+            request.request_id.clone_from(&question.name);
+            request
         });
         shown.collect()
     }
@@ -76,12 +77,12 @@ impl Questions {
                     "Agent executor '{agent}' returned a user input request without an id."
                 ))
             })?;
-            let request = RequestInfo {
-                request_id: id.to_owned(),
-                source_executor_id: agent.to_owned(),
-                data: DataValue::new(content.clone()),
-                response_type: Content::data_type(),
-            };
+            let request = RequestInfo::new(
+                id,
+                agent,
+                DataValue::new(content.clone()),
+                Content::data_type(),
+            );
             requests.push(request.clone());
             self.add(request, Some(content))?;
         }

@@ -11,6 +11,7 @@ use crate::protocol::{RunInput, entry_payload};
 
 /// One answer, read with patience: an entry that is none is left out.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct ResumeAnswer {
     /// The id of the question.
     pub id: String,
@@ -23,6 +24,7 @@ pub struct ResumeAnswer {
 
 /// One answer to a question that the server knows, read strictly.
 #[derive(Debug, Clone, PartialEq, Serialize)]
+#[non_exhaustive]
 pub struct StrictAnswer {
     /// The id of the question.
     pub interrupt_id: String,

@@ -71,7 +71,7 @@ async fn only_the_one_with_the_turn_moves_the_chat_on() {
         .on(|_: GroupChatRequestMessage, ctx: Out| async move {
             for text in ["a", "b", "c"] {
                 let message = Message::assistant(text);
-                ctx.send(GroupChatResponseMessage { message });
+                ctx.send(GroupChatResponseMessage::new(message));
             }
             Ok(())
         });

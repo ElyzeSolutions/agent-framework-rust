@@ -9,6 +9,7 @@ use crate::headers;
 
 /// Who has to act after an error. The service counts the errors of a program with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ErrorSource {
     /// The caller, or the program of the developer.
     User,

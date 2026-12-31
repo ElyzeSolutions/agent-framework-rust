@@ -35,13 +35,11 @@ fn output(data: DataValue) -> WorkflowEvent {
 
 /// Details that nobody outside of the server may see.
 fn details(executor_id: Option<&str>) -> ErrorDetails {
-    ErrorDetails {
-        error_type: "TestError".to_owned(),
-        message: "SYNTHETIC_MESSAGE".to_owned(),
-        traceback: Some("SYNTHETIC_TRACEBACK".to_owned()),
-        executor_id: executor_id.map(str::to_owned),
-        extra: Some(object(&json!({"response": "SYNTHETIC_EXTRA"}))),
-    }
+    let mut details = ErrorDetails::named("TestError", "SYNTHETIC_MESSAGE");
+    details.traceback = Some("SYNTHETIC_TRACEBACK".to_owned());
+    details.executor_id = executor_id.map(str::to_owned);
+    details.extra = Some(object(&json!({"response": "SYNTHETIC_EXTRA"})));
+    details
 }
 
 fn failed_executor() -> WorkflowEvent {

@@ -107,10 +107,7 @@ async fn notes_of_another_version_do_not_start_the_turn_again() {
         let (journal, clock) = journal(Arc::clone(&store));
         for (number, text) in texts.into_iter().enumerate() {
             let key = TurnKey::new("s", number.to_string());
-            let note = JournalNote {
-                text: text.to_owned(),
-                expires: clock.wall() + Duration::from_mins(5),
-            };
+            let note = JournalNote::new(text, clock.wall() + Duration::from_mins(5));
             store.write(&key, None, note).await.unwrap().unwrap();
             let claim = journal.claim(&key).await.unwrap();
             assert!(matches!(claim, Claim::Lost(Lost::Version)), "{text}");

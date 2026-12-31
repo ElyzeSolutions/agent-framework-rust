@@ -30,6 +30,7 @@ struct Row {
 
 /// What a request to stop a response did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Cancelled {
     /// The run stops.
     Stopped,

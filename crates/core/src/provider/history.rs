@@ -181,6 +181,7 @@ impl MessageFilter {
 
 /// Which messages of other providers a history saves.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum SaveContext {
     /// None.
     #[default]

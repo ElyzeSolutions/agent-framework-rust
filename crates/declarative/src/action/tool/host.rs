@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 /// A call of a function that this program does not run itself. Answer it with a [`FunctionCallResponse`].
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct FunctionCallRequest {
     /// The id of the question. The run of the workflow uses the same one.
     pub request_id: String,

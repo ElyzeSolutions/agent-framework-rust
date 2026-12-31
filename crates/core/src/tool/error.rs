@@ -7,6 +7,7 @@ use agent_framework_types::{Content, Error, ErrorKind};
 
 /// Why arguments are wrong. It names the place and the rule, and never the value.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ArgumentError {
     /// The place, for example `address.city`. A name that the schema does not know is `*`.
     pub path: String,

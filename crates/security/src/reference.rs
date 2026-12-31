@@ -9,6 +9,7 @@ use crate::Label;
 /// Stands for a hidden content. The model can give it to a tool, and it never sees the content.
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename = "variable_reference")]
+#[non_exhaustive]
 pub struct VariableReference {
     /// The id of the content.
     pub variable_id: String,

@@ -21,6 +21,7 @@ pub use prompt::prompt_text;
 
 /// Which part of a result the model gets when it has contents and structured content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ResultContent {
     /// The structured content. Text stays only when it has citations.
     #[default]

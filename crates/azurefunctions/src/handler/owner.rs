@@ -103,7 +103,7 @@ fn key_of(rule: &OwnerRule, request: &Parts, id: &str) -> Result<String, Request
 fn text_of(address: &AgentSessionId) -> String {
     match address.version {
         AddressVersion::V1 => address.key.clone(),
-        AddressVersion::V2 => address.to_string(),
+        _ => address.to_string(),
     }
 }
 

@@ -12,6 +12,7 @@ use super::{AssistantMessageItem, StructuredInputItem, TaskItem, UserMessageItem
 
 /// One item of a thread.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ThreadItem {
     /// The id.
     pub id: String,
@@ -109,6 +110,7 @@ pub struct ClientToolCallItem {
 /// Whether the browser answered a call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[non_exhaustive]
 pub enum ClientToolCallStatus {
     /// Not yet.
     #[default]

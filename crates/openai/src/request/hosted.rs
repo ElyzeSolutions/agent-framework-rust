@@ -189,6 +189,7 @@ pub struct McpServer {
 
 /// Which calls of an MCP server a person must allow.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum McpApproval {
     /// Each call.
     Always,

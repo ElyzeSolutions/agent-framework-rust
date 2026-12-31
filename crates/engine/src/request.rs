@@ -39,6 +39,7 @@ impl RunSession {
 
 /// Who keeps the history of the conversation. It decides what a failed run must write into its session.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum HistoryOwner {
     /// Nobody said it, for example in a direct call. The service keeps the history when its answers have a conversation id.
     #[default]

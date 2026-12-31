@@ -14,6 +14,7 @@ use crate::{
 
 /// What happened to a message at a group of edges.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DeliveryStatus {
     /// At least one executor got it.
     Delivered,
@@ -77,6 +78,7 @@ pub struct EdgeRunner {
 
 /// The way of one message through a group of edges, see [`EdgeRunner::route`].
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Route {
     /// What happened to the message.
     pub status: DeliveryStatus,

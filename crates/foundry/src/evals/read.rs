@@ -129,13 +129,13 @@ fn dimension(json: &Value) -> Option<RubricScore> {
         Value::Number(id) => id.to_string(),
         _ => return None,
     };
-    Some(RubricScore {
+    Some(RubricScore::new(
         id,
-        score: json.get("score").and_then(whole),
-        applicable: json.get("applicable")?.as_bool()?,
-        weight: json.get("weight").and_then(whole)?,
-        reason: owned(json, "reason").unwrap_or_default(),
-    })
+        json.get("score").and_then(whole),
+        json.get("applicable")?.as_bool()?,
+        json.get("weight").and_then(whole)?,
+        owned(json, "reason").unwrap_or_default(),
+    ))
 }
 
 /// A number without its fraction.

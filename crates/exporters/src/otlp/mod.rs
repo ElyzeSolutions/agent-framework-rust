@@ -19,6 +19,7 @@ pub use tls::Tls;
 
 /// One of the three kinds of telemetry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Signal {
     /// Spans.
     Traces,
@@ -52,6 +53,7 @@ impl Signal {
 
 /// How telemetry is sent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Protocol {
     /// gRPC. This is the default.
     #[default]
@@ -73,6 +75,7 @@ impl SettingValue for Protocol {
 
 /// How the bodies are made smaller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum Compression {
     /// They are sent as they are. This is the default.
     #[default]

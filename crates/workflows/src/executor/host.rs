@@ -8,6 +8,7 @@ use crate::{AgentView, DataValue, RequestInfo, RunnerContext, WorkflowMessage};
 
 /// One message on its way into one executor.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Delivery {
     /// The message. After a fan-in it has the list of all collected messages.
     pub message: WorkflowMessage,

@@ -47,10 +47,7 @@ async fn search_files_async_reports_lines_verbatim_async() {
     write(&store, "notes.md", content).await;
     let results = search(&store, "match").await;
     assert_eq!(results.len(), 1);
-    let line = |line_number, line: &str| FileMatch {
-        line_number,
-        line: line.to_owned(),
-    };
+    let line = |line_number, line: &str| FileMatch::new(line_number, line);
     let expected = [
         line(2, "Line two with match\n"),
         line(4, "Line four with match"),

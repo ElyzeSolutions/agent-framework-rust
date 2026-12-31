@@ -218,6 +218,7 @@ impl HyperlightCodeActProvider {
                 .iter()
                 .map(|(name, format)| (name.clone(), Value::from(format.as_str())))
                 .collect(),
+            _ => Value::Null,
         };
         let mounts = registry.mounts.iter().map(|mount| {
             json!({

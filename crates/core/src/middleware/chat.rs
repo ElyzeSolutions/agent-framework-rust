@@ -11,6 +11,7 @@ use crate::{ChatRequest, ChatStream, Compaction, RunControl, Session, Values};
 ///
 /// A change of the options and of their tools stays for the later calls of the run. So set a value, and do not add to it in each call:
 /// a text that middleware adds to the instructions each time is there two times in the second call.
+#[non_exhaustive]
 pub struct ChatContext {
     /// The messages, the options, and the place of the call in the run.
     pub request: ChatRequest,

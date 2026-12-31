@@ -6,6 +6,7 @@ use super::{RealtimeItem, RealtimeOptions, RealtimeResponseOptions};
 
 /// One message of the program.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct ClientMessage {
     /// An id of the program. The service names it when the message causes an error.
     pub id: Option<String>,

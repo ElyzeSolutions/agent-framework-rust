@@ -8,6 +8,7 @@ use crate::input::{filled, wrong};
 
 /// What a request goes on with. The id comes from the caller: it says which one, never whether the caller may read it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Continuation {
     /// After this answer (`previous_response_id`). Two requests can go on after the same one.
     Response(String),

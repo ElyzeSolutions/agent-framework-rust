@@ -25,8 +25,5 @@ fn text(part: &Part) -> Value {
 }
 
 fn place() -> TaskPlace {
-    TaskPlace {
-        task_id: "task-123".to_owned(),
-        context_id: "ctx-123".to_owned(),
-    }
+    TaskPlace::new("task-123", "ctx-123")
 }

@@ -26,6 +26,7 @@ const ID: &AsciiSet = &NON_ALPHANUMERIC
 
 /// Which Mem0 answers. Both have other paths and other bodies.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum Mem0Service {
     /// The platform of Mem0.
     Platform,

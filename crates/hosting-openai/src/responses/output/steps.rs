@@ -17,6 +17,7 @@ const GENERAL: &str = "An error occurred while executing the workflow.";
 /// The item is `executor_action`, as in the .NET version. The API of OpenAI does not have it, so show the steps only to a client that
 /// knows it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StepRule {
     /// No items for the steps.
     #[default]

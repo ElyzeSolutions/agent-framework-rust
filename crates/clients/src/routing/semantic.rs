@@ -13,6 +13,7 @@ use crate::similar::{cosine, last_question, vectors};
 
 /// How the scores of several examples of one client become one score.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum ScoreAggregation {
     /// Their mean.
     #[default]

@@ -22,6 +22,7 @@ pub struct MessageList {
 
 /// A decision of compaction that goes back to the run.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum Change {
     /// The marks of a message are different now.
     Marks {

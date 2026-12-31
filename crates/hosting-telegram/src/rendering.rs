@@ -19,6 +19,7 @@ const NO_RESPONSE: &str = "(no response)";
 
 /// One call of the Bot API. The program sends it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct TelegramOperation {
     /// The method, for example `sendMessage`.
     pub method: &'static str,
@@ -27,6 +28,12 @@ pub struct TelegramOperation {
 }
 
 impl TelegramOperation {
+    /// A call of this method of the Bot API.
+    #[must_use]
+    pub fn new(method: &'static str, payload: JsonMap) -> Self {
+        Self { method, payload }
+    }
+
     pub(crate) fn new<const N: usize>(method: &'static str, payload: [(&str, Value); N]) -> Self {
         let payload = payload.map(|(name, value)| (name.to_owned(), value));
         Self {

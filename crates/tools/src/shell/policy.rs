@@ -13,6 +13,7 @@ const STEPS: usize = 1_000_000;
 
 /// A command that waits for a decision.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ShellRequest {
     /// The command.
     pub command: String,

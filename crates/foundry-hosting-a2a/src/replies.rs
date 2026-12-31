@@ -48,10 +48,7 @@ fn read(message: &Message) -> Result<Vec<ApprovalReply>, String> {
             if !known.insert(id) {
                 return Err("Duplicate approval replies are not allowed.".to_owned());
             }
-            replies.push(ApprovalReply {
-                id: id.clone(),
-                approved,
-            });
+            replies.push(ApprovalReply::new(id.clone(), approved));
         }
     }
     if replies.is_empty() {

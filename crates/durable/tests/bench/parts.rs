@@ -202,11 +202,7 @@ pub fn answer_of(
     answer: AgentResponse,
     talk: Vec<Message>,
 ) -> AgentExecutorResponse {
-    AgentExecutorResponse {
-        executor_id: id.into(),
-        agent_response: answer,
-        full_conversation: talk,
-    }
+    AgentExecutorResponse::new(id, answer, talk)
 }
 
 /// Sends the answer of an agent with these messages as its conversation.

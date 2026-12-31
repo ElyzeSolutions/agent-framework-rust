@@ -45,6 +45,7 @@ impl ApprovalThread {
 /// The state of an approval.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ApprovalStatus {
     /// A person must decide.
     Pending,
@@ -100,6 +101,7 @@ impl fmt::Display for ApprovalStatus {
 /// Who runs an approved call.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ApprovalOwner {
     /// A tool of this server.
     Local,
@@ -128,6 +130,7 @@ pub struct ApprovalId(pub(super) u64);
 
 /// A question that the server asks now.
 #[derive(Clone, PartialEq)]
+#[non_exhaustive]
 pub struct NewApproval {
     /// Who runs the call.
     pub owner: ApprovalOwner,
@@ -204,6 +207,7 @@ impl fmt::Debug for NewApproval {
 
 /// What the server knows about one approval.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Approval {
     /// Its number.
     pub id: ApprovalId,
@@ -293,6 +297,7 @@ impl fmt::Debug for Decision {
 
 /// The permission to run one approved call, one time.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Permit {
     /// The approval.
     pub approval: ApprovalId,
@@ -319,6 +324,7 @@ impl fmt::Debug for Permit {
 
 /// How an approval ended. The same decision again gives the same outcome.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ApprovalOutcome {
     /// The approval.
     pub approval: ApprovalId,
@@ -332,6 +338,7 @@ pub struct ApprovalOutcome {
 
 /// What the server knows about a question in a stored conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct QuestionState {
     /// The id of the question.
     pub interrupt_id: String,
@@ -342,6 +349,20 @@ pub struct QuestionState {
 }
 
 impl QuestionState {
+    /// The state of a question.
+    #[must_use]
+    pub fn new(
+        interrupt_id: impl Into<String>,
+        approval: Option<ApprovalId>,
+        status: Option<ApprovalStatus>,
+    ) -> Self {
+        Self {
+            interrupt_id: interrupt_id.into(),
+            approval,
+            status,
+        }
+    }
+
     /// Does the server not know this question?
     #[must_use]
     pub const fn is_missing(&self) -> bool {

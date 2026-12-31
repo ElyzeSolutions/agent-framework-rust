@@ -28,6 +28,7 @@ use log::Execution;
 
 /// Whether the commands share a shell.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[non_exhaustive]
 pub enum ShellMode {
     /// One shell runs all commands, so the directory and variables stay. The tool belongs to one conversation of one person.
     #[default]

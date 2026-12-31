@@ -20,11 +20,10 @@ struct Login;
 
 async fn give(token: String) -> Result<AccessToken, CredentialError> {
     tokio::task::yield_now().await;
-    Ok(AccessToken {
+    Ok(AccessToken::new(
         token,
-        expires_on: SystemTime::now() + Duration::from_hours(1),
-        refresh_on: None,
-    })
+        SystemTime::now() + Duration::from_hours(1),
+    ))
 }
 
 impl TokenSource for Login {
@@ -51,19 +50,17 @@ fn client(credential: impl TokenCredential + 'static) -> (FakeTransport, Purview
 fn question(tenant: &str) -> ProcessContentRequest {
     let (name, version) = ("Test App".to_owned(), "1.0".to_owned());
     let text = PurviewContent::text("Hello");
-    let content = ContentToProcess {
-        content_entries: vec![ContentEntry::conversation("message", text, "Test")],
-        activity_metadata: ActivityMetadata {
-            activity: Activity::UPLOAD_TEXT,
-        },
-        device_metadata: DeviceMetadata::default(),
-        protected_app_metadata: ProtectedAppMetadata {
-            name: name.clone(),
-            version: version.clone(),
-            application_location: PolicyLocation::new(PolicyLocation::APPLICATION, "app"),
-        },
-        integrated_app_metadata: AppMetadata { name, version },
-    };
+    let content = ContentToProcess::new(
+        vec![ContentEntry::conversation("message", text, "Test")],
+        ActivityMetadata::new(Activity::UPLOAD_TEXT),
+        DeviceMetadata::default(),
+        AppMetadata { name, version },
+        ProtectedAppMetadata::new(
+            name.clone(),
+            version.clone(),
+            PolicyLocation::new(PolicyLocation::APPLICATION, "app"),
+        ),
+    );
     ProcessContentRequest::new(content, USER, tenant)
 }
 

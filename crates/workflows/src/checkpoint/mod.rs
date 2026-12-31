@@ -22,6 +22,7 @@ use crate::{RequestInfo, WorkflowMessage};
 /// It is plain JSON. It names no code: reading a checkpoint runs nothing and loads nothing. Each executor reads only the types that
 /// its author chose.
 #[derive(Clone, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WorkflowCheckpoint {
     /// The name of the workflow.
     pub workflow_name: String,

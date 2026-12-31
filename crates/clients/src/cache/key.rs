@@ -102,6 +102,7 @@ fn format(format: &ResponseFormat) -> Value {
             schema.description
         ]),
         ResponseFormat::Other(form) => json!(form),
+        other => json!(["other", format!("{other:?}")]),
     }
 }
 
@@ -122,6 +123,7 @@ fn tool(tool: &Tool) -> Value {
             ToolRunner::Local(_) => json!("local"),
             ToolRunner::Host => json!("host"),
             ToolRunner::Service(form) => json!([&**form]),
+            _ => json!("other"),
         },
     ])
 }

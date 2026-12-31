@@ -16,6 +16,7 @@ pub type HostResult<T> = Result<T, HostError>;
 /// Only texts for the caller belong here. [`from_run`](Self::from_run) turns the error of a run into a general text and writes the
 /// reason into the log.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct HostError {
     /// The status of the HTTP answer.
     pub status: StatusCode,

@@ -28,6 +28,7 @@ const INNER_RESULT: &str = "__subworkflow_result__";
 ///
 /// A client knows only the outermost workflow, so all ids here lead there.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct WorkflowPlace {
     /// The instance of the outermost workflow.
     #[serde(rename = "root_instance_id")]

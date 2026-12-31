@@ -21,6 +21,7 @@ use crate::{SessionHistory, remove_finished_approvals};
 
 /// Who saves the history of a run, and when.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum HistoryMode {
     /// One time, after a good run.
     #[default]
@@ -33,6 +34,7 @@ pub enum HistoryMode {
 
 /// What ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum RunEnd {
     /// A run that nobody repeats.
     #[default]

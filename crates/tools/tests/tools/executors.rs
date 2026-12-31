@@ -49,22 +49,17 @@ impl ShellExecutor for Scripted {
 }
 
 pub fn said(stdout: &str, stderr: &str) -> ShellResult {
-    ShellResult {
-        stdout: stdout.to_owned(),
-        stderr: stderr.to_owned(),
-        ..ended(0)
-    }
+    result(stdout, stderr, 0)
 }
 
 pub fn ended(exit_code: i32) -> ShellResult {
-    ShellResult {
-        stdout: String::new(),
-        stderr: String::new(),
-        exit_code,
-        duration: Duration::from_millis(1),
-        truncated: false,
-        timed_out: false,
-    }
+    result("", "", exit_code)
+}
+
+fn result(stdout: &str, stderr: &str, exit_code: i32) -> ShellResult {
+    let mut result = ShellResult::new(stdout, stderr, exit_code);
+    result.duration = Duration::from_millis(1);
+    result
 }
 
 /// Asks a POSIX shell for these programs.

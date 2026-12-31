@@ -142,12 +142,7 @@ fn approval() -> ToolApproval {
 }
 
 fn request(id: &str, data: DataValue, response_type: DataType) -> RequestInfo {
-    RequestInfo {
-        request_id: id.into(),
-        source_executor_id: format!("source of {id}"),
-        data,
-        response_type,
-    }
+    RequestInfo::new(id, format!("source of {id}"), data, response_type)
 }
 
 pub async fn requests(storage: &dyn CheckpointStorage) {

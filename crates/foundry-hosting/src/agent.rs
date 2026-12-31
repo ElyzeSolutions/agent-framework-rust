@@ -68,6 +68,7 @@ impl ParsedAgentRequest {
 
 /// What a host does with fields of a request that its own parser does not read.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ExtraFields {
     /// Nothing.
     Ignore,

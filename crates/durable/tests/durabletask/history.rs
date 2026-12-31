@@ -30,11 +30,7 @@ pub fn properties(message: &Message) -> Value {
 }
 
 pub fn end(answer: Option<&AgentResponse>) -> TurnEnd<'_> {
-    TurnEnd {
-        correlation_id: TURN,
-        answer,
-        now: now(),
-    }
+    TurnEnd::new(TURN, answer, now())
 }
 
 /// The agent changes its messages. A second time without a change must have no effect.

@@ -15,6 +15,7 @@ use crate::page::{Page, Part};
 
 /// A conversation without its items.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Conversation {
     /// The id.
     pub id: String,
@@ -23,6 +24,18 @@ pub struct Conversation {
     /// Notes of the program: names with texts.
     #[serde(default)]
     pub metadata: JsonMap,
+}
+
+impl Conversation {
+    /// A conversation. The time is in seconds since 1970.
+    #[must_use]
+    pub fn new(id: impl Into<String>, created_at: i64, metadata: JsonMap) -> Self {
+        Self {
+            id: id.into(),
+            created_at,
+            metadata,
+        }
+    }
 }
 
 /// Keeps conversations and their items. Each call has the owner, and a store never gives anything of another one: for the caller it is

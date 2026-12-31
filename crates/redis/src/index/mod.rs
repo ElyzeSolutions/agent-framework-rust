@@ -21,6 +21,7 @@ const LONGEST_FIELD: usize = 128;
 
 /// How a record is kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
 pub enum Storage {
     /// A hash with one entry for each field. Vectors are small there. It has no null: a record with a null is refused.
     #[default]

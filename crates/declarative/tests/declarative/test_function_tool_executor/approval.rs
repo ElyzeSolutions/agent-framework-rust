@@ -89,9 +89,10 @@ mod test_approval_flow {
     }
 
     fn answer(approved: bool) -> ToolApprovalResponse {
-        ToolApprovalResponse {
-            approved,
-            reason: None,
+        if approved {
+            ToolApprovalResponse::approve()
+        } else {
+            ToolApprovalResponse::reject()
         }
     }
 

@@ -15,6 +15,7 @@ type StartConversation = Arc<dyn Fn(Session) -> BoxFuture<'static, Result<()>> +
 
 /// Who keeps the conversation that the model reads.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Conversation {
     /// The client sends it, or the snapshot store has it. The server uses nothing that the model service keeps. When the client names
     /// no thread and the service gives an id for the conversation, this id is the id of the thread.

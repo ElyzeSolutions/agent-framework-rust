@@ -12,6 +12,7 @@ use crate::state::type_name;
 /// One task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Value")]
+#[non_exhaustive]
 pub struct TodoItem {
     /// The number of the task. The list never uses a number again.
     pub id: i64,

@@ -75,9 +75,7 @@ mod test_agent_request_info_response {
     #[test]
     fn test_create_response_with_messages() {
         let messages = vec![Message::user("Additional info")];
-        let answer = AgentRequestInfoResponse {
-            messages: messages.clone(),
-        };
+        let answer = AgentRequestInfoResponse::new(messages.clone());
         assert_eq!(answer.messages, messages);
         let value = DataValue::new(answer.clone()).to_json().unwrap();
         let kind = AgentRequestInfoResponse::data_type();
@@ -111,11 +109,11 @@ mod test_agent_request_info_executor {
     use super::*;
 
     fn answer(text: &str) -> AgentExecutorResponse {
-        AgentExecutorResponse {
-            executor_id: "test_agent".to_owned(),
-            agent_response: Message::assistant(text).into(),
-            full_conversation: vec![Message::assistant(text)],
-        }
+        AgentExecutorResponse::new(
+            "test_agent",
+            Message::assistant(text).into(),
+            vec![Message::assistant(text)],
+        )
     }
 
     /// The executor, and an agent that gets its messages.

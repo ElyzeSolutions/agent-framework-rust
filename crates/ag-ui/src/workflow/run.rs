@@ -170,7 +170,13 @@ impl Request<'_> {
             // The thread is new, so nobody asked anything in it.
             return Err(nothing_here());
         }
-        let served = self.source.served(&work.thread)?;
+        // An error and no wait: each waiting request would hold its place here, and nothing limits how many come.
+        let served = self.source.served(&work.thread)?.ok_or_else(|| {
+            refuse(
+                "Too many workflows of this caller work at the same time. Send this request again later.",
+                "WORKFLOW_BUSY",
+            )
+        })?;
         let turn = served.take().ok_or_else(|| {
             refuse(
                 "The workflow works on another request. Send this one again later.",

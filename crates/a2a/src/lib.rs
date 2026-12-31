@@ -47,3 +47,8 @@ pub use serve::{
 /// The key in the metadata of a request that has the forwarded values.
 #[cfg(any(feature = "client", feature = "server"))]
 const FORWARDED: &str = "agent_framework";
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

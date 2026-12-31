@@ -1,9 +1,10 @@
 //! The connections, the transactions and the troubles.
 
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
 
 use agent_framework_redis::{RedisConnection, RedisSettings};
-use tokio::io::{AsyncWriteExt, BufReader};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 
@@ -82,7 +83,12 @@ impl Fake {
                     inner.connections += 1;
                     inner.connections
                 };
-                tokio::spawn(serve(stream, number, Arc::clone(&state), closed.clone()));
+                let (state, closed) = (Arc::clone(&state), closed.clone());
+                tokio::spawn(async move {
+                    let mut stream = stream;
+                    serve(&mut stream, number, state, closed).await;
+                    end(stream).await;
+                });
             }
         });
         Self {
@@ -190,8 +196,17 @@ impl Fake {
     }
 }
 
+/// Closes a connection. A usual end keeps the port for some seconds, but the sweeps open thousands of connections, and a computer has not so
+/// many ports. The client must see a usual end first: a hard one in the middle of a transaction lets its driver wait for the time limit.
+async fn end(mut stream: TcpStream) {
+    let mut rest = Vec::new();
+    let _ = stream.shutdown().await;
+    let _ = tokio::time::timeout(Duration::from_secs(1), stream.read_to_end(&mut rest)).await;
+    let _ = stream.set_zero_linger();
+}
+
 async fn serve(
-    mut stream: TcpStream,
+    stream: &mut TcpStream,
     number: usize,
     state: Arc<Mutex<Inner>>,
     mut closed: watch::Receiver<u64>,

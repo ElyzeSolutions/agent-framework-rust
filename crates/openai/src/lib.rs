@@ -11,3 +11,8 @@ pub mod completions;
 pub mod embeddings;
 pub mod request;
 pub mod response;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

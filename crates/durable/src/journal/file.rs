@@ -9,9 +9,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use sha2::{Digest, Sha256};
 
 use super::{JournalNote, JournalStore, SavedNote, TurnKey};
+use crate::state::text_digest;
 
 /// Files that are not finished, and folders on their way out.
 const WORK: &str = "work";
@@ -38,11 +38,11 @@ impl FileJournal {
     }
 
     fn session(&self, session: &str) -> PathBuf {
-        self.0.join(hash(session))
+        self.0.join(text_digest(session))
     }
 
     fn turn(&self, key: &TurnKey) -> PathBuf {
-        self.session(&key.session).join(hash(&key.turn))
+        self.session(&key.session).join(text_digest(&key.turn))
     }
 
     /// Makes the first note of a turn. `None`: there is one.
@@ -236,17 +236,6 @@ fn gone(result: io::Result<()>) -> io::Result<()> {
         Err(error) if error.kind() == Io::NotFound => Ok(()),
         result => result,
     }
-}
-
-fn hash(text: &str) -> String {
-    let digest = Sha256::digest(text.as_bytes());
-    let mut name = String::with_capacity(64);
-    for byte in digest {
-        for half in [byte >> 4, byte & 15] {
-            name.extend(char::from_digit(half.into(), 16));
-        }
-    }
-    name
 }
 
 fn name(number: u64) -> String {

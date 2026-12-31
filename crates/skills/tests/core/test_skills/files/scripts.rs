@@ -164,13 +164,12 @@ mod test_skill_script_run {
     }
 
     /// The folder of the skill can be the root itself. Then the check starts there.
-    #[cfg(unix)]
     #[tokio::test]
     async fn test_skill_dir_remains_supported() {
         let disk = Disk::new();
         let file = disk.write("real/run.py", "code");
         let link = disk.at("link");
-        std::os::unix::fs::symlink(file.parent().unwrap(), &link).unwrap();
+        agent_framework_testkit::symlink(file.parent().unwrap(), &link).unwrap();
         let script = FileSkillScript::new("run.py", link.join("run.py")).unwrap();
         let script = script.within(&link, &link).unwrap();
         assert_eq!(script.path(), link.join("run.py"));
@@ -178,13 +177,12 @@ mod test_skill_script_run {
     }
 
     /// With a root above it, the folder of the skill is checked too.
-    #[cfg(unix)]
     #[tokio::test]
     async fn test_trusted_root_is_retained_alongside_skill_dir() {
         let disk = Disk::new();
         let file = disk.write("real/run.py", "code");
         let link = disk.at("link");
-        std::os::unix::fs::symlink(file.parent().unwrap(), &link).unwrap();
+        agent_framework_testkit::symlink(file.parent().unwrap(), &link).unwrap();
         let script = FileSkillScript::new("run.py", link.join("run.py")).unwrap();
         let script = script.within(disk.path(), &link).unwrap();
         let error = script.source().await.unwrap_err();

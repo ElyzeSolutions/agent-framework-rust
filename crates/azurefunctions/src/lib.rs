@@ -29,3 +29,8 @@ pub use manifest::{AuthLevel, FunctionDefinition, host_json};
 pub use mcp::McpCall;
 pub use request::{AgentCall, AnswerFormat, HttpRequest, Refusal, WorkflowCall};
 pub use routes::{RoutePrefix, WorkflowRoutes, split_request_url};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

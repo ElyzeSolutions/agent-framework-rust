@@ -114,6 +114,8 @@ features! {
     AG_UI = 72, "ag_ui";
     /// An agent answered in the chat window of `ChatKit`.
     CHATKIT = 73, "chatkit";
+    /// The screen for developers was started.
+    DEVUI = 74, "devui";
     /// An agent was made from a definition.
     DECLARATIVE_AGENT = 75, "declarative.agent";
     /// A workflow was made from a definition.

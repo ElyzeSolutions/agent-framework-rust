@@ -53,3 +53,8 @@ pub mod parts {
     pub use super::texts::{describe, files, instructions};
     pub use super::worker::Report;
 }
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

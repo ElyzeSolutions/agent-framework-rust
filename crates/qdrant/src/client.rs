@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_transport::{HttpTransport, Transport, secret_header};
+use agent_framework_transport::{Login, Transport, open, secret_header};
 use agent_framework_types::{Error, ErrorKind, Result};
 use agent_framework_vectors::store::http::{Call, CallError, JsonService, escape};
 use http::{HeaderMap, Method, Uri};
@@ -34,9 +34,9 @@ impl Client {
             })?;
             headers.insert("api-key", key);
         }
-        let transport = HttpTransport::new(&address)
+        let transport = open(&address, None)
             .map_err(|error| wrong("The Qdrant server cannot be used.").with_source(error))?;
-        Ok(Self::over(Arc::new(transport.with_headers(headers))))
+        Ok(Self::over(Arc::new(Login::new(transport, headers))))
     }
 
     /// Sends a request and gives the part `result` of the answer.

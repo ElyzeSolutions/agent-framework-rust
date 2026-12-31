@@ -3,6 +3,9 @@
 ## Unreleased
 
 - First version, in development.
+- The package `agent-framework-rust` has all parts behind features, so a program needs one dependency. Without a feature it has agents, tools and sessions, and no HTTP client.
+- `azure-ai-search`, `azure-storage`, `cosmos`, `qdrant` and `hosting-telegram` have the feature `reqwest`, which is on. Without it, the program brings the transport, and no TLS library is there.
+- The feature `mcp` of the crate `security` is off. A program that uses MCP servers with labels switches it on.
 - A call of a tool runs only when the provider confirmed the end of the answer: not after a filter, a guardrail, a limit, a failure or a cut stream. `confirm_answer` and `confirm_end` give the same rule to your own chat client.
 - Azure Functions: durable agents as an app with a custom handler, with routes for requests over HTTP, tools for MCP, and the files for the Functions host.
 - Skills in code and in folders, with resources, scripts and a cache.
@@ -46,6 +49,7 @@
 - Vector stores for Qdrant, Azure AI Search and Azure Cosmos DB over HTTP, and for MongoDB and Azure DocumentDB with the driver of MongoDB. Each one is an own crate, or a part of one, and passes the conformance tests.
 - Context for an agent from an index or a knowledge base of Azure AI Search.
 - Redis and Valkey: a chat history that keeps calls and results together under a limit, a memory with a search for words and meanings, and a vector store with hashes or JSON documents.
+- A screen for developers on the own computer (DevUI): it runs the agents and workflows of a program or of a folder with YAML files, and shows events, traces, checkpoints, questions and approvals. With the program `devui`, a token, checks against foreign web pages, and one screen for several agent servers.
 - Agent hooks of the AGENT-HOOKS-0.1 contract: hooks see what an agent does at eight points, and can refuse or change it, from code, from a document or in a session of the program. Nothing that a hook refused is saved, also with a loop and with an agent in another program.
 - Graph workflows: typed executors and edges that are checked before the run, rounds with checkpoints as JSON, questions to a person, workflows in workflows, agents as executors, a workflow as an agent, workflows as one async function, and drawings with Graphviz and Mermaid. The feature `evaluation` scores the agents and the output of a workflow. Checkpoints live in memory, in files, or in Azure Cosmos DB (feature `checkpoints` of the crate `cosmos`) with a wall between persons.
 - Agents as a bot of Telegram: functions for the JSON of the Bot API, a bot client that shows its token nowhere, and a server for the webhook with a secret, a rule for the chats, sessions for each person, limits, and answers that grow in the chat.

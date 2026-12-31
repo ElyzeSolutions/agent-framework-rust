@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use agent_framework_core::types::Content;
 use agent_framework_monty::parts::{CaptureLimits, MountStates};
 use agent_framework_monty::{FileMount, MountMode};
-use agent_framework_tools::sandbox::{FileRead, FoundFile, read_found, walk};
+use agent_framework_tools::sandbox::{FileRead, FoundFile, read_found};
 use tempfile::TempDir;
 
 use crate::common::{files, texts};
@@ -202,6 +202,8 @@ fn test_capture_written_files_resets_budgets_between_calls() {
 #[test]
 fn test_iter_real_files_fails_closed_when_reparse_probe_raises() {
     use std::os::unix::fs::PermissionsExt;
+
+    use agent_framework_tools::sandbox::walk;
 
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("readable.txt"), "safe").unwrap();

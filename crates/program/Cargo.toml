@@ -7,6 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
+documentation = "https://docs.rs/agent-framework-rust-program"
+readme = "README.md"
+keywords = ["agent-framework", "ai", "agent", "process", "child"]
+categories = ["artificial-intelligence", "os"]
+include.workspace = true
 
 [lib]
 name = "agent_framework_program"
@@ -18,6 +23,13 @@ tokio = { workspace = true, features = ["io-util", "process", "rt", "time"] }
 [target.'cfg(unix)'.dependencies]
 # Signals for the program and everything in its group.
 rustix = { version = "1", features = ["process"] }
+
+[target.'cfg(windows)'.dependencies]
+# A job: it holds the program and everything that the program starts. The SDK for MCP uses it too.
+process-wrap = { version = "11", default-features = false, features = ["job-object", "kill-on-drop", "tokio1"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros"] }
 
 [lints]
 workspace = true

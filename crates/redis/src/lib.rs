@@ -54,3 +54,8 @@ pub use redis;
 pub use settings::RedisSettings;
 #[cfg(feature = "vectors")]
 pub use vectors::RedisStore;
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

@@ -5,6 +5,7 @@ mod agent_extensions_tests;
 mod agent_run_options_tests;
 mod agent_session_state_bag_tests;
 mod agent_session_store_tests;
+mod ai_agent_chat_client_tests;
 mod ai_agent_structured_output_tests;
 mod ai_agent_tests;
 mod ai_context_provider_chat_client_tests;

@@ -13,7 +13,7 @@ use crate::messages::{MCP_RESULT, protocol_role};
 ///
 /// An id can come again in a later turn. The result then belongs to the newest call without an answer.
 /// The old answers to an approval go away, because the results take their place.
-pub fn place_results(messages: &mut Vec<JsonMap>, results: Vec<JsonMap>) -> Vec<JsonMap> {
+pub(crate) fn place_results(messages: &mut Vec<JsonMap>, results: Vec<JsonMap>) -> Vec<JsonMap> {
     messages.retain(|message| !message.get("function_approvals").is_some_and(is_filled));
     let mut waiting: HashMap<String, Vec<JsonMap>> = HashMap::new();
     let mut order = Vec::new();

@@ -149,7 +149,8 @@ mod test_file_session_store {
         let store = FileSessionStore::new(&folder).unwrap();
         let target = folder.path().join("other-session.json");
         fs::write(&target, "{}").unwrap();
-        if link(&target, &folder.path().join("session-1.json")).is_err() {
+        if agent_framework_testkit::symlink(&target, folder.path().join("session-1.json")).is_err()
+        {
             return; // Windows can refuse links.
         }
         let error = store.load(&key("session-1")).await.unwrap_err();
@@ -200,14 +201,4 @@ mod test_file_session_store {
             assert!(path.file_name().unwrap().to_str().unwrap().is_ascii());
         }
     }
-}
-
-#[cfg(unix)]
-fn link(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
-}
-
-#[cfg(windows)]
-fn link(target: &Path, link: &Path) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_file(target, link)
 }

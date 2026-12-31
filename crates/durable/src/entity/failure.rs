@@ -11,6 +11,9 @@ use crate::time;
 /// The model gave an answer that is not in the form that the caller wants. The reason has parts of the answer, so it is not shown.
 pub(super) const WRONG_FORM: &str = "Validation failed with 1 error(s). Input details omitted.";
 
+/// The code of a turn that somebody stopped.
+pub(crate) const STOPPED: &str = "Cancelled";
+
 /// What the caller reads. `code` is the kind of the error.
 pub(super) fn failed(
     code: &str,

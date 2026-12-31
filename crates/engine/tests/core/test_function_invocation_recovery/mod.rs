@@ -22,10 +22,10 @@ const ABORT_RESULT: &str =
 const IN_JSON: &str = "FunctionInvocationError";
 
 /// No input.
-const NOTHING: [Message; 0] = [];
+pub(crate) const NOTHING: [Message; 0] = [];
 
 /// A call without arguments.
-fn call(call_id: &str, name: &str) -> Content {
+pub(crate) fn call(call_id: &str, name: &str) -> Content {
     Content::function_call(call_id, name, "{}")
 }
 
@@ -37,7 +37,7 @@ fn call_with_id(call_id: &str, name: &str, id: &str) -> Content {
 }
 
 /// One answer of the model with this call.
-fn calls(call_id: &str, name: &str) -> ChatResponse {
+pub(crate) fn calls(call_id: &str, name: &str) -> ChatResponse {
     answer(vec![call(call_id, name)])
 }
 
@@ -98,7 +98,7 @@ fn on_service(client: &FakeClient, tools: &[Tool]) -> (TestAgent, Requests, Sess
 }
 
 /// The run failed with this text.
-fn assert_failed(played: &Played, text: &str) {
+pub(crate) fn assert_failed(played: &Played, text: &str) {
     let error = played.end.as_ref().unwrap_err();
     assert!(error.to_string().contains(text), "{error}");
 }

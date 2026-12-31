@@ -206,7 +206,10 @@ async fn a_source_of_the_program_can_fail() {
     let request = TransportRequest::new(Method::POST, "model/a/converse", "{}");
     let error = send(signer, &service, request).await.unwrap_err();
     assert_eq!(error.kind(), TransportErrorKind::Credential);
-    assert!(error.to_string().contains("the role is gone"));
+    // Its text can hold a secret, so it is only the cause.
+    assert!(!error.to_string().contains("the role is gone"));
+    let cause = std::error::Error::source(&error).unwrap();
+    assert_eq!(cause.to_string(), "the role is gone");
 }
 
 #[tokio::test]

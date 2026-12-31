@@ -11,6 +11,7 @@ use http::header::AUTHORIZATION;
 use http::{HeaderValue, Uri};
 
 use crate::CredentialSource;
+use crate::credentials::NoVariable;
 use crate::sign::{NotSigned, Parts, Signer};
 
 /// How a request shows who sends it.
@@ -104,7 +105,11 @@ impl SigningTransport {
         };
         let found = source.credentials().await;
         let credentials = found.map_err(|error| {
-            let text = format!("there are no AWS credentials: {error}");
+            // The text of a source of the program can hold a secret. So it is only the cause.
+            let text = match error.downcast_ref::<NoVariable>() {
+                Some(own) => format!("there are no AWS credentials: {own}"),
+                None => "there are no AWS credentials".to_owned(),
+            };
             failed(&text).with_source(error)
         })?;
         let signer = Signer {

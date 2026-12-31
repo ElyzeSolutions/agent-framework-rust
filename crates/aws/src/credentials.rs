@@ -92,7 +92,7 @@ impl CredentialSource for EnvironmentCredentials {
 }
 
 #[derive(Debug)]
-struct NoVariable(&'static str);
+pub(crate) struct NoVariable(&'static str);
 
 impl fmt::Display for NoVariable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

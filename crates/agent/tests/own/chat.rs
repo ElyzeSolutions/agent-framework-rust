@@ -283,3 +283,24 @@ async fn delegated_run_cannot_consume_parent_recovery_messages() {
         Some(&taken)
     );
 }
+
+/// The rules of a program stand before the instructions of the agent. Alone they have no empty lines around them.
+#[tokio::test]
+async fn first_instructions_stand_before_the_ones_of_the_agent() {
+    for (own, expected) in [
+        (Some("Be short."), "Be kind.\n\nBe short."),
+        (Some(""), "Be kind."),
+        (None, "Be kind."),
+    ] {
+        let client = FakeClient::new([say("ok")]);
+        let builder = ChatAgent::builder(client.clone());
+        let builder = match own {
+            Some(own) => builder.instructions(own),
+            None => builder,
+        };
+        let agent = builder.instructions_first("Be kind.").build().unwrap();
+        in_time(agent.run("Hi")).await.unwrap();
+        let sent = client.requests()[0].options.instructions.clone();
+        assert_eq!(sent, Some(expected.into()));
+    }
+}

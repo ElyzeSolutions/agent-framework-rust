@@ -186,7 +186,12 @@ fn take_pause(
         visible.any(|id| ids.contains(&id.as_str()))
     });
     if order.is_empty() {
-        order = group.map_or(items, |group| group.function_call_order.clone());
+        order = group.map_or_else(|| items.clone(), |group| group.function_call_order.clone());
+    }
+    if group.is_none() && !ids.is_empty() {
+        // A record without the group still says which calls belong together.
+        let ids = ids.iter().map(|id| (*id).to_owned()).collect();
+        record.groups.push(Group::new(ids, Vec::new(), items));
     }
     if !parts.is_empty() {
         in_order(&mut parts, &order);

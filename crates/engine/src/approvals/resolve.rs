@@ -12,7 +12,7 @@ use super::correlate::{Correlation, correlate};
 use super::decide::{Decision, decide};
 use super::mixed::Answer;
 use super::rewrite::{Rewrite, parts};
-use super::state::{Approvals, CallRef, ItemKind, look};
+use super::state::{Approvals, CallRef, ItemKind, call_in, look};
 use crate::RunEnd;
 use crate::contents::is_hosted_approval;
 use crate::drive::Out;
@@ -83,14 +83,18 @@ impl Run {
     /// The parts of the input that can be answers. A history and a provider of context cannot answer.
     fn answers<'a>(&'a self, record: &Approvals, found: &Correlation<'_>) -> Vec<Answer<'a>> {
         let items = record.pause.iter().flat_map(|pause| &pause.items);
-        let hosts = items.filter(|item| item.kind == ItemKind::Host);
-        let hosts: Vec<CallRef> = hosts
-            .filter_map(|item| item.request.as_ref())
-            .map(CallRef::of)
+        let items = items.filter_map(|item| Some((item.kind, item.request.as_ref()?)));
+        let calls: Vec<(ItemKind, CallRef)> = items
+            .map(|(kind, request)| (kind, CallRef::of(call_in(request).unwrap_or(request))))
             .collect();
-        let ids: HashSet<&str> = hosts.iter().filter_map(|call| call.id.as_deref()).collect();
+        // No call of the batch has run. So a result behind its approval can only be one of the host with the same `call_id`.
+        let ids: HashSet<&str> = calls
+            .iter()
+            .filter_map(|(_, call)| call.id.as_deref())
+            .collect();
+        let hosts = calls.iter().filter(|(kind, _)| *kind == ItemKind::Host);
         // A result before the call that waits is the result of an older call.
-        let shown = hosts.iter().filter(|call| {
+        let shown = hosts.map(|(_, call)| call).filter(|call| {
             call.id
                 .as_deref()
                 .is_some_and(|id| found.with_id(id).is_some())

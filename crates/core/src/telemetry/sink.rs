@@ -5,7 +5,10 @@ use std::time::SystemTime;
 use serde_json::Value;
 use tracing::Span;
 
-use super::{Amount, Metric, MetricAttributes};
+use super::{Amount, Metric, MetricAttributes, TraceContext};
+
+/// The target of an event that belongs to its span, for example `workflow.started`. All other events of the framework are log lines.
+pub const SPAN_EVENTS: &str = "agent_framework::span";
 
 /// One message of a conversation as an event of the baseline conventions.
 #[derive(Debug, Clone, PartialEq)]
@@ -66,6 +69,16 @@ pub trait TelemetrySink: Send + Sync {
     fn rename(&self, span: &Span, name: &str) {
         span.record("otel.name", name);
     }
+
+    /// Where a span is in its trace, for a link from a later span. `None` when nobody keeps the span.
+    ///
+    /// `tracing` has no such numbers, so only a sink for `OpenTelemetry` knows them.
+    fn trace_context(&self, _span: &Span) -> Option<TraceContext> {
+        None
+    }
+
+    /// Links a new span to an earlier one. The place can come from a file, so a wrong one must do nothing.
+    fn link(&self, _span: &Span, _earlier: &TraceContext) {}
 }
 
 /// Used when the program has no sink: events go to `tracing`, and measurements go nowhere.

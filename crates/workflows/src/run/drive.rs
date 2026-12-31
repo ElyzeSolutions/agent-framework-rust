@@ -11,6 +11,7 @@ use super::{Runs, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error};
+use crate::spans::Work;
 use crate::{
     CheckpointStorage, DataType, DataValue, ErrorDetails, RequestInfo, RunState, RunValues,
     Workflow, WorkflowEvent, WorkflowMessage, internal_source,
@@ -29,11 +30,14 @@ impl Runs for Workflow {
             let mut result = WorkflowResult::default();
             let mut asked = false;
             // The inner stream shows all events of the workflow. This part copies them for the result.
-            let mut inner = ResponseStream::<_, ()>::generate(move |out| async move {
-                Drive::new(run, streaming).run(out).await
-            });
+            let drive = Drive::new(run, streaming);
+            let work = drive.span();
+            let span = work.span();
+            let inner = ResponseStream::<_, ()>::generate(move |out| drive.run(out));
+            // The span is active only while the workflow works, not between two reads.
+            let mut inner = inner.scope(move || span.clone().entered());
             while let Some(event) = futures_util::StreamExt::next(&mut inner).await {
-                let event = event?;
+                let event = event.inspect_err(|error| work.ended(Some(error)))?;
                 let first_request = !asked && matches!(event, WorkflowEvent::Request(_));
                 result.add(&event);
                 out.send(event).await;
@@ -46,6 +50,7 @@ impl Runs for Workflow {
                     out.send(event).await;
                 }
             }
+            work.ended(None);
             Ok(result)
         });
         if let Some(stop) = &stop {
@@ -99,14 +104,16 @@ struct Drive {
 }
 
 impl Drive {
-    fn new(run: WorkflowRun, streaming: bool) -> Self {
-        let inner = &run.workflow.0;
+    fn new(mut run: WorkflowRun, streaming: bool) -> Self {
+        let workflow = run.workflow.clone();
+        let inner = &workflow.0;
         let facts = RunFacts {
             streaming,
             tools: run.tools.clone(),
-            values: run.values.clone(),
+            values: run.take_run_values(inner.settings.telemetry.as_ref()),
             designation: Arc::clone(&inner.designation),
             sensitive: inner.settings.sensitive,
+            hidden: inner.settings.hidden,
             live: true,
         };
         let context = RunnerContext {
@@ -128,6 +135,14 @@ impl Drive {
         &self.run.workflow
     }
 
+    /// The span of the whole run.
+    fn span(&self) -> Work {
+        let (workflow, facts) = (self.workflow(), &self.context.facts);
+        let name = workflow.0.settings.name.as_deref();
+        let (id, description) = (Some(workflow.id()), workflow.description());
+        facts.spans().run(id, name, description, &facts.values)
+    }
+
     async fn run(self, out: Emitter<WorkflowEvent>) -> Result<()> {
         self.before()?;
         out.send(WorkflowEvent::Started).await;
@@ -146,7 +161,7 @@ impl Drive {
             self.set_state(state, &out).await;
             return Ok(());
         };
-        let details = ErrorDetails::new(&error, self.context.facts.sensitive);
+        let details = ErrorDetails::new(&error, self.context.facts.is_sensitive());
         out.send(WorkflowEvent::Failed { details }).await;
         self.set_state(RunState::Failed, &out).await;
         Err(error)

@@ -108,6 +108,41 @@ pub const FUNCTION_DURATION: &str = "agent_framework.function.invocation.duratio
 /// The name of the server that a tool belongs to.
 pub const TOOL_SERVER_NAME: &str = "microsoft.tool.server.name";
 
+/// The id of a workflow.
+pub const WORKFLOW_ID: &str = "workflow.id";
+/// The name that the program gave to a workflow.
+pub const WORKFLOW_NAME: &str = "gen_ai.workflow.name";
+/// What a workflow is for.
+pub const WORKFLOW_DESCRIPTION: &str = "workflow.description";
+/// The graph of a workflow, as JSON.
+pub const WORKFLOW_DEFINITION: &str = "workflow.definition";
+/// The name of a workflow on the span of its build.
+pub const WORKFLOW_BUILDER_NAME: &str = "workflow_builder.name";
+/// The description of a workflow on the span of its build.
+pub const WORKFLOW_BUILDER_DESCRIPTION: &str = "workflow_builder.description";
+/// The id of an executor.
+pub const EXECUTOR_ID: &str = "executor.id";
+/// The kind of an executor.
+pub const EXECUTOR_TYPE: &str = "executor.type";
+/// On the span of an executor `standard` or `response`, on the span of a sent message the type of its data.
+pub const MESSAGE_TYPE: &str = "message.type";
+/// The type of the data that an executor gets.
+pub const MESSAGE_PAYLOAD_TYPE: &str = "message.payload_type";
+/// The only executor that gets a sent message.
+pub const MESSAGE_DESTINATION: &str = "message.destination_executor_id";
+/// The executor that sent the message at an edge.
+pub const MESSAGE_SOURCE_ID: &str = "message.source_id";
+/// The only executor that gets the message at an edge.
+pub const MESSAGE_TARGET_ID: &str = "message.target_id";
+/// The kind of a group of edges.
+pub const EDGE_GROUP_TYPE: &str = "edge_group.type";
+/// The id of a group of edges.
+pub const EDGE_GROUP_ID: &str = "edge_group.id";
+/// Whether a group of edges took the message.
+pub const EDGE_GROUP_DELIVERED: &str = "edge_group.delivered";
+/// What a group of edges did with the message.
+pub const EDGE_GROUP_DELIVERY_STATUS: &str = "edge_group.delivery_status";
+
 /// The values of [`OPERATION`].
 pub mod operation {
     /// One request to a model.
@@ -118,4 +153,6 @@ pub mod operation {
     pub const INVOKE_AGENT: &str = "invoke_agent";
     /// One run of a tool.
     pub const EXECUTE_TOOL: &str = "execute_tool";
+    /// One run of a workflow.
+    pub const INVOKE_WORKFLOW: &str = "invoke_workflow";
 }

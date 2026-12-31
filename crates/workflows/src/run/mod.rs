@@ -6,6 +6,7 @@ mod result;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ResponseStream, StopToken, Tool, Values};
 
@@ -75,19 +76,6 @@ impl WorkflowRun {
         self.run_values = Some(values);
         self
     }
-
-    /// Gives a Rust value to all agents of the workflow for this run. Tools and middleware find it by its type. It is never in a
-    /// checkpoint, so it can hold a secret or a connection.
-    pub fn value<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
-        self.values = self.values.with(value);
-        self
-    }
-
-    /// Gives all Rust values of another run.
-    pub(crate) fn typed_values(mut self, values: Values) -> Self {
-        self.values = values;
-        self
-    }
 }
 
 impl<W: Runs> WorkflowRun<W> {
@@ -103,6 +91,28 @@ impl<W: Runs> WorkflowRun<W> {
             run_values: None,
             values: Values::new(),
             stop: None,
+        }
+    }
+
+    /// Gives a Rust value to all agents of the workflow for this run. Tools and middleware find it by its type. A function finds it in
+    /// [`RunContext::values`](crate::RunContext::values). It is never in a checkpoint, so it can hold a secret or a connection.
+    pub fn value<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.values = self.values.with(value);
+        self
+    }
+
+    /// Gives all Rust values of another run.
+    pub(crate) fn typed_values(mut self, values: Values) -> Self {
+        self.values = values;
+        self
+    }
+
+    /// Takes the values of the run. The switches of the workflow count when the run has none.
+    pub(crate) fn take_run_values(&mut self, telemetry: Option<&Telemetry>) -> Values {
+        let values = std::mem::take(&mut self.values);
+        match telemetry {
+            Some(own) if values.get::<Telemetry>().is_none() => values.with(own.clone()),
+            _ => values,
         }
     }
 

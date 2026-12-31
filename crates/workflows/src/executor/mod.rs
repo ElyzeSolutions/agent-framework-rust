@@ -15,6 +15,7 @@ use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::json;
 use tokio::sync::Mutex;
+use tracing::Span;
 
 use crate::board::{Board, RunFacts};
 use crate::{
@@ -222,9 +223,21 @@ impl Executor {
     ) -> Result<()> {
         // One message at a time: a handler can rely on its own memory.
         let _turn = self.0.lock.lock().await;
+        let work = facts.spans().executor(self, &delivery.message);
+        let handled = self.handle(delivery, board, facts, work.span());
+        work.around(handled).await
+    }
+
+    async fn handle(
+        &self,
+        delivery: Delivery,
+        board: &Arc<Board>,
+        facts: &Arc<RunFacts>,
+        span: Span,
+    ) -> Result<()> {
         let Delivery { message, sources } = delivery;
         let request_id = message.request.as_ref().map(|one| one.request_id.clone());
-        let scope = Scope::new(self, sources, request_id, board, facts);
+        let scope = Scope::new(self, sources, request_id, board, facts, span);
         let open = Open(Arc::clone(&scope));
         let data = message.data.clone();
         let work = match message.kind {
@@ -257,7 +270,7 @@ impl Executor {
             },
             Err(error) => WorkflowEvent::ExecutorFailed {
                 executor_id: self.shared_id(),
-                details: ErrorDetails::new(error, facts.sensitive).of(self.id()),
+                details: ErrorDetails::new(error, facts.is_sensitive()).of(self.id()),
             },
         });
         result
@@ -276,7 +289,7 @@ impl Executor {
         let _turn = self.0.lock.lock().await;
         let request_id = Some(request.request_id.clone());
         let sources = vec![self.id().to_owned()];
-        let scope = Scope::new(self, sources, request_id, board, facts);
+        let scope = Scope::new(self, sources, request_id, board, facts, Span::none());
         let _open = Open(Arc::clone(&scope));
         to_result(cancel(request, Context::new(scope)).await)
     }

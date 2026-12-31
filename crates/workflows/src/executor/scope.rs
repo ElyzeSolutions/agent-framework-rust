@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::Result;
-use tracing::warn;
+use tracing::{Span, warn};
 
 use super::Executor;
 use crate::board::{Board, RunFacts};
@@ -22,10 +22,11 @@ pub(super) struct Scope {
 }
 
 /// What the execution did.
-#[derive(Default)]
 pub(super) struct Done {
     sent: Vec<DataValue>,
     yielded: Vec<DataValue>,
+    /// The span of the execution. A task that keeps the context for longer does not keep the span.
+    span: Span,
 }
 
 impl Done {
@@ -42,6 +43,7 @@ impl Scope {
         request_id: Option<String>,
         board: &Arc<Board>,
         facts: &Arc<RunFacts>,
+        span: Span,
     ) -> Arc<Self> {
         Arc::new(Self {
             executor: executor.clone(),
@@ -50,7 +52,11 @@ impl Scope {
             request_id,
             board: Arc::clone(board),
             facts: Arc::clone(facts),
-            done: Mutex::new(Some(Done::default())),
+            done: Mutex::new(Some(Done {
+                sent: Vec::new(),
+                yielded: Vec::new(),
+                span,
+            })),
         })
     }
 
@@ -102,9 +108,19 @@ impl Scope {
 
     pub(super) fn send(&self, data: DataValue, target: Option<String>) {
         self.write(|done| {
+            // A task of the handler has no span of its own.
+            let current = Span::current();
+            let parent = if current.is_none() {
+                &done.span
+            } else {
+                &current
+            };
+            let spans = self.facts.spans();
+            let place = parent.in_scope(|| spans.send(&data, target.as_deref()));
             done.sent.push(data.clone());
             let mut message = WorkflowMessage::new(data, &*self.id);
             message.target_id = target;
+            message.trace_contexts = place;
             self.board.send(message);
         });
     }

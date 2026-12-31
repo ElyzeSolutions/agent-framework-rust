@@ -2,10 +2,11 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Emitter, ResponseStream};
 use serde_json::{Value, json};
-use tracing::warn;
+use tracing::{Instrument as _, warn};
 
 use super::context::{RunContext, mismatch};
 use super::drive::{Driver, End, Work};
@@ -13,6 +14,7 @@ use super::place::{Replay, Run, Wishes};
 use crate::checkpoint::checkpoint_error;
 use crate::graph::{canonical, sha256};
 use crate::run::{Runs, fit_answer};
+use crate::spans::{Hidden, Spans};
 use crate::{
     BoxError, CheckpointStorage, DataType, DataValue, ErrorDetails, RequestInfo, RunState,
     WorkflowData, WorkflowEvent, WorkflowResult, WorkflowRun, WorkflowStream,
@@ -51,7 +53,8 @@ pub struct FunctionWorkflowBuilder {
     input: DataType,
     function: Arc<Function>,
     storage: Option<Arc<dyn CheckpointStorage>>,
-    sensitive: bool,
+    sensitive: Option<bool>,
+    telemetry: Option<Telemetry>,
 }
 
 impl FunctionWorkflowBuilder {
@@ -73,9 +76,16 @@ impl FunctionWorkflowBuilder {
         self
     }
 
-    /// Puts the texts of errors into the events of failures.
+    /// Puts the texts of errors into the events of failures, or keeps them out. Without this call the switch for private data of the
+    /// [`Telemetry`] decides.
     pub const fn sensitive_data(mut self, allowed: bool) -> Self {
-        self.sensitive = allowed;
+        self.sensitive = Some(allowed);
+        self
+    }
+
+    /// Uses these switches for the span of each run without its own ones.
+    pub fn telemetry(mut self, telemetry: Telemetry) -> Self {
+        self.telemetry = Some(telemetry);
         self
     }
 
@@ -176,7 +186,8 @@ impl FunctionWorkflow {
             input: I::data_type(),
             function: Arc::new(function),
             storage: None,
-            sensitive: false,
+            sensitive: None,
+            telemetry: None,
         }
     }
 
@@ -284,7 +295,7 @@ impl Report {
 }
 
 async fn drive(
-    run: WorkflowRun<FunctionWorkflow>,
+    mut run: WorkflowRun<FunctionWorkflow>,
     streaming: bool,
     mut report: Report,
 ) -> Result<WorkflowResult> {
@@ -297,26 +308,36 @@ async fn drive(
         workflow.0.signature.clone(),
         replay.clone(),
     );
+    let values = run.take_run_values(settings.telemetry.as_ref());
+    let telemetry = Telemetry::of(&values).clone();
+    let sensitive = settings.sensitive;
+    let sensitive = sensitive.unwrap_or_else(|| telemetry.is_sensitive());
+    let (name, description) = (Some(workflow.name()), workflow.description());
+    let spans = Spans::new(&telemetry, Hidden::default());
+    let span = spans.run(None, name, description, &values);
+    shared.values = values;
     shared.wishes = Wishes {
         streaming,
-        sensitive: settings.sensitive,
+        sensitive,
         saves: storage.is_some(),
     };
     let shared = Arc::new(shared);
     let context = RunContext::new(Arc::clone(&shared));
-    let work = (settings.function)(&replay.message, context)?;
+    let work = span.span();
+    let work = work.in_scope(|| (settings.function)(&replay.message, context));
+    let work = work.inspect_err(|error| span.ended(Some(error)))?;
     let mut driver = Driver::new(Arc::clone(&shared), work, storage, run.checkpoint_id);
 
     report.send(WorkflowEvent::Started).await;
     report.state(RunState::InProgress).await;
-    while let Some(event) = driver.next().await {
+    while let Some(event) = driver.next().instrument(span.span()).await {
         let request = matches!(event, WorkflowEvent::Request(_));
         report.send(event).await;
         if request {
             report.state(RunState::InProgressPendingRequests).await;
         }
     }
-    let (saved, end) = driver.end().await;
+    let (saved, end) = driver.end().instrument(span.span()).await;
     let failure = match (saved, end) {
         (Err(error), _) | (Ok(()), Some(End::Failed(error))) => error,
         (Ok(()), Some(End::Done(output))) => {
@@ -328,18 +349,21 @@ async fn drive(
             }
             workflow.progress().paused = None;
             report.state(RunState::Idle).await;
+            span.ended(None);
             return Ok(report.result);
         }
         (Ok(()), Some(End::Paused) | None) => {
             let paused = shared.lock().replay.clone();
             workflow.progress().paused = Some(paused);
             report.state(RunState::IdleWithPendingRequests).await;
+            span.ended(None);
             return Ok(report.result);
         }
     };
-    let details = ErrorDetails::new(&failure, settings.sensitive);
+    let details = ErrorDetails::new(&failure, sensitive);
     report.send(WorkflowEvent::Failed { details }).await;
     report.state(RunState::Failed).await;
+    span.ended(Some(&failure));
     Err(failure)
 }
 

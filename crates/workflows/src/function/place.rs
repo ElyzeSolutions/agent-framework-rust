@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::Waker;
 
+use agent_framework_core::Values;
 use agent_framework_core::types::{JsonMap, Result};
 use serde_json::Value;
 use tokio::sync::{oneshot, watch};
@@ -217,6 +218,8 @@ pub(super) struct Run {
     pub(super) name: Arc<str>,
     pub(super) signature: String,
     pub(super) wishes: Wishes,
+    /// Rust values of the caller for this run only.
+    pub(super) values: Values,
     /// No workflow reads the events or gives answers.
     pub(super) detached: bool,
     place: Mutex<Place>,
@@ -229,6 +232,7 @@ impl Run {
             name,
             signature,
             wishes: Wishes::default(),
+            values: Values::new(),
             detached: false,
             place: Mutex::new(Place {
                 replay,

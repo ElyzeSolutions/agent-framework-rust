@@ -1,5 +1,6 @@
 //! Which spans and events go to `OpenTelemetry`.
 
+use agent_framework_core::telemetry::SPAN_EVENTS;
 use tracing::{Level, Metadata};
 
 /// The crates that carry the telemetry away. Their own spans would make new telemetry with each export, without an end.
@@ -20,13 +21,13 @@ const CARRIERS: &[&str] = &[
 /// The start of the target of everything that the framework tells.
 const FRAMEWORK: &str = "agent_framework";
 
-/// A log line of the framework from the level "info" up. The text of an error on a span is no log line.
+/// A log line of the framework from the level "info" up. An event of a span is no log line, and the text of an error on it neither.
 #[must_use]
 pub fn is_framework_line(metadata: &Metadata<'_>) -> bool {
     metadata.is_event()
         && metadata.target().starts_with(FRAMEWORK)
         && *metadata.level() <= Level::INFO
-        && !is_exception(metadata)
+        && !is_span_event(metadata)
 }
 
 /// Spans of the program and of the framework, and what belongs on them. A log line of the framework does not: it would mark the span as
@@ -37,9 +38,9 @@ pub(crate) fn belongs_to_spans(metadata: &Metadata<'_>) -> bool {
     if *metadata.level() > Level::INFO || CARRIERS.contains(&source) {
         return false;
     }
-    metadata.is_span() || !target.starts_with(FRAMEWORK) || is_exception(metadata)
+    metadata.is_span() || !target.starts_with(FRAMEWORK) || is_span_event(metadata)
 }
 
-fn is_exception(metadata: &Metadata<'_>) -> bool {
-    metadata.fields().field("exception.type").is_some()
+fn is_span_event(metadata: &Metadata<'_>) -> bool {
+    metadata.target() == SPAN_EVENTS || metadata.fields().field("exception.type").is_some()
 }

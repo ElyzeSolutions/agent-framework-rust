@@ -2,11 +2,14 @@
 
 use agent_framework_core::telemetry::metrics::METRICS;
 use agent_framework_core::telemetry::{
-    Amount, AttributeValue, MessageEvent, Metric, MetricAttributes, TelemetrySink, names,
+    Amount, AttributeValue, MessageEvent, Metric, MetricAttributes, TelemetrySink, TraceContext,
+    names,
 };
 use opentelemetry::logs::{LogRecord as _, Logger, LoggerProvider};
 use opentelemetry::metrics::{Histogram, Meter, MeterProvider};
-use opentelemetry::trace::TraceContextExt as _;
+use opentelemetry::trace::{
+    SpanContext, SpanId, TraceContextExt as _, TraceFlags, TraceId, TraceState,
+};
 use opentelemetry::{KeyValue, Value};
 use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
@@ -104,6 +107,28 @@ impl TelemetrySink for OpenTelemetrySink {
     fn rename(&self, span: &Span, name: &str) {
         span.record("otel.name", name);
         span.context().span().update_name(name.to_owned());
+    }
+
+    fn trace_context(&self, span: &Span) -> Option<TraceContext> {
+        let context = span.context();
+        let known = context.span();
+        let place = known.span_context();
+        (place.is_valid() && known.is_recording()).then(|| {
+            let trace = u128::from_be_bytes(place.trace_id().to_bytes());
+            let span = u64::from_be_bytes(place.span_id().to_bytes());
+            TraceContext::new(trace, span, place.is_sampled())
+        })
+    }
+
+    fn link(&self, span: &Span, earlier: &TraceContext) {
+        let Some((trace, id, sampled)) = earlier.ids() else {
+            return;
+        };
+        let flags = TraceFlags::default().with_sampled(sampled);
+        let (trace, id) = (TraceId::from(trace), SpanId::from(id));
+        // The message can come from another process.
+        let place = SpanContext::new(trace, id, flags, true, TraceState::default());
+        span.add_link(place);
     }
 }
 

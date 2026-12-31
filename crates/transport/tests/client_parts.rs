@@ -288,3 +288,19 @@ fn the_id_of_a_request_can_be_in_each_usual_header() {
     let error = error.with_request_id(Some("own".into()));
     assert_eq!(error.request_id(), Some("own"));
 }
+
+#[test]
+fn a_reader_and_an_event_show_no_text() {
+    let (mut reader, mut events) = (EventReader::default(), Vec::new());
+    reader.read(
+        b"data: private one\n\ndata: private two\ndata: private",
+        &mut events,
+    );
+    let mut lines = LineReader::default();
+    lines.read(b"private", |_| {});
+    let shown = format!("{reader:?} {events:?} {lines:?}");
+    assert_eq!(events.len(), 1);
+    assert!(!shown.contains("private"), "{shown}");
+    // Also not as a list of bytes.
+    assert!(!shown.contains("112, 114"), "{shown}");
+}

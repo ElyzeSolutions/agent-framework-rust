@@ -1,0 +1,21 @@
+[[exclude]]
+reason = "Python reads the types of the fields from the annotations of a class. In Rust the program writes the definition, so nothing is inferred."
+tests = [
+    "postgres/tests/test_postgres.py::test_decorated_model_infers_key_type",
+    "postgres/tests/test_postgres.py::test_inferred_integer_vectors_rejected_before_client_creation",
+]
+
+[[exclude]]
+reason = "The values of a filter are JSON here. It has no tuples, no bytes, no keys that are numbers and no NaN, so the compiler refuses these values."
+tests = [
+    "postgres/tests/test_postgres.py::test_json_equality_rejects_nested_tuple",
+    "postgres/tests/test_postgres.py::test_json_membership_does_not_silently_coerce_types",
+]
+
+[[exclude]]
+reason = "A definition cannot change after it was made, so a collection needs no copy of the options."
+tests = ["postgres/tests/test_postgres.py::test_annotations_are_snapshotted_without_copying_generator"]
+
+[[exclude]]
+reason = "A read by key has no parameter to leave records out, so the compiler refuses this call."
+tests = ["postgres/tests/test_postgres.py::test_key_retrieval_rejects_skip"]

@@ -38,6 +38,8 @@ pub enum ErrorKind {
     Integration,
     /// Another service refused the credentials.
     IntegrationInvalidAuth,
+    /// The request to another service has a mistake.
+    IntegrationInvalidRequest,
     /// Another service gave an answer that nobody can use, for example too few vectors.
     IntegrationInvalidResponse,
     /// The part that the program uses does not have this feature, for example a store without this kind of search.

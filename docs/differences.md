@@ -1947,7 +1947,9 @@ framework, so a .NET program cannot read it.
 - `CosmosJournal` (crate `agent-framework-rust-cosmos`, feature `journal`) is the journal for workers on more than one machine. The notes
   about one turn have at most 2 MB there. A turn with more fails with a clear error.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
-  the same time by default.
+  the same time by default, and `Runner` at most 256: with more, no thread is left for the code of the items.
+- A turn whose answer has JSON that is nested too deep for the reader (127 levels) ends with a clear error, and the conversation goes on.
+  Python saves it.
 
 **The saved state**
 

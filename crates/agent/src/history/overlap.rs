@@ -3,6 +3,8 @@
 use agent_framework_core::types::{Message, Role};
 use serde_json::Value;
 
+use super::is_excluded;
+
 /// What makes two messages the same one.
 #[derive(PartialEq)]
 enum Identity<'a> {
@@ -38,18 +40,46 @@ impl<'a> Identity<'a> {
 /// It looks only at the end of the stored messages: a long history does not make a save slower.
 #[must_use]
 pub fn new_messages<'a>(stored: &[Message], incoming: &'a [Message]) -> &'a [Message] {
+    after_the_end(stored.iter().rev(), incoming)
+}
+
+/// The same for a store that does not load the messages that compaction took out.
+///
+/// A caller sends back what it knows: the messages that it loaded, or all of them. So both count.
+pub(super) fn new_messages_of_visible<'a>(
+    stored: &[Message],
+    incoming: &'a [Message],
+) -> &'a [Message] {
+    let visible = stored.iter().rev().filter(|message| !is_excluded(message));
+    let of_visible = after_the_end(visible, incoming);
+    let of_all = new_messages(stored, incoming);
+    if of_visible.len() < of_all.len() {
+        of_visible
+    } else {
+        of_all
+    }
+}
+
+/// The incoming messages after the stored ones. `newest_first` gives the stored ones, the last one first.
+fn after_the_end<'a, 'b>(
+    newest_first: impl Iterator<Item = &'b Message>,
+    incoming: &'a [Message],
+) -> &'a [Message] {
     let after = |count: usize| incoming.get(count..).unwrap_or_default();
-    let shared = stored.len().min(incoming.len());
-    let Some(last) = stored.last().filter(|_| shared > 0) else {
+    // One more than the caller has is enough to see that the history is longer.
+    let mut end: Vec<_> = newest_first.take(incoming.len() + 1).collect();
+    let is_whole = end.len() <= incoming.len();
+    end.truncate(incoming.len());
+    let Some(last) = end.first() else {
         return incoming;
     };
     let is_no_proof = last.role == Role::USER && id_of(last).is_none();
-    let end = stored.iter().skip(stored.len() - shared);
-    let end: Vec<_> = end.map(Identity::of).collect();
+    let shared = end.len();
+    let end: Vec<_> = end.into_iter().rev().map(Identity::of).collect();
     let new: Vec<_> = incoming.iter().map(Identity::of).collect();
 
     // All stored messages in one block. New context can be before them.
-    if stored.len() == shared
+    if is_whole
         && let Some(start) = find(&end, &new)
         && !(start == 0 && shared == 1 && is_no_proof)
     {

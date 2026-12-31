@@ -1,7 +1,9 @@
 //! The files for the code.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+#[cfg(unix)]
+use std::path::Path;
+use std::path::PathBuf;
 
 use agent_framework_hyperlight::parts::Input;
 use agent_framework_hyperlight::{FileMount, HyperlightOptions};

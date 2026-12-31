@@ -5,7 +5,7 @@ use std::path::Path;
 
 use agent_framework_core::types::Content;
 use agent_framework_monty::parts::{CaptureLimits, MountStates};
-use agent_framework_tools::sandbox::{FileRead, FoundFile, read_found};
+use agent_framework_tools::sandbox::{FoundFile, read_found};
 
 use super::capture::{limits, sizes, writable};
 use crate::common::{files, texts};
@@ -26,7 +26,7 @@ fn changed(root: &Path, limits: &CaptureLimits, change: impl FnOnce()) -> Vec<Co
 mod links {
     use std::os::unix::fs::symlink;
 
-    use agent_framework_tools::sandbox::walk;
+    use agent_framework_tools::sandbox::{FileRead, walk};
 
     use super::*;
 

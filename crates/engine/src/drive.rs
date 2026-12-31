@@ -44,7 +44,8 @@ async fn rounds(run: &mut Run, out: &Out) -> Result<RunEnd> {
     run.setup.check_stop()?;
     // A limit that is reached already must also stop a call that a person approved.
     run.check_limits();
-    if let Start::End(end) = run.resolve_input(out).await? {
+    // On the heap: the state of approvals is large, and most runs have none.
+    if let Start::End(end) = Box::pin(run.resolve_input(out)).await? {
         return Ok(end);
     }
     if !run.has_no_tool_choice() {

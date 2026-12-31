@@ -1894,6 +1894,31 @@ framework, so a .NET program cannot read it.
 - `bind_hosted_user` writes the user into a new session and refuses the session for another user later. It comes from .NET. The error has
   no name of a user.
 
+**The Responses host in Foundry and .NET**
+
+- `ResponsesHost::offer_toolboxes` comes from .NET. Each answer opens the toolboxes for its own caller and ends the connections when it is ready,
+  also after a failure and when the server ends. Two answers for the same call have connections of their own.
+  With `ResponsesHost::toolboxes`, as in Python, the agent opens its toolboxes itself and the host only ends the connections.
+- The tools of a toolbox are functions of the run, so the caller gets `function_call` and `function_call_output`. .NET makes one
+  `mcp_call` of them.
+- A toolbox that is down, or whose link for a consent is not safe, is left out, and the log says it. .NET fails the answer for such a link.
+  A link that the toolbox allows and the host does not makes the answer fail in both.
+- When the service of the model keeps the conversation, it gets the results of the tools before the answer that asks for a consent ends. The
+  caller does not see what the model says to them, as in Python. .NET shows it.
+- A consent does not stop the other calls of the same answer of the model. They end and keep their results. .NET leaves out the calls
+  after it when they run one by one.
+- A request in the service without the id of its call gives an answer that failed. .NET refuses the request with the status 501.
+- The host gives each session to its hosted user before the run. A session of another user does not exist for the caller. .NET
+  answers with the status 403.
+- The options and the instructions of a request reach the agent only through the parser of the program (`parse_input`), as in Python.
+  .NET passes on some of them.
+- When the session of a conversation is lost, the next turn does not see the turns before it, as in Python: only the session knows which of
+  them the conversation accepted. .NET gives the model the whole history of the service.
+- A connection to a toolbox also listens for messages of the server, as in Python. .NET does not.
+- An answer in the background cannot get new input while it works. .NET has steering for it.
+- The steps of a workflow have no item. .NET shows each one as `workflow_action`.
+- An error in the messages of an agent is left out with a warning, as in Python. .NET makes the answer fail.
+
 **The hosts for the Invocations protocol**
 
 - A host in the service needs its state store. Without one it does not start.

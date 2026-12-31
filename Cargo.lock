@@ -904,6 +904,7 @@ dependencies = [
  "agent-framework-rust-foundry",
  "agent-framework-rust-foundry-hosting",
  "agent-framework-rust-foundry-hosting-responses",
+ "agent-framework-rust-harness",
  "agent-framework-rust-hosting",
  "agent-framework-rust-hosting-openai",
  "agent-framework-rust-mcp",

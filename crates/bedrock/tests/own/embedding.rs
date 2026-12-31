@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use agent_framework_bedrock::BedrockEmbeddingClient;
+use agent_framework_bedrock::response::ServiceError;
 use agent_framework_core::Environment;
 use agent_framework_core::embedding::{
     EmbeddingClient as _, EmbeddingOptions, Embeddings, IntoInputs,
@@ -78,17 +79,28 @@ async fn an_input_that_is_no_text_is_found_before_a_request() {
     assert!(service.requests().is_empty());
 }
 
+/// One request that fails is an error for all.
 #[tokio::test]
-async fn a_request_that_fails_is_an_error_for_all() {
-    let service = Service::new(|request| {
-        let is_second = request.body.windows(3).any(|it| it == b"\"1\"");
-        let mut answer = ok(json!({"embedding": [1.0]}).to_string());
-        if is_second {
-            answer.status = StatusCode::TOO_MANY_REQUESTS;
-        }
-        answer
-    });
-    assert!(embed(&client(service), &texts(3)).await.is_err());
+async fn a_refusal_says_whose_mistake_it_is() {
+    for (status, kind) in [
+        (400, ErrorKind::IntegrationInvalidRequest),
+        (403, ErrorKind::IntegrationInvalidAuth),
+        (429, ErrorKind::Integration),
+        (500, ErrorKind::Integration),
+    ] {
+        let service = Service::new(move |request| {
+            let is_second = request.body.windows(3).any(|it| it == b"\"1\"");
+            let mut answer = ok(json!({"embedding": [1.0]}).to_string());
+            if is_second {
+                answer.status = StatusCode::from_u16(status).unwrap();
+            }
+            answer
+        });
+        let error = embed(&client(service), &texts(3)).await.unwrap_err();
+        assert_eq!(error.kind(), kind);
+        let cause = error.downcast_ref::<ServiceError>().unwrap();
+        assert_eq!(cause.status.unwrap().as_u16(), status);
+    }
 }
 
 #[tokio::test]
@@ -101,7 +113,7 @@ async fn an_answer_without_a_vector_is_an_error() {
         let error = embed(&client(Service::json(body)), &texts(1)).await;
         assert_eq!(
             error.unwrap_err().kind(),
-            ErrorKind::ChatClientInvalidResponse
+            ErrorKind::IntegrationInvalidResponse
         );
     }
 }

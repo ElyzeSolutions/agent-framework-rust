@@ -15,8 +15,9 @@ mod whole;
 
 use http::HeaderMap;
 
-pub(crate) use errors::unreadable;
-pub use errors::{Interrupted, ServiceError, no_answer, service_error};
+pub use agent_framework_transport::ServiceError;
+pub use errors::{Interrupted, no_answer, service_error};
+pub(crate) use errors::{read_error, refused};
 pub use stream::read_events;
 pub use whole::read_body;
 

@@ -3,12 +3,12 @@
 use agent_framework_aws::FrameReader;
 use agent_framework_core::ChatStream;
 use agent_framework_core::types::{ChatResponseJoiner, Result};
-use agent_framework_transport::Body;
+use agent_framework_transport::{Body, ServiceError};
 use futures_util::{FutureExt as _, StreamExt as _};
 use serde_json::Value;
 
 use super::AnswerContext;
-use super::errors::{Interrupted, ServiceError, failed, interrupted, unreadable};
+use super::errors::{Interrupted, failed, interrupted, unreadable};
 use super::events::{End, Events};
 
 /// Reads the events of a body with a status of success. The final answer is all updates together.
@@ -67,11 +67,8 @@ fn next_event(reader: &mut FrameReader) -> Result<Option<(String, Value)>> {
         return Ok(None);
     };
     if let Some(failure) = frame.failure() {
-        return Err(failed(ServiceError {
-            code: Some(failure.code),
-            message: Some(failure.message).filter(|text| !text.is_empty()),
-            ..ServiceError::default()
-        }));
+        let cause = ServiceError::default().with_code(Some(failure.code));
+        return Err(failed(cause.with_message(Some(failure.message))));
     }
     let name = frame.event_type().unwrap_or_default().to_owned();
     let event = serde_json::from_slice(&frame.payload);

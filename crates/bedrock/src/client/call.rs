@@ -2,14 +2,17 @@
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{ChatRequest, ChatStream, Delivery};
-use agent_framework_transport::{TransportRequest, TransportResponse};
+use agent_framework_transport::{
+    ServiceError, TransportError, TransportRequest, TransportResponse,
+};
+use bytes::Bytes;
 use http::Method;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderValue};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 
 use super::{Connection, Inner};
 use crate::request;
-use crate::response::{AnswerContext, no_answer, read_body, read_events, service_error};
+use crate::response::{AnswerContext, no_answer, read_body, read_error, read_events, refused};
 
 /// An answer can hold images.
 const LONGEST_BODY: usize = 256 * 1024 * 1024;
@@ -28,7 +31,8 @@ impl Inner {
     pub(super) async fn open(&self, request: ChatRequest) -> Result<ChatStream> {
         let streamed = request.delivery == Delivery::Streamed;
         let (request, model) = self.write(request)?;
-        let answer = self.connection.send(request, &model).await?;
+        let answer = self.connection.send(request).await.map_err(no_answer)?;
+        let answer = answer.map_err(|cause| refused(cause, &model))?;
         let context = AnswerContext::new(model, &answer.headers);
         if streamed {
             return Ok(read_events(answer.body, context));
@@ -62,31 +66,45 @@ impl Inner {
 }
 
 impl Connection {
-    /// Sends a request. A status that is no success is an error.
-    pub(crate) async fn send(
+    /// Sends a request. A status that is no success is a refusal of the service.
+    async fn send(
         &self,
         request: TransportRequest,
-        model: &str,
-    ) -> Result<TransportResponse> {
-        let answer = self.transport.send(request).await.map_err(no_answer)?;
+    ) -> Result<Result<TransportResponse, ServiceError>, TransportError> {
+        let answer = self.transport.send(request).await?;
         if answer.status.is_success() {
-            return Ok(answer);
+            return Ok(Ok(answer));
         }
         // The status says enough when the body breaks.
         let body = answer.body.read(LONGEST_ERROR).await.unwrap_or_default();
-        Err(service_error(answer.status, &answer.headers, &body, model))
+        Ok(Err(read_error(answer.status, &answer.headers, &body)))
     }
 
-    /// Asks a model with a body of its own form and gives the body of the answer.
-    pub(crate) async fn invoke(&self, model: &str, body: Vec<u8>) -> Result<bytes::Bytes> {
+    /// Asks an embedding model with a body of its own form and gives the body of the answer.
+    pub(crate) async fn invoke(&self, model: &str, body: Vec<u8>) -> Result<Bytes> {
         let path = model_path(model, "invoke")?;
         let mut out = TransportRequest::new(Method::POST, path, body);
         out.headers.insert(CONTENT_TYPE, JSON);
         out.headers.insert(ACCEPT, JSON);
         out.call.model = Some(model.into());
-        let answer = self.send(out, model).await?;
-        answer.body.read(LONGEST_BODY).await.map_err(no_answer)
+        let failed = |cause: TransportError| no_vectors(ErrorKind::Integration, cause);
+        let answer = self.send(out).await.map_err(failed)?;
+        let answer = answer.map_err(|cause| {
+            let kind = match cause.status.map_or(0, |status| status.as_u16()) {
+                401 | 403 => ErrorKind::IntegrationInvalidAuth,
+                429 => ErrorKind::Integration,
+                400..500 => ErrorKind::IntegrationInvalidRequest,
+                _ => ErrorKind::Integration,
+            };
+            no_vectors(kind, cause)
+        })?;
+        answer.body.read(LONGEST_BODY).await.map_err(failed)
     }
+}
+
+fn no_vectors(kind: ErrorKind, cause: impl std::error::Error + Send + Sync + 'static) -> Error {
+    let text = format!("Bedrock embeddings request failed: {cause}");
+    Error::new(kind, text).with_source(cause)
 }
 
 fn model_path(model: &str, operation: &str) -> Result<String> {

@@ -1,36 +1,31 @@
 //! Says which framework sends a request.
 
-use http::header::USER_AGENT;
 use http::{HeaderMap, HeaderValue};
 
-const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
+use crate::add_product;
+
 const VERSION: &str = concat!("rust/", env!("CARGO_PKG_VERSION"));
 
 /// The variable that turns off [`name_product`], with the value `true` or `1`.
 pub const PRODUCT_SWITCH: &str = "AGENT_FRAMEWORK_USER_AGENT_DISABLED";
 
-/// Adds the name and the version of the framework to the headers of a client. `User-Agent` of the program stays behind it.
+/// Does the same as [`add_product`] when the person who runs the program does not forbid it.
 ///
 /// `switch` is the value of the variable [`PRODUCT_SWITCH`].
 pub fn name_product(headers: &mut HeaderMap, switch: Option<&str>) {
     if switch.is_some_and(|value| value == "1" || value.eq_ignore_ascii_case("true")) {
         return;
     }
-    let own = headers
-        .get(USER_AGENT)
-        .and_then(|value| value.to_str().ok());
-    let all = own.map(|own| HeaderValue::from_str(&format!("{PRODUCT} {own}")));
-    let value = all.and_then(Result::ok);
-    headers.insert(
-        USER_AGENT,
-        value.unwrap_or_else(|| HeaderValue::from_static(PRODUCT)),
-    );
+    add_product(headers);
     headers.insert("agent-framework-version", HeaderValue::from_static(VERSION));
 }
 
 #[cfg(test)]
 mod tests {
+    use http::header::USER_AGENT;
+
     use super::*;
+    use crate::PRODUCT;
 
     #[test]
     fn the_name_goes_before_the_one_of_the_program() {

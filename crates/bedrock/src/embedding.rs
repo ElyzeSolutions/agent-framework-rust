@@ -12,7 +12,6 @@ use futures_util::{StreamExt as _, TryStreamExt as _, stream};
 use serde_json::{Value, json};
 
 use crate::client::{Buildable, Builder, Connection};
-use crate::response::unreadable;
 
 /// How many requests run at the same time for one list of texts. The service takes only one text in a request.
 const AT_ONCE: usize = 16;
@@ -173,4 +172,8 @@ impl fmt::Debug for BedrockEmbeddingClient {
             .field("connection", &self.0.connection)
             .finish()
     }
+}
+
+fn unreadable(text: &str) -> Error {
+    Error::new(ErrorKind::IntegrationInvalidResponse, text)
 }

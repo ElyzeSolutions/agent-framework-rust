@@ -10,8 +10,7 @@ use agent_framework_aws::{
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Secret, Settings};
 use agent_framework_transport::{
-    BoxFuture, PRODUCT_SWITCH, Transport, TransportError, TransportRequest, TransportResponse,
-    name_product,
+    Login as HeadersOf, PRODUCT_SWITCH, Transport, TransportError, name_product,
 };
 use http::HeaderMap;
 
@@ -115,10 +114,7 @@ pub(super) fn open<C>(mut builder: Builder<C>, settings: &Settings) -> Result<Co
     Ok(Connection {
         region,
         url,
-        transport: Arc::new(WithHeaders {
-            inner: signed.map_err(not_open)?,
-            headers,
-        }),
+        transport: Arc::new(HeadersOf::new(Arc::new(signed.map_err(not_open)?), headers)),
         idle_timeout: timeout,
     })
 }
@@ -162,28 +158,6 @@ fn region_of(host: &str) -> Option<&str> {
     let (service, rest) = host.split_once('.')?;
     let (region, _) = rest.split_once(".amazonaws.com")?;
     matches!(service, "bedrock-runtime" | "bedrock-runtime-fips").then_some(region)
-}
-
-/// Adds the headers of the client. The ones of a request win.
-struct WithHeaders {
-    inner: SigningTransport,
-    headers: HeaderMap,
-}
-
-impl Transport for WithHeaders {
-    fn send(
-        &self,
-        mut request: TransportRequest,
-    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
-        let mut headers = self.headers.clone();
-        headers.extend(std::mem::take(&mut request.headers));
-        request.headers = headers;
-        self.inner.send(request)
-    }
-
-    fn server_address(&self) -> Option<&str> {
-        self.inner.server_address()
-    }
 }
 
 #[cfg(feature = "reqwest")]

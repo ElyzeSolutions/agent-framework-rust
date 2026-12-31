@@ -62,7 +62,7 @@ fn the_error_of_a_gateway_is_readable() {
     let page = error(502, &[], &format!("  Bad gateway {}", "é".repeat(9000)));
     let message = cause(&page).message.as_deref().unwrap();
     assert!(message.starts_with("Bad gateway"));
-    assert_eq!(message.chars().count(), 500);
+    assert_eq!(message.chars().count(), 503);
     let empty = error(503, &[("retry-after", "-1")], "");
     assert_eq!(cause(&empty).message, None);
     assert_eq!(cause(&empty).retry_after(), None);

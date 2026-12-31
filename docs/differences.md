@@ -1279,7 +1279,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
 - `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
 - Messages in a list are texts in the result of the tool. Python writes their JSON.
-- The answers of the server have no item for a step of a workflow. .NET adds `executor_action`, which official clients do not know.
+- .NET puts an item `executor_action` for each step of a workflow into the answer. Official clients do not know it, so here the program
+  asks for it with `ResponsesSettings::steps` (feature `workflows`). The results of the steps are a choice of their own, because the
+  workflow does not show them in its answer. Python has no such item.
+- The text of a failed step is a general one. .NET has a setting that shows the text of the error. Here an agent or a middleware around the
+  workflow can add an error content to the update of the failed step, and the caller reads its text.
+- A step in the input of a request is left out, as in .NET, so a caller can send a whole answer back.
 
 ## Orchestrations
 

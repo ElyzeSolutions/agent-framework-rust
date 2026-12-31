@@ -1,6 +1,4 @@
 # Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet` of the crate `hosting-openai`.
-# Open: the answers of the server have no item for a step of a workflow (`executor_action`), which .NET adds to the API of OpenAI.
-# The tests that wait for it are in OpenAIResponsesSerializationTests and WorkflowFailureStreamingTests.
 new = [
   "AgentInvocationContextTests.cs::AgentInvocationContextTests::Constructor_WithIdGenerator_InitializesCorrectly",
   "AgentInvocationContextTests.cs::AgentInvocationContextTests::ResponseId_ReturnsIdGeneratorResponseId",
@@ -315,6 +313,7 @@ new = [
   "OpenAIResponsesSerializationTests.cs::OpenAIResponsesSerializationTests::Items_RoundTrip_PreservesTypedToolPayload",
   "OpenAIResponsesSerializationTests.cs::OpenAIResponsesSerializationTests::MessageItems_RoundTrip_PreservesRoleAndText",
   "OpenAIResponsesSerializationTests.cs::OpenAIResponsesSerializationTests::MessageItems_RoundTrip_PreservesMultipartContent",
+  "OpenAIResponsesSerializationTests.cs::OpenAIResponsesSerializationTests::ExecutorAction_RoundTrip_PreservesWorkflowResult",
   "OpenAIResponsesSerializationTests.cs::OpenAIResponsesSerializationTests::FunctionItems_ToChatMessages_PreservesArgumentsAndCallId",
   "OpenAIResponsesSerializationTests.cs::OpenAIResponsesSerializationTests::Items_Deserialize_RejectsMissingType",
   "OpenAIResponsesSerializationTests.cs::OpenAIResponsesSerializationTests::Items_Deserialize_IgnoresUnknownType",
@@ -382,7 +381,13 @@ new = [
   "StreamingEventConformanceTests.cs::StreamingEventConformanceTests::ParseStreamingEvents_SseFormatCompliance_ValidAsync",
   "StreamingEventConformanceTests.cs::StreamingEventConformanceTests::ParseStreamingEvents_EventPairing_ValidAsync",
   "StreamingEventConformanceTests.cs::StreamingEventConformanceTests::ParseStreamingEvents_NoDuplicateSequenceNumbers_ValidAsync",
+  "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::ExecutorFailedEvent_UsesHostSelectedErrorContentAsync",
+  "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::ExecutorFailedEvent_WithoutErrorContent_UsesGenericMessageAsync",
+  "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::ExecutorFailedEvent_PreservesItemCorrelationAndOrderingAsync",
+  "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::WorkflowErrorEvent_FailsWithHostSelectedErrorTextAsync",
   "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::HostedWorkflowFailure_NonStreaming_ReturnsServerErrorWithHostSelectedTextAsync",
+  "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::HostedWorkflowFailure_Streaming_EndsFailedWithHostSelectedTextAsync",
+  "WorkflowFailureStreamingTests.cs::WorkflowFailureStreamingTests::HostedWorkflowFailure_Background_StoresFailedResponseWithHostSelectedTextAsync",
 ]
 
 [same]

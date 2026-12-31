@@ -4,7 +4,9 @@ use std::sync::Arc;
 
 use agent_framework_agent::SessionKey;
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken};
+use agent_framework_core::{
+    Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken, Values,
+};
 use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id};
 use futures_util::StreamExt as _;
 use serde_json::Value;
@@ -67,6 +69,8 @@ pub(super) struct Job {
     pub(super) keeps: bool,
     pub(super) messages: Vec<Message>,
     pub(super) options: ChatOptions,
+    /// What the server says to the agent.
+    pub(super) values: Values,
     pub(super) input: Vec<Value>,
     pub(super) talk: Option<Talk>,
     pub(super) stop: StopToken,
@@ -97,6 +101,7 @@ impl Job {
         messages.extend(self.messages);
         let request = RunRequest {
             options: self.options,
+            values: self.values,
             ..RunRequest::new(messages)
         };
         let agent = self.agent.agent().await?;

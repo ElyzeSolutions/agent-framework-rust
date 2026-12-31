@@ -10,6 +10,8 @@ use futures_util::{Stream, StreamExt as _, stream};
 use serde_json::{Value, json};
 
 use super::ResponseEvent;
+#[cfg(feature = "workflows")]
+use super::output::StepRule;
 use super::output::{MediaRule, Writer};
 use super::payload::{self, ResponseHead};
 
@@ -107,6 +109,15 @@ impl ResponseEvents {
         self
     }
 
+    /// Says whether the answer has items for the steps of a workflow. The run must have the value
+    /// [`ShowSteps`](agent_framework_workflows::ShowSteps), otherwise the workflow tells nothing about them.
+    #[cfg(feature = "workflows")]
+    #[must_use]
+    pub fn with_steps(mut self, rule: StepRule) -> Self {
+        self.writer.steps.rule = rule;
+        self
+    }
+
     /// Writes also the fields that some clients need when there is nothing to say: a count that the agent does not know is 0, and
     /// each text has an empty list of probabilities.
     #[must_use]
@@ -193,7 +204,7 @@ impl ResponseEvents {
 
     /// The last events. The very last one tells how the answer ended.
     ///
-    /// The reader never learns why a run failed. The log has the id of the answer and the kind of the error, and the reason only when
+    /// The reader never learns why a run failed, only that a step of a workflow failed when it sees the steps. The log has the id of the answer and the kind of the error, and the reason only when
     /// sensitive data is on.
     pub fn finish(&mut self, end: Result<&AgentResponse>) -> Vec<ResponseEvent> {
         let done = end.and_then(|result| self.conclude(result));
@@ -256,7 +267,9 @@ impl ResponseEvents {
         answer
             .entry("metadata")
             .or_insert_with(|| Value::Object(JsonMap::new()));
-        let error = json!({"code": "server_error", "message": HostError::INTERNAL});
+        let reason = self.writer.reason.as_deref();
+        let reason = reason.unwrap_or(HostError::INTERNAL);
+        let error = json!({"code": "server_error", "message": reason});
         answer.insert("error".to_owned(), error);
         answer
     }

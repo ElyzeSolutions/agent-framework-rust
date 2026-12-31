@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "The test gives None in place of an id. In Rust an id is a text, and the tests with an empty text cover a missing id."
+tests = [
+  "copilotstudio/tests/test_acquire_token.py::TestAcquireToken::test_acquire_token_none_client_id",
+  "copilotstudio/tests/test_acquire_token.py::TestAcquireToken::test_acquire_token_none_tenant_id",
+]

@@ -1,0 +1,12 @@
+[[exclude]]
+reason = "The test changes a dictionary that two places share. In Rust each place has its own value."
+tests = [
+    "ag-ui/tests/ag_ui/test_snapshot_session.py::TestEffectiveState::test_defaults_are_copied_not_aliased",
+    "ag-ui/tests/ag_ui/test_snapshot_session.py::TestResumeSeededMessages::test_seeded_copies_do_not_alias_stored_snapshot",
+]
+
+[[exclude]]
+reason = "The test gives a state that is no object to an inner function. In Rust the type of the state is an object, and the input of a run is checked before."
+tests = [
+    "ag-ui/tests/ag_ui/test_snapshot_session.py::TestEffectiveState::test_non_dict_request_state_is_ignored",
+]

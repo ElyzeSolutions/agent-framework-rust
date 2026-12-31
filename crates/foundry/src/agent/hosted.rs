@@ -133,6 +133,14 @@ impl Agent for FoundryAgent {
     fn approval_keys(&self) -> Vec<String> {
         self.agent.approval_keys()
     }
+
+    fn provider_keys(&self) -> Vec<String> {
+        self.agent.provider_keys()
+    }
+
+    fn history_keys(&self) -> Vec<String> {
+        self.agent.history_keys()
+    }
 }
 
 /// The handle that the service gave in this run. A run without a session needs it too: the next model call must find the same machine.

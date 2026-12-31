@@ -25,8 +25,9 @@ pub struct MessageList {
 }
 
 /// A decision of compaction that goes back to the run.
+///
+/// Whoever takes the decisions must know each kind, because one that is left out is lost. So the compiler asks for all of them.
 #[derive(Debug, Clone)]
-#[non_exhaustive]
 pub enum Change {
     /// The marks of a message are different now.
     Marks {

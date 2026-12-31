@@ -1,0 +1,31 @@
+[[exclude]]
+reason = "Python can keep objects with attributes in the state. The Rust state holds only plain values."
+tests = [
+  "declarative/tests/test_graph_coverage.py::TestDeclarativeWorkflowStateExtended::test_get_object_attribute_access",
+]
+
+[[exclude]]
+reason = "The test gives a value of another type than the function declares. The Rust compiler refuses that."
+tests = [
+  "declarative/tests/test_graph_coverage.py::TestDeclarativeWorkflowStateExtended::test_eval_non_string_returns_as_is",
+]
+
+[[exclude]]
+reason = "The test calls private parts of a Python class that Rust does not have."
+tests = [
+  "declarative/tests/test_graph_coverage.py::TestDeclarativeActionExecutorBase::test_ensure_state_initialized_with_custom_object",
+  "declarative/tests/test_graph_coverage.py::TestDeclarativeActionExecutorBase::test_executor_display_name_property",
+  "declarative/tests/test_graph_coverage.py::TestDeclarativeActionExecutorBase::test_executor_action_def_property",
+]
+
+[[exclude]]
+reason = "The test is about data that an older Python version saved. No older version of this project exists."
+tests = [
+  "declarative/tests/test_graph_coverage.py::TestAgentExecutorExternalLoop::test_legacy_loop_state_is_never_resumed",
+]
+
+[[exclude]]
+reason = "Python can switch off the check of a definition. Rust always checks."
+tests = [
+  "declarative/tests/test_graph_coverage.py::TestBuilderValidation::test_validation_can_be_disabled",
+]

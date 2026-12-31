@@ -1,0 +1,89 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # The approval of the tool: `Always` asks also without tools, and the usual value asks only when a tool asks.
+  "ApprovalComputationTests.cs::ApprovalComputationTests::AlwaysRequire_ReturnsTrueWithNoTools",
+  "ApprovalComputationTests.cs::ApprovalComputationTests::AlwaysRequire_ReturnsTrueEvenWithoutApprovalTool",
+  "ApprovalComputationTests.cs::ApprovalComputationTests::NeverRequire_NoTools_ReturnsFalse",
+  "ApprovalComputationTests.cs::ApprovalComputationTests::NeverRequire_NoApprovalRequiredTool_ReturnsFalse",
+  # The tool without a provider: what the model reads, the closed sandboxes, and code that is missing or empty.
+  "ExecuteCodeFunctionTests.cs::ExecuteCodeFunctionTests::StandaloneFunction_CapturesConfiguredCapabilitiesAndExposesApproval",
+  "ExecuteCodeFunctionTests.cs::ExecuteCodeFunctionTests::StandaloneFunction_DisposeTwiceRejectsFurtherUseAsync",
+  "ExecuteCodeFunctionTests.cs::ExecuteCodeFunctionTests::ExecuteCodeFunctions_AdvertiseRequiredCodeAndRejectMissingOrBlankInputAsync",
+  # The lists of the provider: tools, mounts and rules for the network come from the options and can change. Its state has one name.
+  "HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::Ctor_NullOptions_UsesDefaults",
+  "HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::StateKeys_IsFixedSingleKey",
+  "HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::Tools_RemoveAndClear_Work",
+  "HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::FileMounts_Crud_ReplaceByMountPath",
+  "HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::Ctor_SeedsFromOptions",
+  "HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::Dispose_IsIdempotentAndBlocksFurtherAddTools",
+  # The texts for the model have no path of the computer.
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildContextInstructions_HiddenTools_MentionsCallTool",
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildExecuteCodeDescription_WithNoExtras_ReturnsBaseBlurbOnly",
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildExecuteCodeDescription_WithTools_IncludesToolNames",
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildExecuteCodeDescription_WithFilesystem_IncludesSandboxPathsOnly",
+  "InstructionBuilderTests.cs::InstructionBuilderTests::BuildExecuteCodeDescription_WithAllowedDomains_IncludesNetworkSection",
+  # What a run gets. Each change of tools, files or network counts for the next run, and it needs another sandbox.
+  "ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_AlwaysRequire_WrapsInApprovalRequiredAsync",
+  "ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_NeverRequireWithApprovalTool_WrapsInApprovalRequiredAsync",
+  "ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_CapturesSnapshot_MutationsAfterDoNotAffectDescriptionAsync",
+  "ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_ToolAddRemoveAndClear_ChangeSnapshotFingerprintAsync",
+  "ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_FileMountAddReplaceRemoveAndClear_ChangeSnapshotFingerprintAsync",
+  "ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_AllowedDomainAddReplaceRemoveAndClear_ChangeSnapshotFingerprintAsync",
+  # A run that is stopped before it begins starts no sandbox.
+  "SandboxExecutorTests.cs::SandboxExecutorTests::ExecuteAsync_PreservesCancellationAsync",
+  # Two runs share a sandbox only when it can reach the same. The order of tools, mounts, hosts and methods does not count.
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_DifferentToolSets_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_OrderInsensitive_OnTools",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_StructuredToolNames_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_DifferentMounts_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_StructuredMountPaths_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_DistinctMountPathComponents_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_DifferentAllowedDomains_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_DistinctDomainTargetAndMethod_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_StructuredDomainMethods_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_StructuredAllowedDomains_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_OrderInsensitive_OnMountsDomainsAndMethods",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_DifferentSandboxOptions_DifferentFingerprints",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::RunSnapshot_CapturesMutableInputs",
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_DifferentHostInputDirectory_DifferentFingerprints",
+  # Calls of tools without arguments, with arguments that are no object, and with the result null.
+  "ToolBridgeTests.cs::ToolBridgeTests::InvokeAsync_EmptyArguments_InvokesToolWithNoArgsAsync",
+  "ToolBridgeTests.cs::ToolBridgeTests::InvokeAsync_NullToolResult_ReturnsJsonNullAsync",
+  "ToolBridgeTests.cs::ToolBridgeTests::InvokeAsync_InvalidArgumentsFollowDetailedPolicyAsync",
+]
+
+[same]
+"ApprovalComputationTests.cs::ApprovalComputationTests::NeverRequire_WithApprovalRequiredTool_ReturnsTrue" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execute_code_tool_updates_approval_with_managed_tools"
+"FeatureUsageActivationTests.cs::FeatureUsageActivationTests::InvokingAsync_MarksFeatureUsageAsync" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_provider_injects_run_scoped_execute_code_tool"
+"HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::ExecutionTimeout_InvalidValue_Throws" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execution_timeout_requires_a_positive_finite_number"
+"HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::Tools_Crud_AddReplacesByName" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execute_code_tool_replaces_tools_with_the_same_name"
+"HyperlightCodeActProviderTests.cs::HyperlightCodeActProviderTests::AllowedDomains_Crud_ReplaceByTarget" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_execute_code_tool_allowed_domains_use_structured_entries_and_replace_by_target"
+"InstructionBuilderTests.cs::InstructionBuilderTests::BuildContextInstructions_VisibleTools_OmitsCallTool" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_instruction_builders_cover_mounted_paths_and_workspace_free_filesystem_state"
+"ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_ReturnsExecuteCodeToolAndInstructionsAsync" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_provider_injects_run_scoped_execute_code_tool"
+"ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_AddToolsSameNameReplacement_ChangesSnapshotFingerprintAsync" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_sandbox_cache_replacement_preserves_run_snapshots_and_identity_semantics"
+"SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_SameNameDifferentToolRegistryVersionIds_DifferentFingerprints" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_sandbox_cache_replacement_preserves_run_snapshots_and_identity_semantics"
+"SandboxExecutorTests.cs::SandboxExecutorTests::RunSnapshot_CapturesExecutionTimeout" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_provider_captures_execution_timeout_without_changing_sandbox_identity"
+"SandboxExecutorTests.cs::SandboxExecutorTests::ExecuteAsync_InitializationFailureObeysPolicyAndReleasesLockAsync" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_lifecycle_failures_obey_error_policy_and_retire_worker"
+"SandboxExecutorTests.cs::SandboxExecutorTests::ExecuteAsync_CancellationDuringGuestExecutionReleasesLockAsync" = "hyperlight/tests/hyperlight/test_execution_limits.py::test_cancellation_stops_guest_before_reuse"
+"SandboxExecutorTests.cs::SandboxExecutorTests::ExecuteAsync_DefaultTimeoutInterruptsGuestAndAllowsReuseAsync" = "hyperlight/tests/hyperlight/test_execution_limits.py::test_default_timeout_stops_guest_before_reuse"
+"SandboxExecutorTests.cs::SandboxExecutorTests::ExecuteAsync_ConfiguredTimeoutUsesSnapshotAndAllowsReuseAsync" = "hyperlight/tests/hyperlight/test_execution_limits.py::test_configured_timeout_interrupts_cpu_work_and_allows_reuse"
+"ToolBridgeTests.cs::ToolBridgeTests::InvokeAsync_PassesArgumentsAndReturnsSerializedResultAsync" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_make_sandbox_callback_returns_native_dict"
+"ToolBridgeTests.cs::ToolBridgeTests::InvokeAsync_ReturnsErrorJsonOnExceptionAsync" = "hyperlight/tests/hyperlight/test_hyperlight_codeact.py::test_sandbox_callback_redacts_errors_unless_explicitly_enabled"
+
+[[skip]]
+reason = "The options belong to the provider in Rust, so nobody can change them later. Other limits for memory need another sandbox, and `fingerprint_different_sandbox_options_different_fingerprints` checks it."
+tests = [
+  "ProvideAIContextTests.cs::ProvideAIContextTests::ProvideAIContextAsync_SandboxOptionMutation_ChangesSnapshotFingerprintAsync",
+]
+
+[[skip]]
+reason = "A provider keeps one rule for each host, as in Python. So there are never many rules for the same host."
+tests = [
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_OrderInsensitive_OnMultipleConfigurationsForSameDomain",
+]
+
+[[skip]]
+reason = "The settings are compared themselves and not as the text of a hash."
+tests = [
+  "SandboxExecutorTests.cs::SandboxExecutorTests::Fingerprint_IsSha256Hex",
+]

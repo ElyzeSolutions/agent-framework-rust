@@ -147,6 +147,18 @@ impl McpServer {
         join_all(connections.iter().map(Connection::close)).await;
     }
 
+    /// Ends the connection of the person in these values, after its open calls, and forgets its lists. The next use opens a new one.
+    ///
+    /// Use it when the work of a [`scope`](crate::CallHeaders::scope) is done. Without it, the connection stays until many newer ones
+    /// need its place.
+    ///
+    /// # Errors
+    ///
+    /// The credentials failed, so nobody knows which connection it is.
+    pub async fn close_for(&self, values: &Values) -> Result<()> {
+        self.core().close_for(values).await
+    }
+
     /// The tools and prompts for a run of this person. It connects when it must.
     ///
     /// With [`OnDemand`](crate::OnDemand) these are the tools that load others, and the ones that this session loaded before.
@@ -208,6 +220,17 @@ impl McpServer {
     pub async fn remote_tools(&self, values: &Values) -> Result<Vec<Arc<RemoteTool>>> {
         let catalog = self.core().connection(values).await?.catalog();
         Ok(catalog.entries().map(Entry::remote).collect())
+    }
+
+    /// Asks the server for the definitions of its tools, as JSON of the protocol. The limits of the lists hold. It changes nothing for
+    /// the other calls.
+    ///
+    /// # Errors
+    ///
+    /// The credentials, the connection or the list failed.
+    pub async fn list_tools(&self, values: &Values) -> Result<Vec<JsonMap>> {
+        let connection = self.core().connection(values).await?;
+        self.core().definitions(&connection).await
     }
 
     /// What the server said about itself. It connects when it must.

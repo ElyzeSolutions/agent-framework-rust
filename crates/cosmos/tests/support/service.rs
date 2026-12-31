@@ -5,7 +5,9 @@ use std::collections::BTreeMap;
 use http::{HeaderMap, HeaderValue};
 use serde_json::{Value, json};
 
-use super::{Fake, Seen, Trouble, sql};
+use super::{Fake, Seen, Trouble, query, sql};
+
+const NEXT: &str = "x-ms-continuation";
 
 type Matches = fn(&Seen) -> bool;
 
@@ -31,6 +33,7 @@ pub(super) struct State {
     pub(super) page: usize,
     pub(super) etag: u64,
     pub(super) is_strict: bool,
+    pub(super) charge: String,
 }
 
 impl Fake {
@@ -43,9 +46,11 @@ impl Fake {
                 (200, HeaderMap::new(), json!({ "id": name }))
             }
             ("POST", ["dbs"]) => {
-                state
-                    .databases
-                    .push(seen.body["id"].as_str().unwrap().into());
+                let name = seen.body["id"].as_str().unwrap();
+                if state.databases.iter().any(|known| known == name) {
+                    return error(409);
+                }
+                state.databases.push(name.into());
                 (201, HeaderMap::new(), seen.body.clone())
             }
             (_, ["dbs", name, ..]) if !state.databases.iter().any(|known| known == name) => {
@@ -61,9 +66,25 @@ impl Fake {
                     .insert(name.into(), Table::new(seen.body.clone()));
                 (201, HeaderMap::new(), seen.body.clone())
             }
+            ("GET", ["dbs", _, "colls"]) => {
+                let all: Vec<_> = state.tables.keys().cloned().collect();
+                let start: usize = seen.header(NEXT).parse().unwrap_or(0);
+                let page = all.iter().skip(start).take(state.page);
+                let page: Vec<_> = page.map(|name| json!({ "id": name })).collect();
+                let mut headers = HeaderMap::new();
+                let next = start + page.len();
+                if next < all.len() {
+                    headers.insert(NEXT, HeaderValue::from(next));
+                }
+                (200, headers, json!({ "DocumentCollections": page }))
+            }
             (_, ["dbs", _, "colls", name, ..]) if !state.tables.contains_key(*name) => error(404),
             ("GET", ["dbs", _, "colls", name]) => {
                 (200, HeaderMap::new(), state.tables[*name].spec.clone())
+            }
+            ("DELETE", ["dbs", _, "colls", name]) => {
+                state.tables.remove(*name);
+                (204, HeaderMap::new(), Value::Null)
             }
             ("GET", ["dbs", _, "colls", _, "pkranges"]) => {
                 let ranges: Vec<_> = (0..state.parts)
@@ -105,10 +126,7 @@ impl Table {
         etag: String,
         parts: usize,
     ) {
-        // The service keeps numbers with 53 bits.
-        if let Some(number) = document["sort_key"].as_f64() {
-            document["sort_key"] = json!(format!("{number:.0}").parse::<i64>().unwrap());
-        }
+        as_kept(&mut document);
         document["_etag"] = etag.into();
         self.writes += 1;
         let text = json!(partition).to_string();
@@ -118,6 +136,23 @@ impl Table {
             document,
             part,
         });
+    }
+}
+
+/// The service keeps numbers with 53 bits, and it writes a whole number without a point.
+fn as_kept(value: &mut Value) {
+    match value {
+        Value::Number(number) => {
+            let number = number.as_f64().unwrap();
+            let whole = format!("{number:.0}").parse::<i64>().ok();
+            *value = match whole {
+                Some(whole) if number.fract() == 0.0 => json!(whole),
+                _ => json!(number),
+            };
+        }
+        Value::Array(list) => list.iter_mut().for_each(as_kept),
+        Value::Object(map) => map.values_mut().for_each(as_kept),
+        _ => {}
     }
 }
 
@@ -142,19 +177,23 @@ impl State {
                 Some(key) => stored.partition == *key,
                 None => stored.part.to_string() == part,
             });
-        let found = sql::run(
-            seen.query(),
-            &seen.body["parameters"],
-            visible.map(|s| &s.document),
-        );
-        let start: usize = seen.header("x-ms-continuation").parse().unwrap_or(0);
+        let (text, parameters) = (seen.query(), &seen.body["parameters"]);
+        let visible = visible.map(|stored| &stored.document);
+        let found = if text.contains(" VALUE {") {
+            query::run(text, parameters, visible, &table.spec)
+        } else {
+            sql::run(text, parameters, visible)
+        };
+        let start: usize = seen.header(NEXT).parse().unwrap_or(0);
         let wanted: i64 = seen.header("x-ms-max-item-count").parse().unwrap();
         let size = usize::try_from(wanted).unwrap_or(usize::MAX).min(self.page);
         let page: Vec<_> = found.iter().skip(start).take(size).cloned().collect();
         let mut headers = Self::session(table, part);
+        headers.insert("x-ms-request-charge", self.charge.parse().unwrap());
+        headers.insert("x-ms-activity-id", HeaderValue::from_static("activity"));
         let next = start + page.len();
         if next < found.len() {
-            headers.insert("x-ms-continuation", HeaderValue::from(next));
+            headers.insert(NEXT, HeaderValue::from(next));
         }
         (200, headers, json!({ "Documents": page }))
     }
@@ -208,7 +247,7 @@ impl State {
             };
             let (status, body) = match (operation["operationType"].as_str().unwrap(), place) {
                 ("Create", Some(_)) => (409, None),
-                ("Create", None) => {
+                ("Create" | "Upsert", None) => {
                     assert_eq!(
                         table.key_of(body),
                         partition,
@@ -224,8 +263,9 @@ impl State {
                     table.documents.remove(place);
                     (204, None)
                 }
-                ("Replace", Some(place)) => {
+                ("Replace" | "Upsert", Some(place)) => {
                     let mut body = body.clone();
+                    as_kept(&mut body);
                     body["_etag"] = etag.clone().into();
                     table.documents[place].document = body;
                     table.writes += 1;

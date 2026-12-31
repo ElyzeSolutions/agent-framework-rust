@@ -12,7 +12,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{Result, ShownUri};
-use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo};
+use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Tool};
 use agent_framework_transport::Transport;
 use serde::Serialize;
 
@@ -181,6 +181,14 @@ impl ChatClient for AnthropicClient {
         let mut stream = ChatStream::from_future(async move { client.open(request).await });
         stream.follow(&stop);
         stream
+    }
+
+    fn web_search_tool(&self) -> Option<Tool> {
+        Some(crate::request::web_search())
+    }
+
+    fn shell_tool(&self, tool: Tool) -> Result<Option<Tool>> {
+        crate::request::shell(tool).map(Some)
     }
 }
 

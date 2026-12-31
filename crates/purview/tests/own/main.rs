@@ -9,3 +9,4 @@ mod client;
 mod contents;
 mod failures;
 mod streams;
+mod tenants;

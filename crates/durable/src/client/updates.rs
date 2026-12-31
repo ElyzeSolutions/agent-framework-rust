@@ -15,6 +15,8 @@ use crate::live::{LiveChannel, LiveEvent, LiveKind};
 
 /// One call of the store.
 const CALL: Duration = Duration::from_secs(10);
+/// Between the run and the cursor of the store. A reader that comes back must not take an older run for its own.
+const BORDER: char = '/';
 /// Between two reads without a new event.
 const PAUSE: Duration = Duration::from_millis(100);
 
@@ -41,12 +43,16 @@ impl RunHandle {
         &self,
         after: Option<String>,
     ) -> impl Stream<Item = Result<LiveUpdate>> + Send + use<> {
+        let (run, cursor) = after.map_or((None, None), |after| match after.split_once(BORDER) {
+            Some((run, cursor)) => (Some(run.to_owned()), Some(cursor.to_owned())),
+            None => (None, Some(after)),
+        });
         let reader = self.client.live.clone().map(|channel| Reader {
             channel,
             turn: self.key(),
             handle: self.clone(),
-            cursor: after,
-            run: None,
+            cursor,
+            run,
             page: VecDeque::new(),
             is_answered: false,
             last_news: Instant::now(),
@@ -109,6 +115,7 @@ impl Reader {
             while let Some((cursor, event)) = self.page.pop_front() {
                 self.cursor = Some(cursor.clone());
                 if self.counts(&event) {
+                    let cursor = format!("{}{BORDER}{cursor}", event.run);
                     let kind = event.kind;
                     return Some(Ok(LiveUpdate { cursor, kind }));
                 }

@@ -1,0 +1,42 @@
+[package]
+name = "agent-framework-rust-anthropic"
+description = "The client of the Anthropic Messages API for Agent Framework for Rust"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_anthropic"
+
+[features]
+default = ["reqwest"]
+# Make a client with the ready transport, from a key or from settings.
+reqwest = ["agent-framework-rust-transport/reqwest"]
+
+[dependencies]
+agent-framework-rust-core = { workspace = true }
+agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
+base64.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+http.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+# The signature of a request to Amazon Bedrock.
+sha2.workspace = true
+tracing.workspace = true
+# The ids of reasoning parts. The service gives them none.
+uuid.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-agent.workspace = true
+agent-framework-rust-engine.workspace = true
+agent-framework-rust-testkit.workspace = true
+schemars.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "time"] }
+
+[lints]
+workspace = true

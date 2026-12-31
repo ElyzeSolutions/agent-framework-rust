@@ -34,6 +34,8 @@ fn each_unit(name: &str, first: usize, work: impl Fn(usize) -> Work) -> u64 {
     each
 }
 
+/// The limit has room for two forms of a JSON object: `serde_json` can keep the order of the keys, and then it allocates a little more.
+/// It has no room for the JSON of one more message.
 #[track_caller]
 fn at_most(name: &str, most: u64, each: u64) {
     assert!(
@@ -46,7 +48,7 @@ fn at_most(name: &str, most: u64, each: u64) {
 #[test]
 fn older_messages_are_only_copied() {
     let plain = each_unit("older messages", 200, Work::after);
-    at_most("older messages", 18, plain);
+    at_most("older messages", 24, plain);
     let with_tool = |messages| Work::after(messages).with_calls(1);
     let with_tool = each_unit("older messages, one tool call", 200, with_tool);
     at_most("older messages, one tool call", plain + 1, with_tool);
@@ -57,11 +59,11 @@ fn older_messages_are_only_copied() {
 fn older_messages_are_only_copied_when_each_call_is_saved() {
     let work = |messages| Work::after(messages).with_calls(1).saves_each_call();
     let each = each_unit("saves each call", 200, work);
-    at_most("saves each call", 24, each);
+    at_most("saves each call", 29, each);
     let each = each_unit("saves each call, with context", 200, |messages| {
         work(messages).with_context()
     });
-    at_most("saves each call, with context", 25, each);
+    at_most("saves each call, with context", 30, each);
 }
 
 /// Compaction of the stored history looks at each message, and it makes no JSON of the ones that it leaves as they are.
@@ -70,7 +72,7 @@ fn a_stored_history_with_hidden_messages_takes_linear_time() {
     let each = each_unit("hidden messages", 200, |messages| {
         Work::after(messages).hides_stored()
     });
-    at_most("hidden messages", 100, each);
+    at_most("hidden messages", 115, each);
 }
 
 #[test]
@@ -84,26 +86,26 @@ fn compaction_takes_linear_time() {
     let strategies: [(&str, u64, Strategy); 6] = [
         (
             "truncation",
-            45,
+            52,
             Box::new(|| Compaction::new(TruncationStrategy::new(40, 20).unwrap())),
         ),
         (
             "sliding window",
-            45,
+            52,
             Box::new(|| Compaction::new(SlidingWindowStrategy::new(10).unwrap())),
         ),
         (
             "old calls",
-            45,
+            52,
             Box::new(|| Compaction::new(SelectiveToolCallCompactionStrategy::new(5))),
         ),
         (
             "old results",
-            65,
+            75,
             Box::new(|| Compaction::new(ToolResultCompactionStrategy::new(5))),
         ),
-        ("budget", 150, Box::new(move || Compaction::new(budget()))),
-        ("window", 150, Box::new(move || Compaction::new(window()))),
+        ("budget", 165, Box::new(move || Compaction::new(budget()))),
+        ("window", 165, Box::new(move || Compaction::new(window()))),
     ];
     let mut problems = Vec::new();
     for (name, most, strategy) in strategies {
@@ -119,7 +121,7 @@ fn compaction_takes_linear_time() {
 #[test]
 fn a_run_with_many_rounds_takes_linear_time() {
     let each = each_unit("rounds", 20, |calls| Work::after(0).with_calls(calls));
-    at_most("rounds", 560, each);
+    at_most("rounds", 620, each);
     let saved = |calls| Work::after(0).with_calls(calls).saves_each_call();
     // Each round loads the history of the run again. So a round costs more in a longer run, but only the copy.
     let [short, long] = [10, 40].map(|calls| count(&saved(calls)));

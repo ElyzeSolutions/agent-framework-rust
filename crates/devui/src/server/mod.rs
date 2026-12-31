@@ -33,7 +33,7 @@ pub enum Mode {
     /// A developer: errors come with their texts, and entities can be loaded again and deployed.
     #[default]
     Developer,
-    /// A person who only talks to the agents.
+    /// A person who only talks to the agents. All who have the token share the conversations: DevUI does not know who asks.
     User,
 }
 

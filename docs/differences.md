@@ -689,12 +689,14 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 **Agent on another machine**
 
-- An answer always has the role of the assistant. Python takes the role that the other agent wrote, so its text can look like words of
-  the user in the next run.
+- An answer always has the role of the assistant, also the text of a state and a question. Python takes the role that the other agent
+  wrote, so its text can look like words of the user in the next run.
+- A session has one run at a time, as with the other agents. A second run is refused before it sends anything. In Python the older run
+  can end later and write its old task over the question of the newer one.
 - When a task ends without a result, the last message of its history is the answer only when the agent wrote it. Python can give the
   caller its own question back.
-- A task that failed, was canceled or was rejected gives the reason that the other agent wrote. Python loses it when
-  the answer is a whole task.
+- A task that failed, was canceled or was rejected gives the reason that the other agent wrote, one time, also next to a part of the
+  result. Python loses it when the answer is a whole task.
 - A task that waits for a login shows the text of the other agent. Python shows it only when the whole task comes in a stream.
 - An address in a card must use `https`, unless the program allows `http`. The program can also name the allowed hosts. This rule comes
   from the .NET version.
@@ -712,6 +714,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   switch this on.
 - The agent gets the whole message with its files. Python passes on only the text.
 - The program can keep callers apart. Then each one sees only its own tasks and conversations. The idea comes from the .NET version.
+  The pages of a list are made of the tasks of the caller alone. In .NET an empty page with a mark for the next one tells that others
+  have tasks. For a list without a conversation, all pages of the store are read.
 - Runs in one conversation with a session store wait for each other, so no run deletes the messages of the other one.
 - A run that the caller cancels, or that nobody reads any more in the mode without tasks, stops the agent. Its session is still saved.
 - A slow reader gets the whole answer, and so does a caller who waits for an answer with many messages. The SDK alone gives an error
@@ -804,6 +808,16 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - All messages of a run are stored in one step, or none.
 - An index that fits is used as it is. After an error the next run looks at the index again, so a deleted index comes back.
 - An empty name for the application, the agent or the user is an error. `overwrite_index` works one time.
+
+## Local shell and shell in a container
+
+- When the working directory of a persistent shell is gone, a command does not run and has the exit code 1. Python runs it in the
+  directory where the shell is, with the exit code 0, so a command that deletes files can hit another folder.
+- `LocalShellOptions::inherit` names the variables that the local shell gets from the program. Without a list it gets all of them, as in
+  Python.
+- The log names the working directory of a command in `zsh` too. Python names the one of the last command, or none.
+- A run that is dropped takes its container with it, also while the processes of a shell that ended are cleaned up. The next command gets
+  a new container.
 
 ## Telemetry
 

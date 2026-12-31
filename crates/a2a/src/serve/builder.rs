@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_agent::SessionStore;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Agent, ChatOptions, Values};
 
 use super::events::{ArtifactWriter, EventWriter};
@@ -101,9 +101,14 @@ impl A2AExecutorBuilder {
     ///
     /// # Errors
     ///
-    /// A name that a caller may set belongs to the framework.
+    /// A name that a caller may set belongs to the framework, or the agent [keeps the state](Agent::keeps_state) of its conversation itself.
     pub fn build(self) -> Result<A2AExecutor> {
         self.0.accepted.check()?;
+        if self.0.agent.keeps_state() {
+            let text = "This agent keeps the state of its conversation itself, so all callers would share it. Run the workflow in an \
+                        executor of the program instead.";
+            return Err(Error::new(ErrorKind::InvalidValue, text));
+        }
         Ok(A2AExecutor::new(self.0))
     }
 }

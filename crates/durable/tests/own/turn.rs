@@ -4,8 +4,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_agent::ChatAgent;
-use agent_framework_core::Tool;
 use agent_framework_core::types::{AgentResponse, ChatResponse, Content, FunctionCall, JsonMap};
+use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, Tool};
 use agent_framework_durable::durabletask::EntityId;
 use agent_framework_durable::worker::{EntityCall, EntityHandler, EntityReply, StateWrite};
 use agent_framework_durable::{DurableAgent, Journal, MemoryJournal};
@@ -108,4 +108,32 @@ async fn a_finished_turn_whose_state_got_lost_is_not_done_again() {
     assert_eq!(states[0], states[1]);
     assert_eq!(note.call_count(), 1);
     assert_eq!(client.calls(), 2);
+}
+
+/// It remembers the conversation itself, as a workflow does.
+struct Remembers(AgentInfo);
+
+impl Agent for Remembers {
+    fn info(&self) -> &AgentInfo {
+        &self.0
+    }
+
+    fn respond(&self, _: RunRequest) -> AgentStream {
+        AgentStream::from_response(AgentResponse::default())
+    }
+
+    fn keeps_state(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn an_agent_with_a_state_of_its_own_cannot_serve_all_conversations() {
+    let info = AgentInfo {
+        name: Some("guide".into()),
+        ..AgentInfo::default()
+    };
+    let agent = DurableAgent::new(Arc::new(Remembers(info)));
+    let error = agent.map(drop).unwrap_err();
+    assert!(error.message().contains("would share it"), "{error}");
 }

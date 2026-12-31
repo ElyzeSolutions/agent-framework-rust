@@ -110,7 +110,7 @@ impl DurableAgent {
     ///
     /// # Errors
     ///
-    /// The agent has no name.
+    /// The agent has no name, or it [keeps the state](Agent::keeps_state) of its conversation itself.
     pub fn new(agent: Arc<dyn Agent>) -> Result<Self> {
         let name = agent.info().name.as_deref().unwrap_or_default().to_owned();
         Self::named(name, agent)
@@ -120,11 +120,15 @@ impl DurableAgent {
     ///
     /// # Errors
     ///
-    /// The name is blank.
+    /// The name is blank, or the agent [keeps the state](Agent::keeps_state) of its conversation itself.
     pub fn named(name: impl Into<String>, agent: Arc<dyn Agent>) -> Result<Self> {
         let name = name.into();
         if name.trim().is_empty() {
             return Err(invalid("A durable agent needs a name."));
+        }
+        if agent.keeps_state() {
+            let text = "This agent keeps the state of its conversation itself, so all durable conversations would share it.";
+            return Err(invalid(text));
         }
         Ok(Self(Arc::new(Settings {
             agent,

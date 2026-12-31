@@ -22,11 +22,12 @@ mod foundry_ai_tool_tests;
 mod foundry_chat_client_tests;
 mod foundry_feature_usage_activation_tests;
 mod foundry_hosted_request_tests;
+mod foundry_memory_provider_tests;
 #[path = "../common/memories.rs"]
 mod memories;
-mod memory;
 mod project_responses_client_extensions_tests;
 #[path = "../../../openai/tests/common/requests.rs"]
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod requests;
 mod served_model_policy_tests;
+mod testable_ai_project_client_tests;

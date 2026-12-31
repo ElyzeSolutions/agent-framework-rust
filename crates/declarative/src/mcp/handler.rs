@@ -28,6 +28,9 @@ type Choose =
 /// Each call has a session of its own, and it ends before the workflow goes on. So two runs never share one. The tool `tools/list`
 /// gives the list of the tools of the server as a JSON text.
 ///
+/// The connection to a server needs the feature `http`, which is on by default. Without it, give the handler its servers with
+/// [`choose_server`](Self::choose_server).
+///
 /// ```
 /// use agent_framework_declarative::{DefaultMcpToolHandler, WorkflowFactory};
 ///

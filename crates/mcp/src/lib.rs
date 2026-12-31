@@ -81,6 +81,11 @@ pub use skills::{
 pub use tasks::TaskOptions;
 pub use toolset::{McpReport, McpToolset};
 
+// Crates of others, for their types in this interface. The README names the versions.
+pub use http;
+#[cfg(feature = "http")]
+pub use reqwest;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

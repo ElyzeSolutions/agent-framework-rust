@@ -26,7 +26,7 @@ impl ElicitationAddress {
         if address.len() > MAX_ADDRESS {
             return None;
         }
-        let url = reqwest::Url::parse(address).ok()?;
+        let url = url::Url::parse(address).ok()?;
         let host = url.host_str()?.to_owned();
         let is_safe = match url.scheme() {
             "https" => true,

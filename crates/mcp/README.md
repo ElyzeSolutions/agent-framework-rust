@@ -18,6 +18,20 @@ fn docs() -> Result<McpServer> {
 
 - `skills`: the skills of a server. On by default.
 
+## Features
+
+- `http`: servers behind an address, with an HTTP client and TLS. On by default. Without it there are servers that run as a child process,
+  and connections of the program.
+- `skills`: skills of servers. On by default.
+
+## Crates of others
+
+Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of
+them comes only with a new version of this package that can break your code.
+
+- `http` 1: `agent_framework_mcp::http`.
+- `reqwest` 0.13: `agent_framework_mcp::reqwest`, with the feature `http`.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

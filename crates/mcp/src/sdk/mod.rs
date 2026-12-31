@@ -5,7 +5,10 @@ mod direct;
 mod errors;
 mod headers;
 mod host;
+#[cfg(feature = "http")]
 mod http;
+#[cfg(feature = "http")]
+mod http_errors;
 mod process;
 mod progress;
 
@@ -40,6 +43,7 @@ use crate::McpError;
 use crate::link::{LinkFacts, LinkSetup, ListWatch, McpLink, McpRequest, Notice};
 use crate::progress::CallProgress;
 
+#[cfg(feature = "http")]
 pub(crate) use self::http::{ConfigureHttp, HttpConnector};
 pub(crate) use self::process::ProcessConnector;
 pub use self::process::ServerCommand;

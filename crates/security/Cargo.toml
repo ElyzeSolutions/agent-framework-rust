@@ -17,13 +17,14 @@ include.workspace = true
 name = "agent_framework_security"
 
 [features]
-# Labels for the tools, the prompts and the skills of MCP servers. It brings the client for MCP with its HTTP and TLS.
-mcp = ["dep:agent-framework-rust-mcp", "dep:agent-framework-rust-skills"]
+# Labels for the tools, the prompts and the skills of MCP servers. For a server behind an address, the crate `mcp` needs its feature
+# `http`.
+mcp = ["dep:agent-framework-rust-mcp", "agent-framework-rust-mcp/skills", "dep:agent-framework-rust-skills"]
 
 [dependencies]
 agent-framework-rust-core.workspace = true
 agent-framework-rust-engine.workspace = true
-agent-framework-rust-mcp = { workspace = true, optional = true }
+agent-framework-rust-mcp = { path = "../mcp", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-skills = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
@@ -37,6 +38,8 @@ agent-framework-rust-security = { path = ".", features = ["mcp"] }
 agent-framework-rust-ag-ui = { path = "../ag-ui", default-features = false }
 agent-framework-rust-agent = { path = "../agent" }
 agent-framework-rust-compaction = { path = "../compaction" }
+# With its client for HTTP, for the example of the labels.
+agent-framework-rust-mcp = { path = "../mcp" }
 agent-framework-rust-telemetry = { path = "../telemetry" }
 agent-framework-rust-testkit = { path = "../testkit" }
 futures-util.workspace = true

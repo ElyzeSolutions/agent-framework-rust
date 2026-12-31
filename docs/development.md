@@ -34,3 +34,15 @@ The feature `wasm` of Hyperlight needs a special build: [hyperlight.md](hyperlig
 A test that comes from Microsoft keeps its name. The file `packages/core/tests/core/test_tools.py` becomes the module
 `test_tools` in the test target `core`, a Python class becomes a module, and the function keeps its name.
 [parity/README.md](../parity/README.md) explains the report that compares both lists.
+
+A test that needs a real service has `#[ignore = "needs ..."]`, and no check runs it. Whoever runs one saves the result in
+[parity/results](../parity/README.md#tests-by-hand).
+
+### Never proven for real
+
+| What | Test | What is missing |
+| --- | --- | --- |
+| Vector search in Azure Cosmos DB | `agent-framework-rust-cosmos`: `vectors::a_real_account_follows_the_contract` | A real account. On 31 December 2026 the emulator refused each index of vectors but `diskANN`, so the test failed there. |
+| The end of a process and its children on Windows with `taskkill` | `agent-framework-rust-tools`: both tests in `test_shell_killtree::windows` | A run on Windows. The other machines do not even compile them. Start the workflow `Windows` with `tools`. |
+
+Remove a line when the test passed.

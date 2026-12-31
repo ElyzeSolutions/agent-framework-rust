@@ -4,21 +4,24 @@
 
 use std::collections::HashSet;
 
-use agent_framework_core::ChatOptions;
 use agent_framework_core::types::{Content, JsonMap, Message, Role};
-use agent_framework_testkit::{FakeClient, Play, Reply};
+use agent_framework_core::{ChatOptions, Session, keys};
+use agent_framework_testkit::{
+    FakeAgent, FakeClient, Play, Reply, answer, history, kinds, options, say, tool,
+};
+use serde_json::json;
 
-/// Messages from texts like `assistant: call:c1 text`. The parts are `call`, `result`, `approval`, `text` and `reasoning`.
+/// Messages from texts like `assistant: call:c1 text`. The parts are `call`, `result`, `request`, `approval`, `text` and `reasoning`.
 fn layout(specs: &[&str]) -> Vec<Message> {
     let call = |id: &str| Content::function_call(id, "tool", JsonMap::new());
+    let request = |id: &str| Content::approval_request(format!("approval-{id}"), call(id));
     let part = |token: &str| {
         let (kind, id) = token.split_once(':').unwrap_or((token, ""));
         match kind {
             "call" => call(id),
             "result" => Content::function_result(id, "ok"),
-            "approval" => Content::approval_request(format!("approval-{id}"), call(id))
-                .to_approval_response(true)
-                .unwrap(),
+            "request" => request(id),
+            "approval" => request(id).to_approval_response(true).unwrap(),
             "text" => Content::text("note"),
             _ => Content::reasoning("thinking"),
         }
@@ -305,4 +308,134 @@ async fn test_the_pass_only_reorders_whatever_the_input_is() {
         after.sort_unstable();
         assert_eq!(before, after, "{seed}");
     }
+}
+
+/// Python calls the step that takes answered requests out. The whole loop also hides a call that still waits for a person.
+#[tokio::test]
+async fn test_requests_answered_by_a_result_leave_the_model_input() {
+    let one: &[&str] = &["assistant: call:c1", "tool: result:c1"];
+    let cases: [(&[&str], &[&str]); 5] = [
+        (
+            &[
+                "assistant: call:c1",
+                "assistant: request:c1",
+                "tool: result:c1",
+            ],
+            one,
+        ),
+        (
+            &["assistant: call:c1 request:c1 text", "tool: result:c1"],
+            &["assistant: call:c1 text", "tool: result:c1"],
+        ),
+        (
+            &[
+                "assistant: call:c1 call:c2",
+                "assistant: request:c1 request:c2",
+                "tool: result:c1 result:c2",
+            ],
+            &["assistant: call:c1 call:c2", "tool: result:c1 result:c2"],
+        ),
+        (
+            &[
+                "assistant: call:c1 call:c2",
+                "assistant: request:c1 request:c2",
+                "tool: result:c1",
+            ],
+            one,
+        ),
+        (
+            &[
+                "assistant: call:c1",
+                "assistant: request:c1",
+                "user: approval:c1",
+                "tool: result:c1",
+            ],
+            one,
+        ),
+    ];
+    for (before, after) in cases {
+        let sent = sent(layout(before)).await;
+        let names = kinds(&sent);
+        assert!(!names.contains(&"function_approval_request"), "{before:?}");
+        assert!(sent.iter().all(|message| !message.contents.is_empty()));
+        assert_eq!(shape(&sent), shape(&layout(after)));
+    }
+}
+
+/// A request without a result behind it is not answered. It stays in the session, and the model does not see its call yet.
+#[tokio::test]
+async fn test_other_requests_stay_in_the_model_input() {
+    let cases: [(&[&str], &[&str]); 2] = [
+        (
+            &["user: text", "assistant: call:c1", "assistant: request:c1"],
+            &["user: text"],
+        ),
+        (
+            &[
+                "tool: result:c1",
+                "assistant: call:c1",
+                "assistant: request:c1",
+            ],
+            &["tool: result:c1"],
+        ),
+    ];
+    for (before, after) in cases {
+        let messages = layout(before);
+        assert_eq!(shape(&sent(messages.clone()).await), shape(&layout(after)));
+
+        let session = Session::new();
+        let request = messages[2].contents[0].clone();
+        let record = json!({"pending_approval_requests": [request.to_json()]});
+        session.set(keys::APPROVALS, record);
+        let client = FakeClient::new([say("first"), say("second")]);
+        let tool = tool("tool", &[], |_| "ran".to_owned()).needs_approval();
+        let options = options(std::slice::from_ref(&tool));
+        let play = Play::new(&client, options.clone()).session(&session);
+        play.messages(messages).whole().await.unwrap();
+        assert_eq!(tool.call_count(), 0);
+        let yes = Message::new(
+            Role::USER,
+            vec![request.to_approval_response(true).unwrap()],
+        );
+        let play = Play::new(&client, options).session(&session);
+        play.messages(vec![yes]).whole().await.unwrap();
+        assert_eq!(tool.call_count(), 1);
+    }
+    let specs = ["assistant: call:c1", "tool: result:c1", "assistant: text"];
+    let messages = layout(&specs);
+    assert_eq!(sent(messages.clone()).await, messages);
+}
+
+#[tokio::test]
+async fn test_hosted_requests_stay_in_the_model_input() {
+    let mut call = Content::function_call("c1", "tool", JsonMap::new());
+    call.as_function_call_mut().unwrap().hosted = true;
+    let request = Content::approval_request("c1", call.clone());
+    let messages = vec![
+        Message::new(Role::ASSISTANT, vec![call]),
+        Message::new(Role::ASSISTANT, vec![request]),
+        Message::tool(vec![Content::function_result("c1", "ok")]),
+    ];
+    assert_eq!(json!(sent(messages.clone()).await), json!(messages));
+}
+
+#[tokio::test]
+async fn test_dropping_a_request_never_edits_the_stored_message() {
+    let tool = tool("tool", &[], |_| "ok".to_owned()).needs_approval();
+    let call = Content::function_call("c1", "tool", JsonMap::new());
+    let client = FakeClient::new([answer(vec![Content::text("note"), call]), say("done")]);
+    let agent = FakeAgent::new(&client, &[tool]);
+    let session = Session::new();
+    let first = agent.play("go", &session, false).await;
+    let stored = history(&session);
+    assert!(kinds(&stored).contains(&"function_approval_request"));
+    let yes = first.requests()[0].to_approval_response(true).unwrap();
+    let input = vec![Message::new(Role::USER, vec![yes])];
+    let last = agent.play(input, &session, false).await;
+    assert_eq!(last.response().text(), "done");
+    let requests = client.requests();
+    let sent: Vec<Message> = requests[1].messages.visible().cloned().collect();
+    let expected = ["text", "text", "function_call", "function_result"];
+    assert_eq!(kinds(&sent), expected);
+    assert_eq!(history(&session)[..stored.len()], stored);
 }

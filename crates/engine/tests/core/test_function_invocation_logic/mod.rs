@@ -1,6 +1,7 @@
 //! The tool loop. The tests are in modules by topic.
 
 mod after_limit;
+mod approvals;
 mod basic;
 mod calls;
 mod compaction;

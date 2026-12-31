@@ -110,8 +110,7 @@ impl Buildable for BedrockChatClient {
             provider: crate::PROVIDER.into(),
             model: model.clone(),
             server_address: connection.transport.server_address().map(str::to_owned),
-            stores_by_default: false,
-            continuation_options: &[],
+            ..ClientInfo::default()
         };
         Ok(Self(Arc::new(Inner {
             model,

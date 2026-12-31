@@ -1,11 +1,12 @@
 //! Ends a batch that must not go on.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, Message};
 
 use super::settlement::Input;
+use crate::approvals::CallRef;
 use crate::batch::Slot;
 use crate::batch::result::{self, NoResult};
 use crate::run::Run;
@@ -25,23 +26,24 @@ impl Run {
         error
     }
 
-    /// The same for the calls of an earlier run. `input` are the results that the caller gave to this run and that no request has
-    /// carried: they go to the service too, because it refuses each request while one of its calls has no result.
-    #[expect(dead_code, reason = "the approvals part runs calls of an earlier run")]
-    pub(crate) async fn abort_replay(
-        &mut self,
-        input: Vec<Content>,
-        calls: Vec<Slot>,
-        error: Error,
-    ) -> Error {
+    /// The same for the calls of an earlier run. A history or the service has these calls, so only the results go into the record.
+    ///
+    /// Results that the caller gave, and that no request has carried, go to the service too: it refuses each request while one of its
+    /// calls has no result.
+    pub(crate) async fn abort_replay(&mut self, calls: Vec<Slot>, error: Error) -> Error {
         let is_stop = self.is_stop(&error);
+        let (known, calls): (Vec<Slot>, Vec<Slot>) =
+            calls.into_iter().partition(|slot| slot.is_known);
         let results = results_of(calls, is_stop);
         if let Err(problem) = self.record_replay(&results) {
             tracing::error!(error = %problem, "The results of tools could not go into the session.");
         }
         self.made.push(Arc::new(Message::tool(results.clone())));
-        self.settle_abort(with_input(input, results), !is_stop)
-            .await;
+        let known = known.into_iter().filter_map(|slot| slot.ended);
+        let mut answered: Vec<Content> = known.flat_map(|ended| ended.contents).collect();
+        answered.extend(results);
+        let results = with_input(self.kept.results().cloned(), answered);
+        self.settle_abort(results, !is_stop).await;
         error
     }
 
@@ -101,14 +103,18 @@ fn results_of(calls: Vec<Slot>, is_stop: bool) -> Vec<Content> {
 }
 
 /// The results of the caller go first. A call never gets two results.
-fn with_input(input: Vec<Content>, results: Vec<Content>) -> Vec<Content> {
-    let call_id = |content: &Content| {
-        let result = content.as_function_result();
-        result.map(|result| result.call_id.clone())
+fn with_input(input: impl Iterator<Item = Content>, results: Vec<Content>) -> Vec<Content> {
+    let mut answered: HashMap<Option<String>, HashSet<Option<String>>> = HashMap::new();
+    for call in results.iter().map(CallRef::of) {
+        answered.entry(call.call_id).or_default().insert(call.id);
+    }
+    let is_open = |content: &Content| {
+        let call = CallRef::of(content);
+        let ids = answered.get(&call.call_id);
+        // A provider can use a `call_id` again. Only two different framework ids say that there are two calls.
+        ids.is_none_or(|ids| call.id.is_some() && !ids.contains(&None) && !ids.contains(&call.id))
     };
-    let answered: HashSet<_> = results.iter().filter_map(call_id).collect();
-    let is_open = |content: &Content| call_id(content).is_some_and(|id| !answered.contains(&id));
-    let mut all: Vec<Content> = input.into_iter().filter(is_open).collect();
+    let mut all: Vec<Content> = input.filter(is_open).collect();
     all.extend(results);
     all
 }
@@ -128,6 +134,6 @@ mod tests {
             result("2", "run"),
             result("3", "run"),
         ];
-        assert_eq!(with_input(input, own), expected);
+        assert_eq!(with_input(input.into_iter(), own), expected);
     }
 }

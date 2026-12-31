@@ -98,7 +98,12 @@ impl Run {
         let is_result = |content: &&Content| content.as_function_result().is_some();
         let results: Vec<Content> = contents().filter(is_result).cloned().collect();
         let has_consent = contents().any(is_consent);
-        if results.is_empty() || !(has_consent || is_ended) || has_waiting(contents(), &results) {
+        if has_waiting(contents()) {
+            let contents: Vec<_> = contents().cloned().collect();
+            self.store_finished(&contents, input.as_deref())?;
+            return Ok(None);
+        }
+        if results.is_empty() || !(has_consent || is_ended) {
             return Ok(None);
         }
         let mut messages = input
@@ -218,8 +223,8 @@ fn is_consent(content: &Content) -> bool {
 }
 
 /// True when somebody must still answer another call of the batch. A request of the service for its own tool does not count.
-fn has_waiting<'a>(contents: impl Iterator<Item = &'a Content>, results: &[Content]) -> bool {
-    let results = results.iter().filter_map(Content::as_function_result);
+pub(crate) fn has_waiting<'a>(contents: impl Iterator<Item = &'a Content> + Clone) -> bool {
+    let results = contents.clone().filter_map(Content::as_function_result);
     let done: HashSet<_> = results
         .map(|result| (result.id.as_deref(), result.call_id.as_str()))
         .collect();

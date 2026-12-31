@@ -1272,7 +1272,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   measured with 0, because official clients need all of them. The functions leave them out.
 - The JSON of a provider is read only when a client kept it as JSON. A call or a thought never comes from there.
 - An error in the answer of an agent is a text. .NET shows it as a refusal of the model.
-- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream.
+- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream, also when the agent panics.
 
 **Responses API: background and streams**
 

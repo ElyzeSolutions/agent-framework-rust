@@ -1,12 +1,12 @@
 //! Starts a new answer: for a caller who waits, or in the background.
 
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
 use agent_framework_core::StopToken;
-use agent_framework_core::types::{Error, ErrorKind, JsonMap};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_hosting::{HostError, HostResult, Journal, OpenSession, Owner, Work};
-use futures_util::StreamExt as _;
-use futures_util::stream;
+use futures_util::{FutureExt as _, StreamExt as _, stream};
 use serde_json::Value;
 use tokio::sync::OwnedSemaphorePermit;
 use tracing::Instrument as _;
@@ -28,6 +28,17 @@ pub(super) fn replay(journal: &Journal<ResponseEvent>, from: u64) -> ResponseRea
         Some((event?, reader))
     });
     ResponseReader(events.boxed())
+}
+
+/// Makes an error of a panic, so the caller gets the same last event as after each other failure.
+///
+/// The session and the events are not used for another run after it. The panic itself is on the error output of the program.
+async fn caught<T>(work: impl Future<Output = Result<T>>) -> Result<T> {
+    let end = AssertUnwindSafe(work).catch_unwind().await;
+    end.unwrap_or_else(|_| {
+        let text = "The agent stopped in the middle of its work.";
+        Err(Error::new(ErrorKind::Agent, text))
+    })
 }
 
 /// A new answer that is about to run.
@@ -104,7 +115,7 @@ impl Answer {
         let work = Work::start(self.stop.clone(), |out| async move {
             let reader = Reader::Caller(out);
             reader.tell(events.start()).await;
-            let end = job.run(&session, &mut events, &reader).await;
+            let end = caught(Box::pin(job.run(&session, &mut events, &reader))).await;
             // The next request can go on now.
             drop(session);
             let error = end.as_ref().err().filter(|_| !streams).map(failed);
@@ -123,7 +134,6 @@ impl Answer {
             reader.tell(last).await;
         });
         if streams {
-            // A panic ends the stream without a last event. The log has it.
             let events = work.filter_map(|event| std::future::ready(event.ok()));
             return Ok(ResponsesReply::Events(ResponseReader(events.boxed())));
         }
@@ -158,14 +168,17 @@ impl Answer {
         let task = async move {
             let end = EndAtDrop(Arc::clone(&record));
             let reader = Reader::Record(record);
-            let session = match early {
-                Some(session) => Ok(session),
-                None => self.open(&mut job).await,
+            let run = async {
+                let session = match early {
+                    Some(session) => Ok(session),
+                    None => self.open(&mut job).await,
+                };
+                let wrong =
+                    |error: HostError| Error::new(ErrorKind::AgentInvalidRequest, error.message);
+                let session = session.map_err(wrong)?;
+                job.run(&session, &mut events, &reader).await
             };
-            let result = match session {
-                Ok(session) => job.run(&session, &mut events, &reader).await,
-                Err(error) => Err(Error::new(ErrorKind::AgentInvalidRequest, error.message)),
-            };
+            let result = caught(Box::pin(run)).await;
             let last = if result.is_err() && self.stop.is_stopped() {
                 events.cancel()
             } else {

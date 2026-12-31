@@ -115,7 +115,6 @@ async fn test_workflow_final_cancellation_resumes_accumulated_sibling_response()
 }
 
 #[tokio::test]
-#[ignore = "passes as soon as the tool loop runs allowed calls (branch engine-approvals)"]
 async fn test_workflow_final_cancellation_preserves_runtime_tool_for_approved_sibling() {
     // Only the runs know the tool, not the agent.
     let tool = guarded();

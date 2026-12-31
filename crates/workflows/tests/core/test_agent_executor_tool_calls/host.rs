@@ -70,7 +70,6 @@ async fn test_agent_executor_parallel_declaration_only_tool_emits_request_info()
 }
 
 #[tokio::test]
-#[ignore = "passes as soon as the tool loop runs allowed calls (branch engine-approvals)"]
 async fn test_agent_executor_mixed_resume_executes_once_and_preserves_host_result() {
     for (approved, is_streamed) in [(false, false), (false, true), (true, false), (true, true)] {
         let made = vec![

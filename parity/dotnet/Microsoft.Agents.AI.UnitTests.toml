@@ -838,6 +838,113 @@ new = [
   # tracing: a run marks the Copilot Studio bit, also when the client fails. A stream that nobody reads marks nothing. This needs the mask of used features.
   "CopilotStudio/FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunAsync_WhenClientFails_ActivatesCopilotStudioAsync",
   "CopilotStudio/FeatureUsageActivationTests.cs::FeatureUsageActivationTests::RunStreamingAsync_IsColdAndActivatesCopilotStudioAsync",
+  # compaction: conditions over the visible groups say when a strategy starts and when it has done enough. Tokens without a tokenizer are an estimate.
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AllEmptyTriggersReturnsTrue",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AllRequiresAllConditions",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AlwaysReturnsTrue",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AnyEmptyTriggersReturnsFalse",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::AnyRequiresAtLeastOneCondition",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::GroupsExceedReturnsExpectedResult",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::HasToolCallsReturnsFalseWhenNoToolCallGroup",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::HasToolCallsReturnsTrueWhenToolCallGroupExists",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::MessagesExceedReturnsExpectedResult",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensBelowReturnsFalseWhenAboveThreshold",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensBelowReturnsTrueWhenBelowThreshold",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensExceedReturnsFalseWhenBelowThreshold",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TokensExceedReturnsTrueWhenAboveThreshold",
+  "Compaction/CompactionTriggersTests.cs::CompactionTriggersTests::TurnsExceedReturnsExpectedResult",
+  # compaction: the bytes of a message are its texts in UTF-8, its files with their real size, and the names and values of the arguments of a call.
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountDataContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountEmptyContentsReturnsZero",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountErrorContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionCallContentWithArguments",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionCallContentWithNullArgument",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionCallContentWithoutArguments",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountFunctionResultContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountHandlesTextAndNonTextContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountHostedFileContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountMixedContentInSingleMessage",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountTextContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountTextReasoningContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountUnknownContentTypeReturnsZero",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ComputeByteCountUriContent",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateComputesByteCountMultiByteChars",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateComputesByteCountMultipleMessagesInGroup",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateComputesByteCountUtf8",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateGroupByteCountIncludesAllContentTypes",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateNonTextContentHasAccurateCounts",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ToolCallGroupAggregatesAcrossMessages",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::TotalAggregatesSumAllGroups",
+  # compaction: a summary that a strategy adds counts at once, in messages, bytes and tokens.
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::InsertGroupComputesByteAndTokenCounts",
+  # compaction: groups know their turn, and the list knows how many turns it has and how many of them the model sees.
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ConstructorWithGroupsRestoresTurnIndex",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::ConstructorWithGroupsWithoutTurnIndexSkipsRestore",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateAssignsTurnIndicesMultiTurn",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateAssignsTurnIndicesSingleTurn",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateMixedReasoningAndToolCallTurnIndex",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateTurnSpansToolCallGroups",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::GetTurnGroupsReturnsGroupsForSpecificTurn",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::IncludedTurnCountPartialExclusionStillCountsTurn",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::IncludedTurnCountReflectsExclusions",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::TotalTurnCountZeroWhenNoUserMessages",
+  # compaction: a message that a .NET program marked with `_is_summary` = true is a summary. No other value counts.
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateSummaryAmongOtherMessagesGroupsCorrectly",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateSummaryMessageCreatesSummaryGroup",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithAssistantNonSummaryWithPropertiesFallsToAssistantText",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithNoAdditionalPropertiesIsNotSummary",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithSummaryPropertyFalseIsNotSummary",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithSummaryPropertyNonBoolIsNotSummary",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::CreateWithSummaryPropertyNullValueIsNotSummary",
+  "Compaction/CompactionMessageIndexTests.cs::CompactionMessageIndexTests::SummaryPropertyKeyIsRespected",
+  # compaction: a strategy never hides the last groups or turns that the program wants to keep, whatever its target says.
+  "Compaction/SlidingWindowCompactionStrategyTests.cs::SlidingWindowCompactionStrategyTests::CompactAsyncMinimumPreservedStopsCompactionAsync",
+  "Compaction/TruncationCompactionStrategyTests.cs::TruncationCompactionStrategyTests::CompactAsyncLoopExitsWhenMaxRemovableReachedAsync",
+  "Compaction/TruncationCompactionStrategyTests.cs::TruncationCompactionStrategyTests::CompactAsyncMinimumPreservedKeepsMultipleAsync",
+  "Compaction/TruncationCompactionStrategyTests.cs::TruncationCompactionStrategyTests::CompactAsyncNothingToRemoveReturnsFalseAsync",
+  # compaction: a pipeline in which no strategy changes something returns false.
+  "Compaction/PipelineCompactionStrategyTests.cs::PipelineCompactionStrategyTests::CompactAsyncReturnsFalseWhenNoStrategyCompactsAsync",
+  # compaction: ToolResultCompactionStrategy: a condition can ask for tokens and for tool calls. A program can write the text of a group itself, and use the default text in it.
+  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncCompoundTriggerRequiresTokensAndToolCallsAsync",
+  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncCustomFormatterCanDelegateToDefaultAsync",
+  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::CompactAsyncUsesCustomFormatterAsync",
+  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::ToolCallFormatterPropertyIsNullWhenNoneProvided",
+  "Compaction/ToolResultCompactionStrategyTests.cs::ToolResultCompactionStrategyTests::ToolCallFormatterPropertyReturnsCustomFormatterWhenProvided",
+  # skills: each setting of a provider keeps the ones before it.
+  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_FluentChaining_ReturnsSameBuilder",
+  # skills: a provider without a skill can be built, and it adds nothing to a run.
+  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_NoSourceConfigured_Succeeds",
+  # skills: with the cache around it, a source is asked one time for several runs. .NET adds the cache without a question; in Rust the program adds it, and only the provider of folders has it always, see docs/differences.md.
+  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_WithCacheEnabled_CachesSkillsAsync",
+  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Build_WithCachingEnabled_CachesSkillsAsync",
+  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Build_DefaultOptions_CachesSkillsAsync",
+  # skills: the program can set the runner of a source with files after it chose the folders.
+  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::Builder_UseFileScriptRunnerAfterUseFileSkills_RunnerIsUsedAsync",
+  # skills: the model gets the text of a failed script only when the program allows it. It is the setting of the tool loop for all tools (`shows_errors_to_model`), not one of the skills.
+  "AgentSkills/AgentSkillsProviderTests.cs::AgentSkillsProviderTests::RunSkillScript_ScriptThrows_IncludesDetailsWhenEnabledAsync",
+  # skills: a file with another ending than the allowed ones gives one debug line with its path and its ending.
+  "AgentSkills/FileAgentSkillLoaderTests.cs::FileAgentSkillLoaderTests::GetSkillsAsync_FilesWithNonMatchingExtensions_LogAndNotDiscoveredAsync",
+  # agents: any agent can get context providers, also a workflow or an agent on another machine (`ProvidedAgent`). Python knows providers only inside its own agents. The messages of the providers come before the ones of the caller, as in Python.
+  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunAsync_MultipleProviders_CalledInSequenceAsync",
+  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunAsync_OnSuccess_InvokedAsyncCalledOnAllProvidersAsync",
+  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunAsync_SingleProvider_EnrichesMessagesAndDelegatesToInnerAgentAsync",
+  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunStreamingAsync_MultipleProviders_CalledInSequenceAsync",
+  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::RunStreamingAsync_SingleProvider_EnrichesMessagesAndStreamsAsync",
+  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::UseExtension_CreatesWorkingPipelineAsync",
+  "AIContextProviderDecorators/MessageAIContextProviderAgentTests.cs::MessageAIContextProviderAgentTests::UseExtension_MultipleProviders_AllAppliedAsync",
+  # agents: the messages, the instructions and the tools of the providers of an agent reach the model, in the order of the providers.
+  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetResponseAsync_MultipleProviders_CalledInSequenceAsync",
+  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetResponseAsync_Provider_EnrichesToolsAndInstructionsAsync",
+  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetResponseAsync_SingleProvider_EnrichesMessagesAsync",
+  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::GetStreamingResponseAsync_SingleProvider_EnrichesAndStreamsAsync",
+  "AIContextProviderDecorators/AIContextProviderChatClientTests.cs::AIContextProviderChatClientTests::UseExtension_CreatesWorkingPipelineAsync",
+  # agents: a store of sessions can stand around another one, passes each call on, waits for it, and can change only how a session is read.
+  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::DeleteSessionAsyncDelegatesToInnerStoreAsync",
+  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::GetOrCreateSessionAsyncUsesOverriddenGetSessionAsyncAsync",
+  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::GetSessionAsyncAwaitsInnerStoreResultAsync",
+  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::GetSessionAsyncDelegatesToInnerStoreAsync",
+  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::SaveSessionAsyncAwaitsInnerStoreCompletionAsync",
+  "DelegatingAgentSessionStoreTests.cs::DelegatingAgentSessionStoreTests::SaveSessionAsyncDelegatesToInnerStoreAsync",
 ]
 
 # The Python test with the same behavior.
@@ -3499,4 +3606,10 @@ tests = [
 reason = "The tool loop of .NET does not look at the token, so a run that is stopped at the call of a declared tool ends as complete. Here the run hears the stop: it ends as stopped, and the call gets a result as each open call."
 tests = [
   "ChatClient/ChatClientAgent_PartialPersistenceOnCancellationTests.cs::ChatClientAgent_PartialPersistenceOnCancellationTests::RunStreamingAsync_FlagEnabled_CancelledAfterDeclarationOnlyFunctionCall_PersistsCallAsCompletedRunAsync",
+]
+
+[[skip]]
+reason = "The test shows only that a C# delegate that sets the options is called. What the options do has tests of its own."
+tests = [
+  "AgentSkills/AgentSkillsProviderBuilderTests.cs::AgentSkillsProviderBuilderTests::Build_UseOptions_ConfiguresOptions",
 ]

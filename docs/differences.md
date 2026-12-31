@@ -56,11 +56,16 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Two resources or two scripts of one skill cannot have the same name, also not with other upper and lower case.
 - A later change of the name, the description or the compatibility is checked too.
 - The arguments of a script are checked: a wrong type is an error, and an unknown name is an error unless the schema is open.
+- A number or a yes/no in the place of the arguments of a script is an error that names the kind of the value. Python takes `0` and `false`
+  as no arguments.
 - Values of the program are in the context of a call. They are never mixed with the arguments of the model.
 
 **Provider**
 
-- `SkillsProvider::from_source` has no hidden cache. A shared list could show the skills of one person to another one.
+- `SkillsProvider::from_source` has no hidden cache, as in Python. A shared list could show the skills of one person to another one. .NET
+  always adds a cache.
+- The model gets the text of a failed script when the tool loop allows it for all tools (`shows_errors_to_model`). .NET has one more setting
+  for skills.
 - The template of the prompt is checked when the provider is built, not in the first run.
 - The text of an error is not in the log, because it can hold private data.
 - The rules that approve tools of skills do not approve a tool of a server with the same name.
@@ -82,6 +87,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - Several messages of one save with the same id are all kept in a vector history. Python keeps the last one.
 - A save puts its messages behind all others of a vector history, also when a clock does not go or is behind. In Python two saves in one
   tick of the clock can change places.
+- A history can have filters, as in .NET: for the messages that the model gets from it, for the input and for the answers that it saves
+  (`filter_loaded`, `filter_input`, `filter_answers`). Python has only a switch for the input and one for the answers.
 - After an unclear answer, the history in Azure Cosmos DB compares all messages of the batch and not only the first one.
 
 ## Todo lists and files of the harness
@@ -614,6 +621,11 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.
 
+**Programs that a tool starts**
+
+- On Windows, a path that ends with a dot names no program, as in .NET. Windows drops the dot, and then another file can start. Python
+  accepts the path.
+
 **Answers and updates**
 
 - An answer and its updates always name their agent, as in .NET. Python names it only in a few cases.
@@ -624,6 +636,17 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - When the loop writes the text at its limit, the finish reason is `tool_calls` in both modes. In Python a stream says `stop`.
 - An update without properties, an answer without token counts and a session entry without data write no empty object.
 - The list of the tools of a remote server stays in the answer, in the history and in the next request. Python leaves it out.
+
+**Context providers**
+
+- `FilteredProvider` gives one provider another list of messages, as the filters of .NET do. In .NET a filter gets all messages in one list.
+  Here it gets the turn, which keeps the history, the messages of other providers and the input apart.
+- `ProvidedAgent` puts providers around any agent, also around a workflow, as in .NET. The messages of the providers go before the ones of the
+  caller, as for every agent here. .NET puts them behind.
+- `ProvidedAgent` refuses a history, and it leaves calls and results of tools and decisions about approvals out of the messages of a
+  provider. The agent inside cannot see that they do not come from the caller, so an old decision would count again.
+- Where a message comes from is a part of the run (`Origin`). In .NET a property of the message says it, and the caller can set it.
+- The answer and the updates of an agent can become the ones of a model (`From`), as in .NET.
 
 **Tools**
 
@@ -682,6 +705,14 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   summary costs one more request.
 - `ContextWindowCompactionStrategy` also counts the instructions and the tools of a request. Python counts only the messages, so the request
   can be larger than the window.
+- The conditions of .NET are a part of this version: a `Trigger` looks at the tokens, the messages, the turns, the groups or the tool calls that
+  the model still sees. `run_when` runs any strategy only when a condition is true, and `when` and `until` give a strategy for groups its
+  start and its end.
+- An end that is already true hides nothing. .NET always hides one group.
+- With only one group besides the instructions, `run_when` still asks the condition and starts the strategy. .NET then does nothing.
+- Several messages of the user in a row are one turn. .NET counts a turn for each one.
+- A part of a kind that has no rule of its own, for example the call of a tool of the service, has the size of its JSON. .NET counts it as 0.
+- The short text for hidden tool results is the one of Python. The program can set its own text with `with_text`.
 
 ## A2A protocol
 

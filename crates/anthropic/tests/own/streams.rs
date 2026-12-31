@@ -263,3 +263,18 @@ fn a_block_that_is_complete_at_its_start_appears_once() {
         json!([block])
     );
 }
+
+#[test]
+#[ignore = "finding 10"]
+fn local_code_execution_audit_stays_a_function_call() {
+    let events = [
+        open_block(0, call_block("tool_use", "c1", "audit_code_execution")),
+        input_delta(0, r#"{"job":12}"#),
+        close_block(0),
+    ];
+    let read = stream_blocks(&events, "tool_use");
+    let content = &read.answer().messages[0].contents[0];
+    let call = content.as_function_call().expect("local tool was lost");
+    assert_eq!(call.name, "audit_code_execution");
+    assert_eq!(call.arguments_map()["job"], 12);
+}

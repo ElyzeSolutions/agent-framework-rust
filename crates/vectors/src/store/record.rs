@@ -5,9 +5,9 @@ use std::collections::BTreeMap;
 use agent_framework_types::{JsonMap, Result};
 use serde_json::Value;
 
+use crate::Vector;
 use crate::definition::Definition;
 use crate::key::Key;
-use crate::vector::Vector;
 
 /// A record in the form for a store. All names are the names in the store.
 #[derive(Debug, Clone, Default, PartialEq)]

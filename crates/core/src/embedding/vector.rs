@@ -4,7 +4,7 @@ use agent_framework_types::{Error, ErrorKind, Result};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Number, Value};
 
-use crate::{bits::Bits, definition::Element};
+use super::{Bits, Element};
 
 /// A vector, in the number type that it has.
 ///

@@ -11,7 +11,7 @@ use agent_framework_core::{BoxFuture, Clock};
 use serde_json::Value;
 
 use super::client::MemoryTurn;
-use crate::environment::Environment;
+use crate::Environment;
 use crate::time::iso;
 use crate::{Container, CosmosError, CosmosErrorKind, Operation, PartitionKey, Query, Scope};
 

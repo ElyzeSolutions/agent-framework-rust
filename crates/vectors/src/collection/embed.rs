@@ -8,10 +8,10 @@ use serde_json::Value;
 
 use super::codec::{Encoded, VectorSource, encode, read_vector};
 use super::{Collection, EmbeddingChoice, Generate, Record, UpsertOptions};
+use crate::Vector;
 use crate::definition::{Definition, Field, VectorField};
 use crate::embedding::{EmbeddingClient, EmbeddingOptions};
 use crate::store::StoredRecord;
-use crate::vector::Vector;
 
 fn wrong(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidValue, message)

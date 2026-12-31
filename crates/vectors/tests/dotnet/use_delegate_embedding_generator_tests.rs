@@ -1,6 +1,6 @@
 use agent_framework_types::Content;
 use agent_framework_vectors::embedding::{
-    Embedding, EmbeddingClient, EmbeddingClientExt, EmbeddingOptions, Embeddings,
+    Embedding, EmbeddingClient, EmbeddingLayers, EmbeddingOptions, Embeddings,
 };
 
 use crate::support::embedder::Embedder;

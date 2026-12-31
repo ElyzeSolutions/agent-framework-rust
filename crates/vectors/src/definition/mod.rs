@@ -8,9 +8,10 @@ use std::collections::HashSet;
 
 use agent_framework_types::{Error, ErrorKind, Result};
 
+pub use agent_framework_core::embedding::Element;
 pub use field::{Field, FieldKind, VectorField};
 pub use field_type::FieldType;
-pub use names::{Element, IndexKind, Metric};
+pub use names::{IndexKind, Metric};
 
 /// The fields of the records of a collection. A program writes it next to its record type.
 ///

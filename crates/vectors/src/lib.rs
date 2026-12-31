@@ -36,7 +36,6 @@
 //! # }
 //! ```
 
-mod bits;
 mod collection;
 #[cfg(feature = "conformance")]
 pub mod conformance;
@@ -51,9 +50,8 @@ pub mod providers;
 mod scalar;
 pub mod store;
 pub mod tools;
-mod vector;
 
-pub use bits::Bits;
+pub use agent_framework_core::embedding::{Bits, Vector};
 pub use collection::{
     Collection, EmbeddingChoice, Generate, GetOptions, List, Record, Search, UpsertOptions,
     VectorSearch,
@@ -66,4 +64,3 @@ pub use json::read_options;
 pub use key::Key;
 pub use memory::InMemoryStore;
 pub use store::{Order, SearchMode, SearchResult, SearchResults};
-pub use vector::Vector;

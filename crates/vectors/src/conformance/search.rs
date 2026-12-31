@@ -4,12 +4,12 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 
 use super::stage::{Failure, Item, Stage, floats, is_refused, items, wrong};
+use crate::Vector;
 use crate::collection::{Collection, Search, UpsertOptions};
 use crate::definition::{Element, Field, FieldType, Metric};
 use crate::filter::Filter;
 use crate::memory::score_of;
 use crate::store::SearchMode;
-use crate::vector::Vector;
 
 const QUERY: [f32; 3] = [1.0, 0.0, 0.0];
 

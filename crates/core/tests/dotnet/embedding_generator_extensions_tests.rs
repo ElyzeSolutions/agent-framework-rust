@@ -1,8 +1,8 @@
-use agent_framework_types::ErrorKind;
-use agent_framework_vectors::Vector;
-use agent_framework_vectors::embedding::{EmbeddingClientExt, EmbeddingOptions};
+use agent_framework_core::embedding::Vector;
+use agent_framework_core::embedding::{EmbeddingClientExt, EmbeddingOptions};
+use agent_framework_core::types::ErrorKind;
 
-use crate::support::embedder::Embedder;
+use crate::embedder::Embedder;
 
 #[tokio::test]
 async fn generate_async_returns_single_embedding_async() {
@@ -18,7 +18,7 @@ async fn generate_async_returns_single_embedding_async() {
 #[tokio::test]
 async fn generate_and_zip_embeddings_async_returns_expected_list() {
     let options = EmbeddingOptions::new();
-    let client = Embedder::new(|texts, _| async move {
+    let client = Embedder::new(|texts| {
         let number = |text: &String| text.trim_start_matches("hello ").parse::<f32>().unwrap();
         Ok(texts.iter().map(|text| [number(text), 1.0]).collect())
     });
@@ -33,7 +33,7 @@ async fn generate_and_zip_embeddings_async_returns_expected_list() {
     }
 
     // A service that forgets one would give each text the vector of another one.
-    let short = Embedder::new(|_, _| async { Ok([[1.0_f32]].into_iter().collect()) });
+    let short = Embedder::new(|_| Ok([[1.0_f32]].into_iter().collect()));
     let error = short.embed_pairs(["a", "b"], &options).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
 }

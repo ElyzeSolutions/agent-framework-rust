@@ -43,36 +43,6 @@ macro_rules! open_names {
 }
 
 open_names! {
-    /// The kind of number in a vector field.
-    Element {
-        /// 16 bit float. The framework keeps it as a 32 bit float.
-        Float16 => "float16",
-        /// 32 bit float, the normal case.
-        Float32 => "float32",
-        /// 64 bit float.
-        Float64 => "float64",
-        /// 8 bit integer.
-        Int8 => "int8",
-        /// 16 bit integer.
-        Int16 => "int16",
-        /// 32 bit integer.
-        Int32 => "int32",
-        /// 64 bit integer.
-        Int64 => "int64",
-        /// 8 bit integer without a sign.
-        Uint8 => "uint8",
-        /// 16 bit integer without a sign.
-        Uint16 => "uint16",
-        /// 32 bit integer without a sign.
-        Uint32 => "uint32",
-        /// 64 bit integer without a sign.
-        Uint64 => "uint64",
-        /// One bit.
-        Bit => "bit",
-    }
-}
-
-open_names! {
     /// How a store finds near vectors.
     IndexKind {
         /// The store decides.

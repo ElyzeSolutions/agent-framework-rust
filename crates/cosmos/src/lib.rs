@@ -16,10 +16,10 @@ mod memory;
 mod rest;
 mod time;
 
+pub use agent_framework_core::Environment;
 pub use client::{
     Container, ContainerSpec, CosmosClient, ItemResult, Operation, PartitionKey, Query, Scope,
 };
-pub use environment::Environment;
 pub use error::{CosmosError, CosmosErrorKind};
 pub use history::{CosmosHistory, CosmosHistoryBuilder, Owner};
 pub use memory::{

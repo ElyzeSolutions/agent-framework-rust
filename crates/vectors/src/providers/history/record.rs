@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::{Inner, wrong_answer};
+use crate::Vector;
 use crate::definition::{Definition, Field, FieldType, Metric};
 use crate::providers::msgpack;
-use crate::vector::Vector;
 
 /// The form of the contents in the record. The message itself is always there as JSON too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

@@ -2,18 +2,17 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::BoxFuture;
 use agent_framework_types::{Content, Error, ErrorKind, Result};
 
-use super::{Embedding, EmbeddingClientBuilder, EmbeddingOptions, Embeddings};
-use crate::vector::Vector;
+use super::{Embedding, EmbeddingOptions, Embeddings, Vector};
+use crate::BoxFuture;
 
 /// Turns texts or images into vectors.
 ///
 /// ```
 /// use agent_framework_core::BoxFuture;
-/// use agent_framework_types::{Content, Result};
-/// use agent_framework_vectors::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings};
+/// use agent_framework_core::types::{Content, Result};
+/// use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings};
 ///
 /// /// Counts the letters. Good enough for a test.
 /// struct Letters;
@@ -141,7 +140,7 @@ impl<T: IntoInputs, const N: usize> IntoInputs for [T; N] {
 }
 
 /// Short ways to use an embedding client.
-pub trait EmbeddingClientExt: EmbeddingClient + Sized {
+pub trait EmbeddingClientExt: EmbeddingClient {
     /// Embeds one input.
     fn embed_one(
         &self,
@@ -199,14 +198,6 @@ pub trait EmbeddingClientExt: EmbeddingClient + Sized {
             Ok(inputs.into_iter().zip(embeddings).collect())
         }
     }
-
-    /// Starts a list of layers around this client.
-    fn layers(self) -> EmbeddingClientBuilder
-    where
-        Self: 'static,
-    {
-        EmbeddingClientBuilder::new(self)
-    }
 }
 
-impl<T: EmbeddingClient> EmbeddingClientExt for T {}
+impl<T: EmbeddingClient + ?Sized> EmbeddingClientExt for T {}

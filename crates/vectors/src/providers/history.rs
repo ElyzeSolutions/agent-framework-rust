@@ -19,11 +19,11 @@ pub use search::HistorySearch;
 
 use super::ready::Ready;
 use super::time::nanos;
+use crate::Vector;
 use crate::collection::{Collection, List, UpsertOptions, wrap};
 use crate::embedding::{EmbeddingClient, EmbeddingOptions};
 use crate::filter::Filter;
 use crate::store::VectorStore;
-use crate::vector::Vector;
 
 const PAGE: usize = 1000;
 

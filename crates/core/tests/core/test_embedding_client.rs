@@ -1,13 +1,13 @@
 //! `test_embedding_client.py`.
 
 use agent_framework_core::BoxFuture;
-use agent_framework_types::{Content, Result, UsageDetails};
-use agent_framework_vectors::Vector;
-use agent_framework_vectors::embedding::{
-    Embedding, EmbeddingClient, EmbeddingOptions, Embeddings,
-};
+use agent_framework_core::embedding::Vector;
+use agent_framework_core::embedding::{Embedding, EmbeddingClient, EmbeddingOptions, Embeddings};
+use agent_framework_core::types::{Content, Result, UsageDetails};
 
-use crate::support::texts;
+fn texts<const N: usize>(texts: [&str; N]) -> [Content; N] {
+    texts.map(Content::text)
+}
 
 struct MockClient;
 

@@ -10,11 +10,11 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::Suite;
+use crate::Vector;
 use crate::collection::{Collection, List, Record, UpsertOptions};
 use crate::definition::{Definition, Field, FieldType};
 use crate::key::Key;
 use crate::store::{Capabilities, VectorStore};
-use crate::vector::Vector;
 
 /// Why a check did not pass.
 #[derive(Debug)]

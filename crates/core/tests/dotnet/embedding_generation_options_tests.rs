@@ -1,5 +1,5 @@
-use agent_framework_types::ErrorKind;
-use agent_framework_vectors::embedding::EmbeddingOptions;
+use agent_framework_core::embedding::EmbeddingOptions;
+use agent_framework_core::types::ErrorKind;
 use serde_json::json;
 
 /// -1 is not a number of the type in Rust.

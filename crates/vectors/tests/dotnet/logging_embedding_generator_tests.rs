@@ -1,4 +1,4 @@
-use agent_framework_vectors::embedding::{EmbeddingClientExt, EmbeddingOptions};
+use agent_framework_vectors::embedding::{EmbeddingClientExt, EmbeddingLayers, EmbeddingOptions};
 use tracing::Level;
 
 use crate::support::embedder::Embedder;

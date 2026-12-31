@@ -40,6 +40,7 @@ dependencies = [
 name = "agent-framework-rust-core"
 version = "0.1.0"
 dependencies = [
+ "agent-framework-rust-core",
  "agent-framework-rust-transcript",
  "agent-framework-rust-types",
  "base64 0.22.1",
@@ -95,7 +96,9 @@ name = "agent-framework-rust-harness"
 version = "0.1.0"
 dependencies = [
  "agent-framework-rust-agent",
+ "agent-framework-rust-compaction",
  "agent-framework-rust-core",
+ "agent-framework-rust-skills",
  "regex",
  "rustix",
  "serde",

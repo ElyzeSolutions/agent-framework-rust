@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "When the variable of the hosting service is missing, Python asks a Python package of Microsoft whether the program is hosted. Rust has no such package, so only the variable counts."
+tests = [
+  "core/tests/core/test_telemetry.py::test_detect_hosted_env_var_set_skips_agent_config_fallback",
+  "core/tests/core/test_telemetry.py::test_detect_hosted_fallback_agent_config_is_hosted",
+  "core/tests/core/test_telemetry.py::test_detect_hosted_fallback_agent_config_not_hosted",
+  "core/tests/core/test_telemetry.py::test_detect_hosted_fallback_import_error",
+]

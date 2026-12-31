@@ -1,0 +1,10 @@
+//! Tests that Microsoft does not have.
+#![cfg(test)]
+
+mod python_documents;
+mod rest;
+mod saving;
+#[path = "../support/mod.rs"]
+#[expect(dead_code, reason = "each test program uses another part of the fake")]
+mod support;
+mod walls;

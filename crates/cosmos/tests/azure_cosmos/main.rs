@@ -1,0 +1,7 @@
+//! The tests of the Python package `azure-cosmos`.
+#![cfg(test)]
+
+#[path = "../support/mod.rs"]
+#[expect(dead_code, reason = "each test program uses another part of the fake")]
+mod support;
+mod test_cosmos_history_provider;

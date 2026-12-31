@@ -652,6 +652,12 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 ## Code in Hyperlight
 
+- The feature `wasm` brings `WasmRuntime`, which starts real virtual machines. It is off by default: [hyperlight.md](hyperlight.md) says what
+  the build needs. The program gives the path of the guest, and Python finds it in an installed package. JavaScript in the sandbox does not
+  exist here.
+- A sandbox that does not stop keeps nobody: 2 seconds after the end of the time the caller gets its answer, and the runs in the queue go to
+  a new sandbox. Python waits until the sandbox ends.
+- A sandbox that cannot go back to its saved state is replaced, and the run does not fail. Python gives an error for that run.
 - The virtual machine is behind the trait `SandboxRuntime`, and the program gives it. Python loads its own library. Without a runtime there is
   no provider, and when the machine does not start, the answer is an error. The code never runs in another way.
 - The sandboxes are in the group `Sandboxes`, which the program can share, limit and close. Python keeps one sandbox for each different

@@ -4,9 +4,12 @@
 
 ```bash
 cargo fmt --check
-cargo clippy --locked --all-targets --all-features -- -D warnings
+cargo clippy --locked --workspace --exclude agent-framework-rust-hyperlight --all-targets --all-features -- -D warnings
+cargo clippy --locked -p agent-framework-rust-hyperlight --all-targets -- -D warnings
 cargo test --locked
 ```
+
+The feature `wasm` of Hyperlight needs a special build: [hyperlight.md](hyperlight.md).
 
 `rust-toolchain.toml` names the Rust version.
 

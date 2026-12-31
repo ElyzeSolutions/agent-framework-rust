@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "Python must register each type before it reads a checkpoint. In Rust each type says itself which data it is, and the compiler asks for it."
+tests = [
+  "orchestrations/tests/test_checkpoint_types.py::test_registration_happens_on_package_import",
+]

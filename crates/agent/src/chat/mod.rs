@@ -95,6 +95,12 @@ impl ChatAgent {
         &self.0.settings.options
     }
 
+    /// True when it saves its history after each model call, see [`ChatAgentBuilder::save_each_call`].
+    #[must_use]
+    pub fn saves_each_call(&self) -> bool {
+        self.0.settings.saves_each_call
+    }
+
     /// JSON of the program that nobody else reads.
     #[must_use]
     pub fn additional_properties(&self) -> &JsonMap {

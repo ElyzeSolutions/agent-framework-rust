@@ -4,9 +4,11 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::{Tool, Values};
 
 use crate::graph::Designation;
+use crate::spans::{Hidden, Spans};
 use crate::{RequestInfo, State, WorkflowEvent, WorkflowMessage};
 
 /// Lives as long as the workflow. A run empties it in rounds.
@@ -34,9 +36,22 @@ pub(crate) struct RunFacts {
     /// Rust values of the caller for this run only.
     pub(crate) values: Values,
     pub(crate) designation: Arc<Designation>,
-    pub(crate) sensitive: bool,
+    /// Events of failures have the texts of errors. `None` follows the telemetry.
+    pub(crate) sensitive: Option<bool>,
+    pub(crate) hidden: Hidden,
     /// Somebody reads the events while the executors work.
     pub(crate) live: bool,
+}
+
+impl RunFacts {
+    pub(crate) fn spans(&self) -> Spans<'_> {
+        Spans::new(Telemetry::of(&self.values), self.hidden)
+    }
+
+    pub(crate) fn is_sensitive(&self) -> bool {
+        let own = self.sensitive;
+        own.unwrap_or_else(|| Telemetry::of(&self.values).is_sensitive())
+    }
 }
 
 impl Place {

@@ -57,6 +57,23 @@ async fn a_caller_cannot_take_the_id_of_an_inner_run() {
     assert_eq!(host.log().started.len(), 0);
 }
 
+/// A client removes `.` and `..` from an address, also when they are written as `%2E`.
+#[tokio::test]
+async fn a_run_id_is_one_part_of_an_address() {
+    let host = stage(echoing(NAME));
+    for id in [".", ".."] {
+        let (code, body) = json_of(&host.start(NAME, &begin("1", id)).await);
+        assert_eq!(code, 400, "{id}");
+        assert!(body["error"].as_str().unwrap().contains("'..'"), "{body}");
+    }
+    assert_eq!(host.log().started.len(), 0);
+    for id in ["...", "a.b", ".a", "%2E"] {
+        let (code, body) = json_of(&host.start(NAME, &begin("1", id)).await);
+        assert_eq!(code, 202, "{id}");
+        assert_eq!(body["instanceId"], id);
+    }
+}
+
 #[tokio::test]
 async fn a_large_body_is_refused() {
     let settings = AppSettings {

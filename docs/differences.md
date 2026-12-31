@@ -2338,6 +2338,8 @@ framework, so a .NET program cannot read it.
 - `register_decided_runs` gives a worker a run with decisions that is ready to use, and `RemoteAgent::start_decided` starts it. The program
   that starts it can stop: another one finds the run again, sends the decision or a cancel, and reads the end. Python and .NET leave this
   orchestration to the program. After 50 turns the run goes on in a new instance, so its history has a limit.
+- In the JSON of a decision, a `null` is a value: as `answer` it answers a question, and as `arguments` it says that the person saw a call
+  without arguments. A program that has no value leaves the field out.
 - `ask_all` asks several agents at the same time and waits for all of them, as `when_all` of Python does. There is no `when_any` for agents.
 
 **Workflows**
@@ -2560,7 +2562,7 @@ framework, so a .NET program cannot read it.
   `runId`. When another person must decide, write a route of your own with `AppHandler::workflow_client`. In Python each caller with
   the key of the function sees and answers each run whose id it knows.
 - The same `runId` a second time gives the status 409 and starts nothing. A `runId` cannot start with `dafxsw_`: a workflow inside of
-  another one has such an id.
+  another one has such an id. It cannot be `.` or `..`, because a client takes these parts out of an address.
 - The input is JSON or a text. A text like `NaN` or `{"a": Infinity}` is refused, as in Python.
 - An answer to a question that the run did not ask yet waits for the question, as in Python. .NET refuses it. An answer
   after the end has the status 409, as in Python. .NET has 400.

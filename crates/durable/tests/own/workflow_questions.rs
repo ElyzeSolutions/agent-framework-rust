@@ -229,3 +229,26 @@ async fn a_step_knows_the_address_that_the_client_sees() {
     assert_eq!(texts, expected);
     shop.close().await;
 }
+
+/// A person can say that there is no value.
+#[tokio::test]
+async fn an_answer_can_be_null() {
+    let shop = Shop::new("Date", || {
+        let ask = |text: String, ctx: Context<(), String>| async move {
+            ctx.ask_with_id::<String, Option<String>>("date", text);
+            Ok(())
+        };
+        let answered = |_: String, date: Option<String>, ctx: Context<(), String>| async move {
+            ctx.output(format!("date: {date:?}"));
+            Ok(())
+        };
+        let ask = Executor::builder("ask").on(ask).on_answer(answered);
+        single("Date", &ask.build().unwrap())
+    });
+    let run = shop.client.start("go").await.unwrap();
+    let question = shop.question(&run).await;
+    let answer = shop.client.answer(&run, &question.request_id, Value::Null);
+    in_time(answer).await.unwrap();
+    assert_eq!(shop.texts(&run).await, ["date: None"]);
+    shop.close().await;
+}

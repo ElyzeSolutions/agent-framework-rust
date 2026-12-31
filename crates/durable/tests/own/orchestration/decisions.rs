@@ -43,36 +43,70 @@ async fn a_no_with_a_reason_goes_to_the_agent_and_the_tool_does_not_run() {
     assert_eq!(desk.sent(), Vec::<Value>::new());
 }
 
-/// None of them may run the tool, and none of them may end the run.
+/// None of them may run the tool, and none of them may end the run. The last decision shows it: a yes and a no have other ends.
 #[tokio::test]
 async fn what_is_no_decision_about_the_open_request_does_not_count() {
-    let desk = Desk::open(1, Decisions::default()).await;
-    let request = desk.request(0).await;
-    let id = request.request_id.as_str();
-    for event in [
-        json!(null),
-        json!("yes"),
-        json!({"approved": true}),
-        json!({"decision_id": "d", "request_id": 7, "approved": true}),
-        json!({"decision_id": "d", "request_id": id, "approved": "true"}),
-        json!(Decision::approval("another", true)),
-        json!(Decision::approval(request.content_id.as_str(), true)),
-        json!(Decision {
-            arguments: Some(json!({"to": "another person"})),
-            ..Decision::approval(id, true)
-        }),
-    ] {
-        desk.raise(DECISION, event).await;
+    for is_allowed in [true, false] {
+        let desk = Desk::open(1, Decisions::default()).await;
+        let request = desk.request(0).await;
+        let id = request.request_id.as_str();
+        let about = |arguments: Value, is_allowed: bool| Decision {
+            arguments: Some(arguments),
+            ..Decision::approval(id, is_allowed)
+        };
+        for event in [
+            json!(null),
+            json!("yes"),
+            json!({"approved": true}),
+            json!({"decision_id": "d", "request_id": 7, "approved": true}),
+            json!({"decision_id": "d", "request_id": id, "approved": "true"}),
+            json!(Decision::approval("another", true)),
+            json!(Decision::approval(request.content_id.as_str(), true)),
+            json!(about(json!({"to": "another person"}), !is_allowed)),
+            // The person saw a call without arguments.
+            json!(about(Value::Null, !is_allowed)),
+        ] {
+            desk.raise(DECISION, event).await;
+        }
+        desk.raise("other", json!(Decision::approval(id, !is_allowed)))
+            .await;
+        desk.decide(&about(json!({"to": "person 0"}), is_allowed))
+            .await;
+        assert_eq!(desk.end().await[0], "answered");
+        assert_eq!(desk.sent().len(), usize::from(is_allowed));
     }
+}
+
+/// A `null` is an answer. A field that is not there is none.
+#[test]
+fn a_null_stays_in_the_json_of_a_decision() {
     let decision = Decision {
-        arguments: Some(json!({"to": "person 0"})),
-        ..Decision::approval(id, true)
+        arguments: Some(Value::Null),
+        ..Decision::answer("turn-1/call_0", Value::Null)
     };
-    desk.raise("other", json!(Decision::approval(id, false)))
+    let sent = json!(decision);
+    assert_eq!(sent.get("answer"), Some(&Value::Null));
+    assert_eq!(Decision::deserialize(sent).unwrap(), decision);
+    let without = Decision::approval("turn-1/call_0", true);
+    let sent = json!(without);
+    assert_eq!((sent.get("answer"), sent.get("arguments")), (None, None));
+    assert_eq!(Decision::deserialize(sent).unwrap(), without);
+}
+
+/// The tool is a question to a person, for example for an optional date.
+#[tokio::test]
+async fn a_person_can_answer_a_question_with_null() {
+    let schema = json!({"type": "object", "properties": {"to": {"type": "string"}}});
+    let question = Tool::declaration("send", "", schema);
+    let desk = Desk::with(model(1), question, Arc::default(), Decisions::default()).await;
+    let request = desk.request(0).await;
+    assert_eq!(request.kind, "function_call");
+    // This one has no answer, so the question stays open.
+    desk.decide(&Decision::approval(request.request_id.as_str(), true))
         .await;
-    desk.decide(&decision).await;
-    assert_eq!(desk.end().await, json!(["answered", "done: sent"]));
-    assert_eq!(desk.sent().len(), 1);
+    desk.decide(&Decision::answer(request.request_id, Value::Null))
+        .await;
+    assert_eq!(desk.end().await, json!(["answered", "done: null"]));
 }
 
 /// A double click.

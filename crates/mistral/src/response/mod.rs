@@ -7,6 +7,7 @@ mod usage;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::confirm_answer;
 use agent_framework_core::types::{
     ChatResponse, Content, FinishReason, MergeMode, Message, Raw, Result, Role,
 };
@@ -55,10 +56,11 @@ pub(crate) async fn read_whole(
         additional_properties: usage::metadata(&answer).unwrap_or_default(),
         ..ChatResponse::new(vec![Message::new(Role::ASSISTANT, contents)])
     };
-    Ok(ChatResponse {
+    let response = ChatResponse {
         raw: Raw::new(MistralAnswer(Arc::new(answer))),
         ..response
-    })
+    };
+    confirm_answer(response, true)
 }
 
 /// Reads the JSON of an answer or of an event. Only what the client must understand has to be right.

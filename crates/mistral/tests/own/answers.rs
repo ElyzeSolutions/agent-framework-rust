@@ -6,8 +6,11 @@ use agent_framework_core::embedding::{
     EmbeddingClient, EmbeddingOptions, Embeddings, IntoInputs as _,
 };
 use agent_framework_core::types::{Content, ErrorKind, FinishReason, Result};
-use agent_framework_core::{ChatClient, ChatOptions, Environment, StopToken};
+use agent_framework_core::{
+    ChatClient, ChatOptions, Delivery, Environment, StopToken, is_local_call,
+};
 use agent_framework_mistral::{MistralAnswer, MistralEmbeddingClient, ServiceError};
+use agent_framework_testkit::check_no_local_call;
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
 };
@@ -230,11 +233,60 @@ fn a_wrong_answer_with_vectors_is_an_error() {
 }
 
 #[test]
-#[ignore = "finding 14"]
 fn eof_does_not_publish_an_unconfirmed_call() {
     let call = crate::service::call("send", json!("{}"), Some("aaaaaaaa1"), Some(0));
     let delta = event(json!({"tool_calls":[call]}), None);
     let server = Server::new([Answer::Parts(vec![format!("data: {delta}\n\n")], None)]);
     let (_, end) = updates(&client_of(&server), hello(ChatOptions::default()));
     assert!(end.is_err(), "{end:?}");
+}
+
+#[test]
+fn only_a_reason_that_fits_confirms_a_call() {
+    let call = || {
+        json!([crate::service::call(
+            "send",
+            json!("{}"),
+            Some("aaaaaaaa1"),
+            Some(0)
+        )])
+    };
+    let whole = |reason: &str| {
+        let answer = crate::service::answer(json!({"tool_calls": call()}), reason);
+        let request = hello(ChatOptions::default()).with_delivery(Delivery::Whole);
+        client_of(&Server::whole(answer)).respond(request)
+    };
+    let stream = |reason: &str| {
+        let events = [
+            event(json!({"tool_calls": call()}), None),
+            event(json!({"content": ""}), Some(reason)),
+        ];
+        client_of(&Server::stream(events)).respond(hello(ChatOptions::default()))
+    };
+    for reason in ["length", "model_length", "error", "content_filter"] {
+        for answer in [whole(reason), stream(reason)] {
+            run(check_no_local_call(answer)).unwrap_err();
+        }
+    }
+    for reason in ["tool_calls", "stop"] {
+        for answer in [whole(reason), stream(reason)] {
+            let answer = run(answer.finish()).unwrap();
+            assert!(answer.messages[0].contents.iter().any(is_local_call));
+        }
+    }
+}
+
+/// The updates before the error do not have the call either. Python requires the call when the stream has its last mark.
+#[test]
+fn a_cut_stream_never_shows_its_open_call() {
+    let call = crate::service::call("send", json!("{}"), Some("aaaaaaaa1"), Some(0));
+    let part = event(json!({"tool_calls": [call]}), None);
+    let server = Server::new([Answer::Parts(vec![format!("data: {part}\n\n")], None)]);
+    let (seen, end) = updates(&client_of(&server), hello(ChatOptions::default()));
+    assert_eq!(end.unwrap_err().kind(), ErrorKind::ResponseInvalidated);
+    let mut contents = seen.iter().flat_map(|update| &update.contents);
+    assert!(!contents.any(is_local_call));
+
+    let (_, end) = stream_of([part]);
+    assert!(end.messages[0].contents.iter().any(is_local_call));
 }

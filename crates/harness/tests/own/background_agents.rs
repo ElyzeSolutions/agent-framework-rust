@@ -429,7 +429,8 @@ async fn a_fresh_loop_keeps_the_running_tasks() {
         until(|| talk.client.calls() == 3).await;
         gate.open();
     };
-    let (played, ()) = in_time(async { tokio::join!(talk.run("go"), open) }).await;
+    let both = Box::pin(async { tokio::join!(talk.run("go"), open) });
+    let (played, ()) = in_time(both).await;
     assert!(played.response().text().ends_with("The facts are here."));
     let request = &talk.client.requests()[2];
     let texts: Vec<_> = request

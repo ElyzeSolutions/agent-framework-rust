@@ -1,6 +1,7 @@
 //! Checkpoints in the memory of the process.
 
 use std::collections::{BTreeMap, HashMap};
+use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::BoxFuture;
@@ -12,10 +13,10 @@ use super::{CheckpointStorage, WorkflowCheckpoint, checkpoint_error};
 ///
 /// It keeps the JSON text of each checkpoint. So a value that has no JSON form fails here too, not first in production.
 /// It lists the checkpoints in the order of their first save.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct InMemoryCheckpointStorage(Arc<Mutex<Shelf>>);
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct Shelf {
     /// The place of each id. Places grow with each new checkpoint.
     places: HashMap<String, usize>,
@@ -23,7 +24,6 @@ struct Shelf {
     next: usize,
 }
 
-#[derive(Debug)]
 struct Saved {
     workflow_name: String,
     json: String,
@@ -41,12 +41,54 @@ impl InMemoryCheckpointStorage {
     }
 }
 
+/// A checkpoint holds the words of persons, so only the number is shown.
+impl fmt::Debug for InMemoryCheckpointStorage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("InMemoryCheckpointStorage")
+            .field("checkpoints", &self.lock().saved.len())
+            .finish()
+    }
+}
+
 pub(super) fn not_found(checkpoint_id: &str) -> Error {
     checkpoint_error(format!("No checkpoint found with ID {checkpoint_id}"))
 }
 
-pub(super) fn cannot_encode(error: serde_json::Error) -> Error {
-    checkpoint_error(format!("The checkpoint cannot be encoded: {error}")).with_source(error)
+/// The number of lists and objects inside of each other that `serde_json` still reads.
+const DEEPEST: usize = 127;
+
+/// The JSON text of a checkpoint. A text that nobody could read again is refused now, and not when a workflow needs it.
+pub(super) fn encode(checkpoint: &WorkflowCheckpoint) -> Result<String> {
+    let json = serde_json::to_string_pretty(checkpoint).map_err(|error| {
+        checkpoint_error(format!("The checkpoint cannot be encoded: {error}")).with_source(error)
+    })?;
+    if depth(&json) > DEEPEST {
+        return Err(checkpoint_error(format!(
+            "The checkpoint cannot be encoded: a value has more than {DEEPEST} lists and objects inside of each other."
+        )));
+    }
+    Ok(json)
+}
+
+/// How many lists and objects of a correct JSON text are inside of each other.
+fn depth(json: &str) -> usize {
+    let (mut depth, mut deepest) = (0_usize, 0);
+    let (mut in_text, mut escaped) = (false, false);
+    for byte in json.bytes() {
+        match byte {
+            _ if escaped => escaped = false,
+            b'\\' if in_text => escaped = true,
+            b'"' => in_text = !in_text,
+            _ if in_text => {}
+            b'[' | b'{' => {
+                depth += 1;
+                deepest = deepest.max(depth);
+            }
+            b']' | b'}' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    deepest
 }
 
 impl CheckpointStorage for InMemoryCheckpointStorage {
@@ -54,7 +96,7 @@ impl CheckpointStorage for InMemoryCheckpointStorage {
         Box::pin(async move {
             let saved = Saved {
                 workflow_name: checkpoint.workflow_name.clone(),
-                json: serde_json::to_string(checkpoint).map_err(cannot_encode)?,
+                json: encode(checkpoint)?,
             };
             let id = checkpoint.checkpoint_id.clone();
             let mut shelf = self.lock();

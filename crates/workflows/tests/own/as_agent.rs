@@ -215,3 +215,46 @@ async fn a_dropped_stream_ends_the_run() {
     assert!(session.begin_run().is_ok());
     assert_eq!(saved_history(&session), []);
 }
+
+#[tokio::test]
+async fn another_session_cannot_answer_my_question() {
+    let agent = asking().as_agent().build().unwrap();
+    let owner = Session::new();
+    run(&agent, "first", &owner).await.unwrap();
+    let foreign = run(&agent, yes(), &Session::new()).await.unwrap_err();
+    assert_eq!(foreign.kind(), ErrorKind::AgentInvalidRequest, "{foreign}");
+    let nobody = in_time(agent.run(yes()).into_future()).await;
+    nobody.unwrap_err();
+    let streamed = agent.run(yes()).session(&Session::new()).stream();
+    in_time(streamed.finish()).await.unwrap_err();
+    assert_eq!(
+        run(&agent, yes(), &owner).await.unwrap(),
+        "1 messages, true"
+    );
+    // Now nothing is open, so another session can start.
+    run(&agent, "second", &Session::new()).await.unwrap();
+}
+
+/// A checkpoint knows the session too, so a restart is no way around the rule.
+#[tokio::test]
+async fn another_session_cannot_answer_from_my_checkpoint() {
+    let storage = Arc::new(InMemoryCheckpointStorage::new());
+    let build = || {
+        let storage = Arc::<InMemoryCheckpointStorage>::clone(&storage);
+        asking().as_agent().checkpoints(storage).build().unwrap()
+    };
+    let owner = Session::new();
+    run(&build(), "first", &owner).await.unwrap();
+    let last = storage.latest("asking").await.unwrap().unwrap();
+    let go_on = |session: &Session| {
+        let agent = build();
+        let run = agent.run(yes()).session(session);
+        let checkpoint = RunCheckpoints::from(&*last.checkpoint_id);
+        let run = run.value(checkpoint).into_future();
+        async move { in_time(run).await }
+    };
+    let foreign = go_on(&Session::new()).await.unwrap_err();
+    assert_eq!(foreign.kind(), ErrorKind::AgentInvalidRequest, "{foreign}");
+    let answer = go_on(&Session::with_id(owner.id())).await.unwrap();
+    assert_eq!(answer.text(), "1 messages, true");
+}

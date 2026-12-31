@@ -16,6 +16,8 @@ features! {
     AGENT = 0, "core.agent";
     /// An agent with the parts of the harness ran.
     HARNESS_AGENT = 1, "core.harness_agent";
+    /// A program built a workflow of its own.
+    WORKFLOW = 2, "core.workflow";
     /// A program used the tools or the prompts of an MCP server.
     MCP = 3, "core.mcp";
     /// The middleware for approvals of tools took part in a run.

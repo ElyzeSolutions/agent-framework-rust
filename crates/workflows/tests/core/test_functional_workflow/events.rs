@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use agent_framework_core::types::ErrorKind;
+use agent_framework_testkit::Recorder;
 use agent_framework_workflows::{
     EventOrigin, FunctionWorkflow, RunContext, RunState, Step, WorkflowEvent,
 };
@@ -8,6 +9,7 @@ use futures_util::StreamExt as _;
 
 use super::{add_one, count, flow, names, only_step};
 use crate::helpers::{named, read, states};
+use crate::traces::telemetry;
 
 mod test_event_emission {
     use super::*;
@@ -136,6 +138,20 @@ mod test_streaming {
         drop(stream);
         let result = workflow.run(6_i64).await.unwrap();
         assert_eq!(result.outputs::<i64>(), [7]);
+    }
+
+    #[tokio::test]
+    async fn test_nested_processing_span_parents_under_workflow_run() {
+        let recorder = Recorder::start();
+        let step = Step::new("traced_add", |number: i64, _| {
+            let span = tracing::info_span!("executor.process", otel.name = "traced");
+            async move { Ok(span.in_scope(|| number + 1)) }
+        });
+        let workflow = only_step(step).telemetry(telemetry(&recorder, false));
+        let result = workflow.build().run(5_i64).await.unwrap();
+        assert_eq!(result.outputs::<i64>(), [6]);
+        let run = recorder.span("invoke_workflow wf");
+        assert!(recorder.span("traced").is_in(&run));
     }
 
     #[tokio::test]

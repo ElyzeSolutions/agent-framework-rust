@@ -1,6 +1,6 @@
 //! Earlier calls of tools and their results.
 
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use agent_framework_core::types::{FunctionCall, FunctionResult};
 use serde_json::{Value, json};
@@ -15,6 +15,8 @@ const LONGEST_ID: usize = 64;
 #[derive(Default)]
 pub(super) struct Pending {
     calls: VecDeque<Known>,
+    /// The ids that the service has for them.
+    taken: HashSet<String>,
     /// All calls of the conversation so far.
     count: usize,
 }
@@ -36,12 +38,12 @@ impl Pending {
     pub(super) fn open(&mut self, call: &FunctionCall) -> String {
         self.count += 1;
         // Two open calls with one id would be an error too.
-        let is_taken = self.calls.iter().any(|known| known.sent == call.call_id);
-        let sent = if is_valid(&call.call_id) && !is_taken {
+        let sent = if is_valid(&call.call_id) && !self.taken.contains(&call.call_id) {
             call.call_id.clone()
         } else {
-            format!("tool-call-{}", self.count)
+            self.new_id()
         };
+        self.taken.insert(sent.clone());
         self.calls.push_back(Known {
             id: call.call_id.clone(),
             sent: sent.clone(),
@@ -50,13 +52,25 @@ impl Pending {
         sent
     }
 
+    /// An id that no open call has. It depends only on the calls before this one, because a later request must have it again.
+    fn new_id(&self) -> String {
+        let first = format!("tool-call-{}", self.count);
+        // An open call can have this very id from its own service.
+        let others = (2_u64..).map(|number| format!("{first}-{number}"));
+        let mut all = std::iter::once(first.clone()).chain(others);
+        all.find(|id| !self.taken.contains(id)).unwrap_or(first)
+    }
+
     /// Takes the call of a result. A result without an id belongs to the oldest call.
     pub(super) fn close(&mut self, id: &str) -> Option<Known> {
-        if id.is_empty() {
-            return self.calls.pop_front();
-        }
-        let place = self.calls.iter().position(|call| call.id == id)?;
-        self.calls.remove(place)
+        let known = if id.is_empty() {
+            self.calls.pop_front()
+        } else {
+            let place = self.calls.iter().position(|call| call.id == id)?;
+            self.calls.remove(place)
+        }?;
+        self.taken.remove(&known.sent);
+        Some(known)
     }
 
     pub(super) fn len(&self) -> usize {
@@ -65,11 +79,14 @@ impl Pending {
 
     /// Leaves out the oldest calls.
     pub(super) fn forget(&mut self, count: usize) {
-        self.calls.drain(..count.min(self.calls.len()));
+        for call in self.calls.drain(..count.min(self.calls.len())) {
+            self.taken.remove(&call.sent);
+        }
     }
 
     pub(super) fn clear(&mut self) {
         self.calls.clear();
+        self.taken.clear();
     }
 }
 

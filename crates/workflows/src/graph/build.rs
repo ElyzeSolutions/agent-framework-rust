@@ -1,7 +1,9 @@
 //! Puts a workflow together, edge by edge.
 
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+use agent_framework_core::telemetry::{Telemetry, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 
 use super::designation::Choice;
@@ -9,7 +11,8 @@ use super::{
     Condition, Designation, EdgeGroup, EdgeGroupKind, GraphProblem, Node, Selection, SwitchCase,
     WorkflowGraph, list,
 };
-use crate::{CheckpointStorage, Executor, Workflow};
+use crate::spans::{Hidden, Spans, Work};
+use crate::{CheckpointStorage, Executor, Workflow, WorkflowSpan};
 
 /// The branches of a switch, see [`WorkflowBuilder::switch`].
 #[derive(Debug, Clone, Default)]
@@ -71,8 +74,12 @@ pub(crate) struct Settings {
     pub(crate) name: Option<String>,
     pub(crate) description: Option<String>,
     pub(crate) max_iterations: usize,
-    pub(crate) sensitive: bool,
+    pub(crate) sensitive: Option<bool>,
     pub(crate) storage: Option<Arc<dyn CheckpointStorage>>,
+    /// The switches for the build, and for each run without its own.
+    pub(crate) telemetry: Option<Telemetry>,
+    pub(crate) hidden: Hidden,
+    feature: u8,
 }
 
 impl WorkflowBuilder {
@@ -89,8 +96,11 @@ impl WorkflowBuilder {
                 name: None,
                 description: None,
                 max_iterations: 100,
-                sensitive: false,
+                sensitive: None,
                 storage: None,
+                telemetry: None,
+                hidden: Hidden::default(),
+                feature: features::WORKFLOW,
             },
             error: None,
         };
@@ -156,10 +166,31 @@ impl WorkflowBuilder {
         self
     }
 
-    /// Puts the texts of errors into the events of failures. Without it the events name only the kind of error, because a text can
-    /// hold data of a person. The error of the run always has its text.
+    /// Puts the texts of errors into the events of failures, or keeps them out: a text can hold data of a person, and without it the
+    /// event names only the kind of error. Without this call the switch for private data of the [`Telemetry`] decides. The error of
+    /// the run always has its text.
     pub fn sensitive_data(mut self, allowed: bool) -> Self {
-        self.settings.sensitive = allowed;
+        self.settings.sensitive = Some(allowed);
+        self
+    }
+
+    /// Uses these switches for the spans of the build and of each run, and for the agents inside. A run can have its own ones as a
+    /// [value](crate::WorkflowRun::value). Without both, the switches of the process count.
+    pub fn telemetry(mut self, telemetry: Telemetry) -> Self {
+        self.settings.telemetry = Some(telemetry);
+        self
+    }
+
+    /// Leaves out one kind of spans, for example the one of the edges in a graph with very many messages.
+    pub fn hide_span(mut self, kind: WorkflowSpan) -> Self {
+        self.settings.hidden = self.settings.hidden.with(kind);
+        self
+    }
+
+    /// Counts the build as another [feature](agent_framework_core::telemetry::features) than a workflow of the program. A crate with
+    /// ready workflows uses it.
+    pub fn feature(mut self, number: u8) -> Self {
+        self.settings.feature = number;
         self
     }
 
@@ -348,10 +379,8 @@ impl WorkflowBuilder {
             return Err(GraphProblem::Outputs(text.to_owned()).into_error());
         }
         for (kind, ids) in [("output", &outputs), ("intermediate", &intermediates)] {
-            let double: std::collections::BTreeSet<&String> = ids
-                .iter()
-                .filter(|id| ids.iter().filter(|other| other == id).count() > 1)
-                .collect();
+            let mut seen = HashSet::new();
+            let double: BTreeSet<&String> = ids.iter().filter(|id| !seen.insert(*id)).collect();
             if !double.is_empty() {
                 let text = format!("Duplicate {kind} executor designation(s): {}", list(double));
                 return Err(GraphProblem::Outputs(text).into_error());
@@ -368,7 +397,25 @@ impl WorkflowBuilder {
     /// # Errors
     ///
     /// The first mistake. A mistake in the graph has a [`GraphProblem`] in its details.
-    pub fn build(mut self) -> Result<Workflow> {
+    pub fn build(self) -> Result<Workflow> {
+        let Settings {
+            telemetry, hidden, ..
+        } = &self.settings;
+        let telemetry = telemetry.clone();
+        let spans = Spans::new(
+            telemetry.as_ref().unwrap_or_else(|| Telemetry::process()),
+            *hidden,
+        );
+        let (work, feature) = (spans.build(), self.settings.feature);
+        let result = work.span().in_scope(|| self.check(&work));
+        work.built(&result);
+        if result.is_ok() {
+            mark_feature_used(feature);
+        }
+        result
+    }
+
+    fn check(mut self, work: &Work) -> Result<Workflow> {
         if let Some(error) = self.error.take() {
             return Err(error);
         }
@@ -376,6 +423,7 @@ impl WorkflowBuilder {
         let start = self.start.id(&self.executors);
         let graph = WorkflowGraph::new(start, self.executors, self.groups)?;
         graph.validate(&designation)?;
+        work.event("build.validation_completed");
         Workflow::new(graph, designation, self.settings)
     }
 }

@@ -2,10 +2,10 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::ChatStream;
 use agent_framework_core::types::{
     ChatResponseJoiner, ChatResponseUpdate, Content, MergeMode, Raw, Role,
 };
+use agent_framework_core::{ChatStream, confirm_answer, confirm_end};
 use agent_framework_transport::{Body, EventReader};
 use futures_util::StreamExt as _;
 use serde_json::Value;
@@ -22,6 +22,8 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
         let mut calls = OpenCalls::default();
         let mut has_events = false;
         let mut is_open = true;
+        // The service sends a mark after the last event.
+        let mut is_complete = false;
         while is_open {
             if let Some(part) = body.next().await {
                 let part = part.map_err(|error| failure.no_answer(error))?;
@@ -36,6 +38,7 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
                 if data == b"[DONE]" {
                     // What goes wrong after the end changes nothing.
                     is_open = false;
+                    is_complete = true;
                     break;
                 }
                 if data.is_empty() {
@@ -52,6 +55,8 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
         }
         let rest = calls.finish();
         if !rest.is_empty() {
+            // They are open because no reason for the end came after them. Without the mark they can be cut.
+            confirm_end(joiner.response().finish_reason.as_ref(), is_complete)?;
             let update = ChatResponseUpdate {
                 role: Some(Role::ASSISTANT),
                 ..ChatResponseUpdate::new(rest)
@@ -59,7 +64,7 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
             joiner.push(update.clone())?;
             out.send(update).await;
         }
-        joiner.finish()
+        confirm_answer(joiner.finish()?, is_complete)
     })
 }
 

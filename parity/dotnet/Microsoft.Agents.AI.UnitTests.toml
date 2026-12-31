@@ -870,6 +870,9 @@ new = [
   # harness: background agents
   "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::EvaluateAsync_CustomTemplate_IsHonoredAsync",
   "Harness/Loop/BackgroundTaskCompletionLoopEvaluatorTests.cs::BackgroundTaskCompletionLoopEvaluatorTests::GetIncompleteTasks_TaskWithNoInFlightReference_IsTreatedAsLostAndExcludedAsync",
+  # telemetry: the program switches off the spans of the requests to the model. The span of the run stays.
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_Disabled_DoesNotEmitChatSpan_Async",
+  "OpenTelemetryAgentTests.cs::OpenTelemetryAgentTests::AutoWireChatClient_StreamingDisabled_DoesNotEmitChatSpan_Async",
   # copilotstudio: a session that is JSON null, a list or a text is an error.
   "CopilotStudioAgentTests.cs::CopilotStudioAgentTests::DeserializeSession_NonObjectState_ThrowsArgumentExceptionAsync",
   # copilotstudio: a service id of another agent (not a text) is refused before any request, whole and streamed.

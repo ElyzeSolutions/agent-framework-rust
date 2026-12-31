@@ -140,8 +140,13 @@ impl Acting {
     where
         F: Future<Output = Result<()>> + Send + 'static,
     {
+        // An agent inside a workflow needs a name or an id.
+        let info = AgentInfo {
+            id: "acting".into(),
+            ..AgentInfo::default()
+        };
         Self {
-            info: AgentInfo::default(),
+            info,
             session_keys: Vec::new(),
             act: Arc::new(move |request, out| Box::pin(act(request, out))),
         }

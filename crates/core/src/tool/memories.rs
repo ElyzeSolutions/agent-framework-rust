@@ -23,7 +23,8 @@ pub(super) fn once(tool: &Tool, read: impl FnOnce() -> Vec<StateId>) -> Vec<Stat
     let Some(place) = place else {
         return Vec::new();
     };
-    let _end = (place == 1).then_some(End);
+    // Not `then_some`: that one makes an `End` each time, and it would end the walk at once.
+    let _end = if place == 1 { Some(End) } else { None };
     read()
 }
 

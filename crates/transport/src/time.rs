@@ -15,9 +15,14 @@ const MONTHS: [&str; 12] = [
 /// # use agent_framework_transport::utc;
 /// assert_eq!(utc(1e9).as_deref(), Some("2001-09-09T01:46:40.000000Z"));
 /// assert_eq!(utc(f64::INFINITY), None);
+/// assert_eq!(utc(f64::NAN), None);
 /// ```
 #[must_use]
 pub fn utc(seconds: f64) -> Option<String> {
+    // A cast makes a zero of it, and that is a time.
+    if seconds.is_nan() {
+        return None;
+    }
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a time outside of the range becomes the nearest one, and the check below refuses it"

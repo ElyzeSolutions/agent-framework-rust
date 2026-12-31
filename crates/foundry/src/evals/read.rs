@@ -138,11 +138,13 @@ fn dimension(json: &Value) -> Option<RubricScore> {
     })
 }
 
-/// A number without its fraction.
+/// A number without its fraction. `None`: it needs more than 32 bits.
 fn whole(value: &Value) -> Option<i32> {
+    let number = value.as_f64()?.trunc();
+    let range = f64::from(i32::MIN)..=f64::from(i32::MAX);
     #[expect(
         clippy::cast_possible_truncation,
-        reason = "the fraction does not count, and a number that is too large becomes the largest one"
+        reason = "the number has no fraction and is in the range"
     )]
-    value.as_f64().map(|number| number as i32)
+    range.contains(&number).then_some(number as i32)
 }

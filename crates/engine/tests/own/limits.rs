@@ -6,10 +6,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_core::{CallPurpose, FinalReason, Tool, ToolContext, ToolMode};
+use agent_framework_core::{
+    CallPurpose, ChatContext, FinalReason, MiddlewareSet, Tool, ToolContext, ToolMode, from_fn,
+};
 use agent_framework_engine::RunEnd;
 use agent_framework_testkit::{
-    FakeClient, ManualClock, Play, answer, contents, options, results, say, tool,
+    BROKE_OUT, FakeClient, ManualClock, Play, answer, contents, options, results, say, tool,
 };
 use serde_json::json;
 
@@ -59,6 +61,37 @@ async fn the_last_call_after_the_time_limit_has_no_deadline() {
         .iter()
         .map(|request| request.call.deadline.is_some());
     assert_eq!(deadlines.collect::<Vec<_>>(), [true, false]);
+}
+
+/// The time can also pass while middleware works. The transport would refuse this request, and the run would have no answer.
+#[tokio::test]
+async fn a_call_whose_time_passes_in_middleware_is_the_last_one() {
+    for is_streamed in [false, true] {
+        let clock = ManualClock::new();
+        let slow = {
+            let clock = clock.clone();
+            from_fn(move |context: &mut ChatContext, next| {
+                clock.advance(Duration::from_secs(10));
+                Box::pin(async move { next.run(context).await })
+            })
+        };
+        let work = gives("work", "ok");
+        // The service can ignore that the tools are off.
+        let client = FakeClient::new([answer(vec![call("1", "work")])]);
+        let middleware = MiddlewareSet::new().with_chat(slow);
+        let play = Play::new(&client, options(std::slice::from_ref(&work))).config(|config| {
+            config.limits.time = Some(Duration::from_secs(5));
+            config.clock = Arc::new(clock);
+        });
+        let played = play.middleware(middleware).run(is_streamed).await;
+        let request = &client.requests()[0];
+        assert_eq!(request.call.deadline, None);
+        assert_eq!(request.call.purpose, CallPurpose::Final(FinalReason::Time));
+        let choice = request.options.tool_choice.as_ref().unwrap();
+        assert_eq!(choice.mode, ToolMode::None);
+        assert_eq!((client.calls(), work.call_count()), (1, 0));
+        assert_eq!(played.response().text(), BROKE_OUT);
+    }
 }
 
 #[tokio::test]

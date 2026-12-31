@@ -390,6 +390,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   stays, also without a framework id.
 - With a save after each model call, each request of a run has the order of the first one: a result stands directly behind its call, also
   when the person approved the call after another question.
+- When the time limit passes while middleware or compaction works, the call that waits becomes the last one: it has no tools and no
+  deadline. A transport starts no request after the deadline, so without this rule the run would end without an answer.
 
 **When the observer stops the run**
 

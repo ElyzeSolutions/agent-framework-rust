@@ -13,7 +13,7 @@ mod name;
 mod reason;
 mod skill;
 
-pub use catalog::{CatalogLimits, CatalogParts, McpSkillCatalog};
+pub use catalog::{CatalogCache, CatalogLimits, CatalogParts, McpSkillCatalog};
 pub use skill::McpSkill;
 
 use std::sync::Arc;
@@ -205,7 +205,12 @@ impl SkillsSource for McpSkillsSource {
         &'a self,
         context: &'a SkillsSourceContext,
     ) -> BoxFuture<'a, Result<Vec<Arc<dyn Skill>>>> {
-        Box::pin(self.find(&context.values))
+        Box::pin(async {
+            let (core, values) = (self.server.core(), &context.values);
+            // As for the other lists, the connection does not take the time of the list.
+            core.open(&core.connection(values).await?).await?;
+            core.in_discovery_time(self.find(values)).await
+        })
     }
 }
 

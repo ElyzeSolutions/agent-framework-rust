@@ -70,7 +70,8 @@ pub enum CommandReply {
     Ask,
     /// The person reads this text. The agent does not see the command.
     Say(String),
-    /// The conversation starts from new, and the person reads this text.
+    /// The conversation starts from new, and the person reads this text. A history outside of the agent keeps its old messages, but this
+    /// person does not come back to them.
     NewSession(String),
 }
 

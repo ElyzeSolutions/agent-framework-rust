@@ -304,6 +304,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - An ended sign-in is `McpError::SignInNeeded` in the causes of the error. A run without a sign-in sends nothing.
 - A JSON value of the program goes to a tool only when the program allows its name with `McpServerBuilder::forward_values` or
   `extra_arguments`. In Python a server gets each value whose name it writes into its schema, for example a token for another server.
+- `McpServerBuilder::force_values` is for values that decide rights, for example a tenant. The value of the program replaces the one of the
+  model, and without one the call is an error. With `forward_values` the model wins, as in Python.
+- When a model call for a server fails (sampling), the server gets only the fixed text "Failed to get chat message content." Python adds the
+  text of the error, which can have an address or an account. The program gets the cause with `Sampling::on_failure`, and in the error of
+  its own call when the server asked in place of a result.
 - `ServerCommand::inherit_environment` gives a child process all variables of the program. Without it, the process gets only the usual
   ones, as in Python.
 - The values of the headers are taken out of the log lines of a server. A line has a limit, and a server can write 600 lines in a minute.
@@ -311,6 +316,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 **Lists and results**
 
 - An answer of a server has a limit of 16 MiB, and all pages of a list together have the same one.
+- All pages of a list together have two minutes (`McpServerBuilder::discovery_timeout`), then the error is `McpError::DiscoveryTimedOut` and
+  the old list stays. Python has a limit only for each request. The time for the connection does not count.
 - `max_result_chars` limits the text for the model of a result, a prompt and an error.
 - The complete result for the program is a property of the function result, not a mark on its contents. After a pause for an approval, its
   limit for the run starts new. In Python the used part is stored in the session.
@@ -328,6 +335,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The cache of a catalog is shared, but each file is read with the sign-in of the run that found the skill.
 - An answer that does not say who may see it counts as private when persons sign in. In .NET it is public.
 - All pages of `skills/list` together have the limit of one answer. A file keeps at most 64 KiB of `_meta`.
+- The cache of a catalog has a limit for all skills and all keys together: 128 MiB and 10,000 entries (`CatalogCache`). What nobody used for
+  the longest time goes first. .NET has limits only for each skill and for the number of keys. When a file left the cache and the server
+  changed it, a run that has the old list gets an error in place of the old text.
 - A ZIP file can use only the methods "stored" and "deflated".
 - Numbers in the metadata of a skill have 64 bits. .NET keeps each digit.
 - The settings of a server for the skills extension must be a JSON object. .NET also takes other values.
@@ -790,6 +800,36 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - An error of a context provider after the answer ends a stream with this error. Python writes it into the log.
 - The span of a run has the instructions of the system message when sensitive data is on.
 
+## Agent hooks
+
+The crate `agent-hooks` uses the library of the contract, version `0.1.0-beta.3`, and gives a program exactly this version. The contract
+is not finished, and a new version can change it.
+
+- The hooks must be the first middleware of an agent, and an agent has one set of them. A middleware before them can change what they
+  allowed. Python keeps the last word for the hooks in some of these cases.
+- A stop of the run does not wait for the hook that thinks at this moment. `agent_shutdown` says `cancelled`, and only the hooks of
+  this last event still have their time. A run that its caller drops
+  says it too, from a task of its own.
+- The time limit counts for the resolver of an approval too. When a person does not answer in time, it is a no,
+  and the run ends.
+- A change can add at most 1 MiB to a value, and a reason or a message of a hook goes to the model and into an error with at most 1024
+  bytes. Python has no limit. A larger change ends the run.
+- The error of a run that the hooks stopped has the token counts and nothing of the answer. Python gives the exception of the contract
+  itself. Here `blocked` finds it in the error of the run.
+- A tool that failed gives its hooks the name of the error, for example `ToolExecution`, `InvalidArguments` or `Panic`. Python gives the
+  name of the class.
+- The result of a tool is what the model reads: a text, or the parts of the result. Python shows the object of the program.
+- A tool that waits for a person has no events until the answer is there. Then the hooks see the call, also after a restart, and they
+  can still say no.
+- When the model uses the id of a call two times in one answer and a hook changes the calls, only one of them stays.
+- A document can name only what the program registered. As in Python, it never loads code.
+- When a hook changes the answer of a loop with several rounds, the last round saves all allowed messages, and the rounds before it save
+  only their questions. So no history has a text that the hook took away.
+- An agent whose work happens in another program or on another machine has only the events of the run, as in Python. Here its run writes
+  a warning, because the hooks for models and tools never see its calls.
+- What the hooks refused is in no history and in no context provider of the framework, also for these agents. A conversation that a
+  service or another program keeps can still have it.
+
 ## Agent, session and stream
 
 `versus` compares each of these points with Python. `versus/rust/rules.toml` names the scenarios.
@@ -862,7 +902,7 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 **An agent as a tool that shares the session**
 
-- The inner agent gets the user of a hosted agent (`keys::USER_IDENTITY`) to read, but not the handle of the machine. What it writes there
+- The inner agent gets the user of a hosted agent (`keys::HOSTED_USER`) to read, but not the handle of the machine. What it writes there
   does not go back.
 - The inner agent gets the values of the program, and nothing that the framework or the outer agent keeps in the session. A key that
   starts with `_` belongs to the framework. Python shares each key that is not in its list, for example late messages.
@@ -1398,6 +1438,7 @@ framework, so a .NET program cannot read it.
 - When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
   that something failed.
 - After a text was cut at the longest length, no later letter is added to it.
+- A conversation that starts from new gets a new session id, so a history outside of the agent does not bring the old messages back.
 
 ## ChatKit
 

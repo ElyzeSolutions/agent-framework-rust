@@ -62,6 +62,9 @@ async fn open(
         is_running: Arc::default(),
     };
     let mut context = AgentContext::new(agent.info().clone(), request);
+    if !chain.is_empty() {
+        context.tools = agent.tools();
+    }
     // A loop around the run needs the providers for its end, and it must not touch the approvals.
     let approvals = chain.iter().flat_map(|one| one.session_keys());
     let keys = OwnKeys::new(agent.session_keys()).with_approvals(approvals);

@@ -31,7 +31,7 @@ fn with_file() -> ThreadItem {
     item("u1", fields)
 }
 
-fn hidden() -> [ThreadItem; 2] {
+fn hidden() -> [ThreadItem; 3] {
     [
         item(
             "h1",
@@ -41,16 +41,17 @@ fn hidden() -> [ThreadItem; 2] {
             "h2",
             json!({"type": "sdk_hidden_context", "content": "SECRET"}),
         ),
+        item("h3", json!({"type": "hidden_newer", "content": "SECRET"})),
     ]
 }
 
 #[test]
 fn an_event_has_nothing_that_is_only_for_the_program() {
-    let [first, second] = hidden();
+    let [first, second, third] = hidden();
     let thread = json!({
         "id": "thr_1",
         "created_at": "2026-01-02T03:04:05Z",
-        "items": {"data": [with_file(), first, second]},
+        "items": {"data": [with_file(), first, second, third]},
     });
     let thread: Thread = serde_json::from_value(thread).unwrap();
     for event in [

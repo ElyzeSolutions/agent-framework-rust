@@ -6,7 +6,7 @@
 //! - [`SessionStore`] keeps whole sessions between runs: [`MemorySessionStore`] and [`FileSessionStore`].
 //! - [`FilteredProvider`] decides which messages a context provider sees.
 //! - [`ProvidedAgent`] gives context providers to an agent that takes none itself.
-//! - [`with_middleware`]: help for an agent whose work happens in another program.
+//! - [`with_middleware`] and [`finish_run`]: help for an agent whose work happens in another program.
 //!
 //! The rules for a store of your own are in [`HistoryStore`](agent_framework_core::HistoryStore). [`new_messages`] finds what such a
 //! store has already.
@@ -24,7 +24,7 @@ pub use agent_framework_engine::STOPPED_ANSWER;
 pub use agent_tool::{AgentTool, child_values};
 pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, SaveStoppedRuns, run_end};
 pub use history::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
-pub use outside::with_middleware;
+pub use outside::{finish_run, with_middleware};
 pub use provided::ProvidedAgent;
 pub use providers::{FilteredProvider, ForRun, HistoryMode, Providers, RunEnd, SavedPart};
 pub use store::{FileSessionStore, MemorySessionStore, SessionKey, SessionStore};

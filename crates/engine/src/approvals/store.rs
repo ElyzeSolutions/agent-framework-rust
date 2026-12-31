@@ -119,12 +119,16 @@ impl Run {
 /// An input without all answers. With a conversation of the service, no history has the other messages of this input, so they wait
 /// with the batch. A caller that tries again brings them again: one copy is enough.
 pub(super) fn keep_input(record: &mut Approvals, entries: &[Entry], used: &HashSet<Place>) {
-    let Some(pause) = &mut record.pause else {
-        return;
+    let messages = if let Some(pause) = &mut record.pause {
+        &mut pause.messages
+    } else {
+        let mut groups = record.groups.iter_mut();
+        let Some(group) = groups.find(|group| !group.approval_responses.is_empty()) else {
+            return;
+        };
+        &mut group.messages
     };
-    if !pause.items.iter().any(|item| item.kind == ItemKind::Result) {
-        return;
-    }
+    let mut known: HashSet<String> = messages.iter().map(json_of).collect();
     for (number, entry) in entries.iter().enumerate() {
         if entry.origin != Origin::Input {
             continue;
@@ -132,10 +136,13 @@ pub(super) fn keep_input(record: &mut Approvals, entries: &[Entry], used: &HashS
         let mut places = (0..).map(|part| (number, part));
         let is_rest = |_: &Content| places.next().is_none_or(|place| !used.contains(&place));
         let rest = for_later(&entry.message, is_rest);
-        pause
-            .messages
-            .extend(rest.filter(|rest| !pause.messages.contains(rest)));
+        messages.extend(rest.filter(|rest| known.insert(json_of(rest))));
     }
+}
+
+/// Two equal messages have the same text. So a long list needs only one look at each message.
+pub(super) fn json_of(message: &Message) -> String {
+    serde_json::to_string(message).unwrap_or_else(|_| format!("{message:?}"))
 }
 
 /// The parts of a message that the model still must see. Requests, decisions and consents are nothing for it.

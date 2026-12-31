@@ -61,9 +61,11 @@ impl Run {
         let answers = self.answers(&record, &found);
         // Only an input that changes something may change the session: the program saves it after each change.
         let mut next = record.clone();
+        // Without it, a history of the program gets the input of this run.
+        let has_service = self.service_conversation().is_some();
         let decide = |record: &mut Approvals| -> Result<Decision> {
             let decision = decide(record, &answers)?;
-            if decision.waiting.is_some() {
+            if decision.waiting.is_some() && has_service {
                 keep_input(record, entries, &decision.used);
             }
             Ok(decision)

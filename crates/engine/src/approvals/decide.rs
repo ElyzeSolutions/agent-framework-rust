@@ -294,6 +294,7 @@ fn release_groups(
             .filter_map(|id| first.get(id));
         let place = place.map(|(place, _)| *place).max().unwrap_or(END);
         taken.extend(group.approval_request_ids.iter().cloned());
+        decision.saved_input.extend_from_slice(&group.messages);
         release_group(&group, place, decision);
     }
     release_others(&record.pending, &mut taken, first, decision);

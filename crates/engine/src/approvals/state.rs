@@ -52,6 +52,9 @@ pub(crate) struct Group {
     /// The decisions that are here while others are missing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) approval_responses: Vec<Content>,
+    /// The other parts of an input that had not all decisions. The Python version does not know this field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) messages: Vec<Message>,
     #[serde(flatten)]
     pub(crate) other: JsonMap,
 }

@@ -30,6 +30,8 @@ pub(crate) struct Kept {
     keys: RequestKeys,
     /// Input of earlier runs that waited in the session, and that the service does not have.
     waited: Vec<Message>,
+    /// Results that waited with it, in one message.
+    waited_results: Option<Message>,
     /// The answer whose calls run next. Without it, the calls are of an earlier run, and a history or the service has them.
     answer: Option<Vec<Message>>,
     /// Late messages that are nowhere else. With a history of the program they wait for the first segment of this run. Else they wait
@@ -70,10 +72,8 @@ impl Kept {
         self.has_caller_results |= !results.is_empty();
         let results = results.into_iter();
         let results: Vec<Content> = results.filter(|one| !sent.contains(&ids(one))).collect();
-        if !results.is_empty() {
-            self.waited.push(Message::tool(results));
-        }
-        self.waited.splice(0..0, messages);
+        self.waited_results = (!results.is_empty()).then(|| Message::tool(results));
+        self.waited = messages;
     }
 
     /// The results in the input, also the ones that waited.
@@ -84,7 +84,7 @@ impl Kept {
 
     fn messages(&self) -> impl Iterator<Item = &Message> {
         let input = self.input.iter().map(|message| &**message);
-        self.waited.iter().chain(input)
+        self.waited.iter().chain(&self.waited_results).chain(input)
     }
 
     fn input(&self) -> Input {
@@ -167,6 +167,7 @@ impl Run {
                 batch.request_keys = input.keys;
             }
         } else {
+            // The results that waited are calls of the batch.
             batch.input_messages.clone_from(&self.kept.waited);
             batch.request_keys = Some(Vec::new());
         }

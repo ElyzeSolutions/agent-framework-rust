@@ -10,6 +10,7 @@ use super::correlate::{Correlation, Kind, Occurrence, Place, correlate};
 use super::decide::{Decision, Part, Unit};
 use super::mixed::is_same;
 use super::state::{CallRef, call_in};
+use super::store::json_of;
 use crate::contents::is_hosted_approval;
 use crate::fold::by_role;
 
@@ -76,25 +77,31 @@ impl Rewrite {
         let entries = std::mem::take(conversation.entries_mut());
         let mut inserts = self.inserts.into_iter().peekable();
         let is_input = |entry: &Entry| entry.origin == Origin::Input;
-        let known: Vec<Arc<Message>> = entries
-            .iter()
-            .map(|entry| Arc::clone(&entry.message))
-            .collect();
-        let mut saved = self.saved_input.into_iter().filter(|message| {
-            // The caller or a history can bring the same message again.
-            !known.iter().any(|known| **known == *message)
-        });
+        // The caller or a history can bring the same message again. Most conversations have nothing that waited.
+        let known: HashSet<String> = if self.saved_input.is_empty() {
+            HashSet::new()
+        } else {
+            entries
+                .iter()
+                .map(|entry| json_of(&entry.message))
+                .collect()
+        };
+        let mut saved = self
+            .saved_input
+            .into_iter()
+            .filter(|message| !known.contains(&json_of(message)));
         for (number, mut entry) in entries.into_iter().enumerate() {
-            if is_input(&entry) {
-                for message in saved.by_ref() {
-                    conversation.push(message, Origin::Input);
-                }
-            }
+            // The results come first: a service has the calls directly before them.
             let here = std::iter::from_fn(|| inserts.next_if(|(place, _)| *place <= number));
             push_new(
                 conversation,
                 here.flat_map(|(_, contents)| contents).collect(),
             );
+            if is_input(&entry) {
+                for message in saved.by_ref() {
+                    conversation.push(message, Origin::Input);
+                }
+            }
             let has_change = (0..entry.message.contents.len()).any(|part| {
                 let place = (number, part);
                 self.drops.contains(&place) || self.changes.contains_key(&place)
@@ -120,13 +127,13 @@ impl Rewrite {
             }
             conversation.entries_mut().push(entry);
         }
-        for message in saved {
-            conversation.push(message, Origin::Input);
-        }
         push_new(
             conversation,
             inserts.flat_map(|(_, contents)| contents).collect(),
         );
+        for message in saved {
+            conversation.push(message, Origin::Input);
+        }
     }
 }
 

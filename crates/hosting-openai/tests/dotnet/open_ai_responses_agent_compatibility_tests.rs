@@ -45,11 +45,15 @@ fn request(with_tools: bool) -> Value {
 }
 
 fn chat(client: &FakeClient) -> ChatAgent {
-    ChatAgent::builder(client.clone()).name("test-agent").build().unwrap()
+    ChatAgent::builder(client.clone())
+        .name("test-agent")
+        .build()
+        .unwrap()
 }
 
 #[tokio::test]
-async fn default_mapping_forwards_functions_without_requiring_discoverable_chat_client_agent_async() {
+async fn default_mapping_forwards_functions_without_requiring_discoverable_chat_client_agent_async()
+{
     for is_wrapped in [false, true] {
         let client = FakeClient::new([say("One"), say("Two")]);
         let sites = sites(|| match is_wrapped {
@@ -89,5 +93,10 @@ async fn default_mapping_without_client_functions_does_not_require_chat_client_a
     for site in sites(|| Arc::new(Wrapped(chat(&client)))) {
         assert_eq!(site.respond(request(false)).await["status"], "completed");
     }
-    assert!(client.requests().iter().all(|request| request.options.tools.is_empty()));
+    assert!(
+        client
+            .requests()
+            .iter()
+            .all(|request| request.options.tools.is_empty())
+    );
 }

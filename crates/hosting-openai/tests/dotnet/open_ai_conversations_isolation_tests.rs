@@ -16,11 +16,19 @@ struct Two {
 impl Two {
     async fn new() -> Self {
         let ana = with_conversations(ScriptedAgent::saying("Ok"));
-        let ben = Site { person: "ben", ..ana.clone() };
+        let ben = Site {
+            person: "ben",
+            ..ana.clone()
+        };
         let conversation = create(&ana).await;
         let path = format!("/conversations/{conversation}/items");
         let added = ana.post(&path, &items("Of Ana")).await.json();
-        Self { ana, ben, conversation, item: id(&added["data"][0]) }
+        Self {
+            ana,
+            ben,
+            conversation,
+            item: id(&added["data"][0]),
+        }
     }
 
     fn path(&self) -> String {
@@ -93,7 +101,10 @@ async fn create_conversation_item_by_another_caller_does_not_reach_the_owners_co
 #[tokio::test]
 async fn list_conversation_items_by_another_caller_is_not_found_async() {
     let two = Two::new().await;
-    two.ben.get(&format!("{}/items", two.path())).await.error(404);
+    two.ben
+        .get(&format!("{}/items", two.path()))
+        .await
+        .error(404);
 }
 
 #[tokio::test]
@@ -131,14 +142,24 @@ async fn pre_scoped_identifier_supplied_by_another_caller_does_not_bypass_isolat
 #[tokio::test]
 async fn when_isolation_is_configured_but_caller_is_unauthenticated_the_request_fails_async() {
     let two = Two::new().await;
-    let request = http::Request::builder().method("POST").uri("/v1/conversations");
-    let request = request.header("content-type", "application/json").body("{}".to_owned()).unwrap();
-    let answer = tower_service::Service::call(&mut two.ana.router.clone(), request).await.unwrap();
+    let request = http::Request::builder()
+        .method("POST")
+        .uri("/v1/conversations");
+    let request = request
+        .header("content-type", "application/json")
+        .body("{}".to_owned())
+        .unwrap();
+    let answer = tower_service::Service::call(&mut two.ana.router.clone(), request)
+        .await
+        .unwrap();
     assert_eq!(answer.status(), 401);
 }
 
 #[tokio::test]
 async fn when_isolation_is_configured_but_name_identifier_is_missing_the_request_fails_async() {
-    let nobody = Site { person: "", ..with_conversations(ScriptedAgent::saying("Ok")) };
+    let nobody = Site {
+        person: "",
+        ..with_conversations(ScriptedAgent::saying("Ok"))
+    };
     nobody.post("/conversations", &json!({})).await.error(401);
 }

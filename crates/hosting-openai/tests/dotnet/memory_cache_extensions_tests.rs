@@ -19,7 +19,11 @@ struct Factory {
 
 impl Factory {
     fn new(fails: usize) -> (Arc<Self>, AgentState) {
-        let factory = Arc::new(Self { calls: AtomicUsize::new(0), fails, gate: Semaphore::new(0) });
+        let factory = Arc::new(Self {
+            calls: AtomicUsize::new(0),
+            fails,
+            gate: Semaphore::new(0),
+        });
         let inner = Arc::clone(&factory);
         let state = AgentState::from_factory("agent", move || Arc::clone(&inner).make());
         (factory, state)
@@ -80,7 +84,7 @@ async fn get_or_create_atomic_async_canceled_waiter_does_not_release_active_fact
     let gone = ask(&state);
     tokio::task::yield_now().await;
     gone.abort();
-    assert!(gone.await.unwrap_err().is_cancelled());
+    assert!(gone.await.is_err_and(|error| error.is_cancelled()));
     let healthy = ask(&state);
     tokio::time::sleep(Duration::from_millis(5)).await;
     assert_eq!(factory.calls.load(Ordering::SeqCst), 1);
@@ -90,7 +94,8 @@ async fn get_or_create_atomic_async_canceled_waiter_does_not_release_active_fact
 }
 
 #[tokio::test]
-async fn get_or_create_atomic_async_factory_sets_value_then_throws_does_not_cache_partial_value_async() {
+async fn get_or_create_atomic_async_factory_sets_value_then_throws_does_not_cache_partial_value_async()
+ {
     let (factory, state) = Factory::new(1);
     factory.gate.add_permits(2);
     assert!(state.agent().await.is_err());

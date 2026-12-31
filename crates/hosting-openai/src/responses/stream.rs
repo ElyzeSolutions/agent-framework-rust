@@ -47,7 +47,7 @@ pub(super) fn from_run(
     add_messages(&mut writer, result, status)?;
     let model = payload::model(result).unwrap_or(NO_MODEL);
     let mut payload = head.payload(status, model, writer.items().to_vec());
-    payload::end(&mut payload, result, status)?;
+    payload::end(&mut payload, result, status, false)?;
     Ok(payload)
 }
 
@@ -103,7 +103,15 @@ impl ResponseEvents {
     /// Says what happens with a picture or a file that stands alone.
     #[must_use]
     pub fn with_media(mut self, rule: MediaRule) -> Self {
-        self.writer = Writer::new(rule);
+        self.writer.media = rule;
+        self
+    }
+
+    /// Writes also the fields that some clients need when there is nothing to say: a count that the agent does not know is 0, and
+    /// each text has an empty list of probabilities.
+    #[must_use]
+    pub fn full(mut self) -> Self {
+        self.writer.full = true;
         self
     }
 
@@ -233,7 +241,7 @@ impl ResponseEvents {
             self.model = payload::model(result).map(str::to_owned);
         }
         let mut last = JsonMap::new();
-        payload::end(&mut last, result, status)?;
+        payload::end(&mut last, result, status, self.writer.full)?;
         self.writer.end(status);
         let output = self.writer.items().to_vec();
         let mut answer = self.head.payload(status, self.model(), output);

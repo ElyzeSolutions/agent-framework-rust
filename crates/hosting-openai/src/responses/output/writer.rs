@@ -11,7 +11,8 @@ use super::MediaRule;
 use super::calls::{OpenCall, OpenReasoning};
 use super::hosted::OpenWork;
 use super::message::OpenMessage;
-use super::parts::{content_text, error_text, media_part};
+use super::parts::{content_text, media_part};
+use crate::contents::error_text;
 use crate::responses::event::Events;
 
 /// The output items of one answer.
@@ -20,7 +21,9 @@ use crate::responses::event::Events;
 /// work of the provider and calls whose arguments are not complete stay open: their other parts can come later in the message.
 pub(in crate::responses) struct Writer {
     pub(in crate::responses) events: Events,
-    media: MediaRule,
+    pub(in crate::responses) media: MediaRule,
+    /// Writes also the fields that have nothing to say.
+    pub(in crate::responses) full: bool,
     /// Each content is complete. In a stream it can be a piece.
     pub(super) whole: bool,
     /// The status of the items that end now.
@@ -41,6 +44,7 @@ impl Writer {
         Self {
             events: Events::default(),
             media,
+            full: false,
             whole: false,
             closing: "completed".to_owned(),
             items: Vec::new(),

@@ -26,13 +26,19 @@ fn to_request_info_maps_tool_choice_auto_to_chat_tool_mode_auto() {
 
 #[test]
 fn to_request_info_maps_tool_choice_required_to_require_any() {
-    assert_eq!(choice(json!("required")).tool_choice, Some(ToolChoice::REQUIRED));
+    assert_eq!(
+        choice(json!("required")).tool_choice,
+        Some(ToolChoice::REQUIRED)
+    );
 }
 
 #[test]
 fn to_request_info_maps_specific_function_tool_choice_to_require_specific() {
     let options = choice(json!({"type": "function", "name": "get_weather"}));
-    assert_eq!(options.tool_choice, Some(ToolChoice::function("get_weather")));
+    assert_eq!(
+        options.tool_choice,
+        Some(ToolChoice::function("get_weather"))
+    );
 }
 
 #[test]
@@ -80,10 +86,19 @@ fn convert_client_function_tools_partitions_mixed_descriptors() {
         {"type": "function", "name": "read_page", "parameters": [], "description": 42, "strict": "true"},
         {"type": "extension"},
     ]);
-    let own = options("tools", tools.clone(), &AllowedOptions::only(["function_tools"]));
+    let own = options(
+        "tools",
+        tools.clone(),
+        &AllowedOptions::only(["function_tools"]),
+    );
     assert_eq!(names(&own.tools), ["read_title", "read_page"]);
     assert_eq!(own.tools[1].spec().parameters["type"], "object");
-    assert!(!own.tools[1].spec().additional_properties.contains_key("strict"));
+    assert!(
+        !own.tools[1]
+            .spec()
+            .additional_properties
+            .contains_key("strict")
+    );
     let all = options("tools", tools, &AllowedOptions::all());
     assert_eq!(all.tools.len(), 5);
 }
@@ -120,13 +135,22 @@ fn convert_client_function_tools_preserves_metadata_and_strict() {
         if let Some(strict) = strict {
             tool["strict"] = json!(strict);
         }
-        let options = options("tools", json!([tool]), &AllowedOptions::only(["function_tools"]));
+        let options = options(
+            "tools",
+            json!([tool]),
+            &AllowedOptions::only(["function_tools"]),
+        );
         let [tool] = options.tools.as_slice() else {
             panic!("one tool");
         };
         let spec = tool.spec();
         assert_eq!(spec.description, "Retrieves current weather.");
         assert_eq!(spec.parameters["properties"]["location"]["type"], "string");
-        assert_eq!(spec.additional_properties.get("strict").and_then(Value::as_bool), strict);
+        assert_eq!(
+            spec.additional_properties
+                .get("strict")
+                .and_then(Value::as_bool),
+            strict
+        );
     }
 }

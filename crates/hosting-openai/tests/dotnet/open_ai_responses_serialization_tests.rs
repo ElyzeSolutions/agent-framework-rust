@@ -1,14 +1,12 @@
 //! .NET reads and writes the JSON with classes of its own, and tests them. Here the same JSON goes through the server.
 
-use agent_framework_core::types::{
-    AgentResponse, Content, JsonMap, Message, Role, UsageDetails,
-};
+use agent_framework_core::types::{AgentResponse, Content, JsonMap, Message, Role, UsageDetails};
 use agent_framework_core::{ResponseFormat, ToolChoice};
 use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{
-    ResponseHead, ResponsesRun, messages_from_responses_input, responses_from_run, responses_to_run,
+    ResponseEvents, ResponseHead, ResponsesRun, messages_from_responses_input, responses_to_run,
 };
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::{Act, ScriptedAgent, agent_update};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, saying, with_conversations};
@@ -27,7 +25,19 @@ fn write(contents: Vec<Content>, usage: Option<UsageDetails>) -> Value {
     answer.usage_details = usage;
     let mut head = ResponseHead::new("resp_weather", Some("conv_forecast"));
     head.created_at = 1_700_000_000;
-    Value::Object(responses_from_run(&answer, &head).unwrap())
+    let mut events = ResponseEvents::new(head).full();
+    events.finish(Ok(&answer));
+    Value::Object(events.answer().clone())
+}
+
+/// The first part of an answer of the server with this content.
+async fn part_of_answer(content: Content) -> Value {
+    let message = Message::new(Role::ASSISTANT, vec![content]);
+    let act = Act::Say(Box::new(AgentResponse::new(vec![message])));
+    let answer = hosting(ScriptedAgent::new(act))
+        .respond(json!({"input": "Hi"}))
+        .await;
+    answer["output"][0]["content"][0].clone()
 }
 
 fn messages(input: Value) -> Vec<Message> {
@@ -35,17 +45,28 @@ fn messages(input: Value) -> Vec<Message> {
 }
 
 fn refused(input: Value) -> String {
-    messages_from_responses_input(&input).unwrap_err().to_json().to_string()
+    messages_from_responses_input(&input)
+        .unwrap_err()
+        .to_json()
+        .to_string()
 }
 
 #[test]
 fn to_response_usage_maps_cached_and_reasoning_tokens() {
-    for (cached, reasoning) in [(None, None), (Some(7), None), (None, Some(3)), (Some(7), Some(3))] {
+    for (cached, reasoning) in [
+        (None, None),
+        (Some(7), None),
+        (None, Some(3)),
+        (Some(7), Some(3)),
+    ] {
         let mut usage = UsageDetails::new()
             .with(UsageDetails::INPUT, 20)
             .with(UsageDetails::OUTPUT, 8)
             .with(UsageDetails::TOTAL, 28);
-        for (name, count) in [(UsageDetails::CACHE_READ, cached), (UsageDetails::REASONING, reasoning)] {
+        for (name, count) in [
+            (UsageDetails::CACHE_READ, cached),
+            (UsageDetails::REASONING, reasoning),
+        ] {
             if count.is_some() {
                 usage.set(name, count);
             }
@@ -69,22 +90,42 @@ fn to_function_tool_call_output_item_resource_preserves_result_or_diagnostic() {
     let result = |text: &str| Content::function_result("call_forecast", text);
     for (content, expected) in [(result(""), ""), (result("forecast"), "forecast")] {
         let item = write(vec![content], None)["output"][0].clone();
-        assert_eq!((&item["type"], &item["call_id"]), (&json!("function_call_output"), &json!("call_forecast")));
+        assert_eq!(
+            (&item["type"], &item["call_id"]),
+            (&json!("function_call_output"), &json!("call_forecast"))
+        );
         assert_eq!(item["status"], "completed");
-        assert_eq!(item["output"][0]["text"].as_str().unwrap_or_default(), expected);
+        assert_eq!(
+            item["output"][0]["text"].as_str().unwrap_or_default(),
+            expected
+        );
     }
 }
 
 /// .NET writes an empty item for each answer to a request with `reasoning`. Here the item comes with the thoughts of the agent.
 #[tokio::test]
 async fn to_response_includes_reasoning_item_only_when_requested() {
-    let thought = write(vec![Content::reasoning("Compare."), Content::text("Expect rain.")], None);
+    let thought = write(
+        vec![
+            Content::reasoning("Compare."),
+            Content::text("Expect rain."),
+        ],
+        None,
+    );
     let plain = write(vec![Content::text("Expect rain.")], None);
-    assert_eq!((&plain["id"], &plain["conversation"]["id"]), (&json!("resp_weather"), &json!("conv_forecast")));
-    assert_eq!((&plain["created_at"], &plain["status"]), (&json!(1_700_000_000), &json!("completed")));
+    assert_eq!(
+        (&plain["id"], &plain["conversation"]["id"]),
+        (&json!("resp_weather"), &json!("conv_forecast"))
+    );
+    assert_eq!(
+        (&plain["created_at"], &plain["status"]),
+        (&json!(1_700_000_000), &json!("completed"))
+    );
     let kinds = |answer: &Value| {
         let items = answer["output"].as_array().unwrap().iter();
-        items.map(|item| item["type"].as_str().unwrap().to_owned()).collect::<Vec<_>>()
+        items
+            .map(|item| item["type"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
     };
     assert_eq!(kinds(&thought), ["reasoning", "message"]);
     assert_eq!(kinds(&plain), ["message"]);
@@ -96,8 +137,8 @@ fn part(part: Value) -> Content {
     read[0].contents[0].clone()
 }
 
-#[test]
-fn audio_item_converts_to_agent_content_and_back() {
+#[tokio::test]
+async fn audio_item_converts_to_agent_content_and_back() {
     for (given, kind, written) in [
         ("WAV", "audio/wav", "wav"),
         ("opus", "audio/opus", "opus"),
@@ -106,30 +147,42 @@ fn audio_item_converts_to_agent_content_and_back() {
         ("pcm16", "audio/pcm", "pcm16"),
         ("mp3", "audio/mpeg", "mp3"),
     ] {
-        let sound = json!({"type": "input_audio", "input_audio": {"data": "AQI=", "format": given}});
+        let sound =
+            json!({"type": "input_audio", "input_audio": {"data": "AQI=", "format": given}});
         let content = part(sound);
         assert_eq!(content.to_json()["uri"], format!("data:{kind};base64,AQI="));
-        let again = &write(vec![content], None)["output"][0]["content"][0];
-        assert_eq!(again["input_audio"], json!({"data": "AQI=", "format": written}));
+        let again = part_of_answer(content).await;
+        assert_eq!(
+            again["input_audio"],
+            json!({"data": "AQI=", "format": written})
+        );
     }
 }
 
-#[test]
-fn inline_attachment_round_trip_preserves_bytes_and_wire_metadata() {
+#[tokio::test]
+async fn inline_attachment_round_trip_preserves_bytes_and_wire_metadata() {
     for expected in [
         json!({"type": "input_image", "image_url": "data:image/png;base64,AQI=", "detail": "high"}),
         json!({"type": "input_file", "file_data": "data:application/pdf;base64,AQI=", "filename": "notes.pdf"}),
     ] {
         let content = part(expected.clone());
-        assert!(content.to_json()["uri"].as_str().unwrap().ends_with("base64,AQI="));
-        assert_eq!(write(vec![content], None)["output"][0]["content"][0], expected);
+        assert!(
+            content.to_json()["uri"]
+                .as_str()
+                .unwrap()
+                .ends_with("base64,AQI=")
+        );
+        assert_eq!(part_of_answer(content).await, expected);
     }
 }
 
 /// .NET leaves an unknown item out. The agent would then answer a question that is not complete, so Python and Rust refuse it.
 #[test]
 fn items_deserialize_ignores_unrecognized_discriminator() {
-    for item in [json!({"type": "future_item", "id": "msg_1"}), json!({"type": null, "id": "msg_1"})] {
+    for item in [
+        json!({"type": "future_item", "id": "msg_1"}),
+        json!({"type": null, "id": "msg_1"}),
+    ] {
         refused(json!([item]));
     }
 }
@@ -154,8 +207,13 @@ fn items_deserialize_rejects_missing_type() {
 async fn conversation_reference_round_trip_uses_object_shape() {
     let site = with_conversations(ScriptedAgent::saying("Ok"));
     let conversation = site.new_conversation().await;
-    for reference in [json!(conversation), json!({"id": conversation, "metadata": null})] {
-        let answer = site.respond(json!({"input": "Find it", "conversation": reference})).await;
+    for reference in [
+        json!(conversation),
+        json!({"id": conversation, "metadata": null}),
+    ] {
+        let answer = site
+            .respond(json!({"input": "Find it", "conversation": reference}))
+            .await;
         assert_eq!(answer["conversation"], json!({"id": conversation}));
     }
 }
@@ -186,7 +244,8 @@ async fn items_round_trip_preserves_typed_tool_payload() {
 #[test]
 fn message_items_round_trip_preserves_role_and_text() {
     for role in ["user", "assistant", "system", "developer"] {
-        let read = messages(json!([{"type": "message", "role": role, "content": "Check the forecast."}]));
+        let read =
+            messages(json!([{"type": "message", "role": role, "content": "Check the forecast."}]));
         assert_eq!(read.len(), 1);
         assert_eq!(read[0].role.as_str(), role);
         assert_eq!(read[0].contents[0].as_text(), Some("Check the forecast."));
@@ -201,8 +260,14 @@ fn message_items_round_trip_preserves_multipart_content() {
         {"type": "input_file", "file_id": "file_notes"},
     ]}]));
     let contents = &read[0].contents;
-    assert_eq!(contents[0].as_text(), Some("Describe the diagram using the notes."));
-    assert_eq!(contents[1].to_json()["uri"], "https://example.com/diagram.png");
+    assert_eq!(
+        contents[0].as_text(),
+        Some("Describe the diagram using the notes.")
+    );
+    assert_eq!(
+        contents[1].to_json()["uri"],
+        "https://example.com/diagram.png"
+    );
     assert_eq!(contents[2].to_json()["file_id"], "file_notes");
 }
 
@@ -213,10 +278,17 @@ fn function_items_to_chat_messages_preserves_arguments_and_call_id() {
         {"type": "function_call", "id": "msg_call", "call_id": "call_weather", "name": "lookup_weather", "arguments": arguments},
         {"type": "function_call_output", "id": "msg_output", "call_id": "call_weather", "output": "Sunny"},
     ]));
-    assert_eq!((&read[0].role, &read[1].role), (&Role::ASSISTANT, &Role::TOOL));
+    assert_eq!(
+        (&read[0].role, &read[1].role),
+        (&Role::ASSISTANT, &Role::TOOL)
+    );
     let call = read[0].contents[0].as_function_call().unwrap();
-    assert_eq!((call.name.as_str(), call.call_id.as_str()), ("lookup_weather", "call_weather"));
-    let given: Value = serde_json::from_str(&call.arguments.to_text()).unwrap();
+    assert_eq!(
+        (call.name.as_str(), call.call_id.as_str()),
+        ("lookup_weather", "call_weather")
+    );
+    let given = read[0].contents[0].to_json()["arguments"].clone();
+    let given: Value = serde_json::from_str(given.as_str().unwrap()).unwrap();
     assert_eq!(given, serde_json::from_str::<Value>(arguments).unwrap());
     let result = read[1].contents[0].to_json();
     assert_eq!(result["call_id"], "call_weather");
@@ -244,7 +316,10 @@ fn with(more: Value) -> Value {
 #[test]
 fn deserialize_basic_request_success() {
     let run = read(basic());
-    assert_eq!(run.messages[0].contents[0].as_text(), Some("Hello, how are you?"));
+    assert_eq!(
+        run.messages[0].contents[0].as_text(),
+        Some("Hello, how are you?")
+    );
     assert_eq!(run.options.model.as_deref(), Some("gpt-4o-mini"));
     assert_eq!(run.options.max_tokens, Some(100));
 }
@@ -266,7 +341,11 @@ fn deserialize_metadata_request_has_all_parameters() {
     let options = run.options;
     assert_eq!((options.temperature, options.top_p), (Some(0.7), Some(0.9)));
     assert_eq!(options.metadata["user_id"], "test_user_123");
-    assert_eq!(options.instructions.as_deref(), Some("Respond in a friendly, educational tone."));
+    let shown = format!("{:?}", options.instructions);
+    assert!(
+        shown.contains("Respond in a friendly, educational tone."),
+        "{shown}"
+    );
 }
 
 #[test]
@@ -278,16 +357,21 @@ fn deserialize_tool_call_request_has_tool_definitions() {
 }
 
 fn picture(stream: bool) -> ResponsesRun {
-    read(json!({"stream": stream, "input": [{"type": "message", "role": "user", "content": [
-        {"type": "input_text", "text": "What's in this image?"},
-        {"type": "input_image", "image_url": "https://example.com/boardwalk.jpg"},
-    ]}]}))
+    read(
+        json!({"stream": stream, "input": [{"type": "message", "role": "user", "content": [
+            {"type": "input_text", "text": "What's in this image?"},
+            {"type": "input_image", "image_url": "https://example.com/boardwalk.jpg"},
+        ]}]}),
+    )
 }
 
 #[test]
 fn deserialize_image_input_request_has_image_data() {
     let run = picture(false);
-    assert_eq!(run.messages[0].contents[1].to_json()["uri"], "https://example.com/boardwalk.jpg");
+    assert_eq!(
+        run.messages[0].contents[1].to_json()["uri"],
+        "https://example.com/boardwalk.jpg"
+    );
 }
 
 #[test]
@@ -325,16 +409,24 @@ fn deserialize_reasoning_request_has_reasoning_configuration() {
 
 #[test]
 fn deserialize_reasoning_streaming_request_has_reasoning_and_stream() {
-    let run = read(with(json!({"reasoning": {"effort": "medium"}, "stream": true})));
+    let run = read(with(
+        json!({"reasoning": {"effort": "medium"}, "stream": true}),
+    ));
     assert!(run.stream);
     assert_eq!(run.options.extra["reasoning"], json!({"effort": "medium"}));
 }
 
 #[tokio::test]
 async fn deserialize_create_response_with_logprobs_round_trips_fields() {
-    let options = read(with(json!({"include": ["message.output_text.logprobs"], "top_logprobs": 3}))).options;
+    let options = read(with(
+        json!({"include": ["message.output_text.logprobs"], "top_logprobs": 3}),
+    ))
+    .options;
     assert_eq!(options.extra["top_logprobs"], 3);
-    assert_eq!(options.extra["include"], json!(["message.output_text.logprobs"]));
+    assert_eq!(
+        options.extra["include"],
+        json!(["message.output_text.logprobs"])
+    );
 }
 
 #[tokio::test]
@@ -356,9 +448,11 @@ fn to_function_tool_call_item_resource_non_ascii_arguments_preserves_characters(
 async fn to_function_tool_call_item_resource_html_sensitive_arguments_escapes_characters() {
     let arguments = "{\"html\":\"<script>alert('x') & more</script>\"}";
     let call = Content::function_call("call_1", "render", arguments);
-    let update = agent_framework_testkit::agent_update(Some("m"), vec![call]);
-    let agent = ScriptedAgent::new(agent_framework_testkit::Act::Stream(vec![update]));
-    let answer = hosting(agent).post("/responses", &json!({"input": "Hi"})).await;
+    let update = agent_update(Some("m"), vec![call]);
+    let agent = ScriptedAgent::new(Act::Stream(vec![update]));
+    let answer = hosting(agent)
+        .post("/responses", &json!({"input": "Hi"}))
+        .await;
     assert_eq!(answer.headers["content-type"], "application/json");
     assert_eq!(answer.json()["output"][0]["arguments"], arguments);
 }

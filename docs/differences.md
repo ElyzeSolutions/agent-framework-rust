@@ -796,6 +796,64 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The caller gets a general text for a failure of the agent, and the log has the reason.
 - A stream that is silent for 15 seconds sends a comment, so that no proxy closes it. Clients skip comments.
 
+**Responses API: what the caller sends**
+
+- `ResponsesServer` keeps answers, runs them in the background and gives them again, as the server of .NET. Python has only the functions.
+- A new answer never takes an id from the request. An id of another owner is not there, also for `cancel`: status 404. .NET says 400 there.
+- An unknown `previous_response_id` is an error. Python starts a new session, and the agent has forgotten the conversation without a word.
+- `previous_response_id` together with `conversation` is an error, as in Python. .NET takes the older answer.
+- `function_call`, `function_call_output`, `mcp_approval_response`, `input_audio` and a picture by its `file_id` are read. Python refuses them,
+  so a caller cannot run its own functions. An unknown item is refused. .NET leaves it out.
+- An option that does not reach the run gives one warning for each setting, not one for each process. `refuse_others` and `function_tools`
+  come from .NET: an error in place of the warning, and only the functions of the caller.
+- A function of the caller with the name of a tool of the agent is refused by the tool loop. .NET sends both to the model.
+
+**Responses API: approvals**
+
+- A question goes out as `mcp_approval_request` and its answer comes in as `mcp_approval_response`, as in the API of OpenAI. .NET has events of its
+  own, which official clients do not know.
+- An answer counts only for a question that is open in the session of the caller, and one time, also when two requests go on after the same
+  older answer. The call comes from the session and never from the request.
+- An agent cannot ask again with the id of an open question.
+
+**Responses API: what the caller reads**
+
+- Each item has its events. Python has them only for messages, so the numbers of the items have gaps. The finished answer has the same items as
+  the stream, with the same ids.
+- A call reaches the caller only after the agent confirmed the end of its message.
+- Citations stay in the answer and in the events. A citation of a page without a place in the text is left out, because the form needs one.
+- The call and the result of a tool of the service are one item, also when something came between them.
+- Texts of two agents are two messages.
+- The server also shows pictures, sounds and files, as .NET. The functions refuse them, as Python. The server fills counts that nobody
+  measured with 0, because official clients need all of them. The functions leave them out.
+- The JSON of a provider is read only when a client kept it as JSON. A call or a thought never comes from there.
+- An error in the answer of an agent is a text. .NET shows it as a refusal of the model.
+- A failed run has the status 500 for a caller who waits, and `response.failed` in a stream.
+
+**Responses API: background and streams**
+
+- An answer in the background goes on without its caller. Any other one stops when its caller goes away. .NET lets it go on.
+- `starting_after` counts the numbers of the events. Only an answer in the background can be read again as events.
+- The events of an answer in the background have a limit. A reader who is too late gets no event that is wrong, and reads the finished answer.
+
+**Conversations API**
+
+- Python has none. As in .NET, a program can keep conversations with their items. The store of the program is behind `ConversationStore`.
+- A conversation belongs to its owner. Items that somebody adds between two runs reach the agent with the next one.
+- An answer in a conversation needs one that exists, when the server has a store.
+
+**Chat Completions API**
+
+- Python has none. As in .NET, the server keeps nothing, and the caller sends the whole conversation.
+- There is one choice with all texts of the agent. .NET makes a choice of each content, and clients read only the first one. A picture or a file has
+  no place in this API, so its address or its data has a line of its own in the text.
+- The calls that the agent ran itself are not shown. .NET shows them, and a client would run them again.
+- The calls of an earlier answer and their results come along. .NET loses them.
+- Calls for the caller come at the end of a stream, after the confirmed end.
+- An approval has no form in this API, so the run fails, and the log says why.
+- `data: [DONE]` comes only after a complete answer. After a failure the last event has the error.
+- The counts come in a stream only for `stream_options.include_usage`.
+
 ## Microsoft Foundry
 
 **Connection**

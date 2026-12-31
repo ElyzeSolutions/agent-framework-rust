@@ -12,7 +12,9 @@ use crate::site::{Site, rule};
 
 fn named(name: &str) -> ResponsesServer {
     let agent = ScriptedAgent::saying(format!("I am {name}"));
-    ResponsesServer::new(AgentState::new(agent.with_info(|info| info.name = Some(name.into()))))
+    ResponsesServer::new(AgentState::new(
+        agent.with_info(|info| info.name = Some(name.into())),
+    ))
 }
 
 fn add(router: Router, path: &str, server: &ResponsesServer) -> Router {
@@ -21,8 +23,16 @@ fn add(router: Router, path: &str, server: &ResponsesServer) -> Router {
 
 /// `Site` puts `/v1` in front of its paths, so the routes of a test are below it.
 async fn answer(router: Router, path: &str) -> String {
-    let site = Site { router: Router::new().nest("/v1", router), person: "ana" };
-    text(&site.post(&format!("{path}/responses"), &json!({"input": "Hi"})).await.json())
+    let site = Site {
+        router: Router::new().nest("/v1", router),
+        person: "ana",
+    };
+    text(
+        &site
+            .post(&format!("{path}/responses"), &json!({"input": "Hi"}))
+            .await
+            .json(),
+    )
 }
 
 #[tokio::test]
@@ -50,18 +60,37 @@ fn check_names(names: &[&str], is_valid: bool) {
 
 #[test]
 fn map_open_ai_responses_invalid_agent_name_characters_throws_argument_exception() {
-    let names = ["agent with spaces", "agent<script>", "agent\nwith\nnewlines", "agent\twith\ttabs", "agent?query", "agent#fragment", "", "..", "a/b", "{a}"];
+    let names = [
+        "agent with spaces",
+        "agent<script>",
+        "agent\nwith\nnewlines",
+        "agent\twith\ttabs",
+        "agent?query",
+        "agent#fragment",
+        "",
+        "..",
+        "a/b",
+        "{a}",
+    ];
     check_names(&names, false);
 }
 
 #[test]
 fn map_open_ai_responses_valid_agent_name_characters_does_not_throw() {
-    let names = ["agent-name", "agent_name", "agent.name", "agent123", "123agent", "AGENT", "my-agent_v1.0"];
+    let names = [
+        "agent-name",
+        "agent_name",
+        "agent.name",
+        "agent123",
+        "123agent",
+        "AGENT",
+        "my-agent_v1.0",
+    ];
     check_names(&names, true);
 }
 
 #[tokio::test]
-async fn map_open_ai_responses_with_custom_paths_succeeds() {
+async fn map_open_ai_responses_with_custom_path_accepts_valid_path() {
     let router = add(Router::new(), "/custom/path", &named("one"));
     assert_eq!(answer(router, "/custom/path").await, "I am one");
 }
@@ -86,10 +115,15 @@ async fn map_open_ai_responses_long_agent_name_succeeds() {
 
 #[tokio::test]
 async fn map_open_ai_responses_without_agent_succeeds() {
-    let agent = AgentState::new(ScriptedAgent::saying("Ok").with_info(|info| info.name = Some("one".into())));
+    let agent = AgentState::new(
+        ScriptedAgent::saying("Ok").with_info(|info| info.name = Some("one".into())),
+    );
     let server = ResponsesServer::choosing(Agents::new().with(agent).unwrap());
     let router = Router::new().nest("/any", server.router(rule(), WebLimits::default()));
-    let site = Site { router: Router::new().nest("/v1", router), person: "ana" };
+    let site = Site {
+        router: Router::new().nest("/v1", router),
+        person: "ana",
+    };
     let body = json!({"input": "Hi", "agent": {"name": "one"}});
     assert_eq!(text(&site.post("/any/responses", &body).await.json()), "Ok");
 }

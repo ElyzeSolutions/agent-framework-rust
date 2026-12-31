@@ -3,6 +3,7 @@
 mod choice;
 mod format;
 mod instructions;
+mod saved;
 
 use std::collections::BTreeMap;
 use std::fmt;

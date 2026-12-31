@@ -143,7 +143,7 @@ impl McpServerBuilder {
     }
 
     /// The most bytes of a result that the program gets beside the text for the model, see [`HOST_PAYLOAD`](crate::HOST_PAYLOAD).
-    /// The default is 1 MiB. `None` is no limit.
+    /// All results of one run together have the same limit. The default is 1 MiB. `None` is no limit.
     pub fn max_host_payload_bytes(mut self, limit: impl Into<Option<usize>>) -> Self {
         self.settings.max_host_payload_bytes = limit.into();
         self

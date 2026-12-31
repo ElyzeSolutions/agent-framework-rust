@@ -1,6 +1,7 @@
 //! Makes contents for the model from a result of the server.
 
 mod blocks;
+mod budget;
 mod citations;
 mod host;
 mod limit;
@@ -10,6 +11,7 @@ use agent_framework_core::types::{Content, JsonMap};
 use serde_json::Value;
 
 pub(crate) use blocks::message_contents;
+pub(crate) use budget::Budget;
 pub(crate) use host::take_host_properties;
 pub use host::{HOST_PAYLOAD, SECURITY_META};
 pub(crate) use limit::limit_text;

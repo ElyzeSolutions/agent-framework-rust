@@ -8,6 +8,7 @@ use agent_framework_core::{BoxFuture, ToolBody, ToolContext, ToolError};
 use super::Core;
 use super::catalog::Definition;
 use crate::RemoteKind;
+use crate::result::Budget;
 
 pub(crate) struct RemoteBody {
     pub(crate) core: Arc<Core>,
@@ -28,7 +29,8 @@ impl RemoteBody {
                 let properties = &context.result_properties;
                 let keep = |key, value| properties.set(key, value);
                 let call = self.core.call_tool(name, Some(&remote), arguments, values);
-                call.await?.into_contents(&self.core.settings, keep)
+                call.await?
+                    .into_contents(&self.core.settings, &Budget::of(&context.run_id), keep)
             }
         }
     }

@@ -1,5 +1,6 @@
 //! What the program gets of a result beside the text for the model.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
@@ -329,4 +330,35 @@ async fn test_oversized_mcp_meta_is_omitted_from_host_and_model_items() {
     assert_eq!(text(outcome.items()), "ok");
     assert_eq!(outcome.properties, JsonMap::new());
     assert!(outcome.items()[0].additional_properties.is_empty());
+}
+
+#[tokio::test]
+async fn test_exhausted_aggregate_budget_rejects_meta_before_copy() {
+    let result = json!({
+        "content": [{"type": "text", "text": "ok"}],
+        "_meta": {"small": "x"},
+    });
+    let server = server(&result, |builder| {
+        let builder = builder.parse_result(fixed("model projection"));
+        // The first call uses all of it.
+        builder.max_host_payload_bytes(result.to_string().len() + r#"{"small":"x"}"#.len())
+    });
+    let list = tools(&server).await;
+    let call = |run: &Arc<str>| {
+        let context = ToolContext {
+            run_id: Arc::clone(run),
+            ..ToolContext::default()
+        };
+        let properties = context.result_properties.clone();
+        let result = run_with(&list[0], json!({}), context);
+        async move {
+            assert_eq!(text(&result.await.unwrap()), "model projection");
+            properties.take()
+        }
+    };
+    let run: Arc<str> = "run".into();
+    assert_eq!(call(&run).await.len(), 2);
+    assert_eq!(call(&run).await, JsonMap::new());
+    // Another run starts new, also when its id is the same text.
+    assert_eq!(call(&"run".into()).await.len(), 2);
 }

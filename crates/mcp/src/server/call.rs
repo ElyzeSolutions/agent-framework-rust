@@ -12,7 +12,7 @@ use super::settings::Settings;
 use crate::arguments::META;
 use crate::link::{McpRequest, NamedRequest, in_time};
 use crate::result::{
-    HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, limit_text, prompt_text,
+    Budget, HOST_PAYLOAD, SECURITY_META, is_failure, joined_text, limit_text, prompt_text,
     take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
@@ -28,10 +28,13 @@ impl Called {
     pub(crate) fn into_contents(
         self,
         settings: &Settings,
+        budget: &Budget,
         mut keep: impl FnMut(String, serde_json::Value),
     ) -> Result<Vec<Content>> {
         let mut result = self.0;
-        for (key, value) in take_host_properties(&mut result, settings.max_host_payload_bytes) {
+        for (key, value) in
+            take_host_properties(&mut result, settings.max_host_payload_bytes, budget)
+        {
             keep(key, value);
         }
         contents(settings, &result)

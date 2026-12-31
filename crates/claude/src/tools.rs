@@ -121,10 +121,10 @@ impl ToolServer {
         let id = params
             .get("_meta")
             .and_then(|meta| meta.get("claudecode/toolUseId"));
-        let id = id.and_then(Value::as_str).unwrap_or_default().to_owned();
+        let id = id.and_then(Value::as_str).map(str::to_owned);
         let arguments = take_map(&mut params, "arguments");
         if tool.spec().needs_approval
-            && let Err(text) = self.gate(tool, &arguments).await
+            && let Err(text) = self.gate(tool, id.as_deref(), &arguments).await
         {
             return texts(vec![text], false);
         }
@@ -134,7 +134,7 @@ impl ToolServer {
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
         context.id = Uuid::new_v4().to_string();
-        context.call_id = id;
+        context.call_id = id.unwrap_or_default();
         // A tool that panics is a tool that failed. The other calls and the run go on.
         let run = AssertUnwindSafe(tool.invoke(arguments, context))
             .catch_unwind()
@@ -148,12 +148,17 @@ impl ToolServer {
     }
 
     /// Asks whether a call may run. The error is the text for Claude.
-    async fn gate(&self, tool: &Tool, arguments: &JsonMap) -> std::result::Result<(), String> {
+    async fn gate(
+        &self,
+        tool: &Tool,
+        id: Option<&str>,
+        arguments: &JsonMap,
+    ) -> std::result::Result<(), String> {
         let name = tool.name();
         let start =
             format!("Tool '{name}' requires human approval (approval_mode='always_require')");
         let Some(callback) = &self.callback else {
-            return match self.approvals.gate(&full_name(name), arguments) {
+            return match self.approvals.gate(id, &full_name(name), arguments) {
                 Gate::Open => Ok(()),
                 Gate::Refused(text) => Err(text),
                 Gate::Unknown => {

@@ -42,6 +42,7 @@ pub mod http;
 mod record;
 mod request;
 mod results;
+pub mod time;
 mod values;
 
 use std::sync::Arc;

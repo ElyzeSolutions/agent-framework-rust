@@ -1,0 +1,11 @@
+[[exclude]]
+reason = "The test checks the Redis store and the programs of a Python sample, not a part of the library."
+tests = [
+  "durabletask/tests/test_sample_redis_lifecycle.py::test_redis_provider_opens_no_connections_during_setup",
+  "durabletask/tests/test_sample_redis_lifecycle.py::test_redis_history_operations_close_on_their_own_loop",
+  "durabletask/tests/test_sample_redis_lifecycle.py::test_redis_empty_append_opens_no_connection",
+  "durabletask/tests/test_sample_redis_lifecycle.py::test_redis_provider_can_be_used_from_successive_worker_loops",
+  "durabletask/tests/test_sample_redis_lifecycle.py::test_redis_retry_keeps_ordinary_external_append_semantics",
+  "durabletask/tests/test_sample_redis_lifecycle.py::test_redis_combined_entrypoint_releases_resources_on_all_exit_paths",
+  "durabletask/tests/test_sample_redis_lifecycle.py::test_redis_worker_stops_on_interrupt_setup_failure_and_cancellation",
+]

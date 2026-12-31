@@ -38,8 +38,8 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-agent.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-agent = { path = "../agent" }
+agent-framework-rust-testkit = { path = "../testkit" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tempfile = "3"
 tokio = { workspace = true, features = ["io-util", "rt-multi-thread", "test-util"] }

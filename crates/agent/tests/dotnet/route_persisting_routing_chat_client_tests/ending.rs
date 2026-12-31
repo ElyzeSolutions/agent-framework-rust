@@ -65,8 +65,8 @@ async fn dispose_owns_inner_clients_disposes_only_currently_registered_clients()
 async fn dispose_owns_inner_clients_disposes_aliased_client_once() {
     let inner = Named::new("inner");
     let shared: Arc<dyn ChatClient> = Arc::new(inner.clone());
-    let client = SessionRoutes::builder().shared_route("a", Arc::clone(&shared));
-    let client = client.shared_route("alias", shared).owns_clients(true);
+    let client = SessionRoutes::builder().route("a", Arc::clone(&shared));
+    let client = client.route("alias", shared).owns_clients(true);
     client.build().unwrap().close().await.unwrap();
     assert_eq!(inner.closed(), 1);
 }

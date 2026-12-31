@@ -55,6 +55,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A question about a call shows "set by the program" for an argument of `ToolSpec::forced_arguments`, also in a workflow. The person can
   change the other arguments, one by one or all with `editedArgs`. An answer that has such an argument is refused. The events
   `TOOL_CALL_ARGS` go out before the question, and they have the value that the model wrote. The server never uses this value.
+- When an agent inside a workflow asks about a call, the person can say yes or no, and cannot change the arguments: the agent runs only the
+  call in its record. Python offers the change, takes it, and runs the first arguments. An executor of the program can ask with arguments
+  that the person can change.
 - A decision with `tool_approval` (yes to later calls too) counts in a workflow only when a person sends it. One in the question itself does
   not count.
 - AG-UI runs no tools itself. An approved call goes back into the run of the agent, with its middleware. A call beside it that needed no
@@ -62,6 +65,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - An approval ends only a call that this run opened. A result goes to the newest call of its id that has none. In Python an id that comes
   back in a later turn can get the result of the old one.
 - A question is saved before the client sees it, and the snapshot before `MESSAGES_SNAPSHOT` goes out. A person can answer at once.
+- In the result of an MCP tool that a client sends, only texts and media with an address count for the model. A file of the model service, a
+  property, or another part is left out, because the client can make it up. Parts from the store stay as they are.
 - Approvals of a session that nobody uses are forgotten after 7 days.
 - The state for the model keeps letters that are not ASCII. Python writes them as `\u....`.
 - A partial text of a predicted state can have escaped quotes. Python cuts the text at the first one.
@@ -72,6 +77,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The function for the scope and the layers of the program are in place of the dependencies of FastAPI.
 - A body above 32 MiB is a 413, and a body that is not JSON by its content type is a 415. Python has no limits.
 - A detached run whose reader takes nothing for 60 seconds goes on without the reader. Python waits.
+- One scope can have a quarter of the detached runs (`max_detached_per_scope`). One more is a 429. In Python one person can take all places.
+- `MemorySnapshots` is full: the scope with the most threads loses its oldest one. Python drops the oldest one of all people.
 - The last event of a run comes when the thread is free again, so the next request gets no 409.
 
 ### Client
@@ -1494,6 +1501,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - The store without a setting keeps the 1000 sessions that were used last. In Python it grows without end.
 - A session in memory has at most 32 MiB, and a program can change it. The run that makes it larger ends well. The next one gets an error
   that says that the conversation is too long. In Python it grows without end.
+- All sessions in memory have at most 1 GiB together, and a program can change it. Above it, the owner with the most bytes loses the session
+  that was not used for the longest time. A session with a run stays. In Python they grow without end.
 - All that a server keeps in memory has one limit for all owners. A busy owner loses the own old values, and not the ones of others.
 
 **Connections and errors**
@@ -1589,7 +1598,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   that makes a new one for each request. Here this is allowed, because nothing is shared.
 - A workflow of a server needs a name, because its checkpoints belong to the name.
 - Only the newest checkpoint of a conversation stays.
-- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again.
+- After a failed turn the conversation is as before it. A stopped turn is finished at the next turn. A tool of the lost round can run again,
+  as in Python: this is a known limit, because the record of the started tools is in the session of the agent, and a checkpoint has it only
+  at the end of a round. A possible correction has two steps: `workflows` gives out the record of each agent and puts it back after the
+  restore, and `WorkflowState` saves it beside the checkpoint, whose format Python and .NET share.
 - An input that the workflow cannot take is an error. .NET goes on without it and writes a warning.
 - `WorkflowMcpTool` gets the type of the input from the program and compares it with the workflow. Python reads it from the workflow.
 - Messages in a list are texts in the result of the tool. Python writes their JSON.
@@ -1638,6 +1650,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - An output with the answer of an agent is shown as its text. Python shows the object.
 - An agent that gives its answer only at the end, without parts, is shown too. Python shows nothing.
 - The schema for a form has each part at its place. Python sends a `$ref` for an enum, and the screen does not follow it.
+- The error of an executor that failed is a text. Python sends an object, and the screen shows it as `[object Object]`.
 - The start page says `"runtime": "rust"`.
 
 **Conversations and checkpoints**
@@ -1655,6 +1668,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Deployment**
 
 - The container is built for a Rust program. A `Dockerfile` of the developer stays as it is. Python writes over it.
+- The image has no `.env` (also not `.env.*`), no keys and no `.git`: the build gets a copy of the folder without them. The answer names
+  the variables that the app needs, without their values. Python copies all files of the folder into the image.
 - A deployment stops when the page that shows it is closed.
 - Names and addresses go to `az` as arguments. No shell reads them.
 
@@ -1963,6 +1978,8 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
+- `CosmosJournal` (crate `agent-framework-rust-cosmos`, feature `journal`) is the journal for workers on more than one machine. The notes
+  about one turn have at most 2 MB there. A turn with more fails with a clear error.
 - A turn that is running keeps one thread for its item, because the SDK calls the code of an entity directly. A worker runs 100 items at
   the same time by default.
 

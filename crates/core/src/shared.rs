@@ -4,13 +4,14 @@ use std::any::Any;
 use std::sync::Arc;
 
 use agent_framework_transcript::{MessageList, Tokenizer};
-use agent_framework_types::{Content, Result};
+use agent_framework_types::{Content, Error, Result};
 
 use crate::embedding::{EmbeddingClient, EmbeddingClientInfo, EmbeddingOptions, Embeddings};
 use crate::{
-    Agent, AgentInfo, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest, ChatStream,
-    ClientInfo, CompactionContext, CompactionStrategy, ContextProvider, FinishedTurn, History,
-    PreparedCompaction, RunRequest, Session, Tool, ToolSource, Turn, Values,
+    Agent, AgentInfo, AgentSetup, AgentStream, BoxFuture, ChatClient, ChatOptions, ChatRequest,
+    ChatStream, ClientInfo, CompactionContext, CompactionStrategy, ContextProvider, FinishedTurn,
+    History, OwnState, PreparedCompaction, RunRequest, Session, StateId, Tool, ToolSource, Turn,
+    Values,
 };
 
 /// Puts a value into an `Arc`. An `Arc` of the wanted type stays the same one and gets no second one around it.
@@ -86,8 +87,20 @@ macro_rules! pass_on {
                 (**self).provider_keys()
             }
 
+            fn state_ids(&self) -> Vec<StateId> {
+                (**self).state_ids()
+            }
+
             fn keeps_state(&self) -> bool {
                 (**self).keeps_state()
+            }
+
+            fn own_state(&self) -> Option<&dyn OwnState> {
+                (**self).own_state()
+            }
+
+            fn setup(&self) -> Option<AgentSetup> {
+                (**self).setup()
             }
 
             fn runs_middleware(&self) -> bool {
@@ -121,8 +134,20 @@ macro_rules! pass_on {
                 (**self).after_run(turn)
             }
 
+            fn run_failed<'a>(
+                &'a self,
+                turn: &'a FinishedTurn,
+                error: &'a Error,
+            ) -> BoxFuture<'a, ()> {
+                (**self).run_failed(turn, error)
+            }
+
             fn once_per_turn(&self) -> bool {
                 (**self).once_per_turn()
+            }
+
+            fn state_ids(&self) -> Vec<StateId> {
+                (**self).state_ids()
             }
 
             fn as_history(&self) -> Option<&History> {

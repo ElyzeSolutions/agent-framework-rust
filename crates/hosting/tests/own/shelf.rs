@@ -147,3 +147,64 @@ fn a_value_gets_too_old_for_each_owner() {
     assert_eq!(shelf.remove(&"eva"), Some(false));
     assert!(shelf.is_empty());
 }
+
+/// The weight of a value is its number, and an even one still runs.
+fn heavy(most: usize) -> Shelf<(&'static str, u32), usize> {
+    let limits = ShelfLimits {
+        entries: 100,
+        idle: None,
+    };
+    let shelf = Shelf::new(limits).shared_by(|(name, _): &(&str, u32)| Owner::new(*name).ok());
+    shelf
+        .keeping(|weight| weight % 2 == 0)
+        .weighing(most, |weight| *weight)
+}
+
+fn weights(shelf: &Shelf<(&'static str, u32), usize>, name: &str) -> Vec<usize> {
+    let mut found = shelf.find(|key| key.0 == name);
+    found.sort_unstable();
+    found
+}
+
+#[test]
+fn the_heaviest_owner_makes_room() {
+    let shelf = heavy(100);
+    // Many light values are no reason to lose one.
+    for number in 0..10 {
+        shelf.put(("ben", number), 1);
+    }
+    shelf.put(("ana", 0), 31);
+    shelf.put(("ana", 1), 33);
+    shelf.get(&("ana", 0));
+    shelf.put(("ana", 2), 35);
+
+    assert_eq!(weights(&shelf, "ana"), [31, 35]);
+    assert_eq!(weights(&shelf, "ben").len(), 10);
+    // A value with the same key gives its weight back.
+    for _ in 0..10 {
+        shelf.put(("ana", 0), 51);
+    }
+    assert_eq!(weights(&shelf, "ana"), [35, 51]);
+    shelf.remove(&("ana", 2));
+    shelf.put(("eva", 0), 39);
+    assert_eq!(weights(&shelf, "ana"), [51]);
+    assert_eq!(shelf.len(), 12);
+}
+
+#[test]
+fn a_running_value_is_never_too_heavy() {
+    let shelf = heavy(100);
+    shelf.put(("ben", 0), 11);
+    shelf.put(("ben", 1), 0);
+    shelf.put(("ana", 0), 60);
+    shelf.put(("ana", 1), 60);
+
+    // Nothing of ana can go, so ben loses what has a weight. Then the shelf is too heavy until a run ends.
+    assert_eq!(weights(&shelf, "ana"), [60, 60]);
+    assert_eq!(weights(&shelf, "ben"), [0]);
+    shelf.put(("ana", 1), 61);
+    assert_eq!(weights(&shelf, "ana"), [60, 61]);
+    shelf.put(("eva", 0), 1);
+    assert_eq!(weights(&shelf, "ana"), [60]);
+    assert_eq!(weights(&shelf, "eva"), [1]);
+}

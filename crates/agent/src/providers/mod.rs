@@ -8,7 +8,8 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{
-    ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, Turn, keys,
+    ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, StateId, Turn,
+    keys,
 };
 use agent_framework_engine::{HeldAnswer, SaveGate};
 
@@ -97,6 +98,12 @@ impl Providers {
     /// The histories in order.
     pub fn histories(&self) -> impl DoubleEndedIterator<Item = &History> {
         self.0.iter().filter_map(ContextProvider::as_history)
+    }
+
+    /// The memories of the agents that the providers can start, see [`Agent::state_ids`](agent_framework_core::Agent::state_ids).
+    #[must_use]
+    pub fn state_ids(&self) -> Vec<StateId> {
+        self.0.iter().flat_map(ContextProvider::state_ids).collect()
     }
 
     /// True without any provider.

@@ -21,7 +21,7 @@ use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
     Agent, AgentInfo, AgentSetup, AgentStream, ChatClient, ChatOptions, HistorySetup, RunRequest,
-    SaveContext, Tool, ToolSource, share,
+    SaveContext, StateId, Tool, ToolSource, share,
 };
 use agent_framework_engine::ToolLoop;
 
@@ -184,6 +184,14 @@ impl Agent for ChatAgent {
 
     fn respond(&self, request: RunRequest) -> AgentStream {
         run::start(self.clone(), request)
+    }
+
+    fn state_ids(&self) -> Vec<StateId> {
+        let tools = self.tools();
+        let mut all: Vec<_> = tools.iter().flat_map(Tool::state_ids).collect();
+        all.extend(self.0.providers.state_ids());
+        all.extend_from_slice(&self.client().info().state_ids);
+        all
     }
 
     fn session_keys(&self) -> Vec<String> {

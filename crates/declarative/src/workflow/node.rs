@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
+use agent_framework_core::{Agent, StateId};
 use agent_framework_workflows::{Context, Executor, ExecutorBuilder, HandlerResult, WorkflowData};
 
 use super::step::Step;
@@ -55,6 +56,16 @@ impl Call {
 pub(crate) trait Action: Send + Sync + 'static {
     /// Runs the action. `None` ends this way through the graph, for example until an answer comes.
     fn run(&self, call: &mut Call) -> impl Future<Output = Result<Option<Step>>> + Send;
+
+    /// The agents that it can start.
+    fn agents(&self) -> Vec<Arc<dyn Agent>> {
+        Vec::new()
+    }
+
+    /// The memories of the tools that it can call.
+    fn tool_state(&self) -> Vec<StateId> {
+        Vec::new()
+    }
 }
 
 /// An action that asks the outside: it asks `Q` and needs `A`.
@@ -88,6 +99,7 @@ pub(crate) struct Names<'n> {
 }
 
 fn start(names: Names<'_>, shared: &Shared, action: &Arc<impl Action>) -> ExecutorBuilder {
+    let (agents, memories) = (action.agents(), action.tool_state());
     let (action, shared) = (Arc::clone(action), shared.clone());
     let run = move |step: Step, ctx: Place| {
         let (action, shared) = (Arc::clone(&action), shared.clone());
@@ -97,7 +109,8 @@ fn start(names: Names<'_>, shared: &Shared, action: &Arc<impl Action>) -> Execut
             HandlerResult::Ok(call.close(next)?)
         }
     };
-    Executor::builder(names.id).kind(names.kind).on(run)
+    let builder = Executor::builder(names.id).kind(names.kind).on(run);
+    builder.holds_agents(agents).holds_state(memories)
 }
 
 /// Makes a node of an action.

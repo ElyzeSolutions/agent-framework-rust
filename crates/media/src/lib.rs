@@ -27,3 +27,8 @@ pub use data::FileData;
 pub use info::ServiceInfo;
 pub use layers::Layers;
 pub use media_types::{extension_of, media_type_of};
+
+/// The example of the README compiles.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct Readme;

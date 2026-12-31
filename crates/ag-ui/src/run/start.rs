@@ -22,7 +22,7 @@ use crate::a2ui::Plan;
 use crate::approvals::ApprovalThread;
 use crate::ids::new_id;
 use crate::json::{is_filled, result_text};
-use crate::messages::leave_out_instructions;
+use crate::messages::clean_sent;
 use crate::protocol::{Event, RunInput};
 use crate::resume::{ResumeProblem, read_answers};
 use crate::snapshots::{ThreadSession, place_results, question_id, session_id};
@@ -193,9 +193,7 @@ impl Runner {
 /// The messages of the client. Only a program that trusts it takes instructions from it.
 fn sent_messages(input: &RunInput, options: &AgUiOptions) -> Vec<JsonMap> {
     let mut sent = input.messages.clone();
-    if !options.trusts_instructions {
-        leave_out_instructions(&mut sent);
-    }
+    clean_sent(&mut sent, options.trusts_instructions);
     sent
 }
 
@@ -246,7 +244,12 @@ fn take_answers(
     if answers.is_none() {
         *answers = legacy::take_answers(turn, store, thread)?;
     }
-    let answered = Desk { store, thread }.answer(answers.as_ref(), expected);
+    let desk = Desk {
+        store,
+        thread,
+        keeps_questions: work.keeps_questions(),
+    };
+    let answered = desk.answer(answers.as_ref(), expected);
     if let Err(problem) = &answered {
         let read = answers.as_ref().map(read_answers).into_iter().flatten();
         let mut statuses = read.map(|answer| answer.status);

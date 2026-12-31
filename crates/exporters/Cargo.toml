@@ -41,8 +41,8 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-telemetry.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-telemetry = { path = "../telemetry" }
+agent-framework-rust-testkit = { path = "../testkit" }
 opentelemetry_sdk = { workspace = true, features = ["testing"] }
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
 prost = "0.14"

@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use agent_framework_core::ChatClient;
 use agent_framework_core::types::Result;
+use agent_framework_core::{ChatClient, share};
 
 use super::{KEY, Parts, Route, SessionRoutes, facts};
 
@@ -29,15 +29,10 @@ impl SessionRoutesBuilder {
     }
 
     /// Adds a route. A route with the same name goes away, and the new one takes its place.
-    pub fn route(self, name: impl Into<String>, client: impl ChatClient + 'static) -> Self {
-        self.shared_route(name, Arc::new(client))
-    }
-
-    /// Adds a route to a client that other parts use too.
-    pub fn shared_route(mut self, name: impl Into<String>, client: Arc<dyn ChatClient>) -> Self {
+    pub fn route(mut self, name: impl Into<String>, client: impl ChatClient + 'static) -> Self {
         let route = Route {
             name: name.into(),
-            client,
+            client: share(client, |it| it),
         };
         match self.routes.iter_mut().find(|one| one.name == route.name) {
             Some(known) => *known = route,

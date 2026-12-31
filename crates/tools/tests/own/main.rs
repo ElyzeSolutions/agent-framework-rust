@@ -13,6 +13,8 @@ mod containers;
 mod docker;
 #[path = "../tools/host.rs"]
 mod host;
+#[cfg(unix)]
+mod memory_ids;
 mod mounts;
 #[cfg(unix)]
 #[path = "../tools/processes.rs"]

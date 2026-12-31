@@ -5,7 +5,7 @@ use agent_framework_core::types::{Content, ContentKind, JsonMap};
 use agent_framework_workflows::{DataType, DataValue, RequestInfo};
 use serde_json::{Value, json};
 
-use crate::emit::{approval_interrupt, custom, is_hosted, own_arguments};
+use crate::emit::{approval_interrupt, custom, is_hosted, is_recorded, own_arguments};
 use crate::json::{result_text, written_object};
 use crate::protocol::{Event, EventKind};
 
@@ -57,8 +57,9 @@ fn approval(request: &RequestInfo, facts: &JsonMap) -> Option<JsonMap> {
     let content = asked_approval(request)?;
     let shown = content.shown_call()?;
     let call = shown.as_function_call()?;
-    // The service checks its own arguments, so nobody can change them here.
-    let arguments = (!is_hosted(&shown)).then(|| own_arguments(&content, &call.arguments_map()));
+    // The service checks its own arguments, and an agent runs only what is in its record. So nobody can change them here.
+    let is_fixed = is_hosted(&shown) || is_recorded(&shown);
+    let arguments = (!is_fixed).then(|| own_arguments(&content, &call.arguments_map()));
     let mut interrupt = approval_interrupt(&request.request_id, call, arguments.as_ref());
     let own = interrupt
         .get_mut("metadata")

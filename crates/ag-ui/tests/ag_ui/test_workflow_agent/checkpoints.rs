@@ -123,7 +123,7 @@ async fn test_workflow_checkpoint_only_resume_preserves_thread_snapshot() {
     let (storage, store) = (storage(), store());
     let workflow = three_rounds(Some(&storage));
     let runner =
-        AgUiWorkflow::new(workflow.clone()).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        AgUiWorkflow::new(workflow.clone()).snapshots(Arc::<MemorySnapshots>::clone(&store));
     let id = first_checkpoint(&runner, &workflow, &storage, OWNER).await;
     let before = json!([
         {"id": "user-1", "role": "user", "content": "First question"},

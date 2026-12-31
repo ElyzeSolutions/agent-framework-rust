@@ -1,6 +1,6 @@
 //! Runs that do not need their reader.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::future::poll_fn;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -24,12 +24,11 @@ const START: Duration = Duration::from_secs(1);
 /// A full queue waits so long for a reader that has stopped to read. Its connection can look good for hours.
 const STALL: Duration = Duration::from_mins(1);
 
-/// A scope and a thread.
-type Key = (Option<String>, String);
-
 /// The detached runs of one endpoint.
 pub(super) struct DetachedRuns {
     max: usize,
+    /// The most runs of one scope. Without it one person can take all places.
+    max_per_scope: usize,
     timeout: Duration,
     active: Arc<Mutex<Active>>,
 }
@@ -37,13 +36,21 @@ pub(super) struct DetachedRuns {
 #[derive(Default)]
 struct Active {
     count: usize,
-    threads: HashSet<Key>,
+    scopes: HashMap<Option<String>, InScope>,
+}
+
+/// The runs of one scope. A run without a thread counts too.
+#[derive(Default)]
+struct InScope {
+    count: usize,
+    threads: HashSet<String>,
 }
 
 impl fmt::Debug for DetachedRuns {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DetachedRuns")
             .field("max", &self.max)
+            .field("max_per_scope", &self.max_per_scope)
             .field("timeout", &self.timeout)
             .field("active", &lock(&self.active).count)
             .finish()
@@ -57,23 +64,32 @@ fn lock(active: &Mutex<Active>) -> MutexGuard<'_, Active> {
 /// The place of one run. It is free again when this value is gone, also after a panic.
 pub(super) struct Slot {
     active: Arc<Mutex<Active>>,
-    key: Option<Key>,
+    scope: Option<String>,
+    thread: Option<String>,
 }
 
 impl Drop for Slot {
     fn drop(&mut self) {
         let mut active = lock(&self.active);
         active.count = active.count.saturating_sub(1);
-        if let Some(key) = &self.key {
-            active.threads.remove(key);
+        let Some(own) = active.scopes.get_mut(&self.scope) else {
+            return;
+        };
+        own.count = own.count.saturating_sub(1);
+        if let Some(thread) = &self.thread {
+            own.threads.remove(thread);
+        }
+        if own.count == 0 {
+            active.scopes.remove(&self.scope);
         }
     }
 }
 
 impl DetachedRuns {
-    pub(super) fn new(max: usize, timeout: Duration) -> Self {
+    pub(super) fn new(max: usize, max_per_scope: usize, timeout: Duration) -> Self {
         Self {
             max,
+            max_per_scope,
             timeout,
             active: Arc::default(),
         }
@@ -85,9 +101,10 @@ impl DetachedRuns {
         scope: Option<String>,
         thread: Option<String>,
     ) -> Result<Slot, Refusal> {
-        let key = thread.map(|thread| (scope, thread));
         let mut active = lock(&self.active);
-        if key.as_ref().is_some_and(|key| active.threads.contains(key)) {
+        let own = active.scopes.get(&scope);
+        let is_busy = |own: &InScope| thread.as_ref().is_some_and(|it| own.threads.contains(it));
+        if own.is_some_and(is_busy) {
             let text = "An AG-UI run is already active for this scoped thread.";
             return Err(Refusal::new(StatusCode::CONFLICT, text));
         }
@@ -95,12 +112,19 @@ impl DetachedRuns {
             let text = "AG-UI detached run capacity is exhausted.";
             return Err(Refusal::new(StatusCode::SERVICE_UNAVAILABLE, text));
         }
+        if own.is_some_and(|own| own.count >= self.max_per_scope) {
+            let text = "Too many AG-UI detached runs of this caller work at the same time.";
+            return Err(Refusal::new(StatusCode::TOO_MANY_REQUESTS, text));
+        }
         active.count += 1;
-        active.threads.extend(key.clone());
+        let own = active.scopes.entry(scope.clone()).or_default();
+        own.count += 1;
+        own.threads.extend(thread.clone());
         drop(active);
         Ok(Slot {
             active: Arc::clone(&self.active),
-            key,
+            scope,
+            thread,
         })
     }
 

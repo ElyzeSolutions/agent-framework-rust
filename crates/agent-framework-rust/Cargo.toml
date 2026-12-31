@@ -95,6 +95,9 @@ chatkit = ["dep:agent-framework-rust-chatkit"]
 # The Claude Code program as an agent.
 claude = ["dep:agent-framework-rust-claude"]
 
+# Layers around a model client: a cache, routing, another client after a failure, images and a selection of tools.
+clients = ["dep:agent-framework-rust-clients"]
+
 # Embeddings of Cohere.
 cohere = ["dep:agent-framework-rust-cohere"]
 
@@ -180,6 +183,9 @@ hyperlight = ["dep:agent-framework-rust-hyperlight"]
 # Tools, prompts and skills of MCP servers.
 mcp = ["dep:agent-framework-rust-mcp", "agent-framework-rust-mcp/skills", "agent-framework-rust-security?/mcp"]
 
+# The contracts for images, speech, files, vector stores and live sessions.
+media = ["dep:agent-framework-rust-media", "agent-framework-rust-telemetry/media"]
+
 # Long-term memory with Mem0.
 mem0 = ["dep:agent-framework-rust-mem0"]
 
@@ -260,6 +266,7 @@ monty-pool = ["monty", "agent-framework-rust-monty/pool"]
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-transport = { path = "../transport", version = "0.1.0", default-features = false }
 agent-framework-rust-a2a = { path = "../a2a", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-ag-ui = { path = "../ag-ui", version = "0.1.0", default-features = false, optional = true }
@@ -272,6 +279,7 @@ agent-framework-rust-bedrock = { path = "../bedrock", version = "0.1.0", default
 agent-framework-rust-blocks = { path = "../blocks", version = "0.1.0", optional = true }
 agent-framework-rust-chatkit = { path = "../chatkit", version = "0.1.0", optional = true }
 agent-framework-rust-claude = { path = "../claude", version = "0.1.0", optional = true }
+agent-framework-rust-clients = { path = "../clients", version = "0.1.0", optional = true }
 agent-framework-rust-cohere = { path = "../cohere", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-compaction = { path = "../compaction", version = "0.1.0", optional = true }
 agent-framework-rust-contentunderstanding = { path = "../contentunderstanding", version = "0.1.0", default-features = false, optional = true }
@@ -299,6 +307,7 @@ agent-framework-rust-hosting-openai = { path = "../hosting-openai", version = "0
 agent-framework-rust-hosting-telegram = { path = "../hosting-telegram", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-hyperlight = { path = "../hyperlight", version = "0.1.0", optional = true }
 agent-framework-rust-mcp = { path = "../mcp", version = "0.1.0", default-features = false, optional = true }
+agent-framework-rust-media = { path = "../media", version = "0.1.0", optional = true }
 agent-framework-rust-mem0 = { path = "../mem0", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-mistral = { path = "../mistral", version = "0.1.0", default-features = false, optional = true }
 agent-framework-rust-mongodb = { path = "../mongodb", version = "0.1.0", optional = true }
@@ -324,7 +333,7 @@ agent-framework-rust-workflows = { path = "../workflows", version = "0.1.0", opt
 [dev-dependencies]
 # The examples of the README and of the documentation need a client and a workflow.
 agent-framework-rust = { path = ".", features = ["mcp", "openai", "workflows"] }
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-testkit = { path = "../testkit" }
 schemars.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
@@ -346,6 +355,7 @@ features = [
   "blocks",
   "chatkit",
   "claude",
+  "clients",
   "cohere",
   "compaction",
   "contentunderstanding",
@@ -373,6 +383,7 @@ features = [
   "hosting-telegram",
   "hyperlight",
   "mcp",
+  "media",
   "mem0",
   "mistral",
   "mongodb",

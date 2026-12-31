@@ -3,13 +3,37 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use agent_framework_core::ChatClient;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{ChatClient, Environment};
 use agent_framework_declarative::{AgentFactory, AllowedValues, ClientRequest, WorkflowFactory};
 use agent_framework_openai::client::OpenAiChatClient;
 use agent_framework_openai::completions::OpenAiChatCompletionClient;
 
 use crate::entity::{Factories, Needs};
+
+/// The variables that the clients of this module read.
+const SETTINGS: [&str; 14] = [
+    "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+    "OPENAI_ORG_ID",
+    "OPENAI_PROJECT_ID",
+    "OPENAI_MODEL",
+    "OPENAI_CHAT_MODEL",
+    "OPENAI_CHAT_COMPLETION_MODEL",
+    "AZURE_OPENAI_API_KEY",
+    "AZURE_OPENAI_ENDPOINT",
+    "AZURE_OPENAI_BASE_URL",
+    "AZURE_OPENAI_API_VERSION",
+    "AZURE_OPENAI_MODEL",
+    "AZURE_OPENAI_CHAT_MODEL",
+    "AZURE_OPENAI_CHAT_COMPLETION_MODEL",
+];
+
+/// The ones that the developer uses here. An app in the cloud needs them too.
+pub(super) fn settings(environment: &Environment) -> Vec<&'static str> {
+    let is_set = |name: &&str| environment.get(name).is_some_and(|value| !value.is_empty());
+    SETTINGS.into_iter().filter(is_set).collect()
+}
 
 /// Makes the client for a definition. The settings that the definition leaves out come from the file `.env` and the environment.
 macro_rules! client {

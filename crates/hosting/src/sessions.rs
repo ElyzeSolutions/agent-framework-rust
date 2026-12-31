@@ -18,17 +18,50 @@ use crate::{HostError, Shelf, ShelfLimits};
 ///
 /// A session that is too large takes no new run: it cannot be read any more, and the error says so to the caller. The run that made it too
 /// large still ends well, so no answer and no result of a tool is lost.
+///
+/// All sessions together have a limit too. When they are too large, the person with the most bytes loses the session that was not used for
+/// the longest time. Its next run starts a new one, as for each forgotten session.
+///
+/// A session in use is never forgotten to make room, so the store can be above its limits for so long. It is in use while its run is
+/// open, or while the program holds a [`Session`] that it loaded or saved here.
 #[derive(Debug)]
 pub struct RecentSessions {
     rows: Shelf<SessionKey, Row>,
     bytes: usize,
+    total: usize,
 }
 
 /// The JSON of a session. One that is too large is not kept, only the mark.
 #[derive(Debug, Clone)]
 enum Row {
-    Kept(Arc<Value>),
+    Kept {
+        json: Arc<Value>,
+        bytes: usize,
+        /// The session in use has the other half as a note.
+        in_use: Arc<()>,
+    },
     TooLarge,
+}
+
+impl Row {
+    fn bytes(&self) -> usize {
+        match self {
+            Self::Kept { bytes, .. } => *bytes,
+            Self::TooLarge => 0,
+        }
+    }
+
+    fn is_in_use(&self) -> bool {
+        matches!(self, Self::Kept { in_use, .. } if Arc::strong_count(in_use) > 1)
+    }
+}
+
+/// The place of the note in a session.
+const IN_USE: &str = "agent_framework_hosting.recent_sessions";
+
+/// Says that a session is not in use any more, also when somebody still has a clone of it.
+pub(crate) fn release(session: &Session) {
+    session.set_store_note(IN_USE, ());
 }
 
 impl RecentSessions {
@@ -36,15 +69,30 @@ impl RecentSessions {
     #[must_use]
     pub fn new(limits: ShelfLimits) -> Self {
         Self {
-            rows: Shelf::new(limits).shared_by(owner_of),
+            rows: Shelf::new(limits)
+                .shared_by(owner_of)
+                .keeping(Row::is_in_use),
             bytes: 32 * 1024 * 1024,
+            total: usize::MAX,
         }
+        .total_bytes(1024 * 1024 * 1024)
     }
 
     /// The most bytes of the JSON of one session. Without this setting: 32 MiB. Pictures and files in the messages count too.
     #[must_use]
     pub fn session_bytes(mut self, most: usize) -> Self {
         self.bytes = most;
+        self
+    }
+
+    /// The most bytes of the JSON of all sessions together. Without this setting: 1 GiB. One session can never have more than this.
+    ///
+    /// Call it before the first session. The memory of the process is larger than this number, because a session in memory needs more
+    /// room than its JSON.
+    #[must_use]
+    pub fn total_bytes(mut self, most: usize) -> Self {
+        self.total = most;
+        self.rows = self.rows.weighing(most, Row::bytes);
         self
     }
 
@@ -63,7 +111,11 @@ impl RecentSessions {
     fn read(&self, key: &SessionKey) -> Result<Option<Session>> {
         match self.rows.get(key) {
             None => Ok(None),
-            Some(Row::Kept(json)) => Ok(Some(Session::deserialize(&*json)?)),
+            Some(Row::Kept { json, in_use, .. }) => {
+                let session = Session::deserialize(&*json)?;
+                session.set_store_note(IN_USE, in_use);
+                Ok(Some(session))
+            }
             Some(Row::TooLarge) => {
                 let text = "The session is larger than the store of the sessions allows.";
                 Err(Error::new(ErrorKind::Storage, text).with_source(HostError::too_long()))
@@ -74,14 +126,22 @@ impl RecentSessions {
     fn write(&self, key: &SessionKey, session: &Session) -> Result<()> {
         let mut size = Size(0);
         serde_json::to_writer(&mut size, session)?;
-        let row = if size.0 > self.bytes {
+        let row = if size.0 > self.bytes.min(self.total) {
             tracing::warn!(
                 bytes = size.0,
                 "a session is too large and takes no new run"
             );
             Row::TooLarge
         } else {
-            Row::Kept(Arc::new(serde_json::to_value(session)?))
+            let json = Arc::new(serde_json::to_value(session)?);
+            // A new one for each row: a session that is saved with two keys keeps only the last row.
+            let in_use = Arc::new(());
+            session.set_store_note(IN_USE, Arc::clone(&in_use));
+            Row::Kept {
+                json,
+                bytes: size.0,
+                in_use,
+            }
         };
         self.rows.put(key.clone(), row);
         Ok(())
@@ -103,7 +163,7 @@ impl std::io::Write for Size {
 }
 
 impl Default for RecentSessions {
-    /// Keeps 1000 sessions of at most 32 MiB, without a limit of time.
+    /// Keeps 1000 sessions of at most 32 MiB, and 1 GiB for all together, without a limit of time.
     fn default() -> Self {
         Self::new(ShelfLimits {
             idle: None,

@@ -47,7 +47,7 @@ async fn failure(azure: &FakeAzure) -> String {
 #[test]
 fn test_generate_dockerfile_omits_auth_flag_from_cmd() {
     let folder = tempfile::tempdir().unwrap();
-    let file = write_dockerfile(folder.path(), Mode::User).unwrap();
+    let file = write_dockerfile(folder.path(), Mode::User, &[]).unwrap();
     let text = std::fs::read_to_string(file).unwrap();
     let command =
         r#"CMD ["devui", "/app/entity", "--mode", "user", "--host", "0.0.0.0", "--port", "8080"]"#;

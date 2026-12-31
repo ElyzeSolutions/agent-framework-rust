@@ -34,9 +34,9 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-agent-framework-rust-core = { workspace = true, features = ["testkit"] }
-agent-framework-rust-evaluation.workspace = true
-agent-framework-rust-testkit.workspace = true
+agent-framework-rust-core = { path = "../core", features = ["testkit"] }
+agent-framework-rust-evaluation = { path = "../evaluation" }
+agent-framework-rust-testkit = { path = "../testkit" }
 # The tests always need the feature.
 agent-framework-rust-workflows = { path = ".", features = ["evaluation"] }
 regex.workspace = true

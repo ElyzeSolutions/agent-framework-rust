@@ -27,7 +27,7 @@ fn asks_messages() -> Workflow {
 async fn after_answer(stored: &Value, sent: &Value, words: &str) -> Value {
     let store = store();
     let runner =
-        AgUiWorkflow::new(asks_messages()).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        AgUiWorkflow::new(asks_messages()).snapshots(Arc::<MemorySnapshots>::clone(&store));
     let runner = runner.checkpoints(storage());
     let start = json!({"messages": [{"id": "user-1", "role": "user", "content": "start"}]});
     no_error(&OWNER.send(&runner, &start).await);
@@ -70,8 +70,7 @@ async fn test_workflow_snapshot_preserves_streamed_reasoning() {
         .build()
         .unwrap();
     let store: Arc<MemorySnapshots> = store();
-    let runner =
-        AgUiWorkflow::new(workflow).shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+    let runner = AgUiWorkflow::new(workflow).snapshots(Arc::<MemorySnapshots>::clone(&store));
     let events = OWNER.start(&runner).await;
     no_error(&events);
     let thoughts = each(&of_type(&events, "REASONING_MESSAGE_CONTENT"), "delta");
@@ -137,8 +136,8 @@ async fn test_workflow_hitl_resume_preserves_typed_message_id() {
     let current = json!({"id": "typed-reply", "role": "user", "content": "yes"});
     for sent in [json!([]), json!([start, current])] {
         let store = store();
-        let runner = AgUiWorkflow::new(asks_two_times())
-            .shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        let runner =
+            AgUiWorkflow::new(asks_two_times()).snapshots(Arc::<MemorySnapshots>::clone(&store));
         no_error(&OWNER.send(&runner, &json!({"messages": [start]})).await);
         let reply = json!([{"role": "user", "contents": said("yes"), "message_id": "typed-reply"}]);
         let input = answers(&json!("first-input"), &reply);

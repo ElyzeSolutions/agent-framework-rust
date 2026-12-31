@@ -34,6 +34,7 @@ impl Default for ShelfLimits {
 
 type OwnerOf<K> = Box<dyn Fn(&K) -> Option<Owner> + Send + Sync>;
 type Stays<V> = Box<dyn Fn(&V) -> bool + Send + Sync>;
+type WeightOf<V> = Box<dyn Fn(&V) -> usize + Send + Sync>;
 
 /// Keeps values in memory. A value that is too old, or one too many, goes away by itself.
 ///
@@ -59,6 +60,8 @@ pub struct Shelf<K, V> {
     clock: Arc<dyn Clock>,
     owner_of: OwnerOf<K>,
     stays: Stays<V>,
+    weight_of: WeightOf<V>,
+    most_weight: usize,
     rows: Mutex<Rows<K, V>>,
 }
 
@@ -66,16 +69,37 @@ struct Rows<K, V> {
     values: HashMap<K, Row<V>>,
     /// The keys in the order of their last use.
     order: BTreeMap<u64, K>,
-    /// The numbers of the last uses of each owner. No owner is an empty text, which an [`Owner`] never is.
-    owners: HashMap<Arc<str>, BTreeSet<u64>>,
-    ranks: BTreeSet<Rank>,
+    /// No owner is an empty text, which an [`Owner`] never is.
+    owners: HashMap<Arc<str>, Held>,
+    by_count: BTreeSet<Rank>,
+    by_weight: BTreeSet<Rank>,
+    weight: usize,
     uses: u64,
 }
 
-/// The owner with the most values is the last one. Of two with the same number, it is the one with the older value.
+/// What one owner has here.
+#[derive(Default)]
+struct Held {
+    /// The numbers of the last uses.
+    numbers: BTreeSet<u64>,
+    weight: usize,
+}
+
+impl Held {
+    fn rank(&self, amount: usize, owner: &Arc<str>) -> Option<Rank> {
+        Some(Rank {
+            amount,
+            oldest: Reverse(*self.numbers.first()?),
+            owner: Arc::clone(owner),
+        })
+    }
+}
+
+/// The owner with the most is the last one. Of two with the same amount, it is the one with the older value.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Rank {
-    count: usize,
+    /// The number of the values, or their weight.
+    amount: usize,
     oldest: Reverse<u64>,
     owner: Arc<str>,
 }
@@ -83,6 +107,7 @@ struct Rank {
 struct Row<V> {
     value: V,
     owner: Arc<str>,
+    weight: usize,
     used: u64,
     at: Instant,
 }
@@ -115,7 +140,9 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
             values: HashMap::new(),
             order: BTreeMap::new(),
             owners: HashMap::new(),
-            ranks: BTreeSet::new(),
+            by_count: BTreeSet::new(),
+            by_weight: BTreeSet::new(),
+            weight: 0,
             uses: 0,
         };
         Self {
@@ -123,6 +150,8 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
             clock,
             owner_of: Box::new(|_| None),
             stays: Box::new(|_| false),
+            weight_of: Box::new(|_| 0),
+            most_weight: usize::MAX,
             rows: Mutex::new(rows),
         }
     }
@@ -147,6 +176,24 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
         self
     }
 
+    /// Limits the weight of all values together, for example their bytes. Call it before the first value.
+    ///
+    /// When they are too heavy, the owner with the most weight loses the value that was not used for the longest time. The new value
+    /// stays, and also each one of [`keeping`](Self::keeping): the shelf can be heavier for so long. A value without weight makes no
+    /// room, so it stays too.
+    ///
+    /// The function must not use this shelf.
+    #[must_use]
+    pub fn weighing(
+        mut self,
+        most: usize,
+        weight: impl Fn(&V) -> usize + Send + Sync + 'static,
+    ) -> Self {
+        self.most_weight = most;
+        self.weight_of = Box::new(weight);
+        self
+    }
+
     fn rows(&self) -> MutexGuard<'_, Rows<K, V>> {
         self.rows.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -167,12 +214,19 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
     pub fn put(&self, key: K, value: V) -> Option<V> {
         let now = self.clock.now();
         let owner = (self.owner_of)(&key).map_or_else(Arc::default, Owner::into_text);
+        let weight = (self.weight_of)(&value);
         let mut rows = self.rows();
         let mut old = rows.take_old(self.limits.idle, now);
         let before = rows.remove(&key);
-        let new = rows.insert(key, value, Arc::clone(&owner), now);
+        let new = rows.insert(key, value, Arc::clone(&owner), weight, now);
         while rows.values.len() > self.limits.entries.max(1) {
             let Some(used) = rows.spare(&owner, new, &self.stays) else {
+                break;
+            };
+            old.extend(rows.take(used));
+        }
+        while rows.weight > self.most_weight {
+            let Some(used) = rows.heavy(new, &self.stays) else {
                 break;
             };
             old.extend(rows.take(used));
@@ -213,16 +267,19 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
 }
 
 impl<K: Clone + Eq + Hash, V: Clone> Rows<K, V> {
-    fn insert(&mut self, key: K, value: V, owner: Arc<str>, now: Instant) -> u64 {
+    fn insert(&mut self, key: K, value: V, owner: Arc<str>, weight: usize, now: Instant) -> u64 {
         self.uses += 1;
         let used = self.uses;
         self.order.insert(used, key.clone());
-        self.count(&owner, |numbers| {
-            numbers.insert(used);
+        self.weight = self.weight.saturating_add(weight);
+        self.count(&owner, |held| {
+            held.numbers.insert(used);
+            held.weight = held.weight.saturating_add(weight);
         });
         let row = Row {
             value,
             owner,
+            weight,
             used,
             at: now,
         };
@@ -230,23 +287,19 @@ impl<K: Clone + Eq + Hash, V: Clone> Rows<K, V> {
         used
     }
 
-    /// Changes the numbers of an owner, and its rank with them.
-    fn count(&mut self, owner: &Arc<str>, change: impl FnOnce(&mut BTreeSet<u64>)) {
-        let numbers = self.owners.entry(Arc::clone(owner)).or_default();
-        let rank = |numbers: &BTreeSet<u64>| {
-            Some(Rank {
-                count: numbers.len(),
-                oldest: Reverse(*numbers.first()?),
-                owner: Arc::clone(owner),
-            })
-        };
-        if let Some(before) = rank(numbers) {
-            self.ranks.remove(&before);
+    /// Changes what an owner has, and its ranks with it.
+    fn count(&mut self, owner: &Arc<str>, change: impl FnOnce(&mut Held)) {
+        let held = self.owners.entry(Arc::clone(owner)).or_default();
+        if let Some(before) = held.rank(held.numbers.len(), owner) {
+            self.by_count.remove(&before);
         }
-        change(numbers);
-        if let Some(after) = rank(numbers) {
-            self.ranks.insert(after);
-        } else {
+        if let Some(before) = held.rank(held.weight, owner) {
+            self.by_weight.remove(&before);
+        }
+        change(held);
+        self.by_count.extend(held.rank(held.numbers.len(), owner));
+        self.by_weight.extend(held.rank(held.weight, owner));
+        if held.numbers.is_empty() {
             self.owners.remove(owner);
         }
     }
@@ -261,9 +314,9 @@ impl<K: Clone + Eq + Hash, V: Clone> Rows<K, V> {
         if let Some(key) = self.order.remove(&before) {
             self.order.insert(used, key);
         }
-        self.count(&owner, |numbers| {
-            numbers.remove(&before);
-            numbers.insert(used);
+        self.count(&owner, |held| {
+            held.numbers.remove(&before);
+            held.numbers.insert(used);
         });
         Some(value)
     }
@@ -277,31 +330,44 @@ impl<K: Clone + Eq + Hash, V: Clone> Rows<K, V> {
     fn take(&mut self, used: u64) -> Option<V> {
         let key = self.order.remove(&used)?;
         let row = self.values.remove(&key)?;
-        self.count(&row.owner, |numbers| {
-            numbers.remove(&used);
+        self.weight = self.weight.saturating_sub(row.weight);
+        self.count(&row.owner, |held| {
+            held.numbers.remove(&used);
+            held.weight = held.weight.saturating_sub(row.weight);
         });
         Some(row.value)
     }
 
     /// The value that makes room for the new one of this owner. An owner with fewer values than this one loses nothing.
     fn spare(&self, owner: &str, new: u64, stays: &Stays<V>) -> Option<u64> {
-        let oldest = |owner: &str| {
-            let mut numbers = self.owners.get(owner)?.iter().copied();
-            numbers.find(|used| {
-                let row = self.order.get(used).and_then(|key| self.values.get(key));
-                *used != new && row.is_some_and(|row| !stays(&row.value))
-            })
-        };
-        let own = self.owners.get(owner).map_or(0, BTreeSet::len);
-        let mut ranks = self.ranks.iter().rev().peekable();
+        let oldest = |owner: &str| self.oldest(owner, |row| row.used != new && !stays(&row.value));
+        let own = self.owners.get(owner).map_or(0, |held| held.numbers.len());
+        let mut ranks = self.by_count.iter().rev().peekable();
         // Of all owners with the most values, the one who wants room comes first.
-        if ranks.peek().is_some_and(|rank| rank.count == own)
+        if ranks.peek().is_some_and(|rank| rank.amount == own)
             && let Some(used) = oldest(owner)
         {
             return Some(used);
         }
-        let mut larger = ranks.take_while(|rank| rank.count >= own);
+        let mut larger = ranks.take_while(|rank| rank.amount >= own);
         larger.find_map(|rank| oldest(&rank.owner))
+    }
+
+    /// The value that goes because all are too heavy together. When the owner with the most weight has none that can go, the next one
+    /// loses one: the memory of the process is for all.
+    fn heavy(&self, new: u64, stays: &Stays<V>) -> Option<u64> {
+        let may_go = |row: &Row<V>| row.used != new && row.weight > 0 && !stays(&row.value);
+        let mut ranks = self.by_weight.iter().rev();
+        ranks.find_map(|rank| self.oldest(&rank.owner, may_go))
+    }
+
+    /// The value of this owner that was not used for the longest time, of the ones that may go.
+    fn oldest(&self, owner: &str, may_go: impl Fn(&Row<V>) -> bool) -> Option<u64> {
+        let mut numbers = self.owners.get(owner)?.numbers.iter().copied();
+        numbers.find(|used| {
+            let row = self.order.get(used).and_then(|key| self.values.get(key));
+            row.is_some_and(&may_go)
+        })
     }
 
     /// The order of the last use is also the order of the age.

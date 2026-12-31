@@ -40,7 +40,7 @@ pub use agent_framework_types as types;
 
 pub use agent::{
     Agent, AgentExt, AgentInfo, AgentSetup, AgentStream, Compaction, HistorySetup, IntoMessages,
-    OwnState, Owner, Run, RunRequest,
+    OwnState, Owner, Run, RunRequest, StateId,
 };
 #[cfg(feature = "schema")]
 pub use agent::{TypedAnswer, TypedRun};

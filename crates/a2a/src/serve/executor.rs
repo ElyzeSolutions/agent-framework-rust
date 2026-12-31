@@ -41,6 +41,8 @@ pub(super) struct Inner {
 
 struct Run {
     task_id: String,
+    /// Who started it, when the server knows its callers. An id of a task alone is no proof.
+    caller: Option<String>,
     stop: StopToken,
 }
 
@@ -81,6 +83,7 @@ impl A2AExecutor {
         context: ExecutorContext,
         caller: Option<String>,
     ) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
+        let owner = caller.clone();
         let order = match Order::read(context, caller) {
             Ok(order) => order,
             Err(error) => return stream::iter([Err(error)]).boxed(),
@@ -93,6 +96,7 @@ impl A2AExecutor {
         };
         let run = Run {
             task_id: place.task_id.clone(),
+            caller: owner,
             stop: stop.clone(),
         };
         self.running().insert(turn.id, run);
@@ -117,9 +121,23 @@ impl A2AExecutor {
         .boxed()
     }
 
-    pub(super) fn stop(&self, task_id: &str) {
+    /// Stops the runs of a task that this caller started.
+    pub(super) fn cancel_for(
+        &self,
+        context: ExecutorContext,
+        caller: Option<&str>,
+    ) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
+        self.stop(&context.task_id, caller);
+        let place = place_of(context.task_id, context.context_id);
+        let no_message: Option<WireMessage> = None;
+        let event = place.map(|place| place.status(TaskState::Canceled, no_message));
+        stream::iter([event]).boxed()
+    }
+
+    fn stop(&self, task_id: &str, caller: Option<&str>) {
         let running = self.running();
-        let of_task = running.values().filter(|run| run.task_id == task_id);
+        let is_meant = |run: &&Run| run.task_id == task_id && run.caller.as_deref() == caller;
+        let of_task = running.values().filter(is_meant);
         let stops: Vec<_> = of_task.map(|run| run.stop.clone()).collect();
         // A stop can wake code that needs the list.
         drop(running);
@@ -183,11 +201,7 @@ impl AgentExecutor for A2AExecutor {
         &self,
         context: ExecutorContext,
     ) -> BoxStream<'static, Result<StreamResponse, A2AError>> {
-        self.stop(&context.task_id);
-        let place = place_of(context.task_id, context.context_id);
-        let no_message: Option<WireMessage> = None;
-        let event = place.map(|place| place.status(TaskState::Canceled, no_message));
-        stream::iter([event]).boxed()
+        self.cancel_for(context, None)
     }
 }
 

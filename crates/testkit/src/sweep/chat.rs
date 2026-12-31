@@ -174,8 +174,8 @@ impl Chat {
             .clear();
     }
 
-    /// Works until the event or the write, or to the end. `false`: the run has none with this number.
-    pub(super) async fn run_to(&mut self, end: End, number: usize) -> bool {
+    /// Works until the event or the write with this number, or to the end. The answer is the number of events or writes until then.
+    pub(super) async fn run_to(&mut self, end: End, number: usize) -> usize {
         self.session = reloaded(&self.session);
         let first = if self.way.has_approval {
             asks(1)
@@ -199,7 +199,7 @@ impl Chat {
         let mut stream = run.observer(Arc::<AtEvent>::clone(&observer)).stream();
         let has_left = || match end {
             End::Drop => observer.is_reached(),
-            End::Write(WriteTrouble::Silence) => troubles.has_hit(),
+            End::Write(WriteTrouble::Silence) => troubles.seen() >= number,
             _ => false,
         };
         let mut is_over = false;
@@ -215,8 +215,8 @@ impl Chat {
         troubles.end();
         self.check_requests(&client);
         match end {
-            End::Write(_) => troubles.has_hit(),
-            _ => observer.is_reached(),
+            End::Write(_) => troubles.seen(),
+            _ => observer.seen.load(Ordering::SeqCst),
         }
     }
 

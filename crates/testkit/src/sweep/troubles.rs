@@ -27,7 +27,7 @@ struct Plan {
     trouble: Option<WriteTrouble>,
     /// So many writes go well before the trouble starts.
     left: usize,
-    hit: usize,
+    seen: usize,
 }
 
 /// The troubles of one place. The place asks before each write. All copies are the same plan.
@@ -39,12 +39,12 @@ impl WriteTroubles {
     #[must_use]
     pub fn next(&self) -> Option<WriteTrouble> {
         let mut plan = self.lock();
+        plan.seen += 1;
         plan.trouble?;
         if plan.left > 0 {
             plan.left -= 1;
             return None;
         }
-        plan.hit += 1;
         plan.trouble
     }
 
@@ -53,12 +53,13 @@ impl WriteTroubles {
         *self.lock() = Plan {
             trouble: Some(trouble),
             left: number.saturating_sub(1),
-            hit: 0,
+            seen: 0,
         };
     }
 
-    pub(super) fn has_hit(&self) -> bool {
-        self.lock().hit > 0
+    /// So many writes came since the last start.
+    pub(super) fn seen(&self) -> usize {
+        self.lock().seen
     }
 
     pub(super) fn end(&self) {

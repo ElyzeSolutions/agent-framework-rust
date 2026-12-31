@@ -172,7 +172,10 @@ fn test_chat_agent_as_tool_name_sanitization() {
 #[tokio::test]
 async fn test_as_tool_raises_on_user_input_request() {
     let consent_link = "https://login.example.com/consent".to_owned();
-    let consent = Content::from(ConsentRequest { consent_link });
+    let consent = Content::from(ConsentRequest {
+        id: None,
+        consent_link,
+    });
     let client = FakeClient::new([answer(vec![consent.clone()])]);
     let agent = ChatAgent::builder(client).name("OAuthAgent").build();
     let tool = agent.unwrap().as_tool().build().unwrap();

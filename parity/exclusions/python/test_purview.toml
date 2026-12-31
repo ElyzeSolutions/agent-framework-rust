@@ -1,0 +1,55 @@
+[[exclude]]
+reason = "In Python the size of a value is a guess with several ways, because a value can be any object. Here each value is JSON, so its size is known."
+tests = [
+  "purview/tests/purview/test_cache.py::TestInMemoryCacheProvider::test_estimate_size_fallback",
+  "purview/tests/purview/test_cache.py::TestInMemoryCacheProvider::test_estimate_size_conservative_fallback_when_all_size_methods_fail",
+]
+
+[[exclude]]
+reason = "The test only looks at private fields of a new object."
+tests = [
+  "purview/tests/purview/test_chat_middleware.py::TestPurviewChatPolicyMiddleware::test_initialization",
+  "purview/tests/purview/test_middleware.py::TestPurviewPolicyMiddleware::test_middleware_initialization",
+  "purview/tests/purview/test_processor.py::TestScopedContentProcessor::test_processor_initialization",
+]
+
+[[exclude]]
+reason = "In Python an answer can be any object. In Rust the compiler allows only an answer with messages."
+tests = [
+  "purview/tests/purview/test_chat_middleware.py::TestPurviewChatPolicyMiddleware::test_chat_middleware_result_without_messages_attribute_is_not_silently_allowed",
+  "purview/tests/purview/test_chat_middleware.py::TestPurviewChatPolicyMiddleware::test_chat_middleware_result_without_messages_attribute_tolerated_when_ignoring_exceptions",
+  "purview/tests/purview/test_middleware.py::TestPurviewPolicyMiddleware::test_middleware_handles_result_without_messages",
+]
+
+[[exclude]]
+reason = "In Rust two values never share a field that can change, so a change of one cannot reach the other."
+tests = [
+  "purview/tests/purview/test_chat_middleware.py::TestPurviewChatPolicyMiddlewareBlockedResponseEnvelope::test_properties_are_copied_rather_than_shared",
+  "purview/tests/purview/test_middleware.py::TestPurviewPolicyMiddlewareBlockedResponseEnvelope::test_properties_are_copied_rather_than_shared",
+  "purview/tests/purview/test_processor.py::TestScopedContentProcessor::test_process_with_scopes_isolates_the_background_refresh_request",
+]
+
+[[exclude]]
+reason = "The processor gives only the decision, not a list of actions, so there is no list with doubles."
+tests = [
+  "purview/tests/purview/test_processor.py::TestScopedContentProcessor::test_combine_policy_actions_deduplicates_by_action_and_restriction",
+]
+
+[[exclude]]
+reason = "Python has credentials with and without async, and types of answers with and without a check. In Rust there is one trait for credentials and one way to read an answer."
+tests = [
+  "purview/tests/purview/test_purview_client.py::TestPurviewClient::test_get_token_sync_credential",
+  "purview/tests/purview/test_purview_client.py::TestPurviewClient::test_post_uses_constructor_when_response_type_has_no_model_validate",
+]
+
+[[exclude]]
+reason = "The connections close when the last owner drops the client, so there is no method to close it."
+tests = [
+  "purview/tests/purview/test_purview_client.py::TestPurviewClient::test_client_close",
+]
+
+[[exclude]]
+reason = "In Python the field can be missing, true or false. In Rust it is true or false, and the test for false covers it."
+tests = [
+  "purview/tests/purview/test_purview_client.py::TestPurviewClient::test_prefer_header_not_sent_when_process_inline_none",
+]

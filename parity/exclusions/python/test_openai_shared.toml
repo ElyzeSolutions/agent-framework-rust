@@ -1,10 +1,4 @@
 [[exclude]]
-reason = "The Python package tells the service in a header which features of the framework a program used. This version does not collect or send that, so there is nothing to remove for other hosts."
-tests = [
-    "openai/tests/openai/test_openai_shared.py::test_feature_usage_hook_stamps_approved_origin_and_strips_custom_origin",
-]
-
-[[exclude]]
 reason = "The test is about the garbage collection of a Python HTTP client. Rust closes a connection when its owner is gone."
 tests = [
     "openai/tests/openai/test_openai_shared.py::test_feature_usage_http_client_preserves_sdk_gc_cleanup",

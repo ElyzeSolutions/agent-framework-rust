@@ -33,6 +33,8 @@
 
 mod approval;
 mod arguments;
+mod challenge;
+mod completion;
 mod credentials;
 mod elicitation;
 mod error;
@@ -47,6 +49,7 @@ mod result;
 mod sampling;
 mod schema_check;
 mod sdk;
+mod secrets;
 mod server;
 #[cfg(feature = "skills")]
 mod skills;
@@ -56,6 +59,8 @@ mod trace;
 
 pub use approval::{Approval, ApprovalLists};
 pub use arguments::ExtraArguments;
+pub use challenge::{Refusal, RefusalKind};
+pub use completion::{Completion, CompletionRequest, CompletionTarget};
 pub use credentials::{CallHeaders, Credentials};
 pub use elicitation::{
     Elicitation, ElicitationAddress, ElicitationAnswer, ElicitationHandler, ElicitationRequest,

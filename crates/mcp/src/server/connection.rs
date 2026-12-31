@@ -12,10 +12,13 @@ use tokio::time::{Duration, Instant};
 use super::Core;
 use super::catalog::Catalog;
 use super::pauses::Pauses;
+use super::sign_in::Visits;
+use crate::credentials::Identity;
 use crate::elicitation::Elicitor;
 use crate::link::{McpHost, McpLink, Notice, SharedHeaders};
 use crate::sampling::Sampler;
-use crate::{McpError, RemoteKind};
+use crate::secrets::without_values;
+use crate::{McpError, Refusal, RemoteKind};
 
 /// One open link with its number. A new link has a larger number.
 pub(crate) struct Open {
@@ -31,9 +34,15 @@ pub(crate) struct Open {
 }
 
 pub(crate) struct Connection {
+    pub(crate) identity: Identity,
     /// The person of the connection, when the credentials name one.
     pub(crate) principal: Option<String>,
     pub(crate) headers: SharedHeaders,
+    /// Who uses the connection now.
+    pub(crate) visits: Visits,
+    /// The lock is held while the program gets new headers.
+    pub(crate) renewing: tokio::sync::Mutex<()>,
+    pub(crate) pauses: Arc<Pauses>,
     /// The lock is held while a link opens. So several calls open only one.
     pub(crate) open: tokio::sync::Mutex<Option<Arc<Open>>>,
     /// Links that the program closed and that still wait for their calls.
@@ -57,10 +66,18 @@ struct Work {
 }
 
 impl Connection {
-    pub(crate) fn new(principal: Option<String>, headers: SharedHeaders) -> Self {
+    pub(crate) fn new(
+        identity: Identity,
+        principal: Option<String>,
+        headers: SharedHeaders,
+    ) -> Self {
         Self {
+            identity,
             principal,
             headers,
+            visits: Visits::default(),
+            renewing: tokio::sync::Mutex::new(()),
+            pauses: Arc::default(),
             open: tokio::sync::Mutex::new(None),
             closing: Mutex::default(),
             loading: tokio::sync::Mutex::new(()),
@@ -216,7 +233,8 @@ pub(crate) struct Host {
     pub(crate) connection: Weak<Connection>,
     pub(crate) sampler: Sampler,
     pub(crate) elicitor: Elicitor,
-    pub(crate) pauses: Pauses,
+    /// The ones of the connection.
+    pub(crate) pauses: Arc<Pauses>,
     pub(crate) server: String,
     /// The program closed the link. What the server says about its lists does not count any more.
     pub(crate) is_over: AtomicBool,
@@ -264,6 +282,16 @@ impl McpHost for Host {
             // The older protocol does not say which call the question is for. A guess could show it to the wrong person.
             let answer = self.elicitor.answer(request, self.person(), None).await;
             answer.map_err(|failure| failure.for_server())
+        })
+    }
+
+    fn renew_headers<'a>(&'a self, refusal: &'a Refusal) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let (Some(core), Some(connection)) = (self.core.upgrade(), self.connection.upgrade())
+            else {
+                return false;
+            };
+            core.renew_headers(&connection, refusal).await
         })
     }
 
@@ -335,21 +363,4 @@ impl Host {
             _ => tracing::error!(server, "{}", trace.log_private(&text)),
         }
     }
-}
-
-/// The text with a mark in place of each part of a header, for example of the token after `Bearer` and of each value of a cookie.
-fn without_values(text: &str, headers: &http::HeaderMap) -> String {
-    let values = headers.values().filter_map(|value| value.to_str().ok());
-    let words = values.flat_map(|value| value.split([' ', '\t', ';', ',', '"']));
-    let parts = words.flat_map(|word| {
-        let value = word.split_once('=').map(|(_, value)| value);
-        [Some(word), value].into_iter().flatten()
-    });
-    // A short value, for example `1`, is no secret, and to take it out would spoil the text. The same is true for the name of a scheme.
-    let is_secret = |part: &&str| part.len() >= 6 && !part.eq_ignore_ascii_case("bearer");
-    let mut secrets: Vec<&str> = parts.filter(is_secret).collect();
-    // A long one can have a short one in it, and must not stay as a rest.
-    secrets.sort_by_key(|secret| std::cmp::Reverse(secret.len()));
-    let secrets = secrets.into_iter();
-    secrets.fold(text.to_owned(), |text, secret| text.replace(secret, "***"))
 }

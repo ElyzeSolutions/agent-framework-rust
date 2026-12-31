@@ -10,10 +10,9 @@ use tracing::instrument::WithSubscriber as _;
 
 use super::Core;
 use super::connection::{Connection, Host, LineLimit, Open};
-use super::pauses::Pauses;
 use crate::McpError;
 use crate::elicitation::{Elicitation, Elicitor};
-use crate::link::{LinkSetup, McpHost, McpLink, McpRequest, Target, in_time};
+use crate::link::{LinkSetup, McpHost, McpLink, McpRequest, Target};
 use crate::sampling::Sampler;
 use crate::trace::Subject;
 
@@ -115,7 +114,7 @@ impl Core {
             connection: Arc::downgrade(connection),
             sampler: Sampler::new(&self.settings.name, self.settings.sampling.clone()),
             elicitor: Elicitor::new(&self.settings.name, self.settings.elicitation.clone()),
-            pauses: Pauses::default(),
+            pauses: Arc::clone(&connection.pauses),
             server: self.settings.name.clone(),
             is_over: AtomicBool::new(false),
             lines: LineLimit::default(),
@@ -136,7 +135,9 @@ impl Core {
             log_level: self.settings.log_level.clone(),
         };
         let span = self.trace.span("initialize", Subject::Nothing);
-        let connect = in_time(self.settings.request_timeout, self.connect(setup));
+        let connect = connection
+            .pauses
+            .in_time(self.settings.request_timeout, self.connect(setup));
         let link = connect.await.inspect_err(|cause| {
             // All runs share the connection, so the switch of the process counts.
             let telemetry = Telemetry::process();
@@ -188,7 +189,8 @@ impl Core {
         }
         let level = level.clone();
         let request = open.link.request(McpRequest::SetLogLevel { level });
-        if let Err(cause) = in_time(self.settings.request_timeout, request).await {
+        let limit = self.settings.request_timeout;
+        if let Err(cause) = open.host.pauses.in_time(limit, request).await {
             let cause = cause.into_error(ErrorKind::Tool, "Failed to set the log level.");
             tracing::warn!(
                 server = self.settings.name,

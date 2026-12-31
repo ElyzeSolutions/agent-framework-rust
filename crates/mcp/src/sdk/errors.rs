@@ -7,7 +7,7 @@ use rmcp::model::ErrorData;
 use rmcp::service::ClientInitializeError;
 use rmcp::transport::streamable_http_client::StreamableHttpError;
 
-use crate::McpError;
+use crate::{McpError, Refusal};
 
 type HttpError = StreamableHttpError<reqwest::Error>;
 
@@ -88,6 +88,15 @@ fn http_error(error: &HttpError) -> Option<McpError> {
         HttpError::UnexpectedServerResponse(text) => return status_error(text),
         _ => return None,
     })
+}
+
+/// What the server wants, when it refused the headers of the person. `None`: it is another error, or new headers cannot help.
+pub(super) fn refusal(error: &HttpError) -> Option<Refusal> {
+    match http_error(error)? {
+        McpError::SignInNeeded { challenge } => Some(Refusal::sign_in(challenge.as_deref())),
+        McpError::Forbidden { challenge } => Refusal::rights(challenge.as_deref()?),
+        _ => None,
+    }
 }
 
 /// The SDK gives some HTTP errors only as `HTTP 401 Unauthorized: body`. The body does not go on: a server can write anything there.

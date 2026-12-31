@@ -7,13 +7,14 @@ use tokio::time::Instant;
 
 use crate::McpError;
 
-/// Counts the questions of a server with a protocol before 2026-07-28 that have no answer yet. Such a server asks while the request is open.
+/// Counts what a connection waits for beside its server: the questions of a server with a protocol before 2026-07-28, which asks while a
+/// request is open, and new headers of the person.
 ///
-/// The protocol does not say which request a question is for, so the clocks of all requests of the connection stand.
+/// Nobody knows which request such a question is for, so the clocks of all requests of the connection stand.
 #[derive(Default)]
 pub(crate) struct Pauses(watch::Sender<usize>);
 
-/// One question without an answer.
+/// One of them, until it is dropped.
 pub(crate) struct Pause<'a>(&'a Pauses);
 
 impl Drop for Pause<'_> {
@@ -23,6 +24,10 @@ impl Drop for Pause<'_> {
             .send_modify(|count| *count = count.saturating_sub(1));
     }
 }
+
+/// The work took longer than this limit.
+#[derive(Debug)]
+pub(crate) struct TooLate(pub(crate) Duration);
 
 impl Pauses {
     pub(crate) fn start(&self) -> Pause<'_> {
@@ -36,8 +41,18 @@ impl Pauses {
         limit: Option<Duration>,
         work: impl Future<Output = Result<T, McpError>>,
     ) -> Result<T, McpError> {
+        let result = self.within(limit, work).await;
+        result.unwrap_or_else(|TooLate(limit)| Err(McpError::TimedOut(limit)))
+    }
+
+    /// The same for any work.
+    pub(crate) async fn within<T>(
+        &self,
+        limit: Option<Duration>,
+        work: impl Future<Output = T>,
+    ) -> Result<T, TooLate> {
         let Some(limit) = limit else {
-            return work.await;
+            return Ok(work.await);
         };
         let mut count = self.0.subscribe();
         let mut left = limit;
@@ -46,14 +61,14 @@ impl Pauses {
             let start = Instant::now();
             tokio::select! {
                 biased;
-                result = &mut work => return result,
+                result = &mut work => return Ok(result),
                 () = until(&mut count, |count| count > 0) => {}
-                () = tokio::time::sleep(left) => return Err(McpError::TimedOut(limit)),
+                () = tokio::time::sleep(left) => return Err(TooLate(limit)),
             }
             left = left.saturating_sub(start.elapsed());
             tokio::select! {
                 biased;
-                result = &mut work => return result,
+                result = &mut work => return Ok(result),
                 () = until(&mut count, |count| count == 0) => {}
             }
         }

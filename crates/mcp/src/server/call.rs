@@ -20,7 +20,10 @@ use crate::result::{
     prompt_text, take_host_properties, tool_contents,
 };
 use crate::trace::Subject;
-use crate::{Approval, McpError, RemoteKind, RemoteTool, arguments, questions, tasks};
+use crate::{
+    Approval, Completion, CompletionRequest, McpError, RemoteKind, RemoteTool, arguments,
+    questions, tasks,
+};
 
 /// What a person must know about the error of [`may_need_old_task`].
 const OLD_TASK: &str = " (A server with protocol 2025-11-25 answers so when the tool runs only as a task of that protocol. This client \
@@ -261,6 +264,20 @@ impl Core {
             answers: None,
         };
         self.send(&request, "resource", uri, values).await
+    }
+
+    /// Asks for values of an argument.
+    pub(crate) async fn complete(
+        self: &Arc<Self>,
+        request: &CompletionRequest,
+        values: &Values,
+    ) -> Result<Completion> {
+        let argument = request.argument.as_str();
+        let request = McpRequest::Complete(request.clone());
+        let result = self
+            .send(&request, "completion of", argument, values)
+            .await?;
+        Ok(Completion::read(result))
     }
 
     /// Sends a request that is no call of a tool or a prompt. The words are for errors.

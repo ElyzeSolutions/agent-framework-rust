@@ -101,11 +101,10 @@ impl Server {
 
     pub fn vector_names(&self, name: &str, id: u64) -> Vec<String> {
         let tables = self.tables.lock().unwrap();
-        tables[name].points[&Id::Number(id)]
-            .vectors
-            .keys()
-            .cloned()
-            .collect()
+        let point = &tables[name].points[&Id::Number(id)];
+        let mut names: Vec<_> = point.vectors.keys().cloned().collect();
+        names.sort();
+        names
     }
 
     /// The ids of the points that fit a filter in the form of Qdrant.

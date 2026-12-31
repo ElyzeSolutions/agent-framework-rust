@@ -977,6 +977,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A workflow that ends with the answer of an agent has the output mode `text`. Python finds no mode for it.
 - A workflow that starts with messages of the framework gets no input mode, and a part never becomes such a message. A caller from
   outside could else write a message of the system or the result of a tool.
+- An answer of an agent inside of another output, for example in a list, goes out without its `continuation_token` and its
+  `_operation_state`. With the token a caller could go on with the work at the provider. Python shows them.
 - The modes for the conversion come from the card, so there is no conversion with modes that nobody knows yet. In Python this is an error
   at run time.
 

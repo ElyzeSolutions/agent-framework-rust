@@ -57,19 +57,14 @@ pub(crate) trait Action: Send + Sync + 'static {
     fn run(&self, call: &mut Call) -> impl Future<Output = Result<Option<Step>>> + Send;
 }
 
-/// An action that asks the outside.
-pub(crate) trait Asking: Action {
-    /// What it asks.
-    type Question: WorkflowData;
-    /// What it needs.
-    type Answer: WorkflowData;
-
+/// An action that asks the outside: it asks `Q` and needs `A`.
+pub(crate) trait Asking<Q, A>: Action {
     /// Goes on with an answer.
     fn resume(
         &self,
         call: &mut Call,
-        question: Self::Question,
-        answer: Self::Answer,
+        question: Q,
+        answer: A,
     ) -> impl Future<Output = Result<Option<Step>>> + Send;
 }
 
@@ -114,16 +109,14 @@ pub(crate) fn node(names: Names<'_>, shared: &Shared, action: impl Action) -> Re
     start(names, shared, &Arc::new(action)).build()
 }
 
-/// Makes a node of an action that asks.
-///
-/// # Errors
-///
-/// The id is empty.
-pub(crate) fn asking<A: Asking>(names: Names<'_>, shared: &Shared, action: A) -> Result<Executor> {
-    let action = Arc::new(action);
-    let builder = start(names, shared, &action);
-    let shared = shared.clone();
-    let resume = move |question: A::Question, answer: A::Answer, ctx: Place| {
+/// Adds the way back with an answer.
+fn answers<Q: WorkflowData, A: WorkflowData>(
+    builder: ExecutorBuilder,
+    shared: &Shared,
+    action: &Arc<impl Asking<Q, A>>,
+) -> ExecutorBuilder {
+    let (action, shared) = (Arc::clone(action), shared.clone());
+    let resume = move |question: Q, answer: A, ctx: Place| {
         let (action, shared) = (Arc::clone(&action), shared.clone());
         async move {
             let mut call = Call::open(&shared, ctx, Step::Done)?;
@@ -131,5 +124,42 @@ pub(crate) fn asking<A: Asking>(names: Names<'_>, shared: &Shared, action: A) ->
             HandlerResult::Ok(call.close(next)?)
         }
     };
-    builder.on_answer(resume).build()
+    builder.on_answer(resume)
+}
+
+/// Makes a node of an action that asks.
+///
+/// # Errors
+///
+/// The id is empty.
+pub(crate) fn asking<Q: WorkflowData, A: WorkflowData>(
+    names: Names<'_>,
+    shared: &Shared,
+    action: impl Asking<Q, A>,
+) -> Result<Executor> {
+    let action = Arc::new(action);
+    answers(start(names, shared, &action), shared, &action).build()
+}
+
+/// Makes a node of a tool that can ask whether it can run, and then for the result.
+///
+/// # Errors
+///
+/// The id is empty.
+pub(crate) fn asking_twice<Q, A, R, B, T>(
+    names: Names<'_>,
+    shared: &Shared,
+    action: T,
+) -> Result<Executor>
+where
+    Q: WorkflowData,
+    A: WorkflowData,
+    R: WorkflowData,
+    B: WorkflowData,
+    T: Asking<Q, A> + Asking<R, B>,
+{
+    let action = Arc::new(action);
+    let builder = start(names, shared, &action);
+    let builder = answers::<Q, A>(builder, shared, &action);
+    answers::<R, B>(builder, shared, &action).build()
 }

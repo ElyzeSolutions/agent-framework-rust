@@ -12,6 +12,7 @@ mod loops;
 mod mcp;
 mod parse;
 mod question;
+mod shape;
 mod tables;
 mod term;
 mod tool;
@@ -27,9 +28,9 @@ pub(crate) use fields::Fields;
 pub(crate) use loops::{Loop, Next, Start};
 pub use mcp::McpToolApprovalRequest;
 pub use question::{ExternalInputRequest, ExternalInputResponse};
-pub use tool::ToolApprovalRequest;
+pub use tool::{FunctionCallRequest, FunctionCallResponse, ToolApprovalRequest};
 
-use crate::workflow::{Call, Names, Quick, Services, Shared, Step, asking, node};
+use crate::workflow::{Call, Names, Quick, Services, Shared, Step, asking, asking_twice, node};
 use agent::CallAgent;
 use http::SendRequest;
 use mcp::CallServer;
@@ -40,10 +41,11 @@ use tool::CallTool;
 type Work = Box<dyn Fn(&mut Call) -> Result<()> + Send + Sync>;
 
 /// The actions that are one node of the graph. The names of the control flow are in [`CONTROL`].
-const KINDS: [&str; 25] = [
+const KINDS: [&str; 26] = [
     "AddConversationMessage",
     "CancelAllDialogs",
     "CancelDialog",
+    "CancelWorkflow",
     "ClearAllVariables",
     "CopyConversationMessages",
     "CreateConversation",
@@ -94,7 +96,12 @@ pub(crate) fn kinds() -> String {
 pub(crate) fn is_end(kind: &str) -> bool {
     matches!(
         kind,
-        "EndWorkflow" | "EndDialog" | "EndConversation" | "CancelDialog" | "CancelAllDialogs"
+        "EndWorkflow"
+            | "EndDialog"
+            | "EndConversation"
+            | "CancelDialog"
+            | "CancelAllDialogs"
+            | "CancelWorkflow"
     )
 }
 
@@ -126,7 +133,16 @@ pub(crate) fn make(fields: Fields<'_>, shared: &Shared, services: &Services) -> 
         "Question" => return asking(names, shared, Question::read(fields)?),
         "InvokeAzureAgent" => return asking(names, shared, CallAgent::read(fields, services)?),
         "HttpRequestAction" => return node(names, shared, SendRequest::read(fields, services)?),
-        "InvokeFunctionTool" => return asking(names, shared, CallTool::read(fields, services)?),
+        "InvokeFunctionTool" => {
+            let tool = CallTool::read(fields, services)?;
+            return asking_twice::<
+                ToolApprovalRequest,
+                ToolApprovalResponse,
+                FunctionCallRequest,
+                FunctionCallResponse,
+                _,
+            >(names, shared, tool);
+        }
         "InvokeMcpTool" => return asking(names, shared, CallServer::read(fields, services)?),
         "RequestExternalInput" => return asking(names, shared, Question::read_external(fields)?),
         _ => return Err(fields.error("this kind of action is not supported")),

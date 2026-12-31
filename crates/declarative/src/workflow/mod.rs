@@ -12,6 +12,8 @@ mod step;
 
 pub use definition::WorkflowDefinition;
 pub use factory::WorkflowFactory;
-pub(crate) use node::{Action, Asking, Call, Names, Place, Quick, Shared, asking, node};
+pub(crate) use node::{
+    Action, Asking, Call, Names, Place, Quick, Shared, asking, asking_twice, node,
+};
 pub(crate) use services::Services;
 pub(crate) use step::Step;

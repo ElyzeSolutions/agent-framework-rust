@@ -65,6 +65,12 @@ pub(super) fn add_message(fields: Fields<'_>) -> Result<Work> {
     let conversation = Conversation::read(fields);
     let target = fields.variable("message")?;
     let role = fields.text("role").unwrap_or("user").to_lowercase();
+    // .NET documents this name for the messages of an agent.
+    let role = if role == "agent" {
+        "assistant".to_owned()
+    } else {
+        role
+    };
     let metadata = fields.term("metadata");
     let mut parts = Vec::new();
     match fields.get("content") {

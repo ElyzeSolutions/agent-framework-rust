@@ -17,7 +17,8 @@ mod yaml;
 
 pub use action::{
     AgentExternalInputRequest, AgentExternalInputResponse, ExternalInputRequest,
-    ExternalInputResponse, McpToolApprovalRequest, ToolApprovalRequest, ToolApprovalResponse,
+    ExternalInputResponse, FunctionCallRequest, FunctionCallResponse, McpToolApprovalRequest,
+    ToolApprovalRequest, ToolApprovalResponse,
 };
 pub use definition::{
     AgentDefinition, AgentManifest, AllowedValues, ApprovalMode, Binding, ConnectionDefinition,

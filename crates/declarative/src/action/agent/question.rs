@@ -7,6 +7,8 @@ use agent_framework_workflows::{DataType, DataValue, WorkflowData};
 use serde::{Deserialize, Serialize};
 
 /// The answer of an agent, with the question for more input. Answer it with an [`AgentExternalInputResponse`].
+///
+/// `messages` can have the question whether a tool of the agent can run. Then a message with the answer to it is necessary.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct AgentExternalInputRequest {
     /// The id of the question. The run of the workflow uses the same one.
@@ -90,6 +92,9 @@ pub(super) struct Rounds {
     pub(super) iteration: u64,
     #[serde(default)]
     pub(super) conversation: Option<String>,
+    /// True when the agent waits for a decision about a tool. Then it goes on also without `externalLoop`.
+    #[serde(default)]
+    pub(super) is_waiting: bool,
 }
 
 impl Rounds {

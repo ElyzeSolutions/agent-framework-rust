@@ -181,10 +181,7 @@ impl Action for CallServer {
     }
 }
 
-impl Asking for CallServer {
-    type Question = McpToolApprovalRequest;
-    type Answer = ToolApprovalResponse;
-
+impl Asking<McpToolApprovalRequest, ToolApprovalResponse> for CallServer {
     async fn resume(
         &self,
         call: &mut Call,

@@ -66,7 +66,8 @@ pub(super) fn reset(fields: Fields<'_>) -> Result<Work> {
 
 /// `ClearAllVariables`: forgets the variables of the author.
 ///
-/// Only `ConversationScopedVariables` is known: the other scopes of this field do not exist in a workflow.
+/// `variables` is `ConversationScopedVariables` for `Local`, which is the default, or `AllGlobalVariables` for `Global`. The other scopes of
+/// this field do not exist in a workflow.
 pub(super) fn clear(fields: Fields<'_>) -> Work {
     let scope = fields.term("variables");
     Box::new(move |call| {
@@ -77,8 +78,11 @@ pub(super) fn clear(fields: Fields<'_>) -> Work {
         if scope.is_empty() || scope.eq_ignore_ascii_case("ConversationScopedVariables") {
             return call.state.clear_local();
         }
+        if scope.eq_ignore_ascii_case("AllGlobalVariables") {
+            return call.state.clear_global();
+        }
         tracing::warn!(
-            "ClearAllVariables does nothing for this scope: only ConversationScopedVariables exists"
+            "ClearAllVariables does nothing for this scope: a workflow has only ConversationScopedVariables and AllGlobalVariables"
         );
         Ok(())
     })

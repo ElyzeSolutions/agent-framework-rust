@@ -1,13 +1,18 @@
 //! `Question` and `RequestExternalInput`: the workflow asks a person and waits.
 
+mod checks;
+mod entity;
+
 use std::future::ready;
 
-use agent_framework_core::types::{JsonMap, Result};
+use agent_framework_core::types::{JsonMap, Message, Result};
 use agent_framework_workflows::{DataType, DataValue, WorkflowData};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
+use self::checks::{Checked, Checks, Skip};
+use super::agent::add;
 use super::fields::Fields;
 use super::term::{Prose, Term};
 use crate::value::{Record, Value};
@@ -24,7 +29,8 @@ pub struct ExternalInputRequest {
     #[serde(default = "external")]
     pub request_type: String,
     /// More about the question: `choices`, `allow_free_text`, `default_value`, `output_property`, `required_fields`,
-    /// `timeout_seconds`, and the values of the definition. The workflow enforces none of them: they are for the user interface.
+    /// `timeout_seconds`, `attempt`, and the values of the definition. They are for the user interface: only an `entity` in the definition
+    /// makes the workflow check an answer.
     #[serde(default)]
     pub metadata: JsonMap,
 }
@@ -95,21 +101,36 @@ impl WorkflowData for ExternalInputResponse {
 
 /// One question to the outside.
 pub(crate) struct Question {
+    /// The id of the action.
+    id: String,
     text: Prose,
     request_type: String,
     /// What the user interface gets, without the default value.
     metadata: JsonMap,
     target: String,
+    checks: Option<Checks>,
+    skip: Option<Skip>,
+    /// True adds the answer to the conversation.
+    is_sent: bool,
 }
+
+/// Where the number of the attempt is in a question that the workflow can ask again.
+const ATTEMPT: &str = "attempt";
 
 impl Question {
     /// Reads `Question`: `question` or `text`, `variable` or `output.property` or `property`, `default`, `choices` and
-    /// `allowFreeText`. `prompt` is the name of .NET for a text that can also have `{Local.name}` in it.
+    /// `allowFreeText`. `prompt` is the name of .NET for a text that can also have `{Local.name}` in it. [`Checks`] and [`Skip`] read the
+    /// other fields of .NET.
     pub(crate) fn read(fields: Fields<'_>) -> Result<Self> {
         let default = fields.first(&["default", "defaultValue"]);
         let choices = match fields.get("choices") {
             Some(Value::Table(rows)) if !rows.is_empty() => rows.iter().map(choice).collect(),
             _ => serde_json::Value::Null,
+        };
+        let checks = Checks::read(fields)?;
+        let choices = match checks.as_ref().and_then(Checks::choices) {
+            Some(own) if choices.is_null() => own,
+            _ => choices,
         };
         let free = fields.get("allowFreeText");
         let target = target(fields, "Local.answer")?;
@@ -126,10 +147,14 @@ impl Question {
             ),
         ]);
         Ok(Self {
+            id: fields.id.to_owned(),
             text: text(fields, "question", "text", "prompt"),
             request_type: "question".to_owned(),
             metadata,
             target,
+            checks,
+            skip: Skip::read(fields),
+            is_sent: fields.get("autoSend") == Some(&Value::Boolean(true)),
         })
     }
 
@@ -157,24 +182,72 @@ impl Question {
         }
         let request_type = fields.text("requestType").unwrap_or("external");
         Ok(Self {
+            id: fields.id.to_owned(),
             text: text(fields, "prompt", "message", "message"),
             request_type: request_type.to_owned(),
             metadata,
             target,
+            checks: None,
+            skip: None,
+            is_sent: false,
         })
     }
 
-    fn ask(&self, call: &Call) -> Result<()> {
+    fn ask(&self, call: &Call, attempt: i64) -> Result<()> {
+        let mut metadata = self.metadata.clone();
+        if self.checks.is_some() {
+            metadata.insert(ATTEMPT.to_owned(), attempt.into());
+        }
         let request = ExternalInputRequest {
             request_id: Uuid::new_v4().to_string(),
             message: self.text.text(&call.state)?,
             request_type: self.request_type.clone(),
-            metadata: self.metadata.clone(),
+            metadata,
         };
         let id = request.request_id.clone();
         call.ctx
             .ask_with_id::<_, ExternalInputResponse>(&id, request);
         Ok(())
+    }
+
+    fn start(&self, call: &Call) -> Result<Option<Step>> {
+        if let Some(skip) = &self.skip
+            && skip.is_answered(call, &self.id, &self.target)?
+        {
+            return Ok(Some(Step::Done));
+        }
+        self.ask(call, 1)?;
+        Ok(None)
+    }
+
+    fn take(
+        &self,
+        call: &mut Call,
+        question: &ExternalInputRequest,
+        answer: &Value,
+    ) -> Result<Option<Step>> {
+        let attempt = question.metadata.get(ATTEMPT);
+        let attempt = attempt.and_then(serde_json::Value::as_i64).unwrap_or(1);
+        let checked = match &self.checks {
+            Some(checks) => checks.check(call, answer, attempt)?,
+            None => Checked::Fits(answer.clone()),
+        };
+        let (value, is_sent) = match checked {
+            Checked::Fits(value) => (value, self.is_sent),
+            Checked::Default(value) => (value, false),
+            Checked::Again => {
+                self.ask(call, attempt.saturating_add(1))?;
+                return Ok(None);
+            }
+        };
+        if is_sent {
+            let text = answer.to_text().into_owned();
+            let id = Uuid::new_v4().to_string();
+            add(call, None, &Message::user(text.as_str()))?;
+            call.state.set_last_message(&text, &id)?;
+        }
+        call.state.set(&self.target, value)?;
+        Ok(Some(Step::Done))
     }
 }
 
@@ -233,21 +306,17 @@ fn choice(choice: &Value) -> serde_json::Value {
 
 impl Action for Question {
     fn run(&self, call: &mut Call) -> impl Future<Output = Result<Option<Step>>> + Send {
-        ready(self.ask(call).map(|()| None))
+        ready(self.start(call))
     }
 }
 
-impl Asking for Question {
-    type Question = ExternalInputRequest;
-    type Answer = ExternalInputResponse;
-
+impl Asking<ExternalInputRequest, ExternalInputResponse> for Question {
     fn resume(
         &self,
         call: &mut Call,
-        _question: ExternalInputRequest,
+        question: ExternalInputRequest,
         answer: ExternalInputResponse,
     ) -> impl Future<Output = Result<Option<Step>>> + Send {
-        let set = call.state.set(&self.target, answer.into_value());
-        ready(set.map(|()| Some(Step::Done)))
+        ready(self.take(call, &question, &answer.into_value()))
     }
 }

@@ -6,7 +6,7 @@ use super::Work;
 use super::fields::Fields;
 use super::term::Term;
 use crate::state::WorkflowState;
-use crate::value::Value;
+use crate::value::{Record, Value};
 
 /// What to do. Both actions, and the forms of .NET, lead here.
 enum Change {
@@ -20,7 +20,7 @@ enum Change {
         row: Term,
         key: Option<String>,
     },
-    /// Removes each row of a table of rows.
+    /// Removes each row of a table of rows. Another value changes nothing.
     RemoveAll {
         rows: Term,
     },
@@ -187,6 +187,9 @@ impl Edit {
             Some(value) => vec![value.clone()],
         };
         let changed = self.change.apply(&mut rows, state)?;
+        let Some(changed) = changed else {
+            return Ok(());
+        };
         state.set(&self.table, Value::Table(rows))?;
         match &self.result {
             Some(result) => state.set(result, changed),
@@ -196,8 +199,8 @@ impl Edit {
 }
 
 impl Change {
-    /// Changes the rows and gives the row that it added or took.
-    fn apply(&self, rows: &mut Vec<Value>, state: &WorkflowState) -> Result<Value> {
+    /// Changes the rows and gives the value for the result: the row that it added or took. Nothing: no variable changes.
+    fn apply(&self, rows: &mut Vec<Value>, state: &WorkflowState) -> Result<Option<Value>> {
         match self {
             Self::Add { row, index } => {
                 let row = row.value(state)?;
@@ -206,7 +209,7 @@ impl Change {
                     None => None,
                 };
                 rows.insert(place(at, rows.len()), row.clone());
-                return Ok(row);
+                return Ok(Some(row));
             }
             Self::Remove { row, key } => {
                 let row = row.value(state)?;
@@ -223,9 +226,11 @@ impl Change {
                 }
             }
             Self::RemoveAll { rows: unwanted } => {
-                if let Value::Table(unwanted) = unwanted.value(state)? {
-                    rows.retain(|row| !unwanted.contains(row));
-                }
+                let Value::Table(unwanted) = unwanted.value(state)? else {
+                    return Ok(None);
+                };
+                rows.retain(|row| !unwanted.contains(row));
+                return Ok(Some(Record::new().into()));
             }
             Self::RemoveAt { index } => {
                 if let Some(index) = known(index, rows.len(), state)? {
@@ -255,14 +260,14 @@ impl Change {
             }
             Self::Take { last } => {
                 let row = match (rows.len().checked_sub(1), last) {
-                    (None, _) => return Ok(Value::Blank),
+                    (None, _) => return Ok(Some(Value::Blank)),
                     (Some(end), true) => rows.remove(end),
                     (Some(_), false) => rows.remove(0),
                 };
-                return Ok(row);
+                return Ok(Some(row));
             }
         }
-        Ok(Value::Blank)
+        Ok(Some(Value::Blank))
     }
 }
 

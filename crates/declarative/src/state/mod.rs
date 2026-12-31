@@ -217,6 +217,14 @@ impl WorkflowState {
         self.write(&["Local"], Record::new().into())
     }
 
+    /// Forgets the variables of the scope `Global`.
+    pub(crate) fn clear_global(&mut self) -> Result<()> {
+        if path::find(&self.data, &["Custom", "Global"]).is_some() {
+            self.write(&["Custom", "Global"], Record::new().into())?;
+        }
+        Ok(())
+    }
+
     /// Adds a message to the conversation.
     ///
     /// # Errors

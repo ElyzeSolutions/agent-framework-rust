@@ -21,6 +21,8 @@ fn a_text_can_call_a_function() {
         ("Hi {Upper(Local.name)}!", "Hi ADA!"),
         ("{Concat(Local.name, \"}\")}", "ada}"),
         ("{Upper(Local.name)}{Local.name}", "ADAada"),
+        ("{Upper(Local.name) }", "ADA"),
+        ("{Upper(Local.name) & \"!\"}", "ADA!"),
     ] {
         assert_eq!(state.interpolate(template).unwrap(), expected);
     }
@@ -39,7 +41,6 @@ fn braces_without_a_known_function_stay() {
     for text in [
         "{unknown(Local.name)}",
         "{Upper(}",
-        "{Upper(Local.name) }",
         "{\"call\": \"Upper(1)\"}",
         "function f() { return g(1)}",
         "{f(ü",

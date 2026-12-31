@@ -9,6 +9,9 @@ use crate::formula::Formula;
 /// The longest function call in a text, in bytes. So the search for its end is short, also when a text has many braces.
 const LONGEST_CALL: usize = 1_000;
 
+/// How many closing braces can be the end of a call: a record in it has one, too.
+const MOST_ENDS: usize = 4;
+
 /// What stands between two braces.
 pub(super) enum Slot<'t> {
     /// `{Local.name}`
@@ -69,15 +72,16 @@ fn path_at_start(text: &str) -> Option<(Slot<'_>, &str)> {
     is_path.then_some((Slot::Path(path), after))
 }
 
-/// The call of `Name(...)}...`, and the text after the brace. Only a formula that can be read is a call, so other text stays.
+/// The call of `Name(...)}...` or `Name(...).field}...`, and the text after the brace. Only a formula that can be read is a call, so other text stays.
 fn call_at_start(text: &str) -> Option<(Slot<'_>, &str)> {
     let end = text.len().min(LONGEST_CALL);
     let near = text.get(..text.floor_char_boundary(end))?;
-    let (name, _) = near.split_once('(')?;
-    let (call, _) = near.split_once(")}").filter(|_| is_name(name))?;
-    let formula = Formula::parse(text.get(..=call.len())?).ok()?;
-    let after = text.get(call.len() + 2..)?;
-    Some((Slot::Call(Box::new(formula)), after))
+    near.split_once('(').filter(|(name, _)| is_name(name))?;
+    let mut ends = near.match_indices('}').take(MOST_ENDS);
+    ends.find_map(|(end, _)| {
+        let formula = Formula::parse(text.get(..end)?).ok()?;
+        Some((Slot::Call(Box::new(formula)), text.get(end + 1..)?))
+    })
 }
 
 fn is_name(text: &str) -> bool {

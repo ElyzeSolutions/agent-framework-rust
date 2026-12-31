@@ -1,15 +1,19 @@
 //! `InvokeFunctionTool`: runs a tool of the program, with or without a question to a person before.
 
+mod host;
+
 use std::collections::BTreeMap;
+use std::future::ready;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Content, JsonMap, Message, Result, Role};
-use agent_framework_core::{Tool, ToolContext, ToolError};
+use agent_framework_core::{Tool, ToolContext, ToolError, ToolRunner};
 use agent_framework_workflows::{DataType, WorkflowData};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use super::agent::auto_send;
+pub use self::host::{FunctionCallRequest, FunctionCallResponse};
+use super::agent::{add, auto_send};
 use super::approval::ToolApprovalResponse;
 use super::fields::Fields;
 use super::term::Term;
@@ -46,13 +50,15 @@ pub(super) struct CallTool {
     result: Option<String>,
     /// True shows the result to the user.
     auto_send: Term,
+    /// The conversation that gets the result, too.
+    conversation: Term,
 }
 
 /// What a tool gave, or why it gave nothing.
 type Outcome = Result<Value, String>;
 
 impl CallTool {
-    /// Reads `functionName`, `arguments`, `requireApproval`, and `output` with `result`, `messages` and `autoSend`.
+    /// Reads `functionName`, `arguments`, `requireApproval`, `conversationId`, and `output` with `result`, `messages` and `autoSend`.
     pub(super) fn read(fields: Fields<'_>, services: &Services) -> Result<Self> {
         let output = fields.inner("output");
         let read = |name| match output {
@@ -68,6 +74,7 @@ impl CallTool {
             messages: read("messages")?,
             result: read("result")?,
             auto_send: auto_send(output),
+            conversation: fields.term_or_blank("conversationId"),
         })
     }
 
@@ -81,12 +88,46 @@ impl CallTool {
         Ok(())
     }
 
+    /// Runs the tool, or gives the call to the host and waits.
+    async fn call(&self, call: &mut Call, name: &str, arguments: JsonMap) -> Result<Option<Step>> {
+        let is_host = |tool: &&Tool| matches!(tool.runner(), ToolRunner::Host);
+        let host = self.tools.get(name).filter(is_host);
+        let arguments = match host.map(|tool| tool.check_arguments(arguments.clone())) {
+            None => return self.run_here(call, name, arguments).await,
+            Some(Ok(arguments)) => arguments,
+            Some(Err(error)) => {
+                let outcome = outcome(Err(error))?;
+                self.finish(
+                    call,
+                    (name, &Uuid::new_v4().to_string()),
+                    &arguments,
+                    outcome,
+                )?;
+                return Ok(Some(Step::Done));
+            }
+        };
+        let question = FunctionCallRequest {
+            request_id: Uuid::new_v4().to_string(),
+            function_name: name.to_owned(),
+            arguments,
+        };
+        let id = question.request_id.clone();
+        call.ctx
+            .ask_with_id::<_, FunctionCallResponse>(&id, question);
+        Ok(None)
+    }
+
     /// Runs the tool. Its failure is a value of the workflow, not an error of the run.
-    async fn call(&self, call: &mut Call, name: &str, arguments: JsonMap) -> Result<()> {
-        // A mistake in the formula must show before the tool does anything.
-        let is_shown = self.auto_send.value(&call.state)?.is_truthy();
+    async fn run_here(
+        &self,
+        call: &mut Call,
+        name: &str,
+        arguments: JsonMap,
+    ) -> Result<Option<Step>> {
+        // A mistake in the formulas must show before the tool does anything.
+        self.auto_send.value(&call.state)?;
+        self.conversation.value(&call.state)?;
         let call_id = Uuid::new_v4().to_string();
-        let shown = serde_json::to_string(&arguments)?;
         let outcome = match self.tools.get(name) {
             Some(tool) => {
                 let context = ToolContext {
@@ -95,10 +136,24 @@ impl CallTool {
                     call_id: call_id.clone(),
                     ..ToolContext::default()
                 };
-                outcome(tool.invoke_raw(arguments, context).await)?
+                outcome(tool.invoke_raw(arguments.clone(), context).await)?
             }
             None => Err(format!("Function '{name}' not found in registry")),
         };
+        self.finish(call, (name, &call_id), &arguments, outcome)?;
+        Ok(Some(Step::Done))
+    }
+
+    /// Writes what the function gave to all its places. The function has its name and the id of its call.
+    fn finish(
+        &self,
+        call: &mut Call,
+        (name, call_id): (&str, &str),
+        arguments: &JsonMap,
+        outcome: Outcome,
+    ) -> Result<()> {
+        let is_shown = self.auto_send.value(&call.state)?.is_truthy();
+        let conversation = self.conversation.text(&call.state)?;
         let value = match outcome {
             Ok(value) => value,
             Err(error) => {
@@ -108,15 +163,21 @@ impl CallTool {
             }
         };
         let text = value.to_text().into_owned();
+        let shown = serde_json::to_string(arguments)?;
         let asked = Message::new(
             Role::ASSISTANT,
-            vec![Content::function_call(call_id.as_str(), name, shown)],
+            vec![Content::function_call(call_id, name, shown)],
         );
         let answered = Message::new(
             Role::TOOL,
             vec![Content::function_result(call_id, text.as_str())],
         );
         let messages = vec![message::to_value(&asked)?, message::to_value(&answered)?];
+        if !conversation.is_empty() && !text.is_empty() {
+            // The model did not ask for this call, so the result is not one of a tool: a service would refuse it.
+            let text = format!("[Function {name} result]: {text}");
+            add(call, Some(&conversation), &Message::user(text))?;
+        }
         if is_shown && !value.is_blank() {
             call.ctx.output(text);
         }
@@ -201,15 +262,11 @@ impl Action for CallTool {
                 .ask_with_id::<_, ToolApprovalResponse>(&id, question);
             return Ok(None);
         }
-        self.call(call, &name, arguments).await?;
-        Ok(Some(Step::Done))
+        self.call(call, &name, arguments).await
     }
 }
 
-impl Asking for CallTool {
-    type Question = ToolApprovalRequest;
-    type Answer = ToolApprovalResponse;
-
+impl Asking<ToolApprovalRequest, ToolApprovalResponse> for CallTool {
     async fn resume(
         &self,
         call: &mut Call,
@@ -218,10 +275,26 @@ impl Asking for CallTool {
     ) -> Result<Option<Step>> {
         let name = &question.function_name;
         if answer.approved {
-            self.call(call, name, question.arguments).await?;
-        } else {
-            self.keep(call, answer.as_result(), answer.as_messages(name)?)?;
+            return self.call(call, name, question.arguments).await;
         }
+        self.keep(call, answer.as_result(), answer.as_messages(name)?)?;
         Ok(Some(Step::Done))
+    }
+}
+
+impl Asking<FunctionCallRequest, FunctionCallResponse> for CallTool {
+    fn resume(
+        &self,
+        call: &mut Call,
+        question: FunctionCallRequest,
+        answer: FunctionCallResponse,
+    ) -> impl Future<Output = Result<Option<Step>>> + Send {
+        let outcome = match answer.error {
+            Some(error) => Err(error),
+            None => Ok(answer.result.into()),
+        };
+        let function = (&*question.function_name, &*question.request_id);
+        let done = self.finish(call, function, &question.arguments, outcome);
+        ready(done.map(|()| Some(Step::Done)))
     }
 }

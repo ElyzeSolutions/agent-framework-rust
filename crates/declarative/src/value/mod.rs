@@ -1,5 +1,6 @@
 //! The one value type of this crate: what a definition holds, what a formula gives, and what the state of a workflow keeps.
 
+pub(crate) mod moment;
 mod number;
 mod record;
 

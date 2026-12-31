@@ -7,7 +7,7 @@ mod question;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
+use agent_framework_core::types::{AgentResponse, ContentKind, Error, ErrorKind, Message, Result};
 use agent_framework_core::{Agent, Delivery, RunRequest};
 use uuid::Uuid;
 
@@ -46,6 +46,12 @@ impl CallAgent {
             None if agent.is_some() => fields.term("agentName"),
             None => fields.term("agent").or(fields.term("agentName")),
         };
+        if agent.is_some_and(|agent| agent.get("version").is_some()) {
+            tracing::warn!(
+                action = fields.id,
+                "The field 'agent.version' has no effect: the program registers one agent for each name"
+            );
+        }
         let repeat = fields
             .inner("input")
             .and_then(|input| input.inner("externalLoop"));
@@ -98,11 +104,8 @@ impl CallAgent {
         request.delivery = Delivery::Whole;
         let answer = agent.respond(request).finish().await;
         let answer = answer.map_err(|error| about(name, error))?;
-        if answer.user_input_requests().next().is_some() {
-            tracing::warn!(
-                agent = name,
-                "The agent waits for an approval, but this action cannot ask for one. The tool did not run"
-            );
+        if let Some(error) = failure_of(name, &answer) {
+            return Err(error);
         }
         let text = answer.text();
         if is_shown && !text.is_empty() {
@@ -141,6 +144,35 @@ impl CallAgent {
             .ask_with_id::<_, AgentExternalInputResponse>(&id, question);
         Ok(())
     }
+}
+
+/// The error of an answer that says that the agent failed. The last one counts: a general error can come before the real one.
+fn failure_of(name: &str, answer: &AgentResponse) -> Option<Error> {
+    let mut contents = answer
+        .messages
+        .iter()
+        .rev()
+        .flat_map(|message| message.contents.iter().rev());
+    let error = contents.find_map(|content| match &content.kind {
+        ContentKind::Error(error) => Some(error),
+        _ => None,
+    })?;
+    let or = |text: &Option<String>, other: &str| {
+        let text = text
+            .as_deref()
+            .map(str::trim)
+            .filter(|text| !text.is_empty());
+        text.unwrap_or(other).to_owned()
+    };
+    let code = or(&error.error_code, "unknown");
+    let message = or(&error.message, "No error message was provided.");
+    let text = format!("Agent '{name}' failed [{code}]: {message}");
+    Some(Error::new(ErrorKind::AgentInvalidResponse, text))
+}
+
+/// True when a person must decide about a tool of the agent before it can go on.
+fn waits(answer: &AgentResponse) -> bool {
+    answer.user_input_requests().next().is_some()
 }
 
 /// Adds a message to a conversation. Without an id it is the one of the workflow.
@@ -189,23 +221,22 @@ impl Action for CallAgent {
         let answer = self
             .ask(call, &name, conversation.as_deref(), input)
             .await?;
-        if !self.wants_more(call)? {
+        let is_waiting = waits(&answer);
+        if !is_waiting && !self.wants_more(call)? {
             return Ok(Some(Step::Done));
         }
         let rounds = Rounds {
             agent_name: name,
             iteration: 1,
             conversation,
+            is_waiting,
         };
         Self::wait(call, rounds, &answer)?;
         Ok(None)
     }
 }
 
-impl Asking for CallAgent {
-    type Question = AgentExternalInputRequest;
-    type Answer = AgentExternalInputResponse;
-
+impl Asking<AgentExternalInputRequest, AgentExternalInputResponse> for CallAgent {
     async fn resume(
         &self,
         call: &mut Call,
@@ -228,13 +259,14 @@ impl Asking for CallAgent {
         call.state.set("Local.userInput", input.as_str())?;
         let last = Record::new().with("Text", input.as_str());
         call.state.set("System.LastMessage", last)?;
-        if !self.wants_more(call)? {
+        if !rounds.is_waiting && !self.wants_more(call)? {
             return Ok(Some(Step::Done));
         }
         let answer = self
             .ask(call, &rounds.agent_name, conversation, input)
             .await?;
-        if !self.wants_more(call)? {
+        let is_waiting = waits(&answer);
+        if !is_waiting && !self.wants_more(call)? {
             return Ok(Some(Step::Done));
         }
         if rounds.iteration >= self.max_rounds {
@@ -247,6 +279,7 @@ impl Asking for CallAgent {
         }
         let rounds = Rounds {
             iteration: rounds.iteration.saturating_add(1),
+            is_waiting,
             ..rounds
         };
         Self::wait(call, rounds, &answer)?;

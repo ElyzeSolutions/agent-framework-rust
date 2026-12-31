@@ -114,6 +114,14 @@ impl<'a> Planner<'a> {
 
     fn action(&mut self, action: &'a Record, around: Around<'_>) -> Result<Option<Part>> {
         let kind = kind_of(action);
+        if action.get("disabled") == Some(&Value::Boolean(true)) {
+            // It keeps its place, so a jump to it goes on with the next action.
+            let id = self.pass_for(action, kind, |index| format!("{kind}_{index}"), Step::Done)?;
+            return Ok(Some(Part {
+                exits: always(&id),
+                entry: id,
+            }));
+        }
         match kind {
             "If" | "ConditionGroup" => return self.condition(action, kind, around).map(Some),
             "Foreach" => return self.repeat(action, around).map(Some),
@@ -128,6 +136,7 @@ impl<'a> Planner<'a> {
         if action::known_kind(kind).is_none() {
             tracing::warn!(
                 kind,
+                action = id_of(action),
                 "This kind of action is unknown and has no effect. The known ones are {}",
                 action::kinds()
             );

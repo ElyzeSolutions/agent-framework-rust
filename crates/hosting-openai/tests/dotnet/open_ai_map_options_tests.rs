@@ -5,7 +5,7 @@ use agent_framework_hosting_openai::chat_completions::chat_completions_to_run;
 use agent_framework_hosting_openai::responses::{
     ResponsesServer, ResponsesSettings, responses_to_run,
 };
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::{Value, json};
 
 use crate::chat::{PATH, ask, chat_with};
@@ -21,7 +21,7 @@ fn server(allowed: AllowedOptions) -> Site {
         allowed,
         ..ResponsesSettings::default()
     };
-    let agent = AgentState::new(ScriptedAgent::saying("Hello there."));
+    let agent = AgentState::new(ActingAgent::saying("Hello there."));
     site_of(&ResponsesServer::new(agent).settings(settings))
 }
 
@@ -136,7 +136,7 @@ async fn responses_configured_endpoint_honors_request_settings_async() {
 
 #[tokio::test]
 async fn chat_completions_default_run_options_factory_is_reject_request_settings() {
-    let agent = ScriptedAgent::saying("Hello there.");
+    let agent = ActingAgent::saying("Hello there.");
     let mut body = ask("hello");
     body["tools"] = json!([{"type": "function", "function": {"name": "f"}}]);
     let site = chat_with(agent.clone(), AllowedOptions::default());
@@ -177,7 +177,7 @@ fn chat_completions_reject_request_settings_throws_when_setting_specified() {
 
 #[tokio::test]
 async fn chat_completions_default_endpoint_rejects_request_with_settings_async() {
-    let site = chat_with(ScriptedAgent::saying("Hello there."), strict());
+    let site = chat_with(ActingAgent::saying("Hello there."), strict());
     let mut body = ask("hello");
     body["temperature"] = json!(0.5);
     let answer = site.post(PATH, &body).await;
@@ -187,7 +187,7 @@ async fn chat_completions_default_endpoint_rejects_request_with_settings_async()
 
 #[tokio::test]
 async fn chat_completions_configured_endpoint_honors_request_settings_async() {
-    let agent = ScriptedAgent::saying("Hello there.");
+    let agent = ActingAgent::saying("Hello there.");
     let site = chat_with(agent.clone(), AllowedOptions::only(["temperature"]));
     let mut body = ask("hello");
     body["temperature"] = json!(0.5);

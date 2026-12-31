@@ -4,7 +4,7 @@ use agent_framework_core::types::Content;
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting::web::{WebLimits, agent_path};
 use agent_framework_hosting_openai::chat_completions::ChatCompletionsServer;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use axum::Router;
 use serde_json::{Value, json};
 
@@ -69,7 +69,7 @@ async fn create_chat_completion_streaming_with_multiple_chunks_streams_all_conte
 async fn create_chat_completion_with_multiple_agents_each_agent_responds_correctly_async() {
     let mut router = Router::new();
     for name in ["agent-one", "agent-two"] {
-        let agent = ScriptedAgent::saying(format!("Response from {name}"));
+        let agent = ActingAgent::saying(format!("Response from {name}"));
         let agent = agent.with_info(|info| info.name = Some(name.into()));
         let server = ChatCompletionsServer::new(AgentState::new(agent));
         let routes = server.router(rule(), WebLimits::default());

@@ -5,7 +5,7 @@ use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest, ToolRunner
 use agent_framework_hosting::{AgentState, Agents};
 use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{ResponsesServer, ResponsesSettings};
-use agent_framework_testkit::{FakeClient, ScriptedAgent, say};
+use agent_framework_testkit::{ActingAgent, FakeClient, say};
 use serde_json::{Value, json};
 
 use crate::server::{site_of, text};
@@ -79,7 +79,7 @@ async fn default_mapping_forwards_functions_without_requiring_discoverable_chat_
 async fn default_mapping_agent_ignoring_chat_options_can_respond_async() {
     let words = "Response without function support.";
     let make = || {
-        let agent = ScriptedAgent::saying(words);
+        let agent = ActingAgent::saying(words);
         Arc::new(agent.with_info(|info| info.name = Some("test-agent".into()))) as _
     };
     for site in sites(make) {

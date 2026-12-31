@@ -6,11 +6,11 @@ use agent_framework_hosting_mcp::rmcp::model::{CallToolRequestParams, ErrorCode}
 use agent_framework_hosting_mcp::rmcp::service::{RoleClient, RunningService, ServiceError};
 use agent_framework_hosting_mcp::rmcp::{ServerHandler as _, ServiceExt as _};
 use agent_framework_hosting_mcp::{AgentMcpServer, AgentMcpTool, McpOwnerRule};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update, in_time};
+use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time};
 
 use crate::common::{ana, text};
 
-fn tool(name: &str, agent: &ScriptedAgent) -> AgentMcpTool {
+fn tool(name: &str, agent: &ActingAgent) -> AgentMcpTool {
     let tool = AgentMcpTool::builder(AgentState::new(agent.clone())).name(name);
     tool.description("d").build().unwrap()
 }
@@ -34,7 +34,7 @@ fn asking(name: &'static str) -> CallToolRequestParams {
 
 #[test]
 fn two_tools_with_one_name_are_refused() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let tools = [tool("a", &agent), tool("b", &agent), tool("a", &agent)];
     let error = AgentMcpServer::new(tools, McpOwnerRule::new(|_| None)).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
@@ -43,8 +43,8 @@ fn two_tools_with_one_name_are_refused() {
 #[tokio::test]
 async fn each_tool_has_its_own_agent() {
     let tools = [
-        tool("first", &ScriptedAgent::saying("one")),
-        tool("second", &ScriptedAgent::saying("two")),
+        tool("first", &ActingAgent::saying("one")),
+        tool("second", &ActingAgent::saying("two")),
     ];
     let server = AgentMcpServer::new(tools, McpOwnerRule::new(|_| Some(ana()))).unwrap();
     let server = server.about("my-server", "7");
@@ -69,7 +69,7 @@ async fn each_tool_has_its_own_agent() {
 
 #[tokio::test]
 async fn a_call_without_an_owner_is_refused() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let rule = McpOwnerRule::new(|_| Owner::new("").ok());
     let client = connect(AgentMcpServer::new([tool("a", &agent)], rule).unwrap()).await;
 
@@ -80,7 +80,7 @@ async fn a_call_without_an_owner_is_refused() {
 
 #[tokio::test]
 async fn a_client_that_goes_away_stops_its_run() {
-    let agent = ScriptedAgent::new(Act::Endless(Box::new(agent_update(
+    let agent = ActingAgent::new(Act::Endless(Box::new(agent_update(
         Some("m"),
         vec![Content::text("a")],
     ))));

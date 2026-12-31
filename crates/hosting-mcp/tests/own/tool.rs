@@ -6,7 +6,7 @@ use agent_framework_core::StopToken;
 use agent_framework_core::types::{Content, ErrorKind};
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_mcp::{AgentMcpTool, AgentMcpToolBuilder};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update, in_time};
+use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time};
 use serde_json::{Value, json};
 
 use crate::common::{ana, arguments, call, named, recording, texts};
@@ -15,7 +15,7 @@ fn builder(agent: &str) -> AgentMcpToolBuilder {
     AgentMcpTool::builder(AgentState::new(named(&recording(), agent).build().unwrap()))
 }
 
-fn conversation(agent: &ScriptedAgent) -> AgentMcpTool {
+fn conversation(agent: &ActingAgent) -> AgentMcpTool {
     let agent = agent
         .clone()
         .with_info(|info| info.name = Some("agent".into()));
@@ -45,7 +45,7 @@ fn a_mistake_in_the_definition_is_found_at_the_start() {
             .session_parameter("user"),
         // Nobody could read this schema without a request to another server.
         builder("a").parameter("other", json!({"$ref": "https://example.com/schema.json"})),
-        AgentMcpTool::builder(AgentState::new(ScriptedAgent::saying("ok"))),
+        AgentMcpTool::builder(AgentState::new(ActingAgent::saying("ok"))),
     ];
     for (index, tool) in wrong.into_iter().enumerate() {
         let error = tool.build().unwrap_err();
@@ -109,7 +109,7 @@ async fn calls_without_a_conversation_know_nothing_of_each_other() {
 
 #[tokio::test]
 async fn a_dropped_call_stops_the_run_and_saves_the_session() {
-    let agent = ScriptedAgent::new(Act::Endless(Box::new(agent_update(
+    let agent = ActingAgent::new(Act::Endless(Box::new(agent_update(
         Some("m"),
         vec![Content::text("a")],
     ))));
@@ -138,7 +138,7 @@ async fn a_dropped_call_stops_the_run_and_saves_the_session() {
 
 #[tokio::test]
 async fn a_stopped_call_ends_with_the_fixed_text() {
-    let agent = ScriptedAgent::new(Act::Endless(Box::new(agent_update(
+    let agent = ActingAgent::new(Act::Endless(Box::new(agent_update(
         Some("m"),
         vec![Content::text("a")],
     ))));
@@ -162,7 +162,7 @@ async fn a_stopped_call_ends_with_the_fixed_text() {
 
 #[tokio::test]
 async fn a_finished_call_leaves_the_token_of_the_caller_alone() {
-    let tool = conversation(&ScriptedAgent::saying("ok"));
+    let tool = conversation(&ActingAgent::saying("ok"));
     let stop = StopToken::new();
     for _ in 0..2 {
         let given = arguments(&json!({"task": "hello", "chat": "c"}));
@@ -174,7 +174,7 @@ async fn a_finished_call_leaves_the_token_of_the_caller_alone() {
 
 #[tokio::test]
 async fn a_panic_of_the_agent_is_a_failed_call() {
-    let tool = conversation(&ScriptedAgent::new(Act::Panic));
+    let tool = conversation(&ActingAgent::new(Act::Panic));
     let given = json!({"task": "hello", "chat": "c"});
     let result = call(&tool, "agent", &given).await.unwrap();
     let result = serde_json::to_value(result).unwrap();

@@ -6,7 +6,7 @@ use agent_framework_core::{Tool, ToolChoice, ToolRunner};
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{ResponsesServer, ResponsesSettings};
-use agent_framework_testkit::{Act, FakeClient, ScriptedAgent, agent_update, answer, say, tool};
+use agent_framework_testkit::{Act, ActingAgent, FakeClient, agent_update, answer, say, tool};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, kinds, of, saying, site_of, streamed, text, with_conversations};
@@ -21,8 +21,8 @@ const TEXTS: [&str; 5] = [
 ];
 
 /// Gives the text word by word, with the white space.
-fn in_pieces(text: &str) -> ScriptedAgent {
-    ScriptedAgent::streaming(&text.split_inclusive(' ').collect::<Vec<_>>())
+fn in_pieces(text: &str) -> ActingAgent {
+    ActingAgent::streaming(&text.split_inclusive(' ').collect::<Vec<_>>())
 }
 
 async fn check_whole(expected: &str) {
@@ -255,7 +255,7 @@ async fn create_response_streaming_newlines_preserves_formatting_async() {
 
 /// The parts of the one message with these contents, whole and streamed.
 async fn parts(contents: Vec<Content>) -> (Value, Value) {
-    let agent = || ScriptedAgent::new(Act::Stream(vec![agent_update(Some("m"), contents.clone())]));
+    let agent = || ActingAgent::new(Act::Stream(vec![agent_update(Some("m"), contents.clone())]));
     let whole = hosting(agent()).respond(json!({"input": "Hi"})).await;
     assert_eq!(whole["status"], "completed");
     let events = hosting(agent()).stream(json!({"input": "Hi"})).await;
@@ -435,7 +435,7 @@ async fn create_response_with_conflicting_client_function_forwards_both_tools_to
 #[tokio::test]
 async fn create_response_streaming_function_call_streams_correctly_async() {
     let call = Content::function_call("call-1", "calculate", "{\"expression\":\"2+2\"}");
-    let agent = ScriptedAgent::new(Act::Stream(vec![agent_update(Some("m"), vec![call])]));
+    let agent = ActingAgent::new(Act::Stream(vec![agent_update(Some("m"), vec![call])]));
     let events = hosting(agent).stream(json!({"input": "Hi"})).await;
     let done = of(&events, "response.function_call_arguments.done");
     assert_eq!(done[0]["arguments"], "{\"expression\":\"2+2\"}");
@@ -462,7 +462,7 @@ async fn create_response_mixed_content_returns_correctly_async() {
 
 #[tokio::test]
 async fn create_response_streaming_mixed_content_streams_correctly_async() {
-    let agent = ScriptedAgent::new(Act::Stream(vec![agent_update(Some("m"), mixed())]));
+    let agent = ActingAgent::new(Act::Stream(vec![agent_update(Some("m"), mixed())]));
     let events = hosting(agent).stream(json!({"input": "Hi"})).await;
     assert_eq!(kinds(&events)[2], "response.output_item.added");
     assert_eq!(events.last().unwrap()["type"], "response.completed");

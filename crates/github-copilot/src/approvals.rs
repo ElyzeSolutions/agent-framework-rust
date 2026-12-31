@@ -8,7 +8,8 @@ use agent_framework_core::types::{
 };
 use agent_framework_core::{Session, keys};
 use agent_framework_engine::pending_approvals;
-use serde_json::Value;
+use serde_json::{Value, json};
+use uuid::Uuid;
 
 use crate::events::text;
 
@@ -16,12 +17,16 @@ const PENDING: &str = "pending_approval_requests";
 /// The server of what Copilot does itself. It is also the mark of our requests, with the id of the conversation: another agent can use
 /// the same session.
 const COPILOT: &str = "github_copilot";
+/// The id that Copilot uses for a question. It stands in the request, because the request has an id of its own.
+const QUESTION: &str = "github_copilot_request";
 
 /// A question that waited, and what the person said.
 #[derive(Debug, Clone)]
 pub(crate) struct Decision {
-    /// The id of the question.
+    /// The id of the approval request.
     pub(crate) id: String,
+    /// The id that Copilot uses for the question. Another question can have it later, so it alone says nothing.
+    pub(crate) question: String,
     pub(crate) call: FunctionCall,
     /// `None`: the person said nothing about it and sent a new message.
     pub(crate) approved: Option<bool>,
@@ -42,7 +47,7 @@ pub(crate) struct Answers {
 ///
 /// # Errors
 ///
-/// The input has only answers, and none of them belongs to a question that waits.
+/// The input has only answers, and none of them belongs to a question that waits, or two answers contradict each other.
 pub(crate) fn take_answers(
     input: Vec<Message>,
     session: Option<&Session>,
@@ -80,18 +85,22 @@ pub(crate) fn take_answers(
         let Some((id, call)) = waiting_call(&request) else {
             continue;
         };
-        // The first answer counts.
-        let approved = responses.iter().find(|response| response.id == id);
-        let approved = approved.map(|response| response.approved);
+        let approved = approval(&responses, &id)?;
         if approved.is_some() {
             used.insert(id.clone());
         } else if !is_over {
             answers.left.push(request);
             continue;
         }
-        answers.decisions.push(Decision { id, call, approved });
+        answers.decisions.push(Decision {
+            id,
+            question: question_id(&request).unwrap_or_default().to_owned(),
+            call,
+            approved,
+        });
     }
-    let refused = responses.len() - used.len();
+    let refused = responses.iter().filter(|one| !used.contains(&one.id));
+    let refused = refused.count();
     if refused > 0 {
         tracing::warn!(
             "Ignored {refused} approval responses that match no request that waits in the session."
@@ -115,15 +124,24 @@ fn waiting_call(request: &Content) -> Option<(String, FunctionCall)> {
     Some((request.id.clone(), call.clone()))
 }
 
+/// What the person said about the request with this id.
+fn approval(responses: &[ApprovalResponse], id: &str) -> Result<Option<bool>> {
+    let mut responses = responses.iter().filter(|response| response.id == id);
+    let approved = responses.next().map(|response| response.approved);
+    if responses.any(|response| Some(response.approved) != approved) {
+        let text = "Two answers to the same approval request contradict each other.";
+        return Err(Error::new(ErrorKind::AgentInvalidRequest, text));
+    }
+    Ok(approved)
+}
+
 /// What Copilot wants to do, as a call of a tool. `is_own` says whether a name is the one of a tool of the framework.
-pub(crate) fn call_of(
-    id: &str,
-    question: &Value,
-    is_own: impl FnOnce(&str) -> bool,
-) -> FunctionCall {
-    let call_id = text(question, "toolCallId").unwrap_or(id);
+///
+/// Copilot can leave out the id of the call. Then the call has an empty one.
+pub(crate) fn call_of(question: &Value, is_own: impl FnOnce(&str) -> bool) -> FunctionCall {
+    let call_id = text(question, "toolCallId").unwrap_or_default();
     let kind = text(question, "kind").unwrap_or("unknown");
-    let mut call = match tool_of(question) {
+    match tool_of(question) {
         Some((name, arguments)) if is_own(name) => FunctionCall::new(call_id, name, arguments),
         _ => {
             let name = text(question, "toolName").filter(|_| kind == "mcp");
@@ -135,9 +153,7 @@ pub(crate) fn call_of(
             call.server_name = Some(server.to_owned());
             call
         }
-    };
-    call.id = Some(id.to_owned());
-    call
+    }
 }
 
 /// The tool that a question is about, when Copilot does not run it itself.
@@ -152,50 +168,61 @@ pub(crate) fn tool_of(question: &Value) -> Option<(&str, JsonMap)> {
     Some((text(question, "toolName")?, arguments.unwrap_or_default()))
 }
 
-/// The question for the person.
-pub(crate) fn request(call: FunctionCall, conversation: &str) -> Content {
-    let id = call.id.clone().unwrap_or_default();
+/// The question about a call of a tool of the framework, as Copilot writes it. [`tool_of`] reads it.
+pub(crate) fn question_about(name: &str, id: &str, arguments: &JsonMap) -> Value {
+    json!({ "kind": "custom-tool", "toolCallId": id, "toolName": name, "args": arguments })
+}
+
+/// The question for the person. `question` is the id that Copilot uses for it.
+///
+/// The request has an id of its own. Copilot can use its id again, and then an old answer would allow the new call.
+pub(crate) fn request(question: &str, mut call: FunctionCall, conversation: &str) -> Content {
+    let id = Uuid::new_v4().to_string();
+    call.id = Some(id.clone());
     let mut request = Content::approval_request(id, call);
-    let mark = (COPILOT.to_owned(), conversation.into());
-    request.additional_properties.extend([mark]);
+    request.additional_properties.extend([
+        (COPILOT.to_owned(), conversation.into()),
+        (QUESTION.to_owned(), question.into()),
+    ]);
     request
 }
 
-/// Whether both are the same call of the same tool.
+/// The id that Copilot uses for the question of this request.
+pub(crate) fn question_id(request: &Content) -> Option<&str> {
+    request.additional_properties.get(QUESTION)?.as_str()
+}
+
+/// Whether `one` allows this call: the same tool, the same arguments and the same id. Without an id in the question, the tool and the
+/// arguments decide.
 pub(crate) fn is_same_call(one: &FunctionCall, name: &str, id: &str, arguments: &JsonMap) -> bool {
     let known = one.arguments.as_ref().map_or_default(Arguments::to_map);
-    // A question can have no id of a call. Then it has the one of the question.
-    let is_same_id = one.call_id == id || one.id.as_ref() == Some(&one.call_id);
     !one.hosted
         && one.name == name
-        && is_same_id
+        && (one.call_id.is_empty() || one.call_id == id)
         && agent_framework_core::same_arguments(&known, arguments)
 }
 
-/// Keeps the questions until the answer.
-pub(crate) fn keep(session: &Session, requests: &[Content]) -> Result<()> {
+/// Keeps the questions until the answer. No other question of the conversation waits.
+pub(crate) fn keep(session: &Session, conversation: &str, requests: &[Content]) -> Result<()> {
     let requests = requests.iter().map(serde_json::to_value);
     let requests = requests
         .collect::<std::result::Result<Vec<_>, _>>()
         .map_err(Error::other)?;
     change(session, |pending| {
-        for request in requests {
-            pending.retain(|known| known.get("id") != request.get("id"));
-            pending.push(request);
-        }
+        pending.retain(|known| conversation_of(known) != Some(conversation));
+        pending.extend(requests);
     })
 }
 
 /// Forgets a question, so that no second run can use the same answer.
 pub(crate) fn forget(session: &Session, id: &str) -> Result<()> {
     change(session, |pending| {
-        let is_ours = |request: &Value| {
-            let properties = request.get("additional_properties");
-            text(request, "id") == Some(id)
-                && properties.is_some_and(|all| text(all, COPILOT).is_some())
-        };
-        pending.retain(|request| !is_ours(request));
+        pending.retain(|known| text(known, "id") != Some(id) || conversation_of(known).is_none());
     })
+}
+
+fn conversation_of(request: &Value) -> Option<&str> {
+    text(request.get("additional_properties")?, COPILOT)
 }
 
 /// Changes the list of requests. An empty list, and then an empty record, is not there.

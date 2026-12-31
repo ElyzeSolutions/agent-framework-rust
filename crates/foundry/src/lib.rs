@@ -9,6 +9,7 @@
 //! - [`files`]: files and vector stores for the tools of a project.
 //! - [`memory`]: what a project remembers about a person.
 //! - [`tools`]: the tools that Foundry runs.
+//! - `toolbox`: tools and skills of a project behind one MCP address, with the feature `toolbox`, which is on by default.
 
 pub mod agent;
 pub mod chat;
@@ -19,6 +20,8 @@ pub mod evals;
 pub mod files;
 pub mod memory;
 pub mod project;
+#[cfg(feature = "toolbox")]
+pub mod toolbox;
 pub mod tools;
 
 pub use agent::{FoundryAgent, FoundryAgentClient, FoundryAgentClientBuilder};
@@ -28,3 +31,5 @@ pub use embeddings::{FoundryEmbeddingClient, FoundryEmbeddingClientBuilder};
 pub use evals::{FoundryEvals, FoundryEvalsBuilder};
 pub use memory::{FoundryMemory, FoundryMemoryBuilder};
 pub use project::FoundryProject;
+#[cfg(feature = "toolbox")]
+pub use toolbox::{FoundryToolbox, FoundryToolboxBuilder};

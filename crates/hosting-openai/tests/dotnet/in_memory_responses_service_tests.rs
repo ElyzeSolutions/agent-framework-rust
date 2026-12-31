@@ -1,11 +1,11 @@
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, with_conversations};
 
 #[tokio::test]
 async fn validate_request_async_nonexistent_conversation_returns_not_found_error_async() {
-    let agent = ScriptedAgent::saying("Ok");
+    let agent = ActingAgent::saying("Ok");
     let site = with_conversations(agent.clone());
     let body = json!({"input": "Hi", "conversation": "conv_nothing"});
     site.post("/responses", &body).await.error(404);
@@ -14,7 +14,7 @@ async fn validate_request_async_nonexistent_conversation_returns_not_found_error
 
 #[tokio::test]
 async fn validate_request_async_existing_conversation_returns_null_async() {
-    let site = with_conversations(ScriptedAgent::saying("Ok"));
+    let site = with_conversations(ActingAgent::saying("Ok"));
     let conversation = site.new_conversation().await;
     let answer = site
         .respond(json!({"input": "Hi", "conversation": conversation}))
@@ -24,7 +24,7 @@ async fn validate_request_async_existing_conversation_returns_null_async() {
 
 #[tokio::test]
 async fn validate_request_async_conversation_supplied_but_no_storage_returns_null_async() {
-    let site = hosting(ScriptedAgent::saying("Ok"));
+    let site = hosting(ActingAgent::saying("Ok"));
     let answer = site
         .respond(json!({"input": "Hi", "conversation": "conv_any"}))
         .await;
@@ -43,7 +43,7 @@ type Case = (
 
 #[tokio::test]
 async fn list_response_input_items_async_returns_the_items_the_cursors_select_async() {
-    let site = hosting(ScriptedAgent::saying("Ok"));
+    let site = hosting(ActingAgent::saying("Ok"));
     let input: Vec<_> = (0..6)
         .map(|at| json!({"role": "user", "content": format!("message {at}")}))
         .collect();

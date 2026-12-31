@@ -1,7 +1,7 @@
 use agent_framework_core::types::{AgentResponse, Content, Message, Role};
 use agent_framework_hosting_openai::chat_completions::messages_from_chat_completions;
 use agent_framework_hosting_openai::responses::messages_from_responses_input;
-use agent_framework_testkit::{Act, ScriptedAgent};
+use agent_framework_testkit::{Act, ActingAgent};
 use serde_json::{Value, json};
 
 use crate::server::hosting;
@@ -15,7 +15,7 @@ fn read(part: Value) -> Content {
 async fn write(content: Content) -> Value {
     let message = Message::new(Role::ASSISTANT, vec![content]);
     let act = Act::Say(Box::new(AgentResponse::new(vec![message])));
-    let answer = hosting(ScriptedAgent::new(act))
+    let answer = hosting(ActingAgent::new(act))
         .respond(json!({"input": "Hi"}))
         .await;
     answer["output"][0].clone()

@@ -1,12 +1,12 @@
 use agent_framework_core::types::{AgentResponse, Content, Message, Role};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update};
+use agent_framework_testkit::{Act, ActingAgent, agent_update};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, kinds, of, streamed, text, with_conversations};
 use crate::site::Site;
 
 fn site() -> Site {
-    with_conversations(ScriptedAgent::saying("Paris."))
+    with_conversations(ActingAgent::saying("Paris."))
 }
 
 fn message(text: &str) -> Value {
@@ -51,7 +51,7 @@ async fn basic_conversation_create_async() {
 #[tokio::test]
 async fn basic_conversation_with_messages_async() {
     let site =
-        with_conversations(ScriptedAgent::saying("Paris.").then(Act::say("About two million.")));
+        with_conversations(ActingAgent::saying("Paris.").then(Act::say("About two million.")));
     let conversation = site.new_conversation().await;
     for (question, expected) in [
         ("What is the capital of France?", "Paris."),
@@ -270,7 +270,7 @@ async fn tool_call_full_scenario_async() {
     );
     let message = Message::new(Role::ASSISTANT, vec![call]);
     let act = Act::Say(Box::new(AgentResponse::new(vec![message])));
-    let site = with_conversations(ScriptedAgent::new(act));
+    let site = with_conversations(ActingAgent::new(act));
     let conversation = site.new_conversation().await;
     let body =
         json!({"conversation": conversation, "input": "What is the weather in San Francisco?"});
@@ -298,7 +298,7 @@ fn picture() -> Value {
 
 #[tokio::test]
 async fn image_input_full_scenario_async() {
-    let agent = ScriptedAgent::saying("A boardwalk.");
+    let agent = ActingAgent::saying("A boardwalk.");
     let site = with_conversations(agent.clone());
     let conversation = site.new_conversation().await;
     let answer = site
@@ -321,7 +321,7 @@ async fn image_input_full_scenario_async() {
 
 async fn check_streaming(input: Value, words: &str) {
     let pieces = words.split_inclusive(' ').collect::<Vec<_>>();
-    let site = with_conversations(ScriptedAgent::streaming(&pieces));
+    let site = with_conversations(ActingAgent::streaming(&pieces));
     let conversation = site.new_conversation().await;
     let events = site
         .stream(json!({"conversation": conversation, "input": input}))
@@ -356,7 +356,7 @@ async fn refusal_streaming_scenario_async() {
 
 #[tokio::test]
 async fn refusal_full_scenario_async() {
-    let site = with_conversations(ScriptedAgent::saying(
+    let site = with_conversations(ActingAgent::saying(
         "I'm sorry, but I can't assist with that.",
     ));
     let conversation = site.new_conversation().await;
@@ -370,7 +370,7 @@ async fn refusal_full_scenario_async() {
 async fn tool_call_streaming_scenario_async() {
     let call = Content::function_call("call_1", "get_weather", "{\"location\":\"Paris\"}");
     let update = agent_update(Some("m"), vec![call]);
-    let events = hosting(ScriptedAgent::new(Act::Stream(vec![update])))
+    let events = hosting(ActingAgent::new(Act::Stream(vec![update])))
         .stream(json!({"input": "What is the weather in Paris?"}))
         .await;
     let deltas = of(&events, "response.function_call_arguments.delta");

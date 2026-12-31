@@ -1,5 +1,5 @@
 use agent_framework_hosting::scoped_session_key;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use serde_json::{Value, json};
 
 use crate::server::{id, with_conversations};
@@ -15,7 +15,7 @@ struct Two {
 
 impl Two {
     async fn new() -> Self {
-        let ana = with_conversations(ScriptedAgent::saying("Ok"));
+        let ana = with_conversations(ActingAgent::saying("Ok"));
         let ben = Site {
             person: "ben",
             ..ana.clone()
@@ -159,7 +159,7 @@ async fn when_isolation_is_configured_but_caller_is_unauthenticated_the_request_
 async fn when_isolation_is_configured_but_name_identifier_is_missing_the_request_fails_async() {
     let nobody = Site {
         person: "",
-        ..with_conversations(ScriptedAgent::saying("Ok"))
+        ..with_conversations(ActingAgent::saying("Ok"))
     };
     nobody.post("/conversations", &json!({})).await.error(401);
 }

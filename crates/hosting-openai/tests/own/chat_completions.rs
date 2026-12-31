@@ -7,7 +7,7 @@ use agent_framework_hosting::{AgentState, Owner};
 use agent_framework_hosting_openai::chat_completions::{
     ChatCompletionsReply, ChatCompletionsServer, CompletionEvent, CompletionReader,
 };
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update, in_time, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time, text_updates};
 use futures_util::StreamExt as _;
 use serde_json::{Value, json};
 
@@ -16,7 +16,7 @@ use crate::site::Site;
 /// A key that the client of a hosted agent trusts.
 const HOSTED_SESSION_KEY: &str = "foundry_hosted_agent_session_id";
 
-fn server(agent: &ScriptedAgent) -> ChatCompletionsServer {
+fn server(agent: &ActingAgent) -> ChatCompletionsServer {
     ChatCompletionsServer::new(AgentState::new(agent.clone()))
 }
 
@@ -106,7 +106,7 @@ async fn chunks_say_the_same_as_the_whole_answer() {
             ],
         ),
     ]);
-    let server = server(&ScriptedAgent::new(act));
+    let server = server(&ActingAgent::new(act));
     let whole = site(&server).post("/chat/completions", &body(false)).await;
     assert!(
         !whole.text.contains("secret") && !whole.text.contains("look"),
@@ -137,7 +137,7 @@ async fn chunks_say_the_same_as_the_whole_answer() {
 
 #[tokio::test]
 async fn an_agent_without_pieces_gives_its_whole_answer() {
-    let (message, _) = joined(&server(&ScriptedAgent::saying("Hello."))).await;
+    let (message, _) = joined(&server(&ActingAgent::saying("Hello."))).await;
     assert_eq!(message["content"], "Hello.");
 }
 
@@ -151,7 +151,7 @@ fn with_call(reason: Option<FinishReason>) -> Act {
 #[tokio::test]
 async fn a_call_of_a_cut_answer_never_reaches_the_caller() {
     for reason in [FinishReason::LENGTH, FinishReason::CONTENT_FILTER] {
-        let server = server(&ScriptedAgent::new(with_call(Some(reason))));
+        let server = server(&ActingAgent::new(with_call(Some(reason))));
         let answer = site(&server).post("/chat/completions", &body(false)).await;
         assert!(!answer.text.contains("pay"));
         answer.error(500);
@@ -168,7 +168,7 @@ async fn a_call_of_a_broken_answer_never_reaches_the_caller() {
     let error = Error::new(ErrorKind::Agent, "secret reason");
     let act = Act::Break(vec![agent_update(Some("m"), vec![call])], error);
     let events = in_time(
-        read(&server(&ScriptedAgent::new(act)))
+        read(&server(&ActingAgent::new(act)))
             .await
             .collect::<Vec<_>>(),
     )
@@ -183,14 +183,14 @@ async fn an_approval_has_no_form_here() {
     let call = FunctionCall::new("call_1", "pay", "{}");
     let question = Content::approval_request("ask_1", call);
     let act = both(vec![message(Role::ASSISTANT, vec![question])]);
-    let site = site(&server(&ScriptedAgent::new(act)));
+    let site = site(&server(&ActingAgent::new(act)));
     let answer = site.post("/chat/completions", &body(false)).await;
     assert_eq!(answer.error(500), "An internal server error occurred.");
 }
 
 #[tokio::test]
 async fn a_request_needs_an_owner() {
-    let site = site(&server(&ScriptedAgent::saying("Hi")));
+    let site = site(&server(&ActingAgent::saying("Hi")));
     let nobody = Site { person: "", ..site };
     nobody
         .post("/chat/completions", &body(false))
@@ -201,7 +201,7 @@ async fn a_request_needs_an_owner() {
 /// Each run has a session of its own, and nothing of it stays.
 #[tokio::test]
 async fn nothing_stays_after_a_run() {
-    let agent = ScriptedAgent::saying("Hi");
+    let agent = ActingAgent::saying("Hi");
     let state = AgentState::new(agent.clone());
     let site = site(&ChatCompletionsServer::new(state.clone()));
     for _ in 0..2 {
@@ -219,7 +219,7 @@ async fn nothing_stays_after_a_run() {
 /// The state of a session is the business of the server, whatever a request says.
 #[tokio::test]
 async fn a_request_cannot_write_into_the_session() {
-    let agent = ScriptedAgent::saying("Hi");
+    let agent = ActingAgent::saying("Hi");
     let mut body = body(false);
     body["metadata"] = json!({HOSTED_SESSION_KEY: "ben"});
     body[HOSTED_SESSION_KEY] = json!("ben");
@@ -231,7 +231,7 @@ async fn a_request_cannot_write_into_the_session() {
 
 #[tokio::test]
 async fn a_caller_who_leaves_stops_the_run() {
-    let agent = ScriptedAgent::new(Act::Wait(text_updates("m", &["One "])));
+    let agent = ActingAgent::new(Act::Wait(text_updates("m", &["One "])));
     let mut events = read(&server(&agent)).await;
     in_time(events.next()).await.unwrap();
     agent.until_open(1).await;
@@ -250,7 +250,7 @@ async fn a_caller_who_leaves_stops_the_run() {
 #[tokio::test]
 async fn a_slow_reader_stops_the_agent_for_this_time() {
     let update = text_updates("m", &["again "]).remove(0);
-    let agent = ScriptedAgent::new(Act::Endless(Box::new(update)));
+    let agent = ActingAgent::new(Act::Endless(Box::new(update)));
     let mut events = read(&server(&agent)).await;
     in_time(events.next()).await.unwrap();
     tokio::time::sleep(std::time::Duration::from_millis(50)).await;
@@ -262,7 +262,7 @@ async fn a_slow_reader_stops_the_agent_for_this_time() {
 
 #[tokio::test]
 async fn a_panic_is_an_error_for_the_caller() {
-    let server = server(&ScriptedAgent::new(Act::Panic));
+    let server = server(&ActingAgent::new(Act::Panic));
     site(&server)
         .post("/chat/completions", &body(false))
         .await

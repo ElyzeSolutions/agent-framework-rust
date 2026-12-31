@@ -46,6 +46,14 @@ features! {
     VECTOR_STORE_HISTORY_PROVIDER = 20, "core.vector_store_history_provider";
     /// A provider that searches a vector collection took part in a run.
     VECTOR_COLLECTION_CONTEXT_PROVIDER = 21, "core.vector_collection_context_provider";
+    /// A sequential orchestration was built.
+    ORCHESTRATION_SEQUENTIAL = 32, "orchestration.sequential";
+    /// A concurrent orchestration was built.
+    ORCHESTRATION_CONCURRENT = 33, "orchestration.concurrent";
+    /// A group chat was built.
+    ORCHESTRATION_GROUP_CHAT = 34, "orchestration.group_chat";
+    /// A Magentic team was built.
+    ORCHESTRATION_MAGENTIC = 35, "orchestration.magentic";
     /// A client for the models of Microsoft Foundry sent a request.
     FOUNDRY_CHAT_CLIENT = 48, "foundry.chat_client";
     /// A client for an agent of Microsoft Foundry sent a request.
@@ -56,6 +64,8 @@ features! {
     FOUNDRY_EMBEDDING = 51, "foundry.embedding";
     /// Microsoft Foundry evaluated answers.
     FOUNDRY_EVALS = 52, "foundry.evals";
+    /// A program connected to a toolbox of Microsoft Foundry.
+    FOUNDRY_TOOLBOX = 53, "foundry.toolbox";
     /// A client of `OpenAI` or Azure `OpenAI` sent a request.
     OPENAI = 56, "openai";
     /// A client of Anthropic sent a request.
@@ -74,10 +84,14 @@ features! {
     COPILOTSTUDIO = 63, "copilotstudio";
     /// An agent of GitHub Copilot ran.
     GITHUB_COPILOT = 64, "github_copilot";
+    /// A provider that searches in Azure AI Search took part in a run.
+    AZURE_AI_SEARCH = 65, "azure_ai_search";
     /// A store in Azure Cosmos DB was used.
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.
     AZURE_CONTENTUNDERSTANDING = 67, "azure_contentunderstanding";
+    /// A history or a search in Redis took part in a run.
+    REDIS = 68, "redis";
     /// The memory of Mem0 took part in a run.
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.

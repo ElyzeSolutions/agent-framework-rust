@@ -1,11 +1,11 @@
 use agent_framework_core::types::Content;
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update};
+use agent_framework_testkit::{Act, ActingAgent, agent_update};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, kinds, of};
 
 async fn events_of(contents: Vec<Content>) -> Vec<Value> {
-    let agent = ScriptedAgent::new(Act::Stream(vec![agent_update(Some("m"), contents)]));
+    let agent = ActingAgent::new(Act::Stream(vec![agent_update(Some("m"), contents)]));
     let events = hosting(agent).stream(json!({"input": "test"})).await;
     for (number, event) in events.iter().enumerate() {
         assert_eq!(event["sequence_number"], number);

@@ -5,7 +5,7 @@ use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::Content;
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::{Act, FakeClient, ScriptedAgent, agent_update, answer, say, tool};
+use agent_framework_testkit::{Act, ActingAgent, FakeClient, agent_update, answer, say, tool};
 use serde_json::json;
 use tokio::sync::Semaphore;
 
@@ -48,7 +48,7 @@ async fn streaming_approval_requires_terminal_event_before_continuation_async() 
         vec![Content::approval_request("request-1", call)],
     )];
     let act = Act::Gate(asks, Arc::clone(&gate), Box::new(Act::Stream(Vec::new())));
-    let agent = ScriptedAgent::new(act).then(Act::say("Done"));
+    let agent = ActingAgent::new(act).then(Act::say("Done"));
     let site = site_of(&ResponsesServer::new(AgentState::new(agent.clone())));
 
     let first = {

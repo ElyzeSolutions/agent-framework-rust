@@ -7,7 +7,7 @@ use std::time::Duration;
 use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_hosting::AgentState;
-use agent_framework_testkit::{ScriptedAgent, in_time};
+use agent_framework_testkit::{ActingAgent, in_time};
 use tokio::sync::Semaphore;
 
 /// Counts its calls. The first ones fail. Each call waits for the gate.
@@ -29,13 +29,13 @@ impl Factory {
         (factory, state)
     }
 
-    async fn make(self: Arc<Self>) -> Result<ScriptedAgent> {
+    async fn make(self: Arc<Self>) -> Result<ActingAgent> {
         let call = self.calls.fetch_add(1, Ordering::SeqCst);
         self.gate.acquire().await.unwrap().forget();
         if call < self.fails {
             return Err(Error::new(ErrorKind::Agent, "The first attempt failed."));
         }
-        Ok(ScriptedAgent::saying("Ok"))
+        Ok(ActingAgent::saying("Ok"))
     }
 
     async fn until_calls(&self, count: usize) {

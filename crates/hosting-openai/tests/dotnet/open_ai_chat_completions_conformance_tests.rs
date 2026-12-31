@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{Content, Error, ErrorKind};
 use agent_framework_core::{ResponseFormat, ToolChoice};
-use agent_framework_testkit::{Act, ScriptedAgent, text_updates};
+use agent_framework_testkit::{Act, ActingAgent, text_updates};
 use serde_json::{Value, json};
 
 use crate::chat::{PATH, chat, read_chunks, reasons, said};
@@ -241,7 +241,7 @@ async fn tools_serialization_deserialization_async() {
 #[tokio::test]
 async fn streaming_response_omits_done_sentinel_when_agent_stream_fails_async() {
     let error = Error::new(ErrorKind::Agent, "secret reason");
-    let agent = ScriptedAgent::new(Act::Break(
+    let agent = ActingAgent::new(Act::Break(
         text_updates("m", &["chunk0 ", "chunk1 "]),
         error,
     ));

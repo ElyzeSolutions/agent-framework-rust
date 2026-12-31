@@ -17,3 +17,10 @@ tests = [
   "core/tests/core/test_mcp_skills.py::TestMCPSkill::test_requires_exactly_one_of_client_or_session_provider",
   "core/tests/core/test_mcp_skills.py::TestMCPSkillsSource::test_requires_exactly_one_of_client_or_session_provider",
 ]
+
+[[exclude]]
+reason = "The labels are a setting of the server in Rust. A source of skills has no second server, and a wrong setting does not compile."
+tests = [
+  "core/tests/core/test_mcp_skills.py::TestMCPSkillsIFC::test_proxy_source_rejects_connection_overrides",
+  "core/tests/core/test_mcp_skills.py::TestMCPSkillsIFC::test_invalid_server_ifc_policy_is_rejected",
+]

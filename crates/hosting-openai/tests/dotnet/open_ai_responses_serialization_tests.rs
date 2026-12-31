@@ -6,7 +6,7 @@ use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{
     ResponseEvents, ResponseHead, ResponsesRun, messages_from_responses_input, responses_to_run,
 };
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update};
+use agent_framework_testkit::{Act, ActingAgent, agent_update};
 use serde_json::{Value, json};
 
 use crate::server::{hosting, id, saying, with_conversations};
@@ -34,7 +34,7 @@ fn write(contents: Vec<Content>, usage: Option<UsageDetails>) -> Value {
 async fn part_of_answer(content: Content) -> Value {
     let message = Message::new(Role::ASSISTANT, vec![content]);
     let act = Act::Say(Box::new(AgentResponse::new(vec![message])));
-    let answer = hosting(ScriptedAgent::new(act))
+    let answer = hosting(ActingAgent::new(act))
         .respond(json!({"input": "Hi"}))
         .await;
     answer["output"][0]["content"][0].clone()
@@ -205,7 +205,7 @@ fn items_deserialize_rejects_missing_type() {
 
 #[tokio::test]
 async fn conversation_reference_round_trip_uses_object_shape() {
-    let site = with_conversations(ScriptedAgent::saying("Ok"));
+    let site = with_conversations(ActingAgent::saying("Ok"));
     let conversation = site.new_conversation().await;
     for reference in [
         json!(conversation),
@@ -227,7 +227,7 @@ async fn conversation_reference_array_reports_invalid_shape() {
 
 #[tokio::test]
 async fn items_round_trip_preserves_typed_tool_payload() {
-    let site = with_conversations(ScriptedAgent::saying("Ok"));
+    let site = with_conversations(ActingAgent::saying("Ok"));
     let path = format!("/conversations/{}/items", site.new_conversation().await);
     for item in [
         json!({"type": "function_call", "call_id": "call_weather", "name": "lookup_weather", "arguments": "{\"city\":\"Oslo\"}"}),
@@ -449,7 +449,7 @@ async fn to_function_tool_call_item_resource_html_sensitive_arguments_escapes_ch
     let arguments = "{\"html\":\"<script>alert('x') & more</script>\"}";
     let call = Content::function_call("call_1", "render", arguments);
     let update = agent_update(Some("m"), vec![call]);
-    let agent = ScriptedAgent::new(Act::Stream(vec![update]));
+    let agent = ActingAgent::new(Act::Stream(vec![update]));
     let answer = hosting(agent)
         .post("/responses", &json!({"input": "Hi"}))
         .await;

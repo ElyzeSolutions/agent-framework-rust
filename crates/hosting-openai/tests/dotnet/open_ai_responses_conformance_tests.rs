@@ -6,14 +6,14 @@ use agent_framework_core::types::{
 use agent_framework_hosting::AgentState;
 use agent_framework_hosting_openai::AllowedOptions;
 use agent_framework_hosting_openai::responses::{ResponsesServer, ResponsesSettings};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update};
+use agent_framework_testkit::{Act, ActingAgent, agent_update};
 use serde_json::{Value, json};
 
 use crate::server::{id, kinds, of, site_of, streamed, text};
 use crate::site::Site;
 
 /// An agent that says this, word by word, and counts 13 and 30 tokens.
-pub fn speaker(contents: Vec<Content>) -> ScriptedAgent {
+pub fn speaker(contents: Vec<Content>) -> ActingAgent {
     let usage = UsageDetails::new()
         .with(UsageDetails::INPUT, 13)
         .with(UsageDetails::OUTPUT, 30)
@@ -30,11 +30,11 @@ pub fn speaker(contents: Vec<Content>) -> ScriptedAgent {
         .map(|content| agent_update(None, vec![content]))
         .collect();
     updates.push(agent_update(None, vec![Content::usage(usage)]));
-    ScriptedAgent::new(Act::Both(updates, Box::new(answer)))
+    ActingAgent::new(Act::Both(updates, Box::new(answer)))
 }
 
 /// The agent says this. The server lets all options through.
-pub fn speaking(contents: Vec<Content>) -> (Site, ScriptedAgent) {
+pub fn speaking(contents: Vec<Content>) -> (Site, ActingAgent) {
     let agent = speaker(contents);
     let settings = ResponsesSettings {
         allowed: AllowedOptions::all(),
@@ -350,7 +350,7 @@ fn picture() -> Value {
     ]}], "max_output_tokens": 150})
 }
 
-fn check_picture(agent: &ScriptedAgent) {
+fn check_picture(agent: &ActingAgent) {
     let contents = &agent.requests()[0].input[0].contents;
     assert_eq!(contents[0].as_text(), Some("What's in this image?"));
     assert_eq!(contents[1].to_json()["uri"], PICTURE);

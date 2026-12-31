@@ -6,14 +6,14 @@ use agent_framework_core::types::Content;
 use agent_framework_hosting::web::{OwnerRule, WebLimits};
 use agent_framework_hosting::{AgentState, Owner};
 use agent_framework_hosting_mcp::{AgentMcpServer, AgentMcpTool, McpHosts, McpOwnerRule};
-use agent_framework_testkit::{Act, ScriptedAgent, agent_update, in_time};
+use agent_framework_testkit::{Act, ActingAgent, agent_update, in_time};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use http::Request;
 use serde_json::{Value, json};
 use tower_service::Service as _;
 
-fn site(agent: &ScriptedAgent) -> Router {
+fn site(agent: &ActingAgent) -> Router {
     let tool = AgentMcpTool::builder(AgentState::new(agent.clone()))
         .name("a")
         .parameter("chat", json!({"type": "string"}))
@@ -72,7 +72,7 @@ async fn send(site: &Router, request: Request<Body>) -> (u16, String) {
 
 #[tokio::test]
 async fn a_call_runs_for_its_owner() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let site = site(&agent);
 
     for person in ["ana", "ben", "ana"] {
@@ -93,7 +93,7 @@ async fn a_call_runs_for_its_owner() {
 
 #[tokio::test]
 async fn a_request_that_is_not_for_the_agent_never_reaches_it() {
-    let agent = ScriptedAgent::saying("ok");
+    let agent = ActingAgent::saying("ok");
     let site = site(&agent);
     let long = "x".repeat(3000);
 
@@ -118,7 +118,7 @@ async fn a_request_that_is_not_for_the_agent_never_reaches_it() {
 
 #[tokio::test]
 async fn a_closed_connection_stops_the_run() {
-    let agent = ScriptedAgent::new(Act::Endless(Box::new(agent_update(
+    let agent = ActingAgent::new(Act::Endless(Box::new(agent_update(
         Some("m"),
         vec![Content::text("a")],
     ))));

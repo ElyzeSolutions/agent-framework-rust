@@ -198,6 +198,13 @@ pub(crate) fn is_same(one: &Content, other: &Content) -> bool {
     without_id(one) == without_id(other)
 }
 
+/// The same answer to the same call. Two framework ids are two calls, also when all the rest is equal.
+pub(crate) fn is_copy(one: &Content, other: &Content) -> bool {
+    let id = |content: &Content| CallRef::of(content).id.filter(|id| !id.is_empty());
+    let is_other_call = matches!((id(one), id(other)), (Some(one), Some(other)) if one != other);
+    !is_other_call && is_same(one, other)
+}
+
 /// Two answers to one call say different things.
 pub(crate) fn conflict(id: &str) -> Error {
     let text = format!("Conflicting response for mixed pause occurrence '{id}'.");

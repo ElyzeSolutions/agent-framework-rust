@@ -3,7 +3,7 @@ use agent_framework_core::telemetry::{feature_token, features};
 use agent_framework_hosting::web::{WebLimits, agent_path};
 use agent_framework_hosting::{AgentState, Agents};
 use agent_framework_hosting_openai::responses::ResponsesServer;
-use agent_framework_testkit::ScriptedAgent;
+use agent_framework_testkit::ActingAgent;
 use axum::Router;
 use serde_json::json;
 
@@ -11,7 +11,7 @@ use crate::server::text;
 use crate::site::{Site, rule};
 
 fn named(name: &str) -> ResponsesServer {
-    let agent = ScriptedAgent::saying(format!("I am {name}"));
+    let agent = ActingAgent::saying(format!("I am {name}"));
     ResponsesServer::new(AgentState::new(
         agent.with_info(|info| info.name = Some(name.into())),
     ))
@@ -115,9 +115,8 @@ async fn map_open_ai_responses_long_agent_name_succeeds() {
 
 #[tokio::test]
 async fn map_open_ai_responses_without_agent_succeeds() {
-    let agent = AgentState::new(
-        ScriptedAgent::saying("Ok").with_info(|info| info.name = Some("one".into())),
-    );
+    let agent =
+        AgentState::new(ActingAgent::saying("Ok").with_info(|info| info.name = Some("one".into())));
     let server = ResponsesServer::choosing(Agents::new().with(agent).unwrap());
     let router = Router::new().nest("/any", server.router(rule(), WebLimits::default()));
     let site = Site {

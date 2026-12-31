@@ -1,0 +1,16 @@
+{
+  "why": "The spans, the measurements and the events of one answer, with the texts that the switch for private data allows.",
+  "telemetry": "private_data",
+  "agent": {
+    "name": "Guide",
+    "instructions": "Answer in one word.",
+    "history": "memory",
+    "options": {"temperature": 0.5, "max_tokens": 100}
+  },
+  "turns": [
+    {
+      "input": "What is the capital of France?",
+      "model": [{"items": [{"text": ["Par", "is"]}], "usage": {"input": 12, "cached": 4, "output": 3}}]
+    }
+  ]
+}

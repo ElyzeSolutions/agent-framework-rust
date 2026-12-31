@@ -11,9 +11,13 @@ use crate::history::Stored;
 use crate::{Providers, new_messages};
 
 /// Reads what failed runs left in the session. Without a session nothing can be left.
-pub(super) fn read(session: Option<&Session>, messages: Vec<Message>) -> Result<RunInput> {
+pub(super) fn read(
+    providers: &Providers,
+    session: Option<&Session>,
+    messages: Vec<Message>,
+) -> Result<RunInput> {
     match session {
-        Some(session) => RunInput::read(session, messages),
+        Some(session) => RunInput::read_behind(session, providers.waiting_input(), messages),
         None => Ok(RunInput {
             new: messages,
             ..RunInput::default()
@@ -66,7 +70,8 @@ fn add_left(
     let loaded: Vec<Message> = loaded.flat_map(|(_, messages)| messages.clone()).collect();
     let loaded = with_shared_ids(&loaded, &start.left);
     let stored = Stored::of(&loaded);
-    start.forget_stored(&turn.session, |message| stored.has_results(message))?;
+    let is_stored = |message: &Message| stored.has_results(message);
+    start.forget_stored(&turn.session, providers.waiting_input(), is_stored)?;
     let left = new_messages(&loaded, stored.behind(&start.left)).iter();
     let left = left.filter(|message| !stored.has_calls(message));
     start.left = left.cloned().collect();

@@ -14,6 +14,14 @@ use crate::json::{first_text, is_filled, read_object, text_of};
 use crate::messages::{CONFIRM, Sourced};
 use crate::resume::ResumeProblem;
 
+/// The questions about the calls with one id.
+#[derive(Default)]
+struct Known<'a> {
+    count: usize,
+    /// The oldest one that a person can answer here.
+    open: Option<&'a Approval>,
+}
+
 /// Takes the old answers out of the messages. Nothing: there is none.
 pub(super) fn take_answers(
     turn: &mut Turn,
@@ -40,36 +48,46 @@ pub(super) fn take_answers(
         Some(whole) => latest_calls(whole.iter()),
         None => latest_calls(turn.messages.iter().map(|read| &read.message)),
     };
+    // One client can send very many answers, so each one must find its question at once.
+    let mut known: HashMap<&str, Known<'_>> = HashMap::new();
+    for approval in &approvals {
+        let known = known.entry(&approval.question.call_id).or_default();
+        known.count += 1;
+        let is_open = approval.status == ApprovalStatus::Pending;
+        if known.open.is_none() && is_open && approval.question.server_label.is_none() {
+            known.open = Some(approval);
+        }
+    }
     let mut entries = Vec::new();
     let mut seen = BTreeSet::new();
     let mut taken = BTreeSet::new();
     let mut problem = None;
     for (place, (call_id, payload)) in answers {
-        if matches!(calls.get(&call_id), Some(None)) {
+        let shown = calls.get(&call_id);
+        if matches!(shown, Some(None)) {
             // It answers the question on the screen, not the call.
             continue;
         }
-        let same_call = |approval: &&Approval| approval.question.call_id == call_id;
-        let known: Vec<_> = approvals.iter().filter(same_call).collect();
-        let is_open = |approval: &&&Approval| {
-            approval.status == ApprovalStatus::Pending && approval.question.server_label.is_none()
-        };
-        let open: Vec<_> = known.iter().filter(is_open).collect();
-        let Some(first) = open.first() else {
+        let Some(Known {
+            count,
+            open: Some(first),
+        }) = known.get(call_id.as_str())
+        else {
             continue;
         };
         taken.insert(place);
-        let shown = calls.get(&call_id).cloned().flatten();
-        let asked = (
-            first.question.name.clone(),
-            first.question.arguments.clone(),
-        );
-        let text = if shown != Some(asked) {
+        let question = &first.question;
+        let is_same = shown
+            .and_then(Option::as_ref)
+            .is_some_and(|(name, arguments)| {
+                *name == question.name && *arguments == question.arguments
+            });
+        let text = if !is_same {
             "does not match the pending tool operation. Retry with the canonical approval interrupt id."
-        } else if known.len() != 1 {
+        } else if *count != 1 {
             "does not identify exactly one retained pending local occurrence. Retry with the canonical approval \
              interrupt id."
-        } else if first.active_id != first.question.interrupt_id {
+        } else if first.active_id != question.interrupt_id {
             "cannot answer a replacement approval. Retry with the current canonical approval interrupt id."
         } else if !seen.insert(first.active_id.clone()) {
             problem = Some(format!(

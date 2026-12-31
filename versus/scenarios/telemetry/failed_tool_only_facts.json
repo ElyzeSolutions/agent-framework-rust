@@ -1,0 +1,26 @@
+{
+  "why": "The same without the switch: the arguments, the result and the text of the error stay inside.",
+  "telemetry": "facts",
+  "agent": {
+    "name": "Guide",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "get_weather",
+        "description": "Gets the weather of a city.",
+        "parameters": {"type": "object", "properties": {"city": {"type": "string"}}, "required": ["city"]},
+        "results": [{"error": "no route to the weather station"}, {"value": "Sunny"}]
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "Weather in Bern?",
+      "model": [
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"call": {"name": "get_weather", "arguments": {"city": "Bern"}}}]},
+        {"items": [{"text": "Sunny."}]}
+      ]
+    }
+  ]
+}

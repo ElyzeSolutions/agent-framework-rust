@@ -34,6 +34,7 @@ impl Trace {
             Subject::Nothing => method.to_owned(),
             Subject::Tool(name) | Subject::Prompt(name) => format!("{method} {name}"),
         };
+        // Safe in a span: `method` is a word of the protocol.
         let span = tracing::info_span!(
             "mcp",
             otel.name = name,
@@ -66,7 +67,8 @@ impl Trace {
                 span.record("network.transport", "tcp");
                 span.record("network.protocol.name", "http");
                 span.record("server.address", host.as_str());
-                span.record("server.port", *port);
+                // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.
+                span.record("server.port", i64::from(*port));
             }
             Target::Process { .. } => {
                 span.record("network.transport", "pipe");
@@ -77,23 +79,29 @@ impl Trace {
     }
 
     /// Marks a span as failed. The text goes in only when the program allows it.
-    pub(crate) fn fail(&self, span: &Span, kind: &str, text: &str) {
+    pub(crate) fn fail(&self, telemetry: &Telemetry, span: &Span, kind: &str, text: &str) {
         span.record("error.type", kind);
         span.record("otel.status_code", "ERROR");
-        if self.shows_private_data() {
+        if self.shows_text || telemetry.is_sensitive() {
+            // Safe in a span: `text` is here only when the switch for private data is on.
             span.record("otel.status_description", text);
+            // The layer for `OpenTelemetry` makes the event `exception` of it.
+            span.in_scope(
+                // Safe in a log: `text` is here only when the program allows private data.
+                || tracing::error!(exception.type = kind, exception.message = text, "exception"),
+            );
         }
     }
 
     /// Marks a span as failed with an error of this crate.
-    pub(crate) fn fail_with(&self, span: &Span, error: &Error) {
+    pub(crate) fn fail_with(&self, telemetry: &Telemetry, span: &Span, error: &Error) {
         let kind = error
             .downcast_ref::<McpError>()
             .map_or("tool_error", McpError::name);
-        self.fail(span, kind, error.message());
+        self.fail(telemetry, span, kind, error.message());
     }
 
-    /// The program allows private data for this server, or for the whole process.
+    /// The program allows private data for this server, or for the whole process. A log line of a connection belongs to no run.
     fn shows_private_data(&self) -> bool {
         self.shows_text || Telemetry::process().is_sensitive()
     }

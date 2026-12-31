@@ -41,6 +41,7 @@ pub trait SkillScript: Send + Sync {
     ) -> BoxFuture<'a, Result<Vec<Content>, ToolError>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: SkillScript + ?Sized> SkillScript for Arc<T> {
     fn name(&self) -> &str {
         (**self).name()

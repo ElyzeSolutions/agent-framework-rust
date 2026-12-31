@@ -324,7 +324,7 @@ impl Output {
                 self.usage.add(counts, content.merge_mode, meaning.source);
                 Ok(())
             }
-            ContentKind::ApprovalRequest(request) => self.question(request, meaning),
+            ContentKind::ApprovalRequest(request) => self.question(content, request, meaning),
             ContentKind::ConsentRequest(request) => self.consent(content, request),
             ContentKind::SearchCall(call) if search::is_known(&call.tool_name) => {
                 self.search_call(content, call, meaning.source)

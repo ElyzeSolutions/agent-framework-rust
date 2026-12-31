@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings` and `cargo test --locked` pass.
+- [ ] The commands in `docs/development.md` pass.
 - [ ] A Microsoft test that belongs to this change has its Rust test, or an entry in `parity/exclusions`.
 - [ ] A change that users can notice has an entry in `CHANGELOG.md` under `## Unreleased`.
 - [ ] Code adapted from another project keeps its notice in `NOTICE` and `licenses/`.

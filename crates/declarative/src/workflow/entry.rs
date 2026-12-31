@@ -31,7 +31,9 @@ pub(super) fn entry(shared: &Shared) -> Result<Executor> {
             HandlerResult::Ok(())
         }
     };
-    Executor::builder(ENTRY).kind("Entry").on(run).build()
+    // The next input goes on with the variables and the conversation of the last one.
+    let build = Executor::builder(ENTRY).kind("Entry").remembers_caller();
+    build.on(run).build()
 }
 
 fn begin(shared: &Shared, ctx: Place, input: &DataValue) -> Result<()> {

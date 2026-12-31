@@ -56,7 +56,9 @@ impl ObservedEmbeddingClient {
         );
         let dimensions = options.dimensions.or(info.default_dimensions);
         if let Some(dimensions) = dimensions {
-            operation.span().record(names::DIMENSION_COUNT, dimensions);
+            operation
+                .span()
+                .record(names::DIMENSION_COUNT, i64::try_from(dimensions).ok());
         }
         show(
             &operation,
@@ -113,6 +115,7 @@ fn show(operation: &Operation, name: &'static str, values: &JsonMap) {
     let telemetry = operation.telemetry();
     let span = operation.span();
     if telemetry.is_sensitive() && !values.is_empty() && telemetry.sink().is_recording(span) {
+        // Safe in a span: `Object` is here only when the switch for private data is on.
         span.record(name, Value::Object(values.clone()).to_string());
     }
 }

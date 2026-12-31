@@ -1,6 +1,8 @@
 //! The fake model server: it plays the scripted answers and records each request.
 
+mod endless;
 mod http;
+mod mcp;
 mod script;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
@@ -11,6 +13,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+pub use endless::{Answers, EndlessServer, Served};
 pub use script::Script;
 use script::{Played, Shared};
 
@@ -69,9 +72,33 @@ impl ModelServer {
         format!("http://{}", self.address)
     }
 
+    /// Replaces the address and the port in what a framework told about its requests, because the port changes with each run.
+    pub(crate) fn hide_address(&self, value: &mut Value) {
+        match value {
+            Value::String(text) => *text = text.replace(&self.address.to_string(), "<server>"),
+            Value::Array(entries) => entries
+                .iter_mut()
+                .for_each(|entry| self.hide_address(entry)),
+            Value::Object(object) => {
+                for (name, entry) in object {
+                    if name == "server.port" && *entry == self.address.port() {
+                        *entry = "<port>".into();
+                    }
+                    self.hide_address(entry);
+                }
+            }
+            _ => {}
+        }
+    }
+
     /// Tells the server that a turn starts. A runner in another process sends `POST /versus/turn/<number>`.
     pub fn begin_turn(&self, turn: usize) {
         self.shared.begin_turn(turn);
+    }
+
+    /// The calls that reached the MCP servers in each turn.
+    pub(crate) fn mcp_calls(&self) -> Vec<Vec<Value>> {
+        self.shared.mcp_calls()
     }
 
     /// Waits for the open answers. Returns the requests of each turn, and the places where the program did not follow the script.
@@ -117,6 +144,18 @@ fn answer_connection(mut connection: TcpStream, shared: &Shared) {
             status,
             &answer_headers(None),
             &json!({}),
+            http::After::Close,
+        ));
+        return;
+    }
+    if let Some(server) = request.path.strip_prefix(mcp::PATH) {
+        let (status, body) = shared.answer_mcp(server, &request);
+        drop(http::send(
+            &mut connection,
+            status,
+            &answer_headers(None),
+            &body,
+            http::After::Close,
         ));
         return;
     }
@@ -133,6 +172,7 @@ fn answer_connection(mut connection: TcpStream, shared: &Shared) {
             400,
             &answer_headers(None),
             &body,
+            http::After::Close,
         ));
         return;
     };
@@ -155,7 +195,13 @@ fn play_whole(connection: &mut TcpStream, shared: &Shared, played: &Played, requ
     if played.answer.break_after_events.is_some() {
         drop(http::send_half(connection, status, &headers, &body));
     } else {
-        drop(http::send(connection, status, &headers, &body));
+        drop(http::send(
+            connection,
+            status,
+            &headers,
+            &body,
+            http::After::Close,
+        ));
     }
 }
 
@@ -164,7 +210,13 @@ fn play_stream(connection: &mut TcpStream, shared: &Shared, played: &Played, req
     let events = match wire::stream(&played.answer, played.number, request) {
         Ok(events) => events,
         Err((status, body)) => {
-            drop(http::send(connection, status, &headers, &body));
+            drop(http::send(
+                connection,
+                status,
+                &headers,
+                &body,
+                http::After::Close,
+            ));
             return;
         }
     };

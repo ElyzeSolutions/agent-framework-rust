@@ -4,7 +4,7 @@
 //! - [`Providers`]: loads the history, runs the context providers around a run, and saves the history.
 //! - [`SessionHistory`] keeps the messages in the session, [`FileHistory`] keeps them in files.
 //! - [`SessionStore`] keeps whole sessions between runs: [`MemorySessionStore`] and [`FileSessionStore`].
-//! - [`with_middleware`]: help for an agent whose work happens in another program.
+//! - [`with_middleware`] and [`finish_run`]: help for an agent whose work happens in another program.
 //!
 //! The rules for a store of your own are in [`HistoryStore`](agent_framework_core::HistoryStore). [`new_messages`] finds what such a
 //! store has already.
@@ -21,6 +21,6 @@ pub use agent_framework_engine::STOPPED_ANSWER;
 pub use agent_tool::AgentTool;
 pub use chat::{ChatAgent, ChatAgentBuilder, OwnKeys, SaveStoppedRuns, run_end};
 pub use history::{FileHistory, SessionHistory, new_messages, remove_finished_approvals};
-pub use outside::with_middleware;
+pub use outside::{finish_run, with_middleware};
 pub use providers::{ForRun, HistoryMode, Providers, RunEnd, SavedPart};
 pub use store::{FileSessionStore, MemorySessionStore, SessionKey, SessionStore};

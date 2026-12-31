@@ -1,11 +1,13 @@
 //! Help for an agent whose work happens in another program or service.
 
-use agent_framework_core::types::AgentResponse;
+use agent_framework_core::types::{AgentResponse, Result};
 use agent_framework_core::{
-    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, Halt, MiddlewareFuture, Next, RunRequest,
+    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, FinishedTurn, Halt, MiddlewareFuture,
+    Next, RunRequest,
 };
+use agent_framework_engine::{HeldAnswer, SaveGate};
 
-use crate::OwnKeys;
+use crate::{HistoryMode, OwnKeys, Providers, RunEnd};
 
 /// Runs the middleware of a request around `start`, which makes the stream of one run.
 ///
@@ -14,10 +16,22 @@ use crate::OwnKeys;
 ///
 /// `start` finds in the values of the request who runs, and the [`OwnKeys`] of the agent and of the middleware. The tools of the run
 /// need these values.
+///
+/// A middleware can hold the saves of a run back with a [`SaveGate`]. `start` does not find the gate in the values, so an agent inside of
+/// a tool saves at once. The agent ends its run with [`finish_run`], which knows the gate.
+///
+/// Only the agent middleware works here. The other program calls its model and its tools itself, so chat middleware and tool middleware
+/// never see these calls. A run that has some writes a warning.
 pub fn with_middleware<S>(agent: &impl Agent, request: RunRequest, start: S) -> AgentStream
 where
     S: Fn(RunRequest) -> AgentStream + Send + Sync + 'static,
 {
+    if !(request.middleware.chat.is_empty() && request.middleware.tool.is_empty()) {
+        tracing::warn!(
+            agent = %agent.info().id,
+            "this agent calls its model and its tools outside of the framework, so the chat middleware and the tool middleware of the run do not see these calls"
+        );
+    }
     let stop = request.stop.clone();
     let info = agent.info().clone();
     let tools = if request.middleware.agent.is_empty() {
@@ -54,6 +68,39 @@ where
     stream
 }
 
+/// Runs the providers after a good run of an agent that uses [`with_middleware`], and gives its answer.
+///
+/// When a middleware holds the saves back, the providers wait for its decision. Without a yes they never see the answer. When the
+/// middleware changes the answer, they get only the changed one.
+///
+/// # Errors
+///
+/// A provider failed. The error of a provider that waited goes to the middleware.
+pub async fn finish_run(providers: &Providers, mut turn: FinishedTurn) -> Result<AgentResponse> {
+    let nothing = || Ok(());
+    let (mode, end) = (HistoryMode::AtEnd, RunEnd::Run);
+    let Some(RunSaves(Some(gate))) = turn.values.typed_mut().remove() else {
+        providers.after_run(&turn, mode, end, &nothing).await?;
+        return Ok(turn.answer);
+    };
+    let answer = turn.answer.clone();
+    let held = HeldAnswer::new(answer.messages.clone());
+    let (allowed, providers) = (held.clone(), providers.clone());
+    let work = async move {
+        if let Some(messages) = allowed.changed() {
+            turn.answer.messages = messages;
+        }
+        providers.after_run(&turn, mode, end, &nothing).await
+    };
+    gate.save_answer(held, work).await?;
+    Ok(answer)
+}
+
+/// The gate of one run, under a type that only this module knows. Each run has its own value, also without a gate. So an agent inside
+/// of a tool never waits for the gate of the outer run.
+#[derive(Clone)]
+struct RunSaves(Option<SaveGate>);
+
 struct Start<S> {
     info: AgentInfo,
     keys: OwnKeys,
@@ -62,8 +109,9 @@ struct Start<S> {
 
 impl<S: Fn(RunRequest) -> AgentStream> Start<S> {
     fn run(&self, mut request: RunRequest) -> AgentStream {
+        let gate = request.values.typed_mut().remove::<SaveGate>();
         let values = request.values.with(self.info.clone());
-        request.values = values.with(self.keys.clone());
+        request.values = values.with(self.keys.clone()).with(RunSaves(gate));
         (self.start)(request)
     }
 }

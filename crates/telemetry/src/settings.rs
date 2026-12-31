@@ -24,7 +24,8 @@ pub(crate) fn write(span: &Span, options: &ChatOptions) {
         span.record(names::SEED, seed);
     }
     if let Some(limit) = options.max_tokens {
-        span.record(names::MAX_TOKENS, limit);
+        // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.
+        span.record(names::MAX_TOKENS, i64::from(limit));
     }
     if let Some(top_k) = extra(options, "top_k").and_then(Value::as_i64) {
         span.record(names::TOP_K, top_k);

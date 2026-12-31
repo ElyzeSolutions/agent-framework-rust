@@ -171,7 +171,8 @@ fn describe(span: &Span, spec: &ToolSpec) {
     if let Some(origin) = property(SERVER_URL).and_then(Origin::of) {
         span.record(names::URL_FULL, origin.url);
         span.record(names::SERVER_ADDRESS, origin.host);
-        span.record(names::SERVER_PORT, origin.port);
+        // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.
+        span.record(names::SERVER_PORT, i64::from(origin.port));
     }
 }
 

@@ -90,7 +90,8 @@ impl Operation {
             agent_framework.request.additional_properties = Empty,
             agent_framework.response.additional_properties = Empty,
             server.address = host.as_deref(),
-            server.port = port,
+            // `OpenTelemetry` has only numbers with a sign. Another one becomes a text.
+            server.port = port.map(i64::from),
             error.type = Empty,
         );
         span.record(provider_key(telemetry), provider);

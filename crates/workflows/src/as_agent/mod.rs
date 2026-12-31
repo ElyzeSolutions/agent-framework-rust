@@ -1,6 +1,7 @@
 //! A workflow that other parts use like an agent.
 //!
 //! - `build`: makes the agent.
+//! - `host`: what differs between a graph and a function.
 //! - `run`: one run. `answers` reads the answers of the caller to open requests.
 //! - `show`: what the caller sees of the events of the workflow. `output` reads one output.
 //! - `request`: a request of the workflow as a function call.
@@ -8,6 +9,7 @@
 
 mod answers;
 mod build;
+mod host;
 mod merge;
 mod output;
 mod request;
@@ -21,6 +23,7 @@ use agent_framework_agent::Providers;
 use agent_framework_core::{Agent, AgentInfo, AgentStream, RunRequest};
 
 pub use build::WorkflowAgentBuilder;
+use host::Hosted;
 pub use request::RequestInfoArguments;
 pub use run::RunCheckpoints;
 
@@ -39,13 +42,16 @@ use crate::{CheckpointStorage, Workflow};
 /// - Limits, compaction, the observer and the other options of a run belong to one model, so they do nothing here. Middleware of a
 ///   run is refused: it could be there to protect something.
 ///
+/// The agent of a [`FunctionWorkflow`](crate::FunctionWorkflow) differs in some points, see
+/// [`FunctionWorkflow::as_agent`](crate::FunctionWorkflow::as_agent).
+///
 /// The workflow keeps its state and its open requests itself, so one agent is for one conversation at a time.
 #[derive(Clone)]
-pub struct WorkflowAgent(Arc<Inner>);
+pub struct WorkflowAgent<W = Workflow>(Arc<Inner<W>>);
 
-struct Inner {
+struct Inner<W> {
     info: AgentInfo,
-    workflow: Workflow,
+    workflow: W,
     providers: Providers,
     storage: Option<Arc<dyn CheckpointStorage>>,
 }
@@ -53,10 +59,12 @@ struct Inner {
 impl WorkflowAgent {
     /// The name of the function in a request that has no content of its own.
     pub const REQUEST_FUNCTION: &'static str = "request_info";
+}
 
+impl<W> WorkflowAgent<W> {
     /// The workflow.
     #[must_use]
-    pub fn workflow(&self) -> &Workflow {
+    pub fn workflow(&self) -> &W {
         &self.0.workflow
     }
 
@@ -67,7 +75,7 @@ impl WorkflowAgent {
     }
 }
 
-impl Agent for WorkflowAgent {
+impl<W: Hosted> Agent for WorkflowAgent<W> {
     fn info(&self) -> &AgentInfo {
         &self.0.info
     }
@@ -77,11 +85,11 @@ impl Agent for WorkflowAgent {
     }
 }
 
-impl fmt::Debug for WorkflowAgent {
+impl<W: Hosted> fmt::Debug for WorkflowAgent<W> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("WorkflowAgent")
             .field("info", &self.0.info)
-            .field("workflow", &self.0.workflow.name())
+            .field("workflow", &self.0.workflow.title())
             .finish_non_exhaustive()
     }
 }

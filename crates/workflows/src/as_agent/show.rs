@@ -10,7 +10,6 @@ use agent_framework_core::types::{
 use uuid::Uuid;
 
 use super::output::{Output, is_internal, visible};
-use super::request::ask;
 use crate::checkpoint::time;
 use crate::{RequestInfo, WorkflowEvent};
 
@@ -21,6 +20,7 @@ pub(super) struct Show {
     /// The roles that a stream said for its messages. A later part can leave out the role.
     roles: HashMap<Option<String>, Role>,
     answer: Answer,
+    ask: fn(&RequestInfo) -> Content,
 }
 
 enum Answer {
@@ -31,7 +31,11 @@ enum Answer {
 }
 
 impl Show {
-    pub(super) fn new(info: &AgentInfo, is_streamed: bool) -> Self {
+    pub(super) fn new(
+        info: &AgentInfo,
+        is_streamed: bool,
+        ask: fn(&RequestInfo) -> Content,
+    ) -> Self {
         let response_id = Uuid::new_v4().to_string();
         let answer = if is_streamed {
             Answer::Joined(AgentResponseJoiner::new())
@@ -47,6 +51,7 @@ impl Show {
             response_id,
             roles: HashMap::new(),
             answer,
+            ask,
         }
     }
 
@@ -81,7 +86,7 @@ impl Show {
 
     fn request(&mut self, request: &RequestInfo) -> AgentResponseUpdate {
         let raw = Raw::new(request.clone());
-        let content = ask(request);
+        let content = (self.ask)(request);
         let id = Uuid::new_v4().to_string();
         if let Answer::Whole(answer, _) = &mut self.answer {
             let mut message = Message::new(Role::ASSISTANT, vec![content.clone()])

@@ -1,5 +1,6 @@
 //! Python: `core/tests/workflow/test_functional_workflow.py`.
 
+mod agents;
 mod asking;
 mod asking_in_steps;
 mod basics;

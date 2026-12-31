@@ -214,6 +214,10 @@ impl FunctionWorkflow {
         &self.0.signature
     }
 
+    pub(crate) fn has_storage(&self) -> bool {
+        self.0.settings.storage.is_some()
+    }
+
     /// The requests that wait for an answer.
     #[must_use]
     pub fn open_requests(&self) -> Vec<RequestInfo> {

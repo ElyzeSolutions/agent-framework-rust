@@ -3,16 +3,17 @@
 use std::sync::Arc;
 
 use agent_framework_agent::{ForRun, HistoryMode, Providers, RunEnd};
-use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind, Message, Result};
+use agent_framework_core::types::{AgentResponseUpdate, Error, ErrorKind, Result};
 use agent_framework_core::{
     AgentStream, Delivery, Emitter, FinishedTurn, RunRequest, Session, Tool, Turn, Values,
 };
 use futures_util::StreamExt as _;
 use tracing::{debug, warn};
 
+use super::WorkflowAgent;
+use super::host::{Given, Hosted};
 use super::show::Show;
-use super::{WorkflowAgent, answers};
-use crate::{CheckpointStorage, RunState, RunValues, WorkflowEvent, WorkflowRun};
+use crate::{CheckpointStorage, RunValues, WorkflowEvent, WorkflowRun};
 
 /// The checkpoints of one run of a [`WorkflowAgent`]. Give it with [`Run::value`](agent_framework_core::Run::value).
 ///
@@ -58,14 +59,14 @@ impl std::fmt::Debug for RunCheckpoints {
 }
 
 /// Makes the stream of a run. Nothing happens before the first read.
-pub(super) fn start(agent: WorkflowAgent, request: RunRequest) -> AgentStream {
+pub(super) fn start<W: Hosted>(agent: WorkflowAgent<W>, request: RunRequest) -> AgentStream {
     let stop = request.stop.clone();
     let mut stream = AgentStream::generate(move |out| async move {
         let is_streamed = request.delivery == Delivery::Streamed;
         let lease = request.session.as_ref().map(Session::begin_run);
         let _lease = lease.transpose()?;
         let (work, turn, providers) = prepare(agent, request).await?;
-        let mut show = Show::new(&turn.agent, is_streamed);
+        let mut show = Show::new(&turn.agent, is_streamed, W::ask);
         work.run(&turn, &mut show, &out).await?;
         let turn = turn.finish(show.finish()?);
         after(&providers, &turn).await?;
@@ -83,7 +84,10 @@ async fn after(providers: &Providers, turn: &FinishedTurn) -> Result<()> {
 }
 
 /// Reads the request and runs the context providers.
-async fn prepare(agent: WorkflowAgent, mut request: RunRequest) -> Result<(Work, Turn, Providers)> {
+async fn prepare<W: Hosted>(
+    agent: WorkflowAgent<W>,
+    mut request: RunRequest,
+) -> Result<(Work<W>, Turn, Providers)> {
     let middleware = &request.middleware;
     if !(middleware.agent.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
         return Err(Error::new(
@@ -128,7 +132,7 @@ async fn prepare(agent: WorkflowAgent, mut request: RunRequest) -> Result<(Work,
     let middleware = turn.take_middleware();
     if !(turn.instructions.is_empty() && middleware.chat.is_empty() && middleware.tool.is_empty()) {
         warn!(
-            workflow = work.agent.workflow().name(),
+            workflow = work.agent.workflow().title(),
             "A context provider of a workflow added instructions or middleware. They are not used."
         );
     }
@@ -136,8 +140,8 @@ async fn prepare(agent: WorkflowAgent, mut request: RunRequest) -> Result<(Work,
 }
 
 /// What the workflow gets.
-struct Work {
-    agent: WorkflowAgent,
+struct Work<W> {
+    agent: WorkflowAgent<W>,
     is_streamed: bool,
     tools: Vec<Tool>,
     run_values: Option<RunValues>,
@@ -146,10 +150,9 @@ struct Work {
     checkpoint: Option<String>,
 }
 
-impl Work {
+impl<W: Hosted> Work<W> {
     fn has_storage(&self) -> bool {
-        let settings = &self.agent.workflow().0.settings;
-        self.storage.is_some() || settings.storage.is_some()
+        self.storage.is_some() || self.agent.workflow().has_storage()
     }
 
     async fn run(
@@ -162,53 +165,40 @@ impl Work {
         let has_input = !turn.input.is_empty();
         if let Some(id) = self.checkpoint.take() {
             debug!("Restoring workflow from checkpoint {id}");
-            let mut run = workflow.resume().checkpoint(id);
-            if !has_input && let Some(values) = self.run_values.take() {
-                run = run.values(values);
-            }
+            let run = workflow.go_on().checkpoint(id);
+            let values = self.run_values.take_if(|_| !has_input);
             // The open requests of the checkpoint come again. The caller knows them when the input has the answers.
-            self.read(run, show, out, !has_input).await?;
+            self.read((run, values), show, out, !has_input).await?;
             if !has_input {
                 return Ok(());
             }
         }
-        let mut run = match workflow.status() {
-            RunState::IdleWithPendingRequests => {
-                let answers = answers::read(&turn.input, &workflow.open_requests())?;
-                let run = workflow.resume();
-                answers
-                    .into_iter()
-                    .fold(run, |run, (id, answer)| run.answer(id, answer))
-            }
-            RunState::Idle => {
-                let context = turn.context().iter().flat_map(|(_, messages)| messages);
-                let input: Vec<Message> = context.chain(&turn.input).cloned().collect();
-                workflow.run(input)
-            }
-            state => {
-                let text = format!(
-                    "The underlying workflow is in an invalid state to restart: {state:?}. Go on from a checkpoint, or build the \
-                     workflow again."
-                );
-                return Err(Error::new(ErrorKind::Agent, text));
-            }
+        let run = if let Some(answers) = workflow.answers(&turn.input)? {
+            let run = workflow.go_on();
+            answers
+                .into_iter()
+                .fold(run, |run, (id, answer)| run.answer(id, answer))
+        } else {
+            let context = turn.context().iter().flat_map(|(_, messages)| messages);
+            workflow.begin(context.cloned().collect(), turn.input.clone())?
         };
-        if let Some(values) = self.run_values.take() {
-            run = run.values(values);
-        }
-        self.read(run, show, out, true).await
+        let values = self.run_values.take();
+        self.read((run, values), show, out, true).await
     }
 
     async fn read(
         &self,
-        run: WorkflowRun,
+        (run, run_values): (WorkflowRun<W>, Option<RunValues>),
         show: &mut Show,
         out: &Emitter<AgentResponseUpdate>,
         with_requests: bool,
     ) -> Result<()> {
-        let mut run = run
-            .tools(self.tools.iter().cloned())
-            .typed_values(self.values.clone());
+        let given = Given {
+            run_values,
+            values: self.values.clone(),
+            tools: self.tools.clone(),
+        };
+        let mut run = W::give(run, given);
         if let Some(storage) = &self.storage {
             run = run.storage(Arc::clone(storage));
         }

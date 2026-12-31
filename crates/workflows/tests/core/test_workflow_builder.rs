@@ -1,5 +1,11 @@
-use agent_framework_workflows::{Condition, Context, EdgeGroupKind, Executor, WorkflowBuilder};
+use std::sync::Arc;
 
+use agent_framework_workflows::{
+    AgentExecutorResponse, Condition, Context, EdgeGroupKind, Executor, Switch, Workflow,
+    WorkflowBuilder,
+};
+
+use crate::agents::FakeAgent;
 use crate::helpers::{MockMessage, build_problem, ids};
 
 fn mock_executor(id: &str) -> Executor {
@@ -143,4 +149,70 @@ fn test_with_output_from_with_invalid_executor_raises_validation_error() {
         .output_from([mock_executor("executor_b")]);
     let (_, text) = build_problem(build.build());
     assert!(text.contains("Output executor 'executor_b' is not present in the workflow graph"));
+}
+
+fn agent(id: &str, name: &str) -> Arc<FakeAgent> {
+    FakeAgent::saying(id, name, "")
+}
+
+fn agents(workflow: &Workflow) -> Vec<&str> {
+    let executors = workflow.graph().executors().iter();
+    let agents = executors.filter(|one| one.agent().is_some());
+    agents.map(Executor::id).collect()
+}
+
+#[test]
+fn test_builder_accepts_agents_directly() {
+    let (writer, reviewer) = (agent("agent1", "writer"), agent("agent2", "reviewer"));
+    let build = WorkflowBuilder::new(&writer).edge(&writer, &reviewer);
+    let workflow = build.build().unwrap();
+    assert_eq!(workflow.graph().start_id(), "writer");
+    assert_eq!(agents(&workflow), ["writer", "reviewer"]);
+}
+
+#[test]
+fn test_add_agent_reuses_same_wrapper() {
+    let (reuse, other) = (agent("agent_reuse", "reuse_agent"), agent("a", "agent_a"));
+    let build = WorkflowBuilder::new(&reuse).edge(&reuse, &other);
+    let workflow = build.edge(&other, &reuse).build().unwrap();
+    assert_eq!(workflow.graph().start_id(), "reuse_agent");
+    assert_eq!(agents(&workflow), ["reuse_agent", "agent_a"]);
+}
+
+#[test]
+fn test_add_agent_duplicate_id_raises_error() {
+    let (one, two) = (agent("agent1", "first"), agent("agent2", "first"));
+    let error = WorkflowBuilder::new(&one).edge(&one, &two).build();
+    let error = error.unwrap_err().to_string();
+    assert!(error.contains("Duplicate executor ID"), "{error}");
+}
+
+#[test]
+fn test_switch_case_with_agents() {
+    let router = agent("router_agent", "router");
+    let switch = Switch::new()
+        .case(
+            Condition::new("always", |_: &AgentExecutorResponse| true),
+            &agent("h", "handler"),
+        )
+        .otherwise(&agent("f", "fallback"));
+    let workflow = WorkflowBuilder::new(&router).switch(&router, switch);
+    let workflow = workflow.build().unwrap();
+    assert_eq!(agents(&workflow), ["router", "handler", "fallback"]);
+}
+
+#[test]
+fn test_with_output_from_with_agent_instances() {
+    let (one, two) = (agent("agent_a", "writer"), agent("agent_b", "reviewer"));
+    let build = WorkflowBuilder::new(&one).output_from([&two]);
+    let workflow = build.edge(&one, &two).build().unwrap();
+    assert_eq!(ids(workflow.output_executors()), ["reviewer"]);
+}
+
+#[test]
+fn test_with_output_from_with_agent_instances_resolves_name() {
+    let (one, two) = (agent("agent1", "writer"), agent("agent2", "reviewer"));
+    let build = WorkflowBuilder::new(&one).output_from([&two]);
+    let workflow = build.edge(&one, &two).build().unwrap();
+    assert_eq!(ids(workflow.output_executors()), ["reviewer"]);
 }

@@ -2,4 +2,5 @@
 #![cfg(test)]
 
 mod as_agent;
+mod function_agent;
 mod functions;

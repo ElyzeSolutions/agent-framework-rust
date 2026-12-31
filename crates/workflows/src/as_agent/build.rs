@@ -2,20 +2,21 @@
 
 use std::sync::Arc;
 
-use agent_framework_agent::Providers;
-use agent_framework_core::types::{Error, ErrorKind, Message, Result};
-use agent_framework_core::{AgentInfo, ContextProvider};
-use uuid::Uuid;
-
+use super::host::Hosted;
 use super::{Inner, WorkflowAgent};
-use crate::{CheckpointStorage, DataType, Workflow, WorkflowData as _};
+use crate::{CheckpointStorage, FunctionWorkflow, Workflow};
+use agent_framework_agent::Providers;
+use agent_framework_core::types::Result;
+use agent_framework_core::{AgentInfo, ContextProvider};
 
 /// Collects the settings of a [`WorkflowAgent`].
 #[derive(Clone)]
 #[must_use = "`build` makes the agent"]
-pub struct WorkflowAgentBuilder {
-    workflow: Workflow,
-    info: AgentInfo,
+pub struct WorkflowAgentBuilder<W = Workflow> {
+    workflow: W,
+    id: Option<Arc<str>>,
+    name: Arc<str>,
+    description: Option<Arc<str>>,
     providers: Vec<Arc<dyn ContextProvider>>,
     storage: Option<Arc<dyn CheckpointStorage>>,
 }
@@ -41,37 +42,64 @@ impl Workflow {
     /// # tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(example()).unwrap();
     /// ```
     pub fn as_agent(&self) -> WorkflowAgentBuilder {
-        let id = Uuid::new_v4().simple().to_string();
-        let id = id.get(..8).unwrap_or_default();
-        WorkflowAgentBuilder {
-            workflow: self.clone(),
-            info: AgentInfo {
-                id: format!("WorkflowAgent_{id}").into(),
-                name: Some(self.name().into()),
-                description: self.description().map(Into::into),
-            },
+        WorkflowAgentBuilder::new(self, self.name(), self.description())
+    }
+}
+
+impl FunctionWorkflow {
+    /// Makes an agent out of this workflow, like [`Workflow::as_agent`], with these differences:
+    ///
+    /// - A function that takes `Vec<Message>` gets the messages of the run with the history before them. One that takes text gets the
+    ///   text of the new messages. For another type, this text must be the JSON of the value.
+    /// - A question comes to the caller as an approval of a call of `request_info`, with the id of the request. The arguments are
+    ///   `request_id` and `data`. Answer it with a function result with this id. For a question that waits for a `bool` or a content,
+    ///   an approval is an answer, too.
+    /// - A run without an answer starts the function again, also when a question is open.
+    /// - A function has no place for the tools and the values of a run. They are not used.
+    ///
+    /// ```
+    /// # use agent_framework_core::{AgentExt as _, types::Result};
+    /// # use agent_framework_workflows::{FunctionWorkflow, RunContext};
+    /// # async fn example() -> Result<()> {
+    /// let double = |number: i64, _: RunContext| async move { Ok(number * 2) };
+    /// let agent = FunctionWorkflow::builder("double", double).build().as_agent().build()?;
+    /// assert_eq!(agent.run("21").await?.text(), "42");
+    /// # Ok(())
+    /// # }
+    /// # tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(example()).unwrap();
+    /// ```
+    pub fn as_agent(&self) -> WorkflowAgentBuilder<Self> {
+        WorkflowAgentBuilder::new(self, self.name(), self.description())
+    }
+}
+
+impl<W: Hosted> WorkflowAgentBuilder<W> {
+    fn new(workflow: &W, name: &str, description: Option<&str>) -> Self {
+        Self {
+            workflow: workflow.clone(),
+            id: None,
+            name: name.into(),
+            description: description.map(Into::into),
             providers: Vec::new(),
             storage: None,
         }
     }
-}
 
-impl WorkflowAgentBuilder {
-    /// Sets the id. Without one, the agent gets a new one.
+    /// Sets the id. Without one, the agent of a graph gets a new one, and the agent of a function gets one from its name.
     pub fn id(mut self, id: impl Into<Arc<str>>) -> Self {
-        self.info.id = id.into();
+        self.id = Some(id.into());
         self
     }
 
     /// Sets the name.
     pub fn name(mut self, name: impl Into<Arc<str>>) -> Self {
-        self.info.name = Some(name.into());
+        self.name = name.into();
         self
     }
 
     /// Says what the agent is for. Another agent reads it when this one is its tool.
     pub fn description(mut self, description: impl Into<Arc<str>>) -> Self {
-        self.info.description = Some(description.into());
+        self.description = Some(description.into());
         self
     }
 
@@ -99,19 +127,17 @@ impl WorkflowAgentBuilder {
     ///
     /// # Errors
     ///
-    /// - The first executor does not take a list of messages.
+    /// - The first executor of a graph does not take a list of messages.
     /// - Two context providers have one id.
-    pub fn build(self) -> Result<WorkflowAgent> {
-        let messages = DataType::list(Message::data_type());
-        let types = self.workflow.input_types();
-        if !types.iter().any(|one| messages.fits(one)) {
-            return Err(Error::new(
-                ErrorKind::InvalidValue,
-                "Workflow's start executor cannot handle list[Message]: it needs a handler for `Vec<Message>`.",
-            ));
-        }
+    pub fn build(self) -> Result<WorkflowAgent<W>> {
+        self.workflow.check()?;
+        let id = self.id.unwrap_or_else(|| W::agent_id(&self.name).into());
         Ok(WorkflowAgent(Arc::new(Inner {
-            info: self.info,
+            info: AgentInfo {
+                id,
+                name: Some(self.name),
+                description: self.description,
+            },
             workflow: self.workflow,
             providers: Providers::new(self.providers)?,
             storage: self.storage,

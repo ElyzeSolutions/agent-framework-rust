@@ -3,13 +3,16 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use agent_framework_core::types::Result;
-use agent_framework_workflows::{Any, Context, Executor, RunState, WorkflowBuilder, WorkflowEvent};
+use agent_framework_core::types::{AgentResponse, AgentResponseUpdate, Content, Result};
+use agent_framework_workflows::{
+    AgentExecutor, Any, Context, Executor, RunState, WorkflowBuilder, WorkflowEvent,
+};
 use futures_util::StreamExt as _;
 use tokio::sync::Notify;
 
 use super::{increment, number, only};
-use crate::helpers::soon;
+use crate::agents::{Answer, FakeAgent, answer, update};
+use crate::helpers::{done, soon, streamed};
 use crate::logs::logs_during;
 
 /// Counts when it is dropped.
@@ -221,4 +224,38 @@ fn test_executor_serialization_lock_is_loop_scoped() {
     let (one, two) = (work("one"), work("two"));
     assert_eq!(one.join().unwrap(), ["one"]);
     assert_eq!(two.join().unwrap(), ["two"]);
+}
+
+#[tokio::test]
+async fn test_agent_streaming_vs_non_streaming() {
+    let agent = FakeAgent::new("test_agent", "TestAgent", |_, _| {
+        let parts = "Hello World".chars().map(Content::text);
+        let updates = parts.map(|part| update(vec![part])).collect();
+        Answer::Both(updates, answer(vec![Content::text("Hello World")]))
+    });
+    let executor = AgentExecutor::new(agent).id("agent_exec").build().unwrap();
+    let workflow = WorkflowBuilder::new(&executor).build().unwrap();
+    let result = done(workflow.run("test message".to_owned())).await;
+    let answers: Vec<AgentResponse> = result.outputs();
+    assert_eq!(answers.len(), 1);
+    assert_eq!(answers[0].messages[0].text(), "Hello World");
+    assert_eq!(result.outputs::<AgentResponseUpdate>(), []);
+    let is_own = |event: &WorkflowEvent| matches!(event, WorkflowEvent::Output { executor_id, .. } if &**executor_id == "agent_exec");
+    assert!(result.events().iter().any(is_own));
+
+    let events = streamed(workflow.run("test message".to_owned())).await;
+    let outputs: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            WorkflowEvent::Output { data, .. } => Some(data),
+            _ => None,
+        })
+        .collect();
+    assert!(!outputs.iter().any(|data| data.is::<AgentResponse>()));
+    let texts: Vec<String> = outputs
+        .iter()
+        .map(|data| data.downcast_ref::<AgentResponseUpdate>().unwrap().text())
+        .collect();
+    assert_eq!(texts.len(), "Hello World".len());
+    assert_eq!(texts.concat(), "Hello World");
 }

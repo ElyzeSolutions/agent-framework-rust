@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "The test checks keyword arguments that Python passes from one layer of a client to the next one. The entity here does not wrap the client, and a request has fixed fields."
+tests = [
+  "durabletask/tests/test_service_nested_preparation.py::test_no_pipeline_nested_preparation_is_unused_provider_data",
+  "durabletask/tests/test_service_nested_preparation.py::test_active_pipeline_promotes_nested_preparation_before_observation",
+  "durabletask/tests/test_service_nested_preparation.py::test_nested_preparation_keeps_core_top_level_and_default_precedence",
+  "durabletask/tests/test_service_nested_preparation.py::test_unclassified_mapping_preserves_core_dispatch_without_claiming_acceptance",
+]

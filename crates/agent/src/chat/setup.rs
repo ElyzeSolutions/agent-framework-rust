@@ -6,7 +6,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Error, Message, Result};
 use agent_framework_core::{
     Agent as _, ChatOptions, Delivery, MessageSource, MiddlewareSet, RecordTools, RunRequest,
-    Session, StopToken, Tool, Turn, Values, join_tools,
+    Session, SkipHistories, StopToken, Tool, Turn, Values, join_tools,
 };
 use agent_framework_engine::{
     LoopRequest, RunSession, SaveEachCall, SaveGate, SessionInbox, StoppedRun,
@@ -117,11 +117,7 @@ pub(super) async fn prepare(
     let mut merged = settings.options.merge(&request.options);
     let client = agent.client().info();
     let conversation = Conversation::settle(&mut merged, request.session.as_ref(), client)?;
-    let providers = agent.0.providers.for_run(ForRun {
-        has_session: request.session.is_some(),
-        continues: conversation.continues,
-        service_keeps: conversation.service_keeps,
-    });
+    let providers = providers_of_run(agent, &mut request, conversation);
     let session = run_session(request.session.as_ref(), &providers);
     let saves_each_call = settings.saves_each_call && providers.histories().next().is_some();
     let mode = history_mode(saves_each_call, conversation)?;
@@ -208,6 +204,23 @@ pub(super) async fn prepare(
         is_live: request.delivery == Delivery::Streamed,
     };
     Ok((loop_request, finish))
+}
+
+fn providers_of_run(
+    agent: &ChatAgent,
+    request: &mut RunRequest,
+    conversation: Conversation,
+) -> Providers {
+    let providers = agent.0.providers.for_run(ForRun {
+        has_session: request.session.is_some(),
+        continues: conversation.continues,
+        service_keeps: conversation.service_keeps,
+    });
+    // It counts for this run only. A tool of the run can start other agents.
+    match request.values.typed_mut().remove::<SkipHistories>() {
+        Some(SkipHistories) => providers.without_loading(),
+        None => providers,
+    }
 }
 
 fn with_gate(saves: SaveEachCall, gate: Option<&SaveGate>) -> SaveEachCall {

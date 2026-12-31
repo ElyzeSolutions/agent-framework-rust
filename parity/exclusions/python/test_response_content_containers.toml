@@ -1,0 +1,16 @@
+[[exclude]]
+reason = "The test gives a reader a Python object in the place of JSON. Here the reader takes only JSON."
+tests = [
+  "durabletask/tests/test_response_content_containers.py::test_existing_response_and_message_instances_bypass_mapping_container_validation",
+]
+
+[[exclude]]
+reason = "Python makes objects of the messages of a request and puts their unknown fields back later. Here the messages stay in the JSON of the caller, and the tests of `test_history_input_contract` check that no field is lost."
+tests = [
+  "durabletask/tests/test_response_content_containers.py::test_preservation_validates_before_replacing_any_envelope",
+  "durabletask/tests/test_response_content_containers.py::test_empty_preservation_inputs_keep_inert_message_fields",
+  "durabletask/tests/test_response_content_containers.py::test_preserving_legacy_text_inputs_does_not_reinterpret_strings",
+  "durabletask/tests/test_response_content_containers.py::test_preservation_does_not_invent_a_length_equality_requirement",
+  "durabletask/tests/test_response_content_containers.py::test_nested_content_edges_keep_presence_and_opaque_metadata",
+  "durabletask/tests/test_response_content_containers.py::test_non_content_edges_are_not_subject_to_container_validation",
+]

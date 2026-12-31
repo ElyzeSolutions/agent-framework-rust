@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "The test is about old names of the Python package that give a warning. This package never had them."
+tests = [
+  "durabletask/tests/test_durable_entities.py::TestSessionIdCompatibility::test_thread_id_property_is_deprecated_alias",
+  "durabletask/tests/test_durable_entities.py::TestSessionIdCompatibility::test_legacy_hook_still_resolves_session_id",
+  "durabletask/tests/test_durable_entities.py::TestSessionIdCompatibility::test_callback_context_thread_id_is_deprecated_alias",
+  "durabletask/tests/test_durable_entities.py::TestSessionIdCompatibility::test_deprecated_constants_still_importable",
+]
+
+[[exclude]]
+reason = "The test reads back what the constructor got, or asks a module for a name that does not exist. The compiler checks both here."
+tests = [
+  "durabletask/tests/test_durable_entities.py::TestSessionIdCompatibility::test_session_id_property_returns_value",
+  "durabletask/tests/test_durable_entities.py::TestSessionIdCompatibility::test_unknown_attribute_still_raises",
+  "durabletask/tests/test_durable_entities.py::TestAgentEntityInit::test_init_with_different_agent_types",
+]
+
+[[exclude]]
+reason = "An entity here has its address from the scheduler, and an address without a key cannot be made."
+tests = [
+  "durabletask/tests/test_durable_entities.py::TestAgentEntityRunAgent::test_run_requires_entity_session_id",
+]

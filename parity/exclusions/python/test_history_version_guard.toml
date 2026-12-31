@@ -1,0 +1,6 @@
+[[exclude]]
+reason = "Python checks the version again in each method of its provider object, because a program can change it. In this version only a state of the current version has the type that can be written."
+tests = [
+  "durabletask/tests/test_history_version_guard.py::test_non_v2_binding_preserves_stored_working_and_pending_state",
+  "durabletask/tests/test_history_version_guard.py::test_v2_version_guard_does_not_validate_the_complete_snapshot",
+]

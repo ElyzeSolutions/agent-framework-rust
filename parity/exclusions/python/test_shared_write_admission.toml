@@ -1,0 +1,22 @@
+[[exclude]]
+reason = "The test changes the state behind a cache of the entity in Python. Here an entity has no cache: each operation gets the saved text and gives back a new one. The refused states are tested without a cache."
+tests = [
+  "durabletask/tests/test_shared_write_admission.py::test_writes_check_legacy_backing_not_replacement_or_cached_schema",
+  "durabletask/tests/test_shared_write_admission.py::test_invalid_replacement_does_not_displace_existing_cache_or_write_v2_backing",
+  "durabletask/tests/test_shared_write_admission.py::test_persist_rejects_altered_cached_version_and_restores_committed_v2",
+  "durabletask/tests/test_shared_write_admission.py::test_mutable_state_getter_accepts_canonical_v2",
+  "durabletask/tests/test_shared_write_admission.py::test_v2_state_assignment_and_persistence_preserve_matching_committed_baseline",
+  "durabletask/tests/test_shared_write_admission.py::test_persist_without_edits_preserves_canonical_backing_and_committed_baseline",
+]
+
+[[exclude]]
+reason = "Python has a second class that writes version 1. This version only reads version 1, so there is no new state of it."
+tests = [
+  "durabletask/tests/test_shared_write_admission.py::test_explicit_legacy_empty_object_and_default_remain_1_1",
+]
+
+[[exclude]]
+reason = "Python has one reader for version 1 and one for version 2, and the first one must refuse the state of the second one. Here one reader looks at the version."
+tests = [
+  "durabletask/tests/test_shared_write_admission.py::test_explicit_legacy_loader_rejects_every_canonical_v2_shape",
+]

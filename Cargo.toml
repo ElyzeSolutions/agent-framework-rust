@@ -24,6 +24,7 @@ agent-framework-rust-contentunderstanding = { path = "crates/contentunderstandin
 agent-framework-rust-core = { path = "crates/core", version = "0.1.0" }
 agent-framework-rust-declarative = { path = "crates/declarative", version = "0.1.0" }
 agent-framework-rust-documentdb = { path = "crates/documentdb", version = "0.1.0" }
+agent-framework-rust-durable = { path = "crates/durable", version = "0.1.0" }
 agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-exporters = { path = "crates/exporters", version = "0.1.0" }

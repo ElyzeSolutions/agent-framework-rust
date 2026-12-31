@@ -73,6 +73,12 @@ pub trait Agent: Send + Sync {
     fn history_keys(&self) -> Vec<String> {
         Vec::new()
     }
+
+    /// Whether the model service keeps the conversation of a run with these options. `None`: the agent does not know. A host that has
+    /// the conversation itself reads it, so that a run does not go on with an old conversation of the service.
+    fn service_keeps(&self, _options: &ChatOptions) -> Option<bool> {
+        None
+    }
 }
 
 /// What one run gets.

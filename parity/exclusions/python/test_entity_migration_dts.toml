@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The test needs a scheduler that runs outside of the test. The same upgrade is checked in `test_entity_schema_upgrade` without one."
+tests = [
+  "durabletask/tests/test_entity_migration_dts.py::test_local_dts_two_phase_upgrade_at_original_entity_address",
+]

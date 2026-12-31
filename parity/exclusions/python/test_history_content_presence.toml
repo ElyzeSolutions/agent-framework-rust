@@ -1,0 +1,10 @@
+[[exclude]]
+reason = "The contents of this version are typed: a missing field and a field with null are the same. Python keeps the difference in attributes of its objects."
+tests = [
+  "durabletask/tests/test_history_content_presence.py::test_core_mapped_presence_survives_first_write_and_cold_read",
+  "durabletask/tests/test_history_content_presence.py::test_plain_core_contents_keep_canonical_nullable_defaults",
+  "durabletask/tests/test_history_content_presence.py::test_plain_core_omitted_nullable_field_keeps_canonical_null",
+  "durabletask/tests/test_history_content_presence.py::test_current_null_keeps_presence_from_original_nonnull_field",
+  "durabletask/tests/test_history_content_presence.py::test_current_core_value_overrides_attached_absence",
+  "durabletask/tests/test_history_content_presence.py::test_shared_raw_shadow_preserves_nullable_presence",
+]

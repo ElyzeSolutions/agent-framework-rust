@@ -230,7 +230,7 @@ async fn test_oauth_mixed_pause_retains_partial_input_and_budget() {
         };
         let partial = input("Keep the first instruction.", "input-1", "first-input");
         let play_1 = play(next.clone(), &session).messages(partial);
-        play_1.run(is_streamed).await.response();
+        assert!(play_1.run(is_streamed).await.end.is_ok());
         assert_eq!(client.calls(), 1);
 
         let session = restored(&session);

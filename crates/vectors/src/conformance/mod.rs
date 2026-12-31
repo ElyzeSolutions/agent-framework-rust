@@ -20,6 +20,7 @@
 
 mod filters;
 mod hostile;
+mod keyed;
 mod keys;
 mod life;
 mod records;
@@ -88,6 +89,7 @@ pub struct Suite {
     adapt: Arc<dyn Fn(Field) -> Field + Send + Sync>,
     patience: Duration,
     batch: usize,
+    key_of: Option<keyed::KeyOf>,
 }
 
 impl Default for Suite {
@@ -104,6 +106,7 @@ impl Suite {
             adapt: Arc::new(|field| field),
             patience: Duration::ZERO,
             batch: 1100,
+            key_of: None,
         }
     }
 
@@ -132,8 +135,28 @@ impl Suite {
         self
     }
 
+    /// Changes the text keys of the checks, for a store that takes only some texts. A key that gives `None` goes to the store as it is:
+    /// then the store must refuse it. The new keys must have the same order as the old ones.
+    pub fn text_keys(
+        mut self,
+        change: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
+    ) -> Self {
+        self.key_of = Some(Arc::new(change));
+        self
+    }
+
     /// Runs the checks one after the other.
     pub async fn run(&self, store: &dyn VectorStore) -> Report {
+        match &self.key_of {
+            Some(change) => {
+                let store = keyed::KeyedStore::new(store, Arc::clone(change));
+                self.run_checks(&store).await
+            }
+            None => self.run_checks(store).await,
+        }
+    }
+
+    async fn run_checks(&self, store: &dyn VectorStore) -> Report {
         let mut report = Report::default();
         for (name, _) in &self.skipped {
             if !CHECKS.iter().any(|(known, _)| known == name) {

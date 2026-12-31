@@ -14,6 +14,7 @@ use super::message::{CodeResult, Message};
 use super::python::{Script, line};
 use super::{CodeActError, CodeActLimits};
 use crate::process::{GRACE, Pipes, Process};
+use crate::sandbox::host_failure;
 use crate::shell::capture::{read, within};
 use crate::shell::host::Variables;
 use crate::shell::parts::OutputBuffer;
@@ -147,16 +148,10 @@ impl Run<'_> {
         };
         match tool.invoke_raw(arguments, context).await {
             Ok(result) => Ok(json!({"call_id": id, "ok": true, "result": result})),
-            Err(error @ ToolError::Abort(_)) => Err(error),
-            // This text names the place and the rule, and no value. With it the code can do better.
-            Err(ToolError::InvalidArguments(error)) if !self.runner.detailed_errors => {
-                Ok(failed("ValueError", &error.to_string()))
+            Err(error) => {
+                let failure = host_failure(error, self.runner.detailed_errors)?;
+                Ok(failed(&failure.kind, &failure.message))
             }
-            Err(error) if self.runner.detailed_errors => {
-                let (kind, text) = describe(&error);
-                Ok(failed(&kind, &text))
-            }
-            Err(_) => Ok(failed("RuntimeError", "Host tool execution failed.")),
         }
     }
 }
@@ -174,31 +169,5 @@ async fn end(mut stdout: Pin<&mut BufReader<ChildStdout>>, limits: &CodeActLimit
 async fn send(stdin: &mut ChildStdin, text: &str) {
     if stdin.write_all(text.as_bytes()).await.is_ok() {
         let _ = stdin.flush().await;
-    }
-}
-
-/// The kind and the text of a failure, with all its causes.
-fn describe(error: &ToolError) -> (String, String) {
-    match error {
-        ToolError::Failed(error) | ToolError::Abort(error) => {
-            let mut texts = vec![error.to_string()];
-            let mut cause = std::error::Error::source(error);
-            while let Some(error) = cause {
-                let text = error.to_string();
-                // Some errors have the text of their cause.
-                if texts.last().is_none_or(|last| !last.contains(&text)) {
-                    texts.push(text);
-                }
-                cause = error.source();
-            }
-            (format!("{:?}", error.kind()), texts.join(": "))
-        }
-        ToolError::InvalidArguments(error) => ("ValueError".to_owned(), error.detail.clone()),
-        ToolError::Refused(text) => ("Refused".to_owned(), text.clone()),
-        _ => {
-            let text =
-                "the tool needs a person or wants to end the run, and code cannot wait for that";
-            ("RuntimeError".to_owned(), text.to_owned())
-        }
     }
 }

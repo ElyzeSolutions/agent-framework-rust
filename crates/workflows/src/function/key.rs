@@ -1,11 +1,13 @@
 //! How the kept result of a step is found again.
 
 use std::any::TypeId;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::place::Kept;
 use crate::graph::{canonical, sha256};
 
 const PREFIX: &str = "v2::";
@@ -22,12 +24,65 @@ pub(super) struct Identity<'a> {
 /// Counts the calls of this run.
 #[derive(Default)]
 pub(super) struct Calls {
+    /// The versions of the steps whose results an earlier run kept, by the kind, the name and the number of the call.
+    kept: HashMap<Call, Vec<String>>,
     names: HashMap<String, (TypeId, String)>,
     times: HashMap<String, usize>,
+    /// The keys of the author, and all calls inside of steps that are kept.
     used: HashSet<String>,
+    questions: HashSet<String>,
 }
 
+/// What a step did inside. It does not run again when its result is kept, so nobody else can get these results and answers.
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub(super) struct Inside {
+    pub(super) steps: Vec<String>,
+    pub(super) questions: Vec<String>,
+}
+
+type Call = (String, String, Option<usize>);
+
 impl Calls {
+    /// Starts with the results of an earlier run.
+    pub(super) fn after(steps: &BTreeMap<String, Kept>) -> Self {
+        let mut calls = Self::default();
+        for (key, step) in steps {
+            calls.used.extend(step.inside.steps.iter().cloned());
+            let questions = step.inside.questions.iter();
+            calls.questions.extend(questions.cloned());
+            let Some(Parts {
+                kind,
+                name,
+                version,
+                times,
+            }) = decode(key)
+            else {
+                continue;
+            };
+            let versions = calls.kept.entry((kind, name, times)).or_default();
+            versions.push(version);
+        }
+        calls
+    }
+
+    /// Refuses to run a step again when its result is there, but from another version of the step.
+    pub(super) fn check_version(&self, key: &str) -> Result<()> {
+        let Some(own) = decode(key) else {
+            return Ok(());
+        };
+        let call = (own.kind, own.name, own.times);
+        let versions = self.kept.get(&call).map_or(&[][..], Vec::as_slice);
+        if versions.iter().all(|version| *version == own.version) {
+            return Ok(());
+        }
+        Err(invalid(format!(
+            "Checkpoint cache for step '{}' was created by a different step definition. Start a new run or restore a checkpoint \
+             created by the current workflow version.",
+            call.1
+        )))
+    }
+
     /// The key of the next call of a step with this input.
     pub(super) fn next(&mut self, step: &Identity<'_>, input: &Value) -> Result<String> {
         let Identity { name, version, .. } = *step;
@@ -52,9 +107,23 @@ impl Calls {
         }
         let parts = ["auto", name, version, &sha256(&canonical(input))];
         let times = self.times.entry(encode(&parts, None)).or_default();
-        let key = encode(&parts, Some(*times));
-        *times += 1;
-        Ok(key)
+        loop {
+            let key = encode(&parts, Some(*times));
+            *times += 1;
+            if !self.used.contains(&key) {
+                return Ok(key);
+            }
+        }
+    }
+
+    /// Remembers a question of this run. Each one needs an id of its own, or the answer to one would count for another one.
+    pub(super) fn ask(&mut self, id: &str) -> Result<()> {
+        if self.questions.insert(id.to_owned()) {
+            return Ok(());
+        }
+        Err(invalid(format!(
+            "The function asked another question with the ID '{id}'. Each question needs an ID of its own."
+        )))
     }
 }
 
@@ -104,28 +173,6 @@ pub(super) fn check(key: &str) -> Result<()> {
             "Corrupted step cache entry in checkpoint: key={key:?}. The checkpoint may be from an incompatible version or corrupted."
         ),
     ))
-}
-
-/// Refuses to run a step again when its result is there, but from another version of the step.
-pub(super) fn check_version<'a>(key: &str, kept: impl Iterator<Item = &'a String>) -> Result<()> {
-    let Some(own) = decode(key) else {
-        return Ok(());
-    };
-    let mut others = kept.filter_map(|key| decode(key));
-    let other = others.any(|other| {
-        other.kind == own.kind
-            && other.name == own.name
-            && other.times == own.times
-            && other.version != own.version
-    });
-    if !other {
-        return Ok(());
-    }
-    Err(invalid(format!(
-        "Checkpoint cache for step '{}' was created by a different step definition. Start a new run or restore a checkpoint created \
-         by the current workflow version.",
-        own.name
-    )))
 }
 
 fn invalid(message: String) -> Error {

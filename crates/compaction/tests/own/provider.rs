@@ -138,3 +138,71 @@ async fn an_unreadable_history_is_an_error_and_stays() {
     assert_eq!(error.kind(), ErrorKind::Storage);
     assert_eq!(state(&session), json!({"messages": [5]}));
 }
+
+/// Replaces all messages by one, or only adds one.
+struct Digest {
+    text: &'static str,
+    replaces: bool,
+}
+
+impl CompactionStrategy for Digest {
+    fn name(&self) -> &'static str {
+        "Digest"
+    }
+
+    fn compact<'a>(&'a self, messages: &'a mut MessageList) -> BoxFuture<'a, Result<bool>> {
+        let id = format!("summary-{}", self.text);
+        if self.replaces {
+            for entry in messages.entries_mut() {
+                if !entry.is_excluded() {
+                    let group = entry.marks.group.as_mut().unwrap();
+                    group.summarized_by = Some(id.clone());
+                    entry.marks.exclude("digest");
+                }
+            }
+        }
+        let mut summary = Message::assistant(self.text);
+        summary.message_id = Some(id);
+        messages.insert(0, summary);
+        Box::pin(std::future::ready(Ok(true)))
+    }
+}
+
+async fn digest(turn: &mut Turn, id: &str, text: &'static str, replaces: bool) {
+    let strategy = Arc::new(Digest { text, replaces });
+    let provider = CompactionProvider::new().with_id(id).with_before(strategy);
+    provider.before_run(turn).await.unwrap();
+}
+
+/// The first message of the context, and the texts of its originals.
+fn first(turn: &Turn) -> (String, Option<Vec<(String, String)>>) {
+    let (id, messages) = &turn.context()[0];
+    let originals = turn.replaced(id, &messages[0]).map(|originals| {
+        let texts = originals.iter();
+        texts
+            .map(|(id, message)| (id.to_string(), message.text()))
+            .collect()
+    });
+    (messages[0].text(), originals)
+}
+
+#[tokio::test]
+async fn a_summary_names_its_first_originals_also_after_two_steps() {
+    let mut turn = Turn::default();
+    turn.add_messages("a", [Message::user("one")]);
+    turn.add_messages("b", [Message::user("two")]);
+    assert_eq!(first(&turn), ("one".to_owned(), None));
+
+    let originals = [("a", "one"), ("b", "two")];
+    let originals = originals.map(|(id, text)| (id.to_owned(), text.to_owned()));
+    for (id, text) in [("compaction-1", "first"), ("compaction-2", "second")] {
+        digest(&mut turn, id, text, true).await;
+        assert_eq!(first(&turn), (text.to_owned(), Some(originals.to_vec())));
+    }
+
+    // Nobody knows where a text without originals comes from, and also not the summary of it.
+    digest(&mut turn, "compaction-3", "note", false).await;
+    assert_eq!(first(&turn), ("note".to_owned(), Some(Vec::new())));
+    digest(&mut turn, "compaction-4", "all", true).await;
+    assert_eq!(first(&turn), ("all".to_owned(), Some(Vec::new())));
+}

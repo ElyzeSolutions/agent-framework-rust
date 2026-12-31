@@ -210,7 +210,7 @@ impl MountSnapshot {
                 } else if let Ok(bytes) = read(&found.path, size) {
                     used += size;
                     total += size;
-                    let mut content = Content::data(bytes, media_type(&name, &found.path));
+                    let mut content = Content::data(bytes, media_type(&found.path));
                     let properties = &mut content.additional_properties;
                     properties.insert("path".to_owned(), path.into());
                     contents.push(content);
@@ -276,12 +276,8 @@ fn read(path: &Path, size: u64) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn media_type(name: &str, path: &Path) -> &'static str {
-    let name = if name.is_empty() {
-        path
-    } else {
-        Path::new(name)
-    };
+/// The media type for the ending of a name.
+pub(crate) fn media_type(name: &Path) -> &'static str {
     let extension = name.extension().unwrap_or_default();
     match extension.to_string_lossy().to_lowercase().as_str() {
         "txt" => "text/plain",

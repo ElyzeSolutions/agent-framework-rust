@@ -7,12 +7,14 @@ use agent_framework_core::types::{
     JsonMap, Message, Result, Role,
 };
 use agent_framework_core::{Delivery, Emitter, RunRequest, Session, ToolContext};
+use agent_framework_program::GRACE;
 use serde_json::Value;
+use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::agent::Parts;
 use crate::approvals::{Approvals, deferred, keep, request as approval_request, take_answers};
-use crate::client::{Shared, change};
+use crate::client::{Shared, change, restore};
 use crate::messages::{News, STRUCTURED_OUTPUT, end, read, result_error};
 use crate::prompt::prompt;
 use crate::wire::Link;
@@ -147,7 +149,21 @@ async fn run_given(
         link.close().await;
         return Err(error);
     }
-    state.link = Some(link);
+    // The next run can be for another person. A run that does not come to this point takes its program with it.
+    let back = restore(
+        &mut link,
+        &client.setup.options,
+        runtime.model.is_some(),
+        runtime.permission_mode.is_some(),
+    );
+    if let Ok(Ok(())) = timeout(GRACE, back).await {
+        state.link = Some(link);
+    } else {
+        tracing::warn!(
+            "Claude Code did not take back the options of the run. The next run starts a new program."
+        );
+        link.close().await;
+    }
     turn.finish()
 }
 
@@ -247,7 +263,11 @@ impl Turn<'_> {
                 News::End(result) => return self.end(&result).await,
             }
         }
-        link.ended().await.map_or(Ok(false), Err)
+        // Only the result says that the answer is complete, also when the program ended well.
+        Err(link.ended().await.unwrap_or_else(|| {
+            let text = "Claude Code ended before the answer was complete.";
+            Error::new(ErrorKind::AgentInvalidResponse, text)
+        }))
     }
 
     async fn end(&mut self, result: &JsonMap) -> Result<bool> {
@@ -272,7 +292,7 @@ impl Turn<'_> {
         let waiting = deferred(result);
         let waits = waiting.is_some();
         if let Some((id, name, input)) = waiting {
-            let request = approval_request(&id, &name, input);
+            let request = approval_request(self.session, &id, &name, input);
             keep(self.session, &request)?;
             let part = AgentResponseUpdate {
                 role: Some(Role::ASSISTANT),

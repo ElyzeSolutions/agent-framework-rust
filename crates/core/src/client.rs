@@ -67,6 +67,8 @@ pub struct ClientInfo {
     /// The keys of a session in which the client keeps handles of its service. They belong to one agent: an agent inside of a tool
     /// never sees them.
     pub session_keys: &'static [&'static str],
+    /// The service only gives whole answers. A run that asks for a stream ends with an error before it starts a tool.
+    pub has_no_streams: bool,
 }
 
 /// Talks to a model.
@@ -79,6 +81,9 @@ pub trait ChatClient: Send + Sync {
     /// Sends one request. Nothing is sent before the first read of the stream, and a dropped stream stops the request.
     ///
     /// The client does not run tools, keeps no history and does not repeat a request after the first part of an answer.
+    ///
+    /// A caller runs the calls of a complete answer. So a client gives a call for this program only after its provider confirmed the end
+    /// of the answer. [`confirm_answer`](crate::confirm_answer) checks it.
     fn respond(&self, request: ChatRequest) -> ChatStream;
 
     /// Ends what the client holds for all requests, and says when that fails. A dropped client ends it without a word, so most

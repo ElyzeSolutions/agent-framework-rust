@@ -3,7 +3,9 @@
 use agent_framework_core::telemetry::{FEATURE_MASK_DISABLED, FreshProcess, PRODUCT};
 use agent_framework_core::{ChatOptions, Environment};
 use agent_framework_openai::client::OpenAiChatClient;
+use agent_framework_openai::completions::OpenAiChatCompletionClient;
 
+use crate::completions;
 use crate::requests::{Service, hello, send};
 
 /// The `User-Agent` of the only request of one call to this address.
@@ -67,6 +69,25 @@ fn azure_open_ai_responses_agent_emits_base_and_feature_user_agent_async() {
     let _process = FreshProcess::start();
     let sent = sent_to("https://resource.openai.azure.com/", Environment::empty());
     assert_eq!(sent, with_token());
+}
+
+/// The other API sends the same header.
+#[test]
+fn azure_open_ai_chat_agent_emits_base_and_feature_user_agent_async() {
+    let _process = FreshProcess::start();
+    let service = Service::new();
+    let seen = service.clone();
+    let client = OpenAiChatCompletionClient::builder()
+        .environment(Environment::empty())
+        .model("deployment")
+        .api_key("test-key")
+        .base_url("https://resource.openai.azure.com/")
+        .connect_with(|_| Ok(service))
+        .build()
+        .unwrap();
+    let _ = completions::send(&client, hello(ChatOptions::default()));
+    let agent = seen.request().headers["user-agent"].clone();
+    assert_eq!(agent.to_str().unwrap(), with_token());
 }
 
 #[test]

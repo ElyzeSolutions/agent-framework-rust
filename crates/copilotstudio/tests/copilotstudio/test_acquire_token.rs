@@ -128,6 +128,8 @@ mod test_acquire_token {
     #[tokio::test]
     async fn test_acquire_token_silent_success_with_username() {
         let mut fake = known_person();
+        // The store tells who it is. In Python nobody looks.
+        fake.accounts = vec![Account::new("person-1").with_username("test-user@example.com")];
         fake.silent = Some(Ok(Some("test-access-token-12345")));
         let mut request = request();
         request.username = Some("test-user@example.com".into());

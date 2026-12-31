@@ -13,7 +13,7 @@ use serde_json::Value;
 pub(crate) use blocks::message_contents;
 pub(crate) use budget::Budget;
 pub use host::{HOST_PAYLOAD, SECURITY_META};
-pub(crate) use host::{size_within, take_host_properties};
+pub(crate) use host::{label_of, size_within, take_host_properties};
 pub(crate) use limit::limit_text;
 pub use prompt::prompt_text;
 
@@ -33,11 +33,27 @@ pub enum ResultContent {
     Both,
 }
 
+/// The most contents of one result. A block of the protocol can be two bytes long, and a content needs much more memory.
+const MAX_BLOCKS: usize = 10_000;
+
+/// The most bytes of all copies of `_meta` in one result.
+const MAX_META_BYTES: usize = 16 * 1024 * 1024;
+
 /// The contents for the model.
+///
+/// Each content has the `_meta` of the result. When these copies are too large together, only the first content has it. After 10 000
+/// blocks the rest is left out, with a note.
 #[must_use]
 pub fn tool_contents(result: &JsonMap, mode: ResultContent) -> Vec<Content> {
-    let blocks = blocks_of(result);
-    let contents: Vec<Content> = blocks.iter().map(blocks::result_content).collect();
+    let all = blocks_of(result);
+    let blocks = all.get(..MAX_BLOCKS).unwrap_or(all);
+    let mut contents: Vec<Content> = blocks.iter().map(blocks::result_content).collect();
+    if all.len() > blocks.len() {
+        let missing = all.len() - blocks.len();
+        contents.push(Content::text(format!(
+            "[The result has too many parts. The last {missing} parts are missing. Ask for a smaller part.]"
+        )));
+    }
     let structured = match result.get("structuredContent") {
         None | Some(Value::Null) => None,
         Some(value) => Some(Content::text(value.to_string())),
@@ -59,7 +75,10 @@ pub fn tool_contents(result: &JsonMap, mode: ResultContent) -> Vec<Content> {
     }
     let meta = result.get("_meta").and_then(Value::as_object);
     if let Some(meta) = meta.filter(|meta| !meta.is_empty()) {
-        for content in &mut selected {
+        let share = MAX_META_BYTES / selected.len();
+        let is_small = selected.len() == 1 || size_within(meta, share).is_some();
+        let marked = if is_small { selected.len() } else { 1 };
+        for content in selected.iter_mut().take(marked) {
             let properties = &mut content.additional_properties;
             properties.insert("_meta".into(), Value::Object(meta.clone()));
         }

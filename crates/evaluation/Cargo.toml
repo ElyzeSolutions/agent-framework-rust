@@ -17,6 +17,7 @@ futures-util.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-testkit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 
 [lints]

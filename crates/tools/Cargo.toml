@@ -18,7 +18,7 @@ base64.workspace = true
 fancy-regex = "0.17"
 regex.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
-# The list of processes with their parents. The standard library has none, and macOS has no `/proc`.
+# The list of processes with their parents on macOS, which has no `/proc`, and the name of the system. The standard library has none.
 sysinfo = { version = "0.38", default-features = false, features = ["system"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }

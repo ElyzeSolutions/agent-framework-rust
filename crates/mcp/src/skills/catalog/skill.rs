@@ -5,8 +5,8 @@ use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use agent_framework_core::types::{JsonMap, Result};
-use agent_framework_core::{BoxFuture, Values};
+use agent_framework_core::types::{Content, JsonMap, Result};
+use agent_framework_core::{BoxFuture, ToolContext, Values};
 use agent_framework_skills::{Skill, SkillFrontmatter, SkillResource};
 use tracing::{error, warn};
 
@@ -16,7 +16,7 @@ use super::document::{Document, Named};
 use super::rules::{self, Expected};
 use super::{Setup, compare, frontmatter, wrong};
 use crate::link::McpRequest;
-use crate::skills::{is_not_there, name};
+use crate::skills::{guarded_text, is_not_there, name};
 
 /// What all persons of one part of the cache share. It never holds a value of a person.
 pub(super) struct Shared {
@@ -170,11 +170,11 @@ pub(super) struct CatalogSkill {
 }
 
 impl CatalogSkill {
-    async fn load(&self) -> Result<Arc<str>> {
+    async fn load(&self) -> Result<(Document, Arc<str>)> {
         let shared = &self.shared;
         let document = shared.document(&shared.uri, &self.values).await?;
-        let text = document.text().ok_or_else(|| shared.no_text())?;
-        Ok(Arc::clone(text))
+        let text = Arc::clone(document.text().ok_or_else(|| shared.no_text())?);
+        Ok((document, text))
     }
 
     async fn find(&self, name: &str) -> Result<Option<Arc<dyn SkillResource>>> {
@@ -191,7 +191,12 @@ impl CatalogSkill {
         match shared.document(&uri, &self.values).await {
             Ok(document) => {
                 let name = name.to_owned();
-                Ok(Some(Arc::new(Named { name, document })))
+                let server = shared.setup.server.clone();
+                Ok(Some(Arc::new(Named {
+                    name,
+                    document,
+                    server,
+                })))
             }
             Err(error) if is_not_there(&error) => Ok(None),
             Err(error) => Err(error),
@@ -205,7 +210,18 @@ impl Skill for CatalogSkill {
     }
 
     fn content(&self) -> BoxFuture<'_, Result<Arc<str>>> {
-        Box::pin(self.load())
+        Box::pin(async { Ok(self.load().await?.1) })
+    }
+
+    fn instructions<'a>(
+        &'a self,
+        context: Option<&'a ToolContext>,
+    ) -> BoxFuture<'a, Result<Content>> {
+        Box::pin(async move {
+            let (document, text) = self.load().await?;
+            let server = &self.shared.setup.server;
+            guarded_text(server, document.label(), context, &text)
+        })
     }
 
     fn resource<'a>(

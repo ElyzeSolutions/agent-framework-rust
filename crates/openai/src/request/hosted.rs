@@ -21,6 +21,12 @@ pub fn computer() -> Tool {
     service(Item::new("computer"))
 }
 
+/// The model searches for hidden tools. A request with a hidden tool gets it alone, so you need it only to choose its place.
+#[must_use]
+pub fn tool_search() -> Tool {
+    Tool::service(super::tools::search())
+}
+
 /// The service runs code that the model wrote.
 #[derive(Debug, Clone, Default)]
 pub struct CodeInterpreter {
@@ -96,6 +102,10 @@ pub struct FileSearch {
     pub vector_store_ids: Vec<String>,
     /// The most results. `None` is the default of the service.
     pub max_num_results: Option<u32>,
+    /// Which files count, by their attributes.
+    pub filters: Option<JsonMap>,
+    /// How the service orders the results, for example `score_threshold`.
+    pub ranking_options: Option<JsonMap>,
 }
 
 impl From<FileSearch> for Tool {
@@ -103,7 +113,9 @@ impl From<FileSearch> for Tool {
         service(
             Item::new("file_search")
                 .with("vector_store_ids", tool.vector_store_ids)
-                .maybe("max_num_results", tool.max_num_results),
+                .maybe("max_num_results", tool.max_num_results)
+                .maybe("filters", tool.filters)
+                .maybe("ranking_options", tool.ranking_options),
         )
     }
 }
@@ -129,6 +141,8 @@ pub struct ImageGeneration {
     pub output_compression: Option<u32>,
     /// How exactly the style and the faces of input images stay: `high` or `low`.
     pub input_fidelity: Option<String>,
+    /// The part of the input image that changes: an object with `image_url` or `file_id`.
+    pub input_image_mask: Option<JsonMap>,
 }
 
 impl From<ImageGeneration> for Tool {
@@ -147,7 +161,8 @@ impl From<ImageGeneration> for Tool {
         }
         service(
             item.maybe("partial_images", tool.partial_images)
-                .maybe("output_compression", tool.output_compression),
+                .maybe("output_compression", tool.output_compression)
+                .maybe("input_image_mask", tool.input_image_mask),
         )
     }
 }
@@ -157,8 +172,11 @@ impl From<ImageGeneration> for Tool {
 pub struct McpServer {
     /// The name of the server. The service gets it with `_` in the place of each space.
     pub name: String,
-    /// The address of the server.
+    /// The address of the server. It is empty for a connector.
     pub url: String,
+    /// A connector of the service in the place of an address, for example `connector_googlecalendar`. The service gets the token of a
+    /// header `Authorization: Bearer ...` in the form that a connector needs.
+    pub connector_id: Option<String>,
     /// What the server is for.
     pub description: Option<String>,
     /// Whether a person must agree before a call. `None` is the default of the service.
@@ -191,6 +209,7 @@ impl fmt::Debug for McpServer {
         f.debug_struct("McpServer")
             .field("name", &self.name)
             .field("url", &self.url)
+            .field("connector_id", &self.connector_id)
             .field("description", &self.description)
             .field("approval", &self.approval)
             .field("allowed_tools", &self.allowed_tools)
@@ -201,12 +220,22 @@ impl fmt::Debug for McpServer {
 
 impl From<McpServer> for Tool {
     fn from(server: McpServer) -> Self {
-        let headers = server.headers.into_iter();
+        let mut headers = server.headers;
+        let mut token = None;
+        if server.connector_id.is_some() {
+            token = headers
+                .iter()
+                .find_map(|(name, value)| bearer_token(name, value));
+            headers.retain(|name, value| bearer_token(name, value).is_none());
+        }
+        let headers = headers.into_iter();
         let headers: JsonMap = headers.map(|(name, value)| (name, value.into())).collect();
         service(
             Item::new("mcp")
                 .with("server_label", server.name.replace(' ', "_"))
-                .with("server_url", server.url)
+                .maybe("server_url", not_empty(Some(&server.url)))
+                .maybe("connector_id", server.connector_id)
+                .maybe("authorization", token)
                 .maybe(
                     "server_description",
                     not_empty(server.description.as_deref()),
@@ -219,6 +248,14 @@ impl From<McpServer> for Tool {
                 .maybe("require_approval", server.approval.and_then(approval)),
         )
     }
+}
+
+/// The token in a header `Authorization: Bearer ...`.
+fn bearer_token(name: &str, value: &str) -> Option<String> {
+    let (scheme, token) = value.trim().split_once(' ')?;
+    let is_token =
+        name.eq_ignore_ascii_case("authorization") && scheme.eq_ignore_ascii_case("bearer");
+    is_token.then(|| token.trim().to_owned())
 }
 
 fn approval(approval: McpApproval) -> Option<Value> {

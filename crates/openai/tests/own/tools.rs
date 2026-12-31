@@ -5,7 +5,7 @@ use agent_framework_core::{ChatOptions, Tool, ToolGroup};
 use agent_framework_openai::request::local_shell;
 use serde_json::{Value, json};
 
-use crate::requests::{body_of, client, hello, map, open, tools, with_tools};
+use crate::requests::{body_of, map, open, tools};
 
 fn tool(name: &str) -> Tool {
     Tool::declaration(name, "", json!({"type": "object", "properties": {}}))
@@ -46,17 +46,6 @@ fn tools_of_one_namespace_are_together_at_the_place_of_the_first() {
     assert_eq!(sent[0]["tools"][1]["defer_loading"], true);
     assert_eq!(sent[1]["name"], "two");
     assert_eq!(sent[2], search());
-}
-
-#[test]
-fn a_namespace_has_one_description() {
-    let options = with_tools(vec![
-        in_group("one", "Customers."),
-        in_group("two", "Clients."),
-    ]);
-    let error = client().prepare(&hello(options)).unwrap_err();
-    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
-    assert!(error.message().contains("crm"));
 }
 
 #[test]

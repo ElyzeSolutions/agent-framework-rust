@@ -3,10 +3,11 @@
 use agent_framework_core::{ChatOptions, JsonSchemaFormat, ResponseFormat, Tool};
 use agent_framework_openai::request::{
     CodeInterpreter, FileSearch, ImageGeneration, McpApproval, McpServer, UserLocation, WebSearch,
+    tool_search,
 };
 use serde_json::json;
 
-use crate::requests::{body_of, one_tool};
+use crate::requests::{body_of, map, one_tool};
 
 #[test]
 fn as_open_ai_chat_tool_preserves_extra_top_level_properties_like_defs() {
@@ -122,7 +123,7 @@ fn as_open_ai_response_tool_with_hosted_file_search_tool_with_vector_stores_prod
  {
     let tool = FileSearch {
         vector_store_ids: vec!["vector-store-123".into()],
-        max_num_results: None,
+        ..FileSearch::default()
     };
     let expected = json!({"type": "file_search", "vector_store_ids": ["vector-store-123"]});
     assert_eq!(one_tool(tool), expected);
@@ -245,4 +246,43 @@ fn as_open_ai_response_tool_with_hosted_mcp_server_tool_with_always_require_appr
         ..server()
     };
     assert_eq!(one_tool(tool)["require_approval"], "always");
+}
+
+#[test]
+fn as_open_ai_response_tool_with_hosted_file_search_tool_with_additional_properties_produces_valid_file_search_tool()
+ {
+    let filters = json!({"type": "eq", "key": "status", "value": "published"});
+    let tool = FileSearch {
+        vector_store_ids: vec!["vs_1".into()],
+        max_num_results: Some(15),
+        filters: Some(map(filters.clone())),
+        ranking_options: Some(map(json!({"score_threshold": 0.5}))),
+    };
+    assert_eq!(
+        one_tool(tool),
+        json!({
+            "type": "file_search",
+            "vector_store_ids": ["vs_1"],
+            "max_num_results": 15,
+            "filters": filters,
+            "ranking_options": {"score_threshold": 0.5},
+        })
+    );
+}
+
+#[test]
+fn as_open_ai_response_tool_with_hosted_image_generation_tool_with_input_image_mask_produces_valid_image_generation_tool()
+ {
+    let mask = json!({"image_url": "data:image/png;base64,iVBORw=="});
+    let tool = ImageGeneration {
+        input_image_mask: Some(map(mask.clone())),
+        ..ImageGeneration::default()
+    };
+    assert_eq!(one_tool(tool)["input_image_mask"], mask);
+}
+
+#[test]
+fn as_open_ai_response_tool_with_hosted_tool_search_tool_produces_valid_tool_search_tool() {
+    let expected = json!({"type": "tool_search", "execution": "server"});
+    assert_eq!(one_tool(tool_search()), expected);
 }

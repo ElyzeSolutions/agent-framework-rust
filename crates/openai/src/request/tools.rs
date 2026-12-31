@@ -1,7 +1,6 @@
 //! Tools and the choice between them.
 
-use std::collections::BTreeMap;
-use std::collections::hash_map::{Entry, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
@@ -14,7 +13,6 @@ use serde_json::Value;
 use super::Dialect;
 use super::item::{Item, fact};
 use super::raw_cache::{RawCache, RawJson};
-use super::search::wrong;
 
 /// The kind of a tool that runs shell commands.
 pub(crate) const SHELL: &str = "shell";
@@ -39,12 +37,13 @@ struct Function<'a> {
     defer_loading: bool,
 }
 
-/// Functions under one name.
+/// Tools under one name.
 #[derive(Serialize)]
 struct Namespace<'a> {
     #[serde(rename = "type")]
     kind: &'static str,
     name: &'a str,
+    #[serde(skip_serializing_if = "str::is_empty")]
     description: &'a str,
     tools: Vec<RawJson>,
 }
@@ -65,45 +64,25 @@ pub(super) fn write(
     let (mut has_hidden, mut has_search) = (false, false);
     for tool in tools {
         let spec = tool.spec();
-        if let ToolRunner::Service(json) = tool.runner() {
-            has_search |= json.get("type").and_then(Value::as_str) == Some("tool_search");
-            slots.push(Slot::Tool(service_tool(json, cache, dialect)?));
-            continue;
-        }
-        if spec.kind.as_deref() == Some(SHELL) {
-            let item = Item::new(SHELL).maybe("environment", environment(spec).cloned());
-            slots.push(Slot::Tool(RawJson::new(&item.into_map())?));
-            continue;
-        }
-        let is_hidden = spec.visibility == ToolVisibility::Deferred;
+        let kind = service_kind(tool);
+        has_search |= kind == Some("tool_search");
+        // The service can hide and group functions and MCP servers. It refuses these marks on every other tool.
+        let is_plain = kind.is_some_and(|kind| kind != "mcp");
+        let is_hidden = !is_plain && spec.visibility == ToolVisibility::Deferred;
         has_hidden |= is_hidden;
-        let function = function(spec, is_hidden, cache)?;
-        let Some(ToolGroup {
-            name, description, ..
-        }) = &spec.group
-        else {
-            slots.push(Slot::Tool(function));
-            continue;
+        let json = match tool.runner() {
+            ToolRunner::Service(json) if is_hidden => hidden(json, dialect)?,
+            ToolRunner::Service(json) => service_tool(json, cache, dialect)?,
+            _ if kind == Some(SHELL) => {
+                let item = Item::new(SHELL).maybe("environment", environment(spec).cloned());
+                RawJson::new(&item.into_map())?
+            }
+            _ => function(spec, is_hidden, cache)?,
         };
-        match namespaces.entry(name.as_str()) {
-            Entry::Vacant(place) => {
-                place.insert(slots.len());
-                slots.push(Slot::Namespace(Namespace {
-                    kind: "namespace",
-                    name,
-                    description,
-                    tools: vec![function],
-                }));
-            }
-            Entry::Occupied(place) => {
-                if let Some(Slot::Namespace(known)) = slots.get_mut(*place.get()) {
-                    if known.description != *description {
-                        let text = format!("The namespace '{name}' has two descriptions.");
-                        return Err(wrong(text));
-                    }
-                    known.tools.push(function);
-                }
-            }
+        let group = spec.group.as_ref();
+        match group.filter(|group| !is_plain && !group.name.is_empty()) {
+            None => slots.push(Slot::Tool(json)),
+            Some(group) => add_to_group(group, json, &mut slots, &mut namespaces),
         }
     }
     let mut out = Vec::with_capacity(slots.len() + 1);
@@ -115,10 +94,52 @@ pub(super) fn write(
     }
     // The model finds a hidden tool only with this one.
     if has_hidden && !has_search {
-        let search = Item::new("tool_search").with("execution", "server");
-        out.push(RawJson::new(&search.into_map())?);
+        out.push(RawJson::new(&search())?);
     }
     Ok(out)
+}
+
+/// The tool with which the model finds hidden tools.
+pub(super) fn search() -> JsonMap {
+    let search = Item::new("tool_search").with("execution", "server");
+    search.into_map()
+}
+
+/// The type of a tool that is no function for the service.
+fn service_kind(tool: &Tool) -> Option<&str> {
+    match tool.runner() {
+        ToolRunner::Service(json) => json.get("type").and_then(Value::as_str).or(Some("")),
+        _ => tool.spec().kind.as_deref().filter(|kind| *kind == SHELL),
+    }
+}
+
+/// A namespace is at the place of its first tool.
+fn add_to_group<'a>(
+    group: &'a ToolGroup,
+    tool: RawJson,
+    slots: &mut Vec<Slot<'a>>,
+    namespaces: &mut HashMap<&'a str, usize>,
+) {
+    let place = *namespaces.entry(&group.name).or_insert(slots.len());
+    let Some(Slot::Namespace(known)) = slots.get_mut(place) else {
+        slots.push(Slot::Namespace(Namespace {
+            kind: "namespace",
+            name: &group.name,
+            description: &group.description,
+            tools: vec![tool],
+        }));
+        return;
+    };
+    known.tools.push(tool);
+    if known.description.is_empty() {
+        known.description = &group.description;
+    } else if !group.description.is_empty() && known.description != group.description {
+        let name = known.name;
+        tracing::warn!(
+            name,
+            "a group of tools has two descriptions, the first one counts"
+        );
+    }
 }
 
 fn function(spec: &ToolSpec, defer_loading: bool, cache: &ToolCache) -> Result<RawJson> {
@@ -149,6 +170,13 @@ fn schema(schema: &Value) -> Result<RawJson> {
 fn service_tool(json: &Arc<JsonMap>, cache: &ToolCache, dialect: &dyn Dialect) -> Result<RawJson> {
     let write = |json: &JsonMap| RawJson::new(&dialect.service_tool(json.clone())?);
     cache.services.get(json, write)
+}
+
+/// A tool of the service that the model must search for.
+fn hidden(json: &JsonMap, dialect: &dyn Dialect) -> Result<RawJson> {
+    let mut json = dialect.service_tool(json.clone())?;
+    json.insert("defer_loading".to_owned(), true.into());
+    RawJson::new(&json)
 }
 
 fn environment(spec: &ToolSpec) -> Option<&Value> {

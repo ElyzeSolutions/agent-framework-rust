@@ -4,9 +4,10 @@ use agent_framework_core::ChatOptions;
 use agent_framework_core::types::{
     Content, ContentKind, ErrorContent, FunctionResult, HostedFile, Message, Role,
 };
+use agent_framework_openai::request::{McpApproval, McpServer};
 use serde_json::json;
 
-use crate::requests::{Service, builder, hello, send, stateless, user};
+use crate::requests::{Service, builder, hello, one_tool, send, stateless, user};
 
 const PNG: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 
@@ -147,4 +148,36 @@ fn request_headers_user_agent_contains_meai() {
     let _ = send(&client, hello(ChatOptions::default()));
     let agent = &seen.request().headers["user-agent"];
     assert!(agent.to_str().unwrap().starts_with("agent-framework-rust/"));
+}
+
+/// A connector has no address, so its token has an own field.
+#[test]
+fn mcp_tool_call_with_case_insensitive_bearer_token_extracts_token() {
+    for value in [
+        "bearer test-token",
+        "BEARER test-token",
+        "BeArEr test-token",
+        "  Bearer test-token",
+        "Bearer test-token  ",
+        "  Bearer test-token  ",
+        "Bearer   test-token",
+    ] {
+        let tool = McpServer {
+            name: "my-connector".into(),
+            connector_id: Some("connector-id-123".into()),
+            approval: Some(McpApproval::Never),
+            headers: [("Authorization".to_owned(), value.to_owned())].into(),
+            ..McpServer::default()
+        };
+        assert_eq!(
+            one_tool(tool),
+            json!({
+                "type": "mcp",
+                "server_label": "my-connector",
+                "connector_id": "connector-id-123",
+                "authorization": "test-token",
+                "require_approval": "never",
+            })
+        );
+    }
 }

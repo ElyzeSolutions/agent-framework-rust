@@ -6,6 +6,8 @@ mod run;
 mod server;
 mod tool;
 mod triggers;
+mod workflow;
+mod workflow_tool;
 
 use std::collections::{BTreeMap, HashMap};
 use std::fmt;
@@ -13,11 +15,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::Result;
-use agent_framework_durable::{DurableClient, Runner, Tasks};
+use agent_framework_durable::{DurableClient, Runner, Scheduler};
 use http::StatusCode;
 use serde_json::json;
 
-use crate::app::{AppSettings, HostedAgent, Work};
+use crate::app::{AppSettings, HostedAgent, HostedWorkflow, Parts, Work};
 use crate::host::{Invocation, Outcome};
 use crate::manifest::{CLIENT, CONTEXT, REQUEST};
 use crate::{FunctionDefinition, HttpReply, RequestError};
@@ -34,6 +36,8 @@ struct Inner {
     settings: AppSettings,
     /// By name in small letters.
     agents: BTreeMap<String, HostedAgent>,
+    /// By name in small letters.
+    workflows: BTreeMap<String, HostedWorkflow>,
     functions: Vec<FunctionDefinition>,
     /// By name of the function in small letters.
     works: HashMap<String, Work>,
@@ -42,20 +46,16 @@ struct Inner {
 }
 
 impl AppHandler {
-    pub(crate) fn new(
-        settings: AppSettings,
-        agents: BTreeMap<String, HostedAgent>,
-        plan: Vec<(FunctionDefinition, Work)>,
-        tasks: Tasks,
-    ) -> Self {
+    pub(crate) fn new(app: Parts, plan: Vec<(FunctionDefinition, Work)>) -> Self {
         let works = plan.iter();
         let works = works.map(|(function, work)| (function.name().to_lowercase(), work.clone()));
         Self(Arc::new(Inner {
             works: works.collect(),
             functions: plan.into_iter().map(|(function, _)| function).collect(),
-            settings,
-            agents,
-            runner: Runner::new(Arc::new(tasks)),
+            settings: app.settings,
+            agents: app.agents,
+            workflows: app.workflows,
+            runner: Runner::new(Arc::new(app.tasks)),
             clients: Clients::default(),
         }))
     }
@@ -97,7 +97,21 @@ impl AppHandler {
                     Ok(client) => self.run_agent(agent, &client, &request).await,
                     Err(error) => {
                         tracing::error!(kind = ?error.kind(), "the app does not reach the scheduler");
-                        unreachable_scheduler()
+                        HttpReply::error(&unreachable("agent"))
+                    }
+                };
+                Outcome::Http(reply)
+            }
+            Work::Workflow(workflow, route) => {
+                let request = call.request(REQUEST)?;
+                let reply = match self.scheduler(call).await {
+                    Ok(backend) => {
+                        self.workflow_route(workflow, *route, Arc::new(backend), &request)
+                            .await
+                    }
+                    Err(error) => {
+                        tracing::error!(kind = ?error.kind(), "the app does not reach the scheduler");
+                        HttpReply::error(&unreachable("workflow"))
                     }
                 };
                 Outcome::Http(reply)
@@ -107,19 +121,29 @@ impl AppHandler {
                 let client = self.client(call).await?;
                 Outcome::Value(self.call_tool(agent, &client, &context).await?.into())
             }
+            Work::WorkflowTool(workflow) => {
+                let context = call.text(CONTEXT)?;
+                let backend = Arc::new(self.scheduler(call).await?);
+                let answer = self.call_workflow_tool(workflow, backend, &context).await?;
+                Outcome::Value(answer.into())
+            }
             Work::Entity => triggers::entity(runner, call).await,
             Work::Orchestration => triggers::orchestration(runner, call).await,
             Work::Activity(name) => triggers::activity(runner, name, call).await,
         })
     }
 
+    async fn scheduler(&self, call: &Invocation) -> Result<Scheduler> {
+        self.0.clients.of_binding(&call.text(CLIENT)?).await
+    }
+
     async fn client(&self, call: &Invocation) -> Result<DurableClient> {
-        let backend = self.0.clients.of_binding(&call.text(CLIENT)?).await?;
+        let backend = self.scheduler(call).await?;
         let client = DurableClient::new(backend).with_polling(self.0.settings.polling);
         Ok(client.with_version(self.0.settings.address_version))
     }
 
-    /// The answer of the route `health`.
+    /// The answer of the route `health`. It has the agents of the app without the ones inside of workflows.
     #[must_use]
     pub fn health(&self) -> HttpReply {
         let agents = self.0.agents.values();
@@ -152,9 +176,10 @@ impl fmt::Debug for AppHandler {
     }
 }
 
-fn unreachable_scheduler() -> HttpReply {
-    HttpReply::error(&RequestError::with_status(
-        "The agent cannot be reached now. Try again later.",
+/// `what` is an agent or a workflow.
+fn unreachable(what: &str) -> RequestError {
+    RequestError::with_status(
+        format!("The {what} cannot be reached now. Try again later."),
         StatusCode::SERVICE_UNAVAILABLE,
-    ))
+    )
 }

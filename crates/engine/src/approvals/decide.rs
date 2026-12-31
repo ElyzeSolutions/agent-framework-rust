@@ -61,17 +61,23 @@ pub(crate) enum Part {
     /// The call waited for the host.
     Deferred(Content),
     /// The result of the host for this call, or a result from before the pause. The caller knows it.
-    Known(CallRef, Content),
+    Known {
+        call: CallRef,
+        /// The call that the host got.
+        request: Option<Box<Content>>,
+        result: Content,
+    },
 }
 
 impl Part {
-    fn call(&self) -> CallRef {
+    /// The ids of the call.
+    pub(super) fn call(&self) -> CallRef {
         match self {
             Self::Approved(call)
             | Self::Rejected(call)
             | Self::Hidden(call)
             | Self::Deferred(call) => CallRef::of(call),
-            Self::Known(call, _) => call.clone(),
+            Self::Known { call, .. } => call.clone(),
         }
     }
 }
@@ -156,7 +162,12 @@ fn take_pause(
                 decisions.extend(Bound::from_saved(&response).map(|bound| (place, bound)));
             }
             (ItemKind::Host | ItemKind::Result, Some(response)) => {
-                parts.push(Part::Known(call, response));
+                let (request, result) = (item.request.map(Box::new), response);
+                parts.push(Part::Known {
+                    call,
+                    request,
+                    result,
+                });
             }
             (_, None) => {}
         }

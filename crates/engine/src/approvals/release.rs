@@ -61,10 +61,18 @@ impl Run {
         }
         self.budget.tool_calls = self.budget.tool_calls.saturating_add(done.count_ran());
         let mut outcome = Outcome::of(done, plan.owners, places.len());
-        rewrite.inserts = places
-            .into_iter()
-            .zip(std::mem::take(&mut outcome.by_unit))
-            .collect();
+        // A service that keeps the conversation has the calls already.
+        let mut calls = std::mem::take(&mut rewrite.missing_calls);
+        if self.service_conversation().is_some() {
+            calls.clear();
+        }
+        let mut calls = calls.into_iter();
+        let by_unit = std::mem::take(&mut outcome.by_unit).into_iter();
+        let by_unit = by_unit.map(|results| {
+            let calls = calls.next().unwrap_or_default();
+            calls.into_iter().chain(results).collect()
+        });
+        rewrite.inserts = places.into_iter().zip(by_unit).collect();
         rewrite.apply(&mut self.conversation);
         let is_pause = !rest.is_empty() || outcome.new.iter().any(is_waiting);
         if is_pause || outcome.is_ended {
@@ -178,7 +186,7 @@ impl Run {
             }
             let mut deferred = sorted.steps.into_iter();
             for part in unit.parts {
-                let is_known = matches!(part, Part::Known(..));
+                let is_known = matches!(part, Part::Known { .. });
                 let step = match part {
                     Part::Deferred(call) => deferred
                         .next()
@@ -195,7 +203,7 @@ impl Run {
     /// Looks for the tool with the name in the record, among the tools of today.
     fn step_of(&self, part: Part) -> Step {
         let (call, is_approved) = match part {
-            Part::Known(_, content) => return Step::Show(content),
+            Part::Known { result, .. } => return Step::Show(result),
             Part::Rejected(call) => return Step::Show(result::rejected(&call)),
             Part::Approved(call) => (call, true),
             Part::Hidden(call) | Part::Deferred(call) => (call, false),

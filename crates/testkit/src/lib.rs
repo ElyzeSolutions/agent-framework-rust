@@ -2,6 +2,7 @@
 //!
 //! Nothing here calls a network. The package is not published.
 
+mod agent;
 mod client;
 mod logs;
 mod play;
@@ -13,6 +14,7 @@ use agent_framework_core::types::{
     ChatResponse, ChatResponseUpdate, Content, Error, Message, Role,
 };
 
+pub use agent::{AgentPlayed, FakeAgent, history, restored};
 pub use client::{BROKE_OUT, FakeClient, Reply};
 pub use logs::Logs;
 pub use play::{Play, Played, in_time, options};

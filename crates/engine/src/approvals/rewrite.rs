@@ -7,7 +7,7 @@ use agent_framework_core::transcript::{Entry, Origin, Transcript};
 use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
 use super::correlate::{Correlation, Kind, Occurrence, Place, correlate};
-use super::decide::{Decision, Part};
+use super::decide::{Decision, Part, Unit};
 use super::mixed::is_same;
 use super::state::{CallRef, call_in};
 use crate::contents::is_hosted_approval;
@@ -22,6 +22,9 @@ pub(crate) struct Rewrite {
     pub(crate) changes: HashMap<Place, Content>,
     /// New parts before the message with this number.
     pub(crate) inserts: Vec<(usize, Vec<Content>)>,
+    /// For each unit of the decision: the calls that the conversation does not have. The caller can lose an answer of the model, or
+    /// send only its decision.
+    pub(crate) missing_calls: Vec<Vec<Content>>,
     /// Input of an earlier run, before the first message of this input.
     pub(crate) saved_input: Vec<Message>,
 }
@@ -44,7 +47,7 @@ impl Rewrite {
         let mut decided: HashMap<String, HashSet<Option<String>>> = HashMap::new();
         for part in decision.units.iter().flat_map(|unit| &unit.parts) {
             match part {
-                Part::Known(call, result) => {
+                Part::Known { call, result, .. } => {
                     rewrite.drops.extend(replay(call, result, entries, found));
                 }
                 Part::Approved(call)
@@ -64,6 +67,7 @@ impl Rewrite {
             }
         }
         rewrite.drops.extend(claims(&decided, entries, found));
+        rewrite.missing_calls = missing_calls(&decision.units, found);
         rewrite
     }
 
@@ -183,6 +187,34 @@ fn claims(
             entry.origin == Origin::Input
                 && calls.is_some_and(|calls| call.id.is_none() || calls.contains(&call.id))
         })
+        .collect()
+}
+
+/// A result without its call is an error for each service. The record has the call.
+fn missing_calls(units: &[Unit], found: &Correlation<'_>) -> Vec<Vec<Content>> {
+    let shown = found.occurrences.iter();
+    let shown = shown.filter(|call| !call.calls.is_empty() || !call.requests.is_empty());
+    let shown: HashSet<(Option<&str>, &str)> = shown.map(|call| (call.id, call.call_id)).collect();
+    let missing = |part: &Part| {
+        let call = match part {
+            Part::Approved(call)
+            | Part::Rejected(call)
+            | Part::Hidden(call)
+            | Part::Deferred(call) => call,
+            Part::Known { request, .. } => request.as_deref()?,
+        };
+        let body = call.as_function_call()?;
+        // A history of another program can lose the framework id.
+        let is_shown = [body.id.as_deref(), None]
+            .iter()
+            .any(|id| shown.contains(&(*id, body.call_id.as_str())));
+        let mut call = call.clone();
+        call.user_input_request = false;
+        (!is_shown).then_some(call)
+    };
+    let units = units.iter();
+    units
+        .map(|unit| unit.parts.iter().filter_map(missing).collect())
         .collect()
 }
 

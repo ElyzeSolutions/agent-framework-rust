@@ -3,14 +3,16 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
-use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, JsonMap};
+use agent_framework_core::{BoxFuture, Values};
 use futures_util::future::join_all;
 use tokio::task::JoinHandle;
 use tokio::time::{Duration, Instant};
 
 use super::Core;
 use super::catalog::Catalog;
+use super::pauses::Pauses;
+use crate::elicitation::Elicitor;
 use crate::link::{McpHost, McpLink, Notice, SharedHeaders};
 use crate::sampling::Sampler;
 use crate::{McpError, RemoteKind};
@@ -213,6 +215,8 @@ pub(crate) struct Host {
     pub(crate) core: Weak<Core>,
     pub(crate) connection: Weak<Connection>,
     pub(crate) sampler: Sampler,
+    pub(crate) elicitor: Elicitor,
+    pub(crate) pauses: Pauses,
     pub(crate) server: String,
     /// The program closed the link. What the server says about its lists does not count any more.
     pub(crate) is_over: AtomicBool,
@@ -242,13 +246,25 @@ impl LineLimit {
 
 impl McpHost for Host {
     fn sample(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        let answer = self.sampler.answer(request);
-        Box::pin(async { answer.await.map_err(|failure| failure.for_server()) })
+        Box::pin(async {
+            let _pause = self.pauses.start();
+            let answer = self.sampler.answer(request).await;
+            answer.map_err(|failure| failure.for_server())
+        })
     }
 
     fn sample_for_call(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
         let answer = self.sampler.answer(request);
         Box::pin(async { answer.await.map_err(|failure| failure.for_program()) })
+    }
+
+    fn elicit(&self, request: JsonMap) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        Box::pin(async {
+            let _pause = self.pauses.start();
+            // The older protocol does not say which call the question is for. A guess could show it to the wrong person.
+            let answer = self.elicitor.answer(request, self.person(), None).await;
+            answer.map_err(|failure| failure.for_server())
+        })
     }
 
     fn notice(&self, notice: Notice) {
@@ -270,6 +286,22 @@ impl McpHost for Host {
 const MAX_LINE: usize = 2000;
 
 impl Host {
+    /// Brings a question to the person that the server asks in place of the result of a call. The error is for the program.
+    pub(crate) async fn elicit_for_call(
+        &self,
+        request: JsonMap,
+        values: &Values,
+    ) -> Result<JsonMap, McpError> {
+        let values = Some(values.clone());
+        let answer = self.elicitor.answer(request, self.person(), values).await;
+        answer.map_err(|failure| failure.for_program())
+    }
+
+    /// The person of the connection, when the credentials name one.
+    fn person(&self) -> Option<String> {
+        self.connection.upgrade()?.principal.clone()
+    }
+
     /// Writes a line of the server into the log of this program. The server can repeat what it got, so the values of the headers are
     /// taken out.
     fn log(&self, level: &str, data: &serde_json::Value) {

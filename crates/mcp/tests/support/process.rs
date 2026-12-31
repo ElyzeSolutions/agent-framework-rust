@@ -30,6 +30,24 @@ while read -r line; do
           *) GREETING='no answer of a model' ;;
         esac
       fi
+      if [ "$2" = asks-person ] || [ "$2" = takes-back ]; then
+        printf '%s\n' '{"jsonrpc":"2.0","id":"ask-1","method":"elicitation/create","params":{"mode":"form","message":"Which city?","requestedSchema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}}'
+        if [ "$2" = takes-back ]; then
+          sleep 1
+          printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"ask-1"}}'
+        else
+          read -r reply
+          GREETING=$(printf '%s' "$reply" | tr -d '"')
+        fi
+      fi
+      if [ "$2" = tells ]; then
+        token=$(printf '%s' "$line" | sed -n 's/.*"progressToken":\([0-9][0-9]*\).*/\1/p')
+        tell() { printf '{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":%s,"progress":%s,"total":%s,"message":"%s"}}\n' "$1" "$2" "$3" "$4"; }
+        step=1
+        while [ $step -le "$3" ]; do tell "$token" $step "$3" "step $step"; step=$((step + 1)); done
+        tell 999999 999999 999999 "for another call"
+        sleep 1
+      fi
       answer "\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"${GREETING:-Hello!}\"}],\"isError\":false}" ;;
     *) [ -z "$id" ] || unknown ;;
   esac

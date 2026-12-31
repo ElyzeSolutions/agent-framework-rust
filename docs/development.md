@@ -4,7 +4,8 @@
 
 ```bash
 cargo fmt --check
-cargo clippy --locked --workspace --all-targets --features "$(.github/all-features.sh)" -- -D warnings
+cargo clippy --locked --workspace --exclude agent-framework-rust-hyperlight --all-targets --all-features -- -D warnings
+cargo clippy --locked -p agent-framework-rust-hyperlight --all-targets -- -D warnings
 cargo test --locked
 ```
 

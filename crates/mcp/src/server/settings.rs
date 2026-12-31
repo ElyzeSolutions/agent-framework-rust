@@ -10,6 +10,7 @@ use agent_framework_core::types::{Content, Error, JsonMap, Result};
 
 use crate::arguments::{ArgumentRules, TraceContext};
 use crate::credentials::Credentials;
+use crate::elicitation::Elicitation;
 use crate::error::wrong_setting;
 use crate::{Approval, McpError, RemoteTool, ResultContent, Sampling, ServerGuard, TaskOptions};
 
@@ -73,6 +74,7 @@ pub(crate) struct Settings {
     pub(crate) max_result_chars: Option<NonZeroUsize>,
     pub(crate) arguments: ArgumentRules,
     pub(crate) sampling: Option<Sampling>,
+    pub(crate) elicitation: Option<Elicitation>,
     pub(crate) on_demand: Option<OnDemand>,
     pub(crate) credentials: Option<Arc<dyn Credentials>>,
     pub(crate) headers: http::HeaderMap,
@@ -109,6 +111,7 @@ impl Settings {
             max_result_chars: None,
             arguments: ArgumentRules::default(),
             sampling: None,
+            elicitation: None,
             on_demand: None,
             credentials: None,
             headers: http::HeaderMap::new(),

@@ -7,26 +7,26 @@ use crate::json::read_object;
 use crate::resume::ResumeProblem;
 
 /// The codes for answers to approvals.
-pub(super) const INVALID: &str = "APPROVAL_RESUME_INVALID";
+pub(crate) const INVALID: &str = "APPROVAL_RESUME_INVALID";
 const INVALID_RESPONSE: &str = "APPROVAL_RESUME_INVALID_RESPONSE";
 
 /// One decision that fits to its question.
 #[derive(Debug)]
-pub(super) struct Said {
-    pub(super) is_yes: bool,
+pub(crate) struct Said {
+    pub(crate) is_yes: bool,
     /// All arguments of the call, with the changes of the person.
-    pub(super) arguments: JsonMap,
+    pub(crate) arguments: JsonMap,
 }
 
 impl Said {
     /// The arguments as sorted JSON without spaces.
-    pub(super) fn canonical(&self) -> String {
+    pub(crate) fn canonical(&self) -> String {
         canonical(&self.arguments)
     }
 }
 
 /// Sorted JSON without spaces. Two calls with the same arguments give the same text.
-pub(super) fn canonical(arguments: &JsonMap) -> String {
+pub(crate) fn canonical(arguments: &JsonMap) -> String {
     let mut text = String::new();
     write_object(&mut text, arguments);
     text
@@ -65,7 +65,7 @@ fn write_value(text: &mut String, value: &Value) {
 }
 
 /// Reads the answer to one question. `original` are the arguments that the person saw.
-pub(super) fn read(
+pub(crate) fn read(
     payload: &Value,
     id: &str,
     original: &str,

@@ -349,6 +349,14 @@ impl Event {
         Ok(Self { kind, extra: json })
     }
 
+    /// Is this the last event of a run?
+    pub(crate) const fn is_run_end(&self) -> bool {
+        matches!(
+            self.kind,
+            EventKind::RunFinished { .. } | EventKind::RunError { .. }
+        )
+    }
+
     /// The event as JSON. A field without a value is left out.
     #[must_use]
     pub fn to_json(&self) -> JsonMap {

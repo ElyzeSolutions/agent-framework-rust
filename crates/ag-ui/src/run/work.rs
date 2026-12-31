@@ -5,14 +5,14 @@ use std::collections::BTreeSet;
 use agent_framework_core::Emitter;
 use agent_framework_core::types::JsonMap;
 
-use super::AgUiAgent;
 use super::record;
 use super::session::RunSession;
+use super::{AgUiAgent, RunFacts};
 use crate::approvals::ApprovalThread;
 use crate::emit::{ScreenResult, run_finished};
 use crate::ids::new_id;
 use crate::messages::{MAX_HOST_HISTORY_BYTES, stored_form, within_limit};
-use crate::protocol::{Event, EventKind};
+use crate::protocol::{Event, EventKind, RunInput};
 use crate::resume::ResumeProblem;
 use crate::snapshots::{ThreadSession, ThreadSnapshot, question_id, run_started};
 
@@ -69,6 +69,22 @@ impl Work {
 
     pub(super) async fn refuse_answer(&mut self, problem: ResumeProblem) {
         self.refuse(problem.message, problem.code).await;
+    }
+
+    /// What the tools of the agent can read about the run.
+    pub(super) fn facts(&self, input: &RunInput, state: JsonMap) -> RunFacts {
+        RunFacts {
+            thread_id: self.thread_id.clone(),
+            run_id: self.run_id.clone(),
+            forwarded_props: input.forwarded_props.clone(),
+            context: input.context.clone().unwrap_or_default(),
+            state,
+        }
+    }
+
+    /// Does the agent keep its questions itself, as a workflow does? Then its answers have the ids of its own requests.
+    pub(super) fn keeps_questions(&self) -> bool {
+        self.agent.0.agent.own_state().is_some()
     }
 
     /// Does the client or the snapshot store have the conversation? With a model service, only the end of a run is a safe point.

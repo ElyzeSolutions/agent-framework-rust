@@ -145,10 +145,7 @@ impl Encoder {
 }
 
 fn frame(event: &Event) -> Frame {
-    let is_last = matches!(
-        event.kind,
-        EventKind::RunFinished { .. } | EventKind::RunError { .. }
-    );
+    let is_last = event.is_run_end();
     let json = serde_json::Value::Object(event.to_json());
     Frame {
         bytes: format!("data: {json}\n\n").into(),

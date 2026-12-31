@@ -4,6 +4,7 @@ use agent_framework_core::types::{AgentResponse, JsonMap, Result};
 
 use super::follow::Live;
 use super::record;
+use crate::a2ui::has_surfaces;
 use crate::emit::messages_event;
 use crate::ids::new_id;
 use crate::protocol::{Event, EventKind};
@@ -30,7 +31,9 @@ pub(super) async fn run(mut live: Live, answer: &AgentResponse) -> Result<()> {
     let options = &live.work.agent.0.options;
     // Without a confirmation the screen shows the change of the state already. All messages again would only disturb it.
     let is_quiet = !options.confirms && live.writer.ends_with_prediction();
-    if has_messages && options.sends_messages && !is_quiet {
+    // The screen shows surfaces in the order in which they came. All messages again would put the calls behind them.
+    let has_surfaces = has_surfaces(&live.server_tools);
+    if has_messages && options.sends_messages && !is_quiet && !has_surfaces {
         events.push(messages_event(messages.clone())?);
     }
     // The reader can go away at each event, so the conversation is saved first.

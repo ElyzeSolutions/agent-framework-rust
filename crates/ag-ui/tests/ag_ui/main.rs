@@ -7,6 +7,7 @@
 #[path = "../../../types/tests/core/logs.rs"]
 mod logs;
 mod support;
+mod test_a2ui;
 mod test_ag_ui_client;
 mod test_agent_wrapper_comprehensive;
 mod test_approval_lifecycle;
@@ -30,6 +31,8 @@ mod test_scenario_agentic_chat;
 mod test_scenario_backend_tools;
 #[path = "golden/test_scenario_deterministic_state.rs"]
 mod test_scenario_deterministic_state;
+#[path = "golden/test_scenario_generative_ui_agent.rs"]
+mod test_scenario_generative_ui_agent;
 #[path = "golden/test_scenario_generative_ui_tool.rs"]
 mod test_scenario_generative_ui_tool;
 #[path = "golden/test_scenario_hitl.rs"]
@@ -38,10 +41,20 @@ mod test_scenario_hitl;
 mod test_scenario_predictive_state;
 #[path = "golden/test_scenario_shared_state.rs"]
 mod test_scenario_shared_state;
+#[path = "golden/test_scenario_subgraphs.rs"]
+mod test_scenario_subgraphs;
+#[path = "golden/test_scenario_workflow.rs"]
+mod test_scenario_workflow;
 mod test_service_thread_id;
 mod test_snapshot_session;
 mod test_snapshots;
 mod test_structured_output;
+mod test_subgraphs_example_agent;
 mod test_tooling;
 mod test_types;
 mod test_utils;
+mod test_workflow_agent;
+mod test_workflow_agent_tool_detection;
+mod test_workflow_agent_tool_rejection;
+mod test_workflow_run;
+mod test_workflow_scope_ownership;

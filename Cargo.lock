@@ -167,6 +167,7 @@ dependencies = [
  "agent-framework-rust-telemetry",
  "agent-framework-rust-testkit",
  "agent-framework-rust-transport",
+ "agent-framework-rust-workflows",
  "axum",
  "base64 0.22.1",
  "bytes",

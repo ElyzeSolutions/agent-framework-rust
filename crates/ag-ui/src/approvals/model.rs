@@ -312,7 +312,7 @@ impl fmt::Debug for Permit {
 pub struct ApprovalOutcome {
     /// The approval.
     pub approval: ApprovalId,
-    /// The result of the call, to show it again.
+    /// The result of the call, to show it again. Behind it are the results of the calls that waited beside it.
     pub results: Vec<Content>,
     /// All that the call gave.
     pub contents: Vec<Content>,

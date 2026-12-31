@@ -5,6 +5,7 @@
 //! 3. `finish` closes what is open, keeps the conversation and ends the run.
 
 mod cleaning;
+mod close;
 mod confirm;
 mod context;
 mod decision;
@@ -14,7 +15,7 @@ mod history;
 mod input;
 mod legacy;
 mod options;
-mod payload;
+pub(crate) mod payload;
 mod permits;
 mod record;
 mod session;
@@ -30,7 +31,11 @@ use agent_framework_core::{Agent, ResponseStream, StopToken};
 use crate::approvals::ApprovalStore;
 use crate::protocol::{Event, RunInput};
 
+#[cfg(feature = "workflows")]
+pub(crate) use context::run_values;
 pub use context::{RunContext, RunFacts};
+#[cfg(feature = "workflows")]
+pub(crate) use input::without_decisions;
 pub use options::{AgUiOptions, Conversation};
 
 /// The events of one run. The stream has no other answer.

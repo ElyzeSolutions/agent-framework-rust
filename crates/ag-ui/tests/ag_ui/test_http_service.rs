@@ -1,12 +1,13 @@
 //! `AGUIHttpService`: one request, and its events.
 
 use agent_framework_ag_ui::{
-    AgUiConnection, Interrupt, ResumeEntry, ResumeStatus, RunCall, RunInput, read_interrupts,
-    read_resume,
+    AgUiConnection, Endpoint, Interrupt, ResumeEntry, ResumeStatus, RunCall, RunInput,
+    read_interrupts, read_resume,
 };
-use agent_framework_core::types::{Error, ErrorKind};
+use agent_framework_core::types::{Error, ErrorKind, Message};
 use agent_framework_testkit::{FakeTransport, HttpReply, Logs};
 use agent_framework_transport::{ServiceError, Transport};
+use agent_framework_workflows::Executor;
 use http::StatusCode;
 
 use crate::support::*;
@@ -253,4 +254,24 @@ async fn test_context_manager_with_external_client() {
 async fn test_post_run_empty_response() {
     let events = post(&service(FakeTransport::new()), &run(&json!([]))).await;
     assert_eq!(events.unwrap(), Vec::<Value>::new());
+}
+
+/// Python gives the workflow no empty arguments. In Rust it gets no value that the client did not send.
+#[tokio::test]
+async fn test_post_run_preserves_workflow_invocation_defaults() {
+    let seen = Ran::new();
+    let values = seen.clone();
+    let echo = Executor::builder("echo").on(move |messages: Vec<Message>, ctx: workflow::Open| {
+        values.log(json!(ctx.values().unwrap().all_json()).to_string());
+        ctx.output(messages.last().unwrap().text());
+        async { Ok(()) }
+    });
+    let endpoint = Endpoint::builder(workflow::show(echo)).keepalive(None);
+    let service = service(Direct(endpoint.single_user().build().unwrap()));
+    let messages = json!([{"id": "m1", "role": "user", "content": "Hello"}]);
+    let events = Value::from(post(&service, &run(&messages)).await.unwrap());
+    is_over(&events);
+    no_error(&events);
+    assert_eq!(workflow::texts(&events), "Hello");
+    assert_eq!(seen.all(), ["{}"]);
 }

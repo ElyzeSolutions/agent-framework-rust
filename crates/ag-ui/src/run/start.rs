@@ -1,11 +1,13 @@
 //! From the request to the agent.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
 
 use agent_framework_core::types::{Content, JsonMap, Result};
-use agent_framework_core::{Emitter, StopToken, Tool, ToolRunner};
-use serde_json::{Value, json};
+use agent_framework_core::{Agent, Emitter, StopToken, Tool, ToolRunner};
+use serde_json::Value;
 
+use super::close::{Confirmation, cancel_requests, close_questions, confirm_change};
 use super::decision::{Answered, Desk, Verdict};
 use super::follow::Task;
 use super::history::{Kind, Turn, approval_questions};
@@ -16,11 +18,13 @@ use super::work::{Work, join_questions, open_thread, result_event, result_messag
 use super::{
     AgUiAgent, AgUiOptions, RunContext, cleaning, confirm, follow, legacy, record, shared_state,
 };
+use crate::a2ui::Plan;
 use crate::approvals::ApprovalThread;
 use crate::ids::new_id;
 use crate::json::{is_filled, result_text};
 use crate::messages::leave_out_instructions;
-use crate::protocol::{Event, EventKind, RunInput};
+use crate::ownership;
+use crate::protocol::{Event, RunInput};
 use crate::resume::{ResumeProblem, read_answers};
 use crate::snapshots::{ThreadSession, place_results, question_id, session_id};
 use crate::tools::{run_tools, tools_from_json};
@@ -43,12 +47,16 @@ pub(super) async fn run(
         work.send_all(events).await;
         return Ok(());
     }
-    let snapshots = &work.snapshots;
-    let mut state = snapshots.state(input.state.as_ref(), Some(&context.default_state));
-    shared_state::fill_from_schema(&mut state, &options.state_schema);
-    let tools = tools_from_json(input.tools.as_deref().unwrap_or_default());
-    let server_tools = agent.0.agent.tools();
-    run_tools(&server_tools, &tools)?;
+    if let Err(refused) = ownership::claim_agent(&agent.0.agent, context.scope.as_deref()) {
+        work.refuse(refused.message, refused.code).await;
+        return Ok(());
+    }
+    let state = first_state(&work, &input, &context, options);
+    let Runner {
+        agent: runner,
+        tools,
+        server_tools,
+    } = Runner::of(&agent, &input)?;
 
     let mut answers = input.answers();
     let expected = approval_questions(work.snapshots.stored());
@@ -68,6 +76,7 @@ pub(super) async fn run(
     };
     // From here on, each way out gives the permissions back.
     let (permits, mut responses) = hold(&work, &answered);
+    cancel_requests(&work, &answered, &input, &context, &state, &tools, &stop).await?;
     let others = other_answers(answers.as_ref(), &answered.handled);
     if !answered.results.is_empty() && responses.is_empty() && others.is_empty() {
         // The same answer came a second time. The call has run, so only its result goes out again.
@@ -118,6 +127,7 @@ pub(super) async fn run(
     responses.extend(write_answers(&work, &session, &answered, &permits)?);
     messages.extend(record::answer_message(responses));
     let task = Task {
+        agent: runner,
         messages: shared_state::add_state(messages, &state, &options.state_schema),
         tools,
         server_tools,
@@ -133,6 +143,52 @@ pub(super) async fn run(
         stop,
     };
     follow::run(work, task).await
+}
+
+/// The state that the run starts with.
+fn first_state(
+    work: &Work,
+    input: &RunInput,
+    context: &RunContext,
+    options: &AgUiOptions,
+) -> JsonMap {
+    let snapshots = &work.snapshots;
+    let mut state = snapshots.state(input.state.as_ref(), Some(&context.default_state));
+    shared_state::fill_from_schema(&mut state, &options.state_schema);
+    state
+}
+
+/// Who works in this run, and with which tools.
+struct Runner {
+    agent: Arc<dyn Agent>,
+    /// The tools that the client runs.
+    tools: Vec<Tool>,
+    server_tools: Vec<Tool>,
+}
+
+impl Runner {
+    fn of(agent: &AgUiAgent, input: &RunInput) -> Result<Self> {
+        let AgUiAgent(parts) = agent;
+        let mut tools = tools_from_json(input.tools.as_deref().unwrap_or_default());
+        let server_tools = parts.agent.tools();
+        run_tools(&server_tools, &tools)?;
+        let forwarded = input.forwarded_props.as_ref();
+        let settings = parts.options.a2ui.as_ref();
+        let Some(plan) = Plan::of(&parts.agent, settings, forwarded, [&server_tools, &tools])
+        else {
+            return Ok(Self {
+                agent: Arc::clone(&parts.agent),
+                tools,
+                server_tools,
+            });
+        };
+        tools.retain(|tool| tool.name() != plan.client_tool);
+        Ok(Self {
+            server_tools: plan.agent.tools(),
+            agent: Arc::new(plan.agent),
+            tools,
+        })
+    }
 }
 
 /// The messages of the client. Only a program that trusts it takes instructions from it.
@@ -208,6 +264,7 @@ fn take_answers(
 fn hold(work: &Work, answered: &Answered) -> (Permits, Vec<Content>) {
     let store = &work.agent.0.approvals;
     let permits = Permits::new(store);
+    let keeps_questions = work.keeps_questions();
     for (permit, approval) in store.claim_retained(&work.thread) {
         let arguments = serde_json::from_str(&permit.arguments).unwrap_or_default();
         let verdict = Verdict {
@@ -215,12 +272,12 @@ fn hold(work: &Work, answered: &Answered) -> (Permits, Vec<Content>) {
             is_yes: true,
             arguments,
         };
-        let response = record::response(&verdict);
+        let response = record::response(&verdict, keeps_questions);
         permits.hold(permit, &verdict.approval, response, true);
     }
     let mut responses = Vec::new();
     for verdict in &answered.verdicts {
-        let response = record::response(verdict);
+        let response = record::response(verdict, keeps_questions);
         let id = verdict.approval.id;
         match answered.permits.iter().find(|permit| permit.approval == id) {
             Some(permit) => {
@@ -301,7 +358,7 @@ fn write_answers(
     permits: &Permits,
 ) -> Result<Vec<Content>> {
     let (session, verdicts) = (&session.session, &answered.verdicts);
-    if verdicts.is_empty() {
+    if verdicts.is_empty() || work.keeps_questions() {
         return Ok(Vec::new());
     }
     record::write_questions(session, verdicts)?;
@@ -309,7 +366,7 @@ fn write_answers(
     let missed = record::leftovers(session, store, &work.thread, verdicts)?;
     let missed = missed.iter().map(|verdict| {
         permits.refuse(verdict.approval.occurrence_id());
-        record::response(verdict)
+        record::response(verdict, false)
     });
     Ok(missed.collect())
 }
@@ -367,59 +424,4 @@ pub(super) fn replace_answers(before: &mut [JsonMap], results: &[Content]) {
         })
         .collect();
     cleaning::replace_answers(before, &texts);
-}
-
-/// The person closed all questions. No agent works.
-async fn close_questions(work: &mut Work, session: &RunSession, answered: &Answered) {
-    work.start().await;
-    work.agent.0.approvals.remove_session(&work.thread);
-    let over = if answered.over.is_empty() {
-        &answered.cancelled
-    } else {
-        &answered.over
-    };
-    work.snapshots.clear_interrupts(Some(over)).await;
-    if let Some(stored) = work.snapshots.stored() {
-        let mut stored = stored.clone();
-        stored.session_state = session.continuation();
-        work.snapshots.save(stored).await;
-    }
-    work.finish(&[]).await;
-}
-
-struct Confirmation<'a> {
-    answer: &'a JsonMap,
-    question: Option<String>,
-    before: Vec<JsonMap>,
-    state: &'a JsonMap,
-}
-
-/// The person answered a question about the state. The text is fixed, so the model is not needed.
-async fn confirm_change(work: &mut Work, session: &RunSession, end: Confirmation<'_>) {
-    let id = new_id();
-    let text = confirm::reply(end.answer);
-    let mut messages = end.before;
-    let reply = json!({"id": id, "role": "assistant", "content": text});
-    messages.extend(reply.as_object().cloned());
-    let gone: BTreeSet<String> = end.question.into_iter().collect();
-    let questions = work.snapshots.interrupts_without(&gone);
-    work.start().await;
-    work.save(session, messages, end.state, questions).await;
-    let message_id = id;
-    let events: [Event; 3] = [
-        EventKind::TextMessageStart {
-            message_id: message_id.clone(),
-            role: "assistant".into(),
-            name: None,
-        }
-        .into(),
-        EventKind::TextMessageContent {
-            message_id: message_id.clone(),
-            delta: text,
-        }
-        .into(),
-        EventKind::TextMessageEnd { message_id }.into(),
-    ];
-    work.send_all(events).await;
-    work.finish(&[]).await;
 }

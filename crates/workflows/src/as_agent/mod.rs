@@ -22,10 +22,13 @@ mod talk;
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::iter;
 use std::sync::Arc;
 
 use agent_framework_agent::Providers;
-use agent_framework_core::{Agent, AgentInfo, AgentStream, OwnState, RunRequest, StateId};
+use agent_framework_core::{
+    Agent, AgentInfo, AgentSetup, AgentStream, ChatOptions, OwnState, RunRequest, StateId, Tool,
+};
 
 pub use build::WorkflowAgentBuilder;
 use host::Hosted;
@@ -91,7 +94,21 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
         run::start(self.clone(), request)
     }
 
-    /// With the ones of the agents inside: a workflow can give its session to them, and a host cannot see them.
+    /// The tools belong to the agents inside. A caller cannot use them.
+    fn tools(&self) -> Vec<Tool> {
+        Vec::new()
+    }
+
+    /// With the ones of the agents inside, as in all functions for keys: a workflow can give its session to them, and a host cannot see
+    /// them.
+    fn session_keys(&self) -> Vec<String> {
+        self.with_inner(iter::empty(), |agent| agent.session_keys())
+    }
+
+    fn approval_keys(&self) -> Vec<String> {
+        self.with_inner(iter::empty(), |agent| agent.approval_keys())
+    }
+
     fn provider_keys(&self) -> Vec<String> {
         let own = self.0.providers.iter().map(|one| one.id().to_owned());
         self.with_inner(own, |agent| agent.provider_keys())
@@ -111,6 +128,24 @@ impl<W: Hosted> Agent for WorkflowAgent<W> {
 
     fn own_state(&self) -> Option<&dyn OwnState> {
         Some(self.workflow())
+    }
+
+    fn keeps_state(&self) -> bool {
+        true
+    }
+
+    /// A run with middleware is an error.
+    fn runs_middleware(&self) -> bool {
+        false
+    }
+
+    /// Each agent inside can have another place for its messages.
+    fn setup(&self) -> Option<AgentSetup> {
+        None
+    }
+
+    fn service_keeps(&self, _: &ChatOptions) -> Option<bool> {
+        None
     }
 }
 

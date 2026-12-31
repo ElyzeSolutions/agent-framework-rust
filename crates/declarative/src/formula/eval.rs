@@ -80,6 +80,11 @@ impl<'v> Context<'v> {
         Ok(())
     }
 
+    /// Counts the characters of a text that an operation reads. All other values are small or belong to a table that counts itself.
+    pub(super) fn read(self, value: &Value, at: usize) -> Result<(), FormulaError> {
+        self.spend(value.as_text().map_or(0, str::len), at)
+    }
+
     /// Copies a value that belongs to the state.
     pub(super) fn own(self, value: Cow<'_, Value>, at: usize) -> Result<Value, FormulaError> {
         match value {
@@ -156,11 +161,13 @@ impl<'v> Context<'v> {
 
     pub(super) fn boolean(self, expr: &Expr) -> Result<bool, FormulaError> {
         let value = self.eval(expr)?;
+        self.read(&value, expr.at)?;
         convert::boolean(&value).map_err(|reason| FormulaError::value(expr.at, reason))
     }
 
     pub(super) fn number(self, expr: &Expr) -> Result<Number, FormulaError> {
         let value = self.eval(expr)?;
+        self.read(&value, expr.at)?;
         convert::number(&value).map_err(|reason| FormulaError::value(expr.at, reason))
     }
 
@@ -254,6 +261,8 @@ impl<'v> Context<'v> {
     }
 
     fn operate(self, left: &Value, operator: Operator, right: &Value, at: usize) -> Evaluated<'v> {
+        self.read(left, at)?;
+        self.read(right, at)?;
         let fail = |reason| FormulaError::value(at, reason);
         let ordered = |fits: fn(Ordering) -> bool| {
             convert::compare(left, right).map(|order| Value::Boolean(fits(order)))

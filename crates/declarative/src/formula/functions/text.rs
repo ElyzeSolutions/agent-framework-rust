@@ -80,6 +80,7 @@ pub(super) const FUNCTIONS: &[Function] = &[
     Function::new("Upper", 1, 1, |call| give(call.text(0)?.to_uppercase())),
     Function::new("Value", 1, 1, |call| {
         let value = call.value(0)?;
+        call.context.read(&value, call.at)?;
         match &*value {
             Value::Blank => give(Value::Blank),
             Value::Text(text) if text.trim().is_empty() => give(Value::Blank),
@@ -143,6 +144,7 @@ fn join<'v>(call: Call<'v>, mut first: Option<Cow<'v, Value>>) -> Evaluated<'v> 
         };
         match &*value {
             Value::Table(rows) => {
+                call.spend(rows.len())?;
                 for row in rows {
                     text.push_str(&crate::formula::convert::single(row).to_text());
                 }

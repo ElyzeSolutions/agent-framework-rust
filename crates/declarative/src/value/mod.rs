@@ -3,6 +3,7 @@
 pub(crate) mod moment;
 mod number;
 mod record;
+mod same;
 
 use std::borrow::Cow;
 
@@ -12,6 +13,7 @@ use serde::{Serialize, Serializer};
 pub use number::Number;
 pub(crate) use number::Operation;
 pub use record::Record;
+pub(crate) use same::{Same, without_doubles};
 
 /// A value of a definition, of a formula or of a state.
 ///

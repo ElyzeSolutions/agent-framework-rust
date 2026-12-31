@@ -11,6 +11,7 @@ use futures_util::stream::{self, BoxStream};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tracing::Instrument as _;
+use uuid::Uuid;
 
 use super::builder::A2AExecutorBuilder;
 use super::events::{EventWriter, TaskPlace};
@@ -33,8 +34,13 @@ pub struct A2AExecutor(pub(super) Arc<Inner>);
 
 pub(super) struct Inner {
     pub settings: Settings,
-    /// The runs of now, by the id of the task.
-    running: Mutex<HashMap<String, StopToken>>,
+    /// The runs of now. A task can have two, when a caller sends the next message early.
+    running: Mutex<HashMap<Uuid, Run>>,
+}
+
+struct Run {
+    task_id: String,
+    stop: StopToken,
 }
 
 pub(super) struct Settings {
@@ -61,7 +67,7 @@ impl A2AExecutor {
         }))
     }
 
-    fn running(&self) -> MutexGuard<'_, HashMap<String, StopToken>> {
+    fn running(&self) -> MutexGuard<'_, HashMap<Uuid, Run>> {
         self.0
             .running
             .lock()
@@ -82,9 +88,13 @@ impl A2AExecutor {
         let stop = StopToken::new();
         let turn = Turn {
             executor: self.clone(),
-            task_id: place.task_id.clone(),
+            id: Uuid::new_v4(),
         };
-        self.running().insert(place.task_id.clone(), stop.clone());
+        let run = Run {
+            task_id: place.task_id.clone(),
+            stop: stop.clone(),
+        };
+        self.running().insert(turn.id, run);
         let (out, events) = mpsc::channel(16);
         let executor = self.clone();
         let of_run = stop.clone();
@@ -107,8 +117,12 @@ impl A2AExecutor {
     }
 
     pub(super) fn stop(&self, task_id: &str) {
-        let running = self.running().get(task_id).cloned();
-        if let Some(stop) = running {
+        let running = self.running();
+        let of_task = running.values().filter(|run| run.task_id == task_id);
+        let stops: Vec<_> = of_task.map(|run| run.stop.clone()).collect();
+        // A stop can wake code that needs the list.
+        drop(running);
+        for stop in stops {
             stop.stop("the caller canceled the task");
         }
     }
@@ -117,12 +131,12 @@ impl A2AExecutor {
 /// Takes a run out of the list, also after a panic.
 struct Turn {
     executor: A2AExecutor,
-    task_id: String,
+    id: Uuid,
 }
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        self.executor.running().remove(&self.task_id);
+        self.executor.running().remove(&self.id);
     }
 }
 

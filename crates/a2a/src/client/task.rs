@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use a2a::{Artifact, Message as WireMessage, Task, TaskState};
+use a2a::{Artifact, Message as WireMessage, Role as WireRole, Task, TaskState};
 use agent_framework_core::types::{
     AgentResponseUpdate, JsonMap, MergeMode, OperationState, Raw, Result, Role,
 };
@@ -63,8 +63,7 @@ impl Reader {
                 updates.push(self.whole_artifact(task, artifact)?);
             }
         }
-        let history = task.history.as_deref().unwrap_or_default();
-        if let Some(last) = history.last().filter(|_| artifacts.is_empty()) {
+        if let Some(last) = last_words(task).filter(|_| artifacts.is_empty()) {
             let role = role_of(&last.role);
             let mut update = self.update(draft(task, role, None, joined([&last.metadata])));
             update.contents = contents_from_parts(&last.parts, None)?;
@@ -97,14 +96,20 @@ impl Reader {
     }
 }
 
+/// The last message of the task, when the agent said it. The Python version also takes the question of the caller, and gives it back as
+/// the answer.
+fn last_words(task: &Task) -> Option<&WireMessage> {
+    let last = task.history.as_deref()?.last();
+    last.filter(|last| last.role != WireRole::User)
+}
+
 /// Why a task did not reach its goal. The Python version loses this text. A completed task has its answer elsewhere.
 fn reason_of_end(task: &Task) -> Option<&WireMessage> {
     if task.status.state == TaskState::Completed {
         return None;
     }
     let message = task.status.message.as_ref()?;
-    let last = task.history.as_deref().and_then(<[_]>::last);
-    let is_known = last.is_some_and(|last| last.message_id == message.message_id);
+    let is_known = last_words(task).is_some_and(|last| last.message_id == message.message_id);
     (!message.parts.is_empty() && !is_known).then_some(message)
 }
 

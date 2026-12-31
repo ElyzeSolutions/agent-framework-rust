@@ -131,13 +131,14 @@ async fn run_task(
         request.delivery = Delivery::Whole;
     }
     let mut writer = (settings.writer)();
-    let answer = in_session(settings, order, request, stop, async |stream| {
-        let answer = if is_streamed {
-            pass_on(stream, &mut *writer, place, out).await
-        } else {
-            stream.finish().await
-        };
-        if let (false, Ok(answer)) = (is_streamed, &answer)
+    let mut is_sent = false;
+    let answer = in_session(settings, order, request, stop, async |mut stream| {
+        if is_streamed {
+            is_sent = pass_on(&mut stream, &mut *writer, place, out).await?;
+        }
+        let answer = stream.finish().await;
+        // An agent can give its answer without any update, also to a reader of a stream.
+        if let (false, Ok(answer)) = (is_sent, &answer)
             && answer.continuation_token.is_none()
         {
             for message in &answer.messages {
@@ -154,7 +155,7 @@ async fn run_task(
         return Ok(place.status(TaskState::Completed, None));
     }
     // The work goes on somewhere else, so this is not the end of the task.
-    let parts = if is_streamed {
+    let parts = if is_sent {
         Vec::new()
     } else {
         parts_of(&answer)?
@@ -164,17 +165,21 @@ async fn run_task(
     Ok(place.status(TaskState::Working, message))
 }
 
+/// Sends each update. True when there was one.
 async fn pass_on(
-    mut stream: AgentStream,
+    stream: &mut AgentStream,
     writer: &mut dyn EventWriter,
     place: &TaskPlace,
     out: &Out,
-) -> Result<AgentResponse> {
+) -> Result<bool> {
+    let mut is_sent = false;
     while let Some(update) = stream.next().await {
-        let events = writer.write(AnswerItem::Update(&update?), place)?;
-        send(out, events).await;
+        // The end of the stream gives the error again, after the parts that wait went out.
+        let Ok(update) = update else { break };
+        send(out, writer.write(AnswerItem::Update(&update), place)?).await;
+        is_sent = true;
     }
-    stream.finish().await
+    Ok(is_sent)
 }
 
 /// Runs the agent in the session of the conversation, and saves the session after it.

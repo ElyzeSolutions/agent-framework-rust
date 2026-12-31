@@ -38,13 +38,50 @@ pub enum Answers {
     Decide(Arc<Decide>),
 }
 
-impl fmt::Debug for Answers {
+impl Answers {
+    /// A task for each new message for which the function gives `true`, and a message for the others.
+    ///
+    /// ```
+    /// use agent_framework_a2a::Answers;
+    ///
+    /// let answers = Answers::tasks_when(|request| {
+    ///     let is_long = request.message.parts.len() > 1;
+    ///     async move { Ok(is_long) }
+    /// });
+    /// assert_eq!(answers.to_string(), "dynamic");
+    /// ```
+    pub fn tasks_when<F>(decide: impl Fn(&SendMessageRequest) -> F + Send + Sync + 'static) -> Self
+    where
+        F: Future<Output = Result<bool, A2AError>> + Send + 'static,
+    {
+        Self::Decide(Arc::new(move |request| Box::pin(decide(request))))
+    }
+}
+
+impl fmt::Display for Answers {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Tasks => "Tasks",
-            Self::Messages => "Messages",
-            Self::Decide(_) => "Decide",
+            Self::Tasks => "task",
+            Self::Messages => "message",
+            Self::Decide(_) => "dynamic",
         })
+    }
+}
+
+impl fmt::Debug for Answers {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Answers({self})")
+    }
+}
+
+impl PartialEq for Answers {
+    /// Two functions are the same when one is a clone of the other.
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Tasks, Self::Tasks) | (Self::Messages, Self::Messages) => true,
+            (Self::Decide(one), Self::Decide(other)) => Arc::ptr_eq(one, other),
+            _ => false,
+        }
     }
 }
 
@@ -166,8 +203,7 @@ impl A2AServer {
     }
 
     /// The tasks of the caller.
-    pub(super) fn tasks(&self, params: &ServiceParams) -> Result<Arc<Tasks>, A2AError> {
-        let caller = self.caller(params)?;
+    pub(super) fn tasks(&self, caller: Option<String>) -> Arc<Tasks> {
         let shared = &self.0;
         let mut callers = shared
             .callers
@@ -175,7 +211,7 @@ impl A2AServer {
             .unwrap_or_else(PoisonError::into_inner);
         if let Some(tasks) = callers.get(&caller) {
             *tasks.used.lock().unwrap_or_else(PoisonError::into_inner) = Instant::now();
-            return Ok(Arc::clone(tasks));
+            return Arc::clone(tasks);
         }
         callers.retain(|_, tasks| tasks.is_used());
         let runs = Arc::new(());
@@ -194,7 +230,7 @@ impl A2AServer {
             used: Mutex::new(Instant::now()),
         });
         callers.insert(caller, Arc::clone(&tasks));
-        Ok(tasks)
+        tasks
     }
 }
 

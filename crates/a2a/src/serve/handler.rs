@@ -1,5 +1,7 @@
 //! Answers the calls of the protocol.
 
+use std::sync::Arc;
+
 use a2a::{
     A2AError, AgentCard, CancelTaskRequest, DeleteTaskPushNotificationConfigRequest,
     GetExtendedAgentCardRequest, GetTaskPushNotificationConfigRequest, GetTaskRequest,
@@ -16,7 +18,7 @@ use tracing::Instrument as _;
 use super::events::{TaskPlace, new_id};
 use super::executor::StopAtDrop;
 use super::run::{Order, answer};
-use super::server::{A2AServer, Answers};
+use super::server::{A2AServer, Answers, Tasks};
 
 /// What the server tells the executor beside the message. The names have spaces, so no header of a caller can have them.
 pub(super) struct Hints {
@@ -83,20 +85,21 @@ impl A2AServer {
         }
     }
 
-    fn with_tasks(&self) -> Result<(), A2AError> {
+    /// The tasks of the caller, when there are any.
+    fn of_caller(&self, params: &ServiceParams) -> Result<Arc<Tasks>, A2AError> {
+        let caller = self.caller(params)?;
         match self.0.answers {
             Answers::Messages => Err(no_tasks()),
-            Answers::Tasks | Answers::Decide(_) => Ok(()),
+            Answers::Tasks | Answers::Decide(_) => Ok(self.tasks(caller)),
         }
     }
 
     /// Runs the agent without a task.
     async fn message(
         &self,
-        params: &ServiceParams,
+        caller: Option<String>,
         request: SendMessageRequest,
     ) -> Result<a2a::Message, A2AError> {
-        let caller = self.caller(params)?;
         if request.message.role != Role::User {
             let text = "client messages must have role ROLE_USER";
             return Err(A2AError::invalid_params(text));
@@ -142,11 +145,12 @@ impl RequestHandler for A2AServer {
         params: &ServiceParams,
         request: SendMessageRequest,
     ) -> Result<SendMessageResponse, A2AError> {
+        let caller = self.caller(params)?;
         if self.wants_message(&request).await? {
-            let message = self.message(params, request).await?;
+            let message = self.message(caller, request).await?;
             return Ok(SendMessageResponse::Message(message));
         }
-        let tasks = self.tasks(params)?;
+        let tasks = self.tasks(caller);
         let params = Hints::add(params, &request, false);
         tasks.handler.send_message(&params, request).await
     }
@@ -156,12 +160,13 @@ impl RequestHandler for A2AServer {
         params: &ServiceParams,
         request: SendMessageRequest,
     ) -> Result<Events, A2AError> {
+        let caller = self.caller(params)?;
         self.check_streaming()?;
         if self.wants_message(&request).await? {
-            let message = self.message(params, request).await?;
+            let message = self.message(caller, request).await?;
             return Ok(stream::iter([Ok(StreamResponse::Message(message))]).boxed());
         }
-        let tasks = self.tasks(params)?;
+        let tasks = self.tasks(caller);
         let params = Hints::add(params, &request, true);
         let events = tasks
             .handler
@@ -175,8 +180,8 @@ impl RequestHandler for A2AServer {
         params: &ServiceParams,
         request: GetTaskRequest,
     ) -> Result<Task, A2AError> {
-        self.with_tasks()?;
-        self.tasks(params)?.handler.get_task(params, request).await
+        let tasks = self.of_caller(params)?;
+        tasks.handler.get_task(params, request).await
     }
 
     async fn list_tasks(
@@ -184,8 +189,7 @@ impl RequestHandler for A2AServer {
         params: &ServiceParams,
         request: ListTasksRequest,
     ) -> Result<ListTasksResponse, A2AError> {
-        self.with_tasks()?;
-        let tasks = self.tasks(params)?;
+        let tasks = self.of_caller(params)?;
         tasks.handler.list_tasks(params, request).await
     }
 
@@ -194,8 +198,7 @@ impl RequestHandler for A2AServer {
         params: &ServiceParams,
         request: CancelTaskRequest,
     ) -> Result<Task, A2AError> {
-        self.with_tasks()?;
-        let tasks = self.tasks(params)?;
+        let tasks = self.of_caller(params)?;
         tasks.handler.cancel_task(params, request).await
     }
 
@@ -204,8 +207,7 @@ impl RequestHandler for A2AServer {
         params: &ServiceParams,
         request: SubscribeToTaskRequest,
     ) -> Result<Events, A2AError> {
-        self.with_tasks()?;
-        let tasks = self.tasks(params)?;
+        let tasks = self.of_caller(params)?;
         let events = tasks.handler.subscribe_to_task(params, request).await?;
         Ok(keeping(events, tasks))
     }

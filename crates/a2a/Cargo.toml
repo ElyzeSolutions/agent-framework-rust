@@ -38,6 +38,7 @@ uuid = { workspace = true, features = ["v5"] }
 [dev-dependencies]
 agent-framework-rust-testkit.workspace = true
 async-trait.workspace = true
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
 reqwest.workspace = true
 tokio = { workspace = true, features = ["macros", "net", "io-util", "rt-multi-thread", "sync", "time"] }
 

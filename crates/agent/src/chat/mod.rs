@@ -18,9 +18,8 @@ use agent_framework_engine::ToolLoop;
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
-pub use source::ToolSource;
 
-use crate::Providers;
+use crate::{AgentTool, Providers};
 use builder::Settings;
 
 /// A model with instructions, tools, context providers and middleware.
@@ -68,6 +67,11 @@ impl ChatAgent {
     /// Starts another agent with the settings of this one, and with the same id.
     pub fn to_builder(&self) -> ChatAgentBuilder {
         ChatAgentBuilder::from_agent(self)
+    }
+
+    /// Starts a tool that gives its work to this agent.
+    pub fn as_tool(&self) -> AgentTool {
+        AgentTool::new(self.clone())
     }
 
     /// The model.

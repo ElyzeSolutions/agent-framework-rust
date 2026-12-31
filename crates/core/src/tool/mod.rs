@@ -17,6 +17,7 @@ mod problem;
 mod properties;
 mod saved;
 mod schema;
+mod source;
 mod spec;
 
 use std::fmt;
@@ -38,6 +39,7 @@ pub use properties::ResultProperties;
 pub use schema::canonical_schema;
 #[cfg(feature = "schema")]
 pub use schema::schema_of;
+pub use source::ToolSource;
 pub use spec::{ToolEffect, ToolGroup, ToolVisibility};
 
 use crate::{Agent, BoxFuture};

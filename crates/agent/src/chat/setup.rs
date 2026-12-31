@@ -17,7 +17,7 @@ use crate::{ForRun, HistoryMode, RunEnd};
 /// The keys of the session that belong to the agent that runs. A tool finds it in the values of the run.
 ///
 /// The agent makes it new for each run, so a value of the caller never counts. A program needs it only to call an
-/// tool of an agent that shares its session outside of a run.
+/// [`AgentTool`](crate::AgentTool) that shares its session outside of a run.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct OwnKeys {
@@ -93,7 +93,13 @@ pub(super) async fn prepare(
     let mut options = with_providers(&settings.options, &mut turn).merge(&request.options);
     options.conversation_id = merged.conversation_id;
     options.extra = merged.extra;
-    options.tools = all_tools(&options.tools, &settings.sources, &turn).await?;
+    options.tools = all_tools(
+        &options.tools,
+        &settings.sources,
+        &turn.values,
+        session.get(),
+    )
+    .await?;
 
     let mut middleware = settings.middleware.clone();
     middleware.extend(std::mem::take(&mut request.middleware));
@@ -142,14 +148,19 @@ fn with_providers(options: &ChatOptions, turn: &mut Turn) -> ChatOptions {
 }
 
 /// All tools of the run. Two different ones with the same name are an error before the model is called.
-async fn all_tools(known: &[Tool], sources: &Sources, turn: &Turn) -> Result<Vec<Tool>> {
+async fn all_tools(
+    known: &[Tool],
+    sources: &Sources,
+    values: &Values,
+    session: Option<&Session>,
+) -> Result<Vec<Tool>> {
     let mut tools = Vec::with_capacity(known.len());
     join_tools(&mut tools, known)?;
     for source in sources {
-        let more = source.tools(&turn.values, Some(&turn.session)).await?;
+        let more = source.tools(values, session).await?;
         join_tools(&mut tools, &more).map_err(|error| {
             let text = format!(
-                "{} Consider a prefix for the names of a tool source.",
+                "{} Consider setting a `tool_name_prefix` on the tool source.",
                 error.message()
             );
             Error::new(error.kind(), text)

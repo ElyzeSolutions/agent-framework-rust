@@ -5,11 +5,11 @@ use std::sync::Arc;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
     AgentInfo, ChatClient, ChatOptions, Compaction, ContextProvider, Instructions, IntoTools,
-    MiddlewareSet, ToolChoice, join_tools,
+    MiddlewareSet, ToolChoice, ToolSource, join_tools,
 };
 use agent_framework_engine::{LoopConfig, ToolLoop};
 
-use super::source::{Sources, ToolSource};
+use super::source::Sources;
 use super::{ChatAgent, Parts};
 use crate::Providers;
 
@@ -103,8 +103,13 @@ impl ChatAgentBuilder {
     }
 
     /// Adds tools that the agent learns only in a run.
-    pub fn tool_source(mut self, source: impl ToolSource + 'static) -> Self {
-        self.settings.sources.push(Arc::new(source));
+    pub fn tool_source(self, source: impl ToolSource + 'static) -> Self {
+        self.shared_tool_source(Arc::new(source))
+    }
+
+    /// Adds a source of tools that other parts use too.
+    pub fn shared_tool_source(mut self, source: Arc<dyn ToolSource>) -> Self {
+        self.settings.sources.push(source);
         self
     }
 
@@ -179,6 +184,9 @@ impl ChatAgentBuilder {
         let mut tools = Vec::new();
         join_tools(&mut tools, &options.tools)?;
         options.tools = tools;
+        if options.model.is_none() {
+            options.model.clone_from(&self.client.info().model);
+        }
         if self.info.id.is_empty() {
             self.info.id = uuid::Uuid::new_v4().to_string().into();
         }

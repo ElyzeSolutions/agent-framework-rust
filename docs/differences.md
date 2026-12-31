@@ -740,6 +740,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - When a file is deleted, the deletion waits for the writes to the same file that came before.
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
   saved. The checkpoint before it stays the last good one.
+- A saved checkpoint file is on the disk when the save is done, so a power failure does not take it away. Python leaves the time to the
+  system.
 - `Debug` shows the types of values, not the values. Python writes the data of an event into its text.
 
 **Requests and answers**

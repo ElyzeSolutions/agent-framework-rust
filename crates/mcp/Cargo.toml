@@ -19,6 +19,10 @@ required-features = ["skills"]
 name = "dotnet"
 required-features = ["skills"]
 
+[[test]]
+name = "own"
+required-features = ["skills"]
+
 [features]
 default = ["skills"]
 # Skills that a server has.

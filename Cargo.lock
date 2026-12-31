@@ -6995,6 +6995,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "versus-clients"
+version = "0.1.0"
+dependencies = [
+ "agent-framework-rust-a2a",
+ "agent-framework-rust-agent",
+ "agent-framework-rust-core",
+ "agent-framework-rust-hosting",
+ "agent-framework-rust-hosting-mcp",
+ "agent-framework-rust-hosting-openai",
+ "agent-framework-rust-testkit",
+ "agent-framework-rust-workflows",
+ "axum",
+ "futures-util",
+ "http",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "versus-rust"
 version = "0.1.0"
 dependencies = [

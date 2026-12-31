@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_core::{StopToken, ToolContext};
+use agent_framework_testkit::Logs;
 use agent_framework_tools::shell::{
     LocalShellOptions, LocalShellTool, ShellApproval, ShellExecutor, ShellFunction, ShellMode,
 };
@@ -241,4 +242,27 @@ async fn a_run_dropped_while_the_old_shell_ends_leaves_nothing() {
     assert!(!folder.path().join("started").exists());
     let result = tool.run("printf alive", None).await.unwrap();
     assert_eq!(result.stdout, "alive");
+}
+
+/// The model chooses the folder with `cd`, and its name can say something about a person.
+#[tokio::test]
+async fn the_log_has_no_folder_that_the_model_chose() {
+    let logs = Logs::start();
+    let folder = tempdir().unwrap();
+    let tool = LocalShellTool::new(LocalShellOptions {
+        workdir: Some(folder.path().to_owned()),
+        keep_directory: true,
+        approval: ShellApproval::NotRequired,
+        acknowledge_unsafe: true,
+        ..LocalShellOptions::default()
+    });
+    let tool = tool.unwrap();
+    let command = "mkdir 'balance of ana 1200' && cd 'balance of ana 1200'";
+    tool.run(command, None).await.unwrap();
+    tool.run("echo hi", None).await.unwrap();
+    let lines = logs.texts().concat();
+    let real = folder.path().canonicalize().unwrap();
+    assert_eq!(lines.matches(real.to_str().unwrap()).count(), 1, "{lines}");
+    assert!(lines.contains("<hidden>"), "{lines}");
+    assert!(!lines.contains("balance of ana"), "{lines}");
 }

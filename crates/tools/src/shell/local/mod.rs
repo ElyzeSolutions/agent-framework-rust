@@ -292,10 +292,11 @@ impl LocalShellTool {
         timeout: Option<Duration>,
         execution: &mut Execution,
     ) -> Result<ShellResult, ShellError> {
+        if execution.enabled {
+            execution.start = self.start_directory();
+        }
         if self.options.mode == ShellMode::Stateless {
-            if execution.enabled {
-                execution.workdir = self.start_directory();
-            }
+            execution.workdir.clone_from(&execution.start);
             let options = StatelessOptions {
                 workdir: self.workdir.as_ref().map(PathBuf::from),
                 variables: Some(self.variables()?),

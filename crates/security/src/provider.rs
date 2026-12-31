@@ -89,6 +89,8 @@ impl SecureAgent {
     /// Asks the program for the label of each message of another provider and of a history. It gets the id of the provider and the
     /// message. The answer counts, and what the message says about itself does not.
     ///
+    /// It is also asked about each message that comes while a run works. The id is `late_messages` then.
+    ///
     /// For a summary, it gets the messages that the summary took the place of. A run fails when nobody knows these.
     #[must_use]
     pub fn message_labeler(

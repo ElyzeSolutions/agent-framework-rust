@@ -19,6 +19,9 @@ use crate::{Confidentiality, Integrity, Label, Scope};
 const NO_ORIGIN: &str =
     "Cannot label a compacted message without verified context provider inputs.";
 
+/// The name for the source of the messages that come while a run works.
+pub(crate) const LATE_MESSAGES: &str = "late_messages";
+
 /// Knows which labels the messages of the providers have.
 pub(crate) struct Sources {
     labeler: Option<Labeler>,
@@ -85,6 +88,7 @@ impl<'a> Round<'a> {
                 self.strangers.push(message);
                 self.sources.add_input(message)
             }
+            Origin::Late => self.late(message),
             Origin::History(id) => self.provided(id, message, true),
             Origin::Context(id) => self.provided(id, message, false),
         }
@@ -110,6 +114,20 @@ impl<'a> Round<'a> {
                 self.reader.cover([message])
             }
         }
+    }
+
+    /// A program can put a text into a run from anywhere, so it counts as a message of a provider.
+    fn late(&mut self, message: &Message) -> Result<()> {
+        if let Some(labeler) = &self.sources.labeler {
+            self.reader
+                .news
+                .labels
+                .push(labeler(LATE_MESSAGES, message));
+            // A history can save it, and give it to the next call.
+            self.sources.add_input(message)?;
+            return self.reader.cover([message]);
+        }
+        self.reader.provided(message)
     }
 
     fn asked(

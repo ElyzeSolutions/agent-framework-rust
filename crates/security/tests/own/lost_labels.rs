@@ -197,7 +197,6 @@ async fn a_changed_content_of_a_variable_keeps_its_confidentiality() {
 
 /// A program puts a mail into the session while it waits, and says that a stranger wrote it.
 #[tokio::test]
-#[ignore = "L4: the label on a late message does not count"]
 async fn the_label_on_a_late_message_counts() {
     let (sink, seen) = protected();
     let client = FakeClient::new([calls("protected", json!({})), say("done")]);

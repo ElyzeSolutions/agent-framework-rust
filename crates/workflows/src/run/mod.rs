@@ -9,6 +9,7 @@ use std::sync::Arc;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ResponseStream, StopToken, Tool};
 
+pub(crate) use drive::fit_answer;
 pub use result::WorkflowResult;
 
 use crate::{CheckpointStorage, DataValue, Workflow, WorkflowData, WorkflowEvent};
@@ -32,19 +33,43 @@ pub type WorkflowStream = ResponseStream<WorkflowEvent, WorkflowResult>;
 /// # }
 /// ```
 #[must_use = "a run does nothing before you await it or read its stream"]
-pub struct WorkflowRun {
-    workflow: Workflow,
-    message: Option<DataValue>,
-    answers: Vec<(String, DataValue)>,
-    checkpoint_id: Option<String>,
+pub struct WorkflowRun<W = Workflow> {
+    pub(crate) workflow: W,
+    pub(crate) message: Option<DataValue>,
+    pub(crate) answers: Vec<(String, DataValue)>,
+    pub(crate) checkpoint_id: Option<String>,
     cancelled: BTreeSet<String>,
-    storage: Option<Arc<dyn CheckpointStorage>>,
+    pub(crate) storage: Option<Arc<dyn CheckpointStorage>>,
     tools: Vec<Tool>,
-    stop: Option<StopToken>,
+    pub(crate) stop: Option<StopToken>,
+}
+
+/// The kinds of workflow that can run. Only this crate has them.
+pub trait Runs: Clone + Send + Sync + Sized + 'static {
+    /// The name for a log.
+    fn title(&self) -> &str;
+
+    /// Starts the run.
+    fn start(run: WorkflowRun<Self>, streaming: bool) -> WorkflowStream;
 }
 
 impl WorkflowRun {
-    pub(crate) fn new(workflow: &Workflow, message: Option<DataValue>) -> Self {
+    /// Takes back open requests. The executor that asked decides what this means.
+    pub fn cancel<T: Into<String>>(mut self, request_ids: impl IntoIterator<Item = T>) -> Self {
+        self.cancelled
+            .extend(request_ids.into_iter().map(Into::into));
+        self
+    }
+
+    /// Gives tools to all agents of the workflow for this run.
+    pub fn tools(mut self, tools: impl IntoIterator<Item = Tool>) -> Self {
+        self.tools.extend(tools);
+        self
+    }
+}
+
+impl<W: Runs> WorkflowRun<W> {
+    pub(crate) fn new(workflow: &W, message: Option<DataValue>) -> Self {
         Self {
             workflow: workflow.clone(),
             message,
@@ -63,13 +88,6 @@ impl WorkflowRun {
         self
     }
 
-    /// Takes back open requests. The executor that asked decides what this means.
-    pub fn cancel<T: Into<String>>(mut self, request_ids: impl IntoIterator<Item = T>) -> Self {
-        self.cancelled
-            .extend(request_ids.into_iter().map(Into::into));
-        self
-    }
-
     /// Goes on from a checkpoint, also from one of another process.
     pub fn checkpoint(mut self, checkpoint_id: impl Into<String>) -> Self {
         self.checkpoint_id = Some(checkpoint_id.into());
@@ -82,12 +100,6 @@ impl WorkflowRun {
         self
     }
 
-    /// Gives tools to all agents of the workflow for this run.
-    pub fn tools(mut self, tools: impl IntoIterator<Item = Tool>) -> Self {
-        self.tools.extend(tools);
-        self
-    }
-
     /// Stops the run when this token stops.
     pub fn stop(mut self, token: &StopToken) -> Self {
         self.stop = Some(token.clone());
@@ -96,10 +108,10 @@ impl WorkflowRun {
 
     /// Runs and gives each event at once. Agents give each part of their answer.
     pub fn stream(self) -> WorkflowStream {
-        self.start(true)
+        W::start(self, true)
     }
 
-    fn check(&self) -> Result<()> {
+    pub(crate) fn check(&self) -> Result<()> {
         let invalid = |text| Err(Error::new(ErrorKind::InvalidValue, text));
         let has_message = self.message.is_some();
         if has_message && !(self.answers.is_empty() && self.cancelled.is_empty()) {
@@ -120,19 +132,19 @@ impl WorkflowRun {
     }
 }
 
-impl IntoFuture for WorkflowRun {
+impl<W: Runs> IntoFuture for WorkflowRun<W> {
     type Output = Result<WorkflowResult>;
     type IntoFuture = BoxFuture<'static, Self::Output>;
 
     fn into_future(self) -> Self::IntoFuture {
-        Box::pin(self.start(false).finish())
+        Box::pin(W::start(self, false).finish())
     }
 }
 
-impl std::fmt::Debug for WorkflowRun {
+impl<W: Runs> std::fmt::Debug for WorkflowRun<W> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("WorkflowRun")
-            .field("workflow", &self.workflow.name())
+            .field("workflow", &self.workflow.title())
             .finish_non_exhaustive()
     }
 }

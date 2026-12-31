@@ -21,8 +21,8 @@ use crate::{
 };
 pub use build::ExecutorBuilder;
 pub use context::Context;
-pub(crate) use handler::to_result;
 use handler::{AnswerHandler, Handler};
+pub(crate) use handler::{to_error, to_result};
 pub use memory::Memory;
 pub use nested::{SubWorkflow, SubWorkflowRequest, SubWorkflowResponse};
 use scope::{Open, Scope};

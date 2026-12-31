@@ -6,7 +6,7 @@ use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{Emitter, ResponseStream};
 use tracing::warn;
 
-use super::{WorkflowResult, WorkflowRun, WorkflowStream};
+use super::{Runs, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error};
 use crate::{
@@ -14,17 +14,21 @@ use crate::{
     WorkflowMessage, internal_source,
 };
 
-impl WorkflowRun {
-    pub(crate) fn start(self, streaming: bool) -> WorkflowStream {
-        let stop = self.stop.clone();
+impl Runs for Workflow {
+    fn title(&self) -> &str {
+        self.name()
+    }
+
+    fn start(run: WorkflowRun, streaming: bool) -> WorkflowStream {
+        let stop = run.stop.clone();
         let mut stream = ResponseStream::generate(move |out| async move {
-            self.check()?;
-            let turn = Turn::take(&self.workflow)?;
+            run.check()?;
+            let turn = Turn::take(&run.workflow)?;
             let mut result = WorkflowResult::default();
             let mut asked = false;
             // The inner stream shows all events of the workflow. This part copies them for the result.
             let mut inner = ResponseStream::<_, ()>::generate(move |out| async move {
-                Drive::new(self, streaming).run(out).await
+                Drive::new(run, streaming).run(out).await
             });
             while let Some(event) = futures_util::StreamExt::next(&mut inner).await {
                 let event = event?;
@@ -327,7 +331,7 @@ impl Drive {
 }
 
 /// A person often answers with plain text where a content is needed.
-fn fit_answer(answer: &DataValue, wanted: &DataType) -> DataValue {
+pub(crate) fn fit_answer(answer: &DataValue, wanted: &DataType) -> DataValue {
     if *wanted == <Content as crate::WorkflowData>::data_type()
         && let Some(text) = answer.get::<String>()
     {

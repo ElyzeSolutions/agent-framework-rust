@@ -20,6 +20,7 @@ pub use designation::{Designation, Yielded};
 pub use edge::{Edge, EdgeGroup, EdgeGroupKind, SwitchCase};
 pub use problem::GraphProblem;
 pub use route::{Condition, Selection};
+pub(crate) use signature::{canonical, sha256};
 
 use crate::Executor;
 

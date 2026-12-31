@@ -13,6 +13,7 @@ mod test_checkpoint_validation;
 mod test_edge;
 mod test_executor;
 mod test_function_executor;
+mod test_functional_workflow;
 mod test_output_designation;
 mod test_output_executors_contract;
 mod test_request_info_and_response;

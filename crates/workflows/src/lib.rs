@@ -3,6 +3,7 @@
 //! - [`Executor`]: a node. Async functions take messages, a [`Context`] sends messages and yields outputs.
 //! - [`WorkflowBuilder`]: connects executors. It checks the types at each edge before anything runs.
 //! - [`Workflow`]: the checked graph.
+//! - [`FunctionWorkflow`]: the other way to write a workflow, as one async function with [`Step`]s.
 //! - [`WorkflowData`]: what can travel. Plain JSON (`serde_json::Value`) can, too.
 
 mod board;
@@ -10,6 +11,7 @@ mod checkpoint;
 mod data;
 mod event;
 mod executor;
+mod function;
 mod graph;
 mod message;
 mod run;
@@ -27,6 +29,7 @@ pub use executor::{
     BoxError, Context, Executor, ExecutorBuilder, HandlerResult, Memory, SubWorkflow,
     SubWorkflowRequest, SubWorkflowResponse,
 };
+pub use function::{FunctionOutput, FunctionWorkflow, FunctionWorkflowBuilder, RunContext, Step};
 pub use graph::{
     Condition, Designation, Edge, EdgeGroup, EdgeGroupKind, GraphProblem, Node, Selection, Switch,
     SwitchCase, WorkflowBuilder, WorkflowGraph, Yielded,

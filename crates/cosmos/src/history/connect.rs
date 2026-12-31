@@ -6,7 +6,8 @@ use agent_framework_core::types::Result;
 use agent_framework_transport::Transport;
 use tokio::sync::OnceCell;
 
-use crate::environment::Environment;
+use crate::Environment;
+use crate::environment::require;
 use crate::{Container, ContainerSpec, CosmosClient, Credential, RestClient, SignedTransport};
 
 /// Where the settings of the connection come from.
@@ -72,19 +73,19 @@ impl Connection {
     pub(super) fn connect(self, key_paths: &[&str], ttl: Option<i64>) -> Result<Connected> {
         let environment = self.environment;
         let name = "AZURE_COSMOS_DATABASE_NAME";
-        let database = environment.require("database_name", self.database, &[name])?;
+        let database = require(&environment, "database_name", self.database, &[name])?;
         let name = "AZURE_COSMOS_CONTAINER_NAME";
-        let container = environment.require("container_name", self.container, &[name])?;
+        let container = require(&environment, "container_name", self.container, &[name])?;
         let is_own = self.client.is_none() || self.owns_client;
         let client = if let Some(client) = self.client {
             client
         } else {
             let name = "AZURE_COSMOS_ENDPOINT";
-            let endpoint = environment.require("endpoint", self.endpoint, &[name])?;
+            let endpoint = require(&environment, "endpoint", self.endpoint, &[name])?;
             let credential = if let Some(credential) = self.credential {
                 credential
             } else {
-                Credential::key(&environment.require("key", None, &["AZURE_COSMOS_KEY"])?)?
+                Credential::key(&require(&environment, "key", None, &["AZURE_COSMOS_KEY"])?)?
             };
             let client = match self.transport {
                 Some(transport) => RestClient::over(SignedTransport::new(transport, credential)),

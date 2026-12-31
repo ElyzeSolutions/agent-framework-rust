@@ -8,6 +8,7 @@
 //! - [`ContextProvider`]: adds messages, instructions and tools to a run, and learns from its answer.
 //! - [`Agent`]: something that can run.
 //! - [`embedding`]: texts and images as vectors.
+//! - [`Settings`]: what a client reads from a file and from the environment.
 //!
 //! Each border is a small trait. So a part can change without the others, and a test can replace each part.
 
@@ -23,6 +24,7 @@ mod progress;
 mod provider;
 mod run;
 mod session;
+mod settings;
 mod stop;
 mod stream;
 mod tool;
@@ -54,6 +56,7 @@ pub use run::{
     CallPurpose, FinalReason, MessageSource, ModelCallInfo, PartialRun, RunControl, RunLimits,
 };
 pub use session::{RunLease, Session, StateValue, keys};
+pub use settings::{Environment, Secret, SettingValue, Settings, exactly_one};
 pub use stop::{StopReason, StopToken};
 pub use stream::{Emitter, ResponseStream, StreamWatch};
 #[cfg(feature = "schema")]

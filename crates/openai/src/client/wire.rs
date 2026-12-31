@@ -3,6 +3,7 @@
 use std::fmt::Write as _;
 use std::sync::Arc;
 
+use agent_framework_core::Settings;
 use agent_framework_transport::{
     BoxFuture, Transport, TransportError, TransportErrorKind, TransportRequest, TransportResponse,
 };
@@ -10,7 +11,6 @@ use http::header::{AUTHORIZATION, HeaderName, USER_AGENT};
 use http::{HeaderMap, HeaderValue};
 
 use super::credential::{AZURE_SCOPE, Key};
-use super::environment::Sources;
 
 const PRODUCT: &str = concat!("agent-framework-rust/", env!("CARGO_PKG_VERSION"));
 const VERSION: &str = concat!("rust/", env!("CARGO_PKG_VERSION"));
@@ -91,8 +91,8 @@ impl Transport for Wire {
 }
 
 /// Says which framework sends the request. The variable `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns it off.
-pub(super) fn add_product(headers: &mut HeaderMap, sources: &Sources) {
-    let switch = sources.get("AGENT_FRAMEWORK_USER_AGENT_DISABLED");
+pub(super) fn add_product(headers: &mut HeaderMap, settings: &Settings) {
+    let switch = settings.text("AGENT_FRAMEWORK_USER_AGENT_DISABLED");
     if switch.is_some_and(|value| matches!(value.to_ascii_lowercase().as_str(), "true" | "1")) {
         return;
     }

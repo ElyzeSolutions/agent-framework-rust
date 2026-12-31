@@ -204,8 +204,9 @@ async fn delete_item_async() {
     let site = site();
     let (conversation, ids) = with_items(&site, &["One", "Two"]).await;
     let path = format!("/conversations/{conversation}/items/{}", ids[0]);
-    let expected = json!({"id": ids[0], "object": "conversation.item.deleted", "deleted": true});
-    assert_eq!(site.delete(&path).await.json(), expected);
+    // .NET answers with `conversation.item.deleted`. The clients of OpenAI read the conversation here.
+    let expected = site.get(&format!("/conversations/{conversation}")).await;
+    assert_eq!(site.delete(&path).await.json(), expected.json());
     check_error(&site.get(&path).await, 404);
     assert_eq!(site.items(&conversation).await.len(), 1);
 }

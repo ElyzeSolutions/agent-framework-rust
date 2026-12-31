@@ -1286,6 +1286,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A conversation belongs to its owner. Items that somebody adds between two runs or during one reach the agent with the next one, one time,
   also when somebody deleted items in front of them.
 - An answer in a conversation needs one that exists, when the server has a store.
+- Who deletes an item gets the conversation, as the clients of OpenAI read it. .NET answers with `conversation.item.deleted`.
 
 **Chat Completions API**
 

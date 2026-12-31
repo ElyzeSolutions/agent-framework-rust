@@ -9,16 +9,31 @@
 //! What is unknown, unreadable or missing is refused, or it counts as untrusted. The model, a tool, a server and a client can only
 //! make a [`Label`] stricter.
 
+mod approval;
+mod claim;
+mod enforcer;
+mod facts;
 mod label;
 mod message;
+mod policy;
+mod preflight;
 mod principals;
 mod reference;
+mod references;
+mod result;
 mod scope;
+mod tools;
+mod tracker;
 mod variables;
+mod violation;
 
+pub use enforcer::PolicyEnforcer;
+pub use facts::{CallLabels, ResultLabels, Security};
 pub use label::{Confidentiality, Integrity, Label, combine};
 pub use message::LabeledMessage;
 pub use principals::{PRINCIPALS, Principals};
 pub use reference::VariableReference;
+pub use references::{Rewritten, RewrittenArguments};
 pub use scope::Scope;
+pub use tracker::LabelTracker;
 pub use variables::{Variable, VariableStore};

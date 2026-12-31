@@ -116,6 +116,24 @@ impl Scope {
         })
     }
 
+    /// Adds a violation to the log.
+    pub(crate) fn add_to_audit_log(&self, entry: &JsonMap) -> Result<()> {
+        let entry = encode(entry)?;
+        self.change(|state| {
+            let entries = state
+                .entry(AUDIT_LOG)
+                .or_insert_with(|| Value::Array(Vec::new()));
+            let entries = entries.as_array_mut().ok_or_else(|| damaged(AUDIT_LOG))?;
+            entries.push(entry);
+            Ok(())
+        })
+    }
+
+    /// True when the state is below this key.
+    pub(crate) fn has_key(&self, key: &str) -> bool {
+        &*self.key == key
+    }
+
     /// Empties the log.
     ///
     /// # Errors

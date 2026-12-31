@@ -1,13 +1,10 @@
 //! Labels, and which data may go where.
 
-use agent_framework_core::types::JsonMap;
-use serde_json::json;
-
 mod test_content_label {
     use agent_framework_security::{Confidentiality, Integrity, Label};
     use serde_json::json;
 
-    use super::map;
+    use super::super::map;
 
     #[test]
     fn test_create_label_defaults() {
@@ -59,8 +56,7 @@ mod test_combine_labels {
     use agent_framework_security::{Confidentiality, Integrity, Label, PRINCIPALS, combine};
     use serde_json::json;
 
-    use super::super::label_for;
-    use super::map;
+    use super::super::{label_for, map};
 
     #[test]
     fn test_combine_empty() {
@@ -196,12 +192,5 @@ mod test_check_confidentiality_allowed {
             let is_allowed = of(source).may_go_to(UserIdentity, destination.as_ref());
             assert!(!is_allowed, "{name}");
         }
-    }
-}
-
-fn map(value: serde_json::Value) -> JsonMap {
-    match value {
-        serde_json::Value::Object(map) => map,
-        other => panic!("not an object: {}", json!(other)),
     }
 }

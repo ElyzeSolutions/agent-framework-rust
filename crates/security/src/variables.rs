@@ -9,6 +9,7 @@ use crate::{Label, VariableReference};
 
 pub(crate) const VARIABLES: &str = "variables";
 pub(crate) const VARIABLE_METADATA: &str = "variable_metadata";
+pub(crate) const FUNCTION_NAME: &str = "function_name";
 
 /// The hidden contents of one [`Scope`].
 ///
@@ -105,6 +106,29 @@ impl VariableStore {
                 content: decode(part("content")?, "content")?,
             }))
         })
+    }
+
+    /// What is known about the origin of a content, for example the name of the tool.
+    ///
+    /// # Errors
+    ///
+    /// The state of the session cannot be read.
+    pub fn metadata(&self, id: &str) -> Result<Option<JsonMap>> {
+        self.0.look(|state| {
+            if self.owned(state, id)?.is_none() {
+                return Ok(None);
+            }
+            let all = section(state, VARIABLE_METADATA)?;
+            Ok(all.and_then(|all| all.get(id)?.as_object().cloned()))
+        })
+    }
+
+    /// The tool that gave the content.
+    pub(crate) fn origin(&self, id: &str) -> Result<Option<String>> {
+        let metadata = self.metadata(id)?;
+        let name =
+            metadata.and_then(|metadata| metadata.get(FUNCTION_NAME)?.as_str().map(str::to_owned));
+        Ok(name)
     }
 
     /// True when this scope has the content.

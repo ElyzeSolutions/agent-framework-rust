@@ -146,6 +146,7 @@ dependencies = [
  "agent-framework-rust-testkit",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "tracing",
  "uuid",

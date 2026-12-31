@@ -128,6 +128,17 @@ impl Label {
         Self::new(self.integrity, self.confidentiality)
     }
 
+    /// The label with its persons and without its other notes. The notes can be a text of a stranger.
+    pub(crate) fn only_facts(&self) -> Self {
+        let mut facts = self.without_metadata();
+        if let Some(principals) = self.metadata.get(PRINCIPALS) {
+            facts
+                .metadata
+                .insert(PRINCIPALS.to_owned(), principals.clone());
+        }
+        facts
+    }
+
     /// True when only the program or the person who asks can have written it.
     #[must_use]
     pub fn is_trusted(&self) -> bool {

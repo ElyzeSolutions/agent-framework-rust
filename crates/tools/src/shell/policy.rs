@@ -4,7 +4,7 @@ use agent_framework_core::telemetry::log_text;
 use std::fmt;
 use std::sync::Arc;
 
-use fancy_regex::{Error, RuntimeError};
+use fancy_regex::{Error, Regex, RegexBuilder, RuntimeError};
 
 use super::ShellError;
 
@@ -56,90 +56,75 @@ impl ShellDecision {
     }
 }
 
-/// A pattern of a policy. A text ignores large and small letters. A pattern that the program built itself keeps its own options.
-#[derive(Debug, Clone)]
-#[non_exhaustive]
-pub enum Pattern {
-    /// A pattern as Python and .NET write it. It can look ahead and back. It is stopped when it takes too long.
-    Text(String),
-    /// A pattern that always needs only one pass.
-    Regex(regex::Regex),
-    /// A pattern with its own limit of steps.
-    FancyRegex(fancy_regex::Regex),
+/// A pattern of a policy, as Python and .NET write it. It can look ahead and back. It is stopped when it takes too long.
+///
+/// A text becomes a pattern that takes large and small letters as the same. [`Pattern::exact`] keeps them apart.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pattern {
+    text: String,
+    is_exact: bool,
+}
+
+impl Pattern {
+    /// Large and small letters are not the same. The pattern can say something else inside, for example with `(?i)`.
+    pub fn exact(text: impl Into<String>) -> Self {
+        Self {
+            text: text.into(),
+            is_exact: true,
+        }
+    }
 }
 
 impl From<&str> for Pattern {
     fn from(text: &str) -> Self {
-        Self::Text(text.to_owned())
+        Self::from(text.to_owned())
     }
 }
 
 impl From<String> for Pattern {
     fn from(text: String) -> Self {
-        Self::Text(text)
-    }
-}
-
-impl From<regex::Regex> for Pattern {
-    fn from(regex: regex::Regex) -> Self {
-        Self::Regex(regex)
-    }
-}
-
-impl From<fancy_regex::Regex> for Pattern {
-    fn from(regex: fancy_regex::Regex) -> Self {
-        Self::FancyRegex(regex)
+        Self {
+            text,
+            is_exact: false,
+        }
     }
 }
 
 /// A pattern that is ready.
 #[derive(Debug, Clone)]
-enum Rule {
-    Plain(regex::Regex),
-    Fancy(fancy_regex::Regex),
-}
+struct Rule(Regex);
 
 /// The pattern had no answer in time.
 struct TooLong;
 
 impl Rule {
-    fn new(pattern: Pattern) -> Result<Self, ShellError> {
-        let text = match pattern {
-            Pattern::Regex(regex) => return Ok(Self::Plain(regex)),
-            Pattern::FancyRegex(regex) => return Ok(Self::Fancy(regex)),
-            Pattern::Text(text) => text,
-        };
-        let mut builder = fancy_regex::RegexBuilder::new(&text);
+    fn new(pattern: &Pattern) -> Result<Self, ShellError> {
+        let text = &pattern.text;
+        let mut builder = RegexBuilder::new(text);
         let regex = builder
-            .case_insensitive(true)
+            .case_insensitive(!pattern.is_exact)
             .backtrack_limit(STEPS)
             .build();
-        regex.map(Self::Fancy).map_err(|error| {
+        regex.map(Self).map_err(|error| {
             ShellError::Options(format!("the policy pattern {text} is wrong: {error}"))
         })
     }
 
     fn matches(&self, command: &str) -> Result<bool, TooLong> {
-        match self {
-            Self::Plain(regex) => Ok(regex.is_match(command)),
-            Self::Fancy(regex) => regex.is_match(command).map_err(|error| {
-                if !matches!(
-                    error,
-                    Error::RuntimeError(RuntimeError::BacktrackLimitExceeded)
-                ) {
-                    // Safe in a log: `regex` is a pattern of the program.
-                    tracing::warn!(pattern = regex.as_str(), error = %log_text(&error), "a policy pattern failed");
-                }
-                TooLong
-            }),
-        }
+        self.0.is_match(command).map_err(|error| {
+            if !matches!(
+                error,
+                Error::RuntimeError(RuntimeError::BacktrackLimitExceeded)
+            ) {
+                // Safe in a log: `self` is a pattern of the program.
+                tracing::warn!(pattern = self.as_str(), error = %log_text(&error), "a policy pattern failed");
+            }
+            TooLong
+        })
     }
 
     fn as_str(&self) -> &str {
-        match self {
-            Self::Plain(regex) => regex.as_str(),
-            Self::Fancy(regex) => regex.as_str(),
-        }
+        self.0.as_str()
     }
 }
 
@@ -272,7 +257,7 @@ impl fmt::Debug for ShellPolicy {
 
 fn rules<P: Into<Pattern>>(patterns: impl IntoIterator<Item = P>) -> Result<Vec<Rule>, ShellError> {
     let patterns = patterns.into_iter();
-    patterns.map(|pattern| Rule::new(pattern.into())).collect()
+    patterns.map(|pattern| Rule::new(&pattern.into())).collect()
 }
 
 fn allows(rule: &Rule, command: &str) -> bool {

@@ -1358,6 +1358,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A persistent shell counts as a memory of its agent, because its folder and its variables stay. So a server for several people refuses
   the agent.
 - The log does not show a folder that the model chose.
+- A pattern of a policy is a text. `Pattern::exact` keeps large and small letters apart, as a compiled pattern does in Python. Settings such as
+  `(?i)` stand in the text.
 - When the working directory of a persistent shell is gone, a command does not run and has the exit code 1. Python runs it in the
   directory where the shell is, with the exit code 0, so a command that deletes files can hit another folder.
 - `LocalShellOptions::inherit` names the variables that the local shell gets from the program. Without a list it gets all of them, as in

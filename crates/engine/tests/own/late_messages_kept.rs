@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, Message, Result};
+use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, Message, Result, Role};
 use agent_framework_core::{BoxFuture, ClientInfo, MessageSource, Session, keys};
 use agent_framework_engine::{SessionInbox, enqueue_messages, pending_messages};
 use agent_framework_testkit::{
@@ -192,6 +192,41 @@ async fn a_message_beside_a_batch_comes_once() {
                 assert_eq!(count, 1, "{history:?}");
             }
         }
+    }
+}
+
+/// The model asks for a guarded tool, and the reader leaves with the request. No result and no history has the message then.
+#[tokio::test]
+async fn a_drop_at_a_pause_loses_no_message() {
+    for way in WAYS {
+        let session = Session::new();
+        enqueue_messages(&session, "one").unwrap();
+        let calls = on(way, answer(vec![call("1", "guarded")]));
+        let client = FakeClient::new([calls, on(way, say("done"))]);
+        let mut agent = agent(way, &client, &session);
+        let guarded = gives("guarded", "ok").needs_approval();
+        agent.options.tools.push(guarded.clone());
+        let input = vec![Message::user("go")];
+        let mut stream = agent.open(&session, input).await.unwrap();
+        let request = loop {
+            let update = in_time(stream.next()).await.unwrap().unwrap();
+            let mut parts = update.contents.into_iter();
+            if let Some(request) = parts.find(|one| one.as_approval_request().is_some()) {
+                break request;
+            }
+        };
+        drop(stream);
+        let session = reloaded(&session);
+        let expected: &[&str] = if way == Way::History { &["one"] } else { &[] };
+        assert_eq!(waiting(&session), expected, "{way:?}");
+
+        let yes = request.to_approval_response(true).unwrap();
+        agent.late_messages = None;
+        let answer = Message::new(Role::USER, vec![yes]);
+        agent.run(&session, [answer], true).await.end.unwrap();
+        assert_eq!(guarded.call_count(), 1);
+        let count = count(&client, way, "one");
+        assert_eq!(count, usize::from(way != Way::Service), "{way:?}");
     }
 }
 

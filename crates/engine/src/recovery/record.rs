@@ -210,7 +210,11 @@ impl Run {
         };
         settlement::add(session, input, made)?;
         open_batch::remove(session);
-        self.forget_taken()
+        // A batch that only waits has no result, and then the record does not have the late messages.
+        if settlement::has_input(session)? {
+            self.forget_taken()?;
+        }
+        Ok(())
     }
 
     /// The run took a late message. The record gets it behind the results that it has. `false`: there is no such record yet.

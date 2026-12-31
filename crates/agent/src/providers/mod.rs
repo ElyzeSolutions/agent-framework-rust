@@ -6,7 +6,7 @@ mod save;
 use std::sync::Arc;
 
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
-use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{
     ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, Turn, keys,
 };
@@ -120,6 +120,16 @@ impl Providers {
         providers
     }
 
+    /// These providers with another history in the place of the ones that load messages.
+    pub(crate) fn with_run_history(&self, history: History) -> Result<Self> {
+        let loads = |one: &Arc<dyn ContextProvider>| one.as_history().is_some_and(|own| own.load);
+        let place = self.0.iter().position(loads).unwrap_or_default();
+        let mut providers = self.clone().without_loading().0;
+        // Nothing before the first one of them went away.
+        providers.insert(place, Arc::new(history));
+        Self::new(providers)
+    }
+
     /// These providers without the histories that load messages.
     #[must_use]
     pub(crate) fn without_loading(self) -> Self {
@@ -209,6 +219,18 @@ impl Providers {
             }
         }
         Ok(())
+    }
+
+    /// Tells all providers that the run failed, in the reverse order. Nothing is saved. See
+    /// [`ContextProvider::run_failed`].
+    pub async fn run_failed(&self, turn: Turn, error: &Error) {
+        if self.is_empty() {
+            return;
+        }
+        let turn = turn.finish(AgentResponse::default());
+        for provider in self.iter().rev() {
+            provider.run_failed(&turn, error).await;
+        }
     }
 
     /// The same as [`after_run`](Self::after_run) for a run that no store has yet, when a middleware can hold the saves back. Behind a

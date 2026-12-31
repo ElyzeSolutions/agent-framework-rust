@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponse, Result};
 use agent_framework_core::{
-    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, FinishedTurn, Halt, MiddlewareFuture,
-    Next, RunRequest,
+    Agent, AgentContext, AgentInfo, AgentStream, Endpoint, Halt, MiddlewareFuture, Next,
+    RunRequest, Turn,
 };
 use agent_framework_engine::SaveGate;
 
@@ -71,18 +71,31 @@ where
     stream
 }
 
-/// Runs the providers after a good run of an agent that uses [`with_middleware`], and gives its answer.
+/// Runs the providers after a run of an agent that uses [`with_middleware`], and gives its end back.
+///
+/// After an error they only hear of the failure, see [`ContextProvider::run_failed`](agent_framework_core::ContextProvider::run_failed).
 ///
 /// When a middleware holds the saves back, the providers wait for its decision. Without a yes they never see the answer. When the
 /// middleware changes the answer, they get only the changed one.
 ///
 /// # Errors
 ///
-/// A provider failed. The error of a provider that waited goes to the middleware.
-pub async fn finish_run(providers: &Providers, mut turn: FinishedTurn) -> Result<AgentResponse> {
+/// The run failed, or a provider did. The error of a provider that waited goes to the middleware.
+pub async fn finish_run(
+    providers: &Providers,
+    turn: Turn,
+    end: Result<AgentResponse>,
+) -> Result<AgentResponse> {
+    let answer = match end {
+        Ok(answer) => answer,
+        Err(error) => {
+            providers.run_failed(turn, &error).await;
+            return Err(error);
+        }
+    };
+    let mut turn = turn.finish(answer.clone());
     let gate = turn.values.typed_mut().remove::<RunSaves>();
     let gate = gate.and_then(|saves| saves.0);
-    let answer = turn.answer.clone();
     providers.finish(turn, RunEnd::Run, gate.as_ref()).await?;
     Ok(answer)
 }

@@ -4,6 +4,7 @@ mod builder;
 mod conversation;
 mod each_call;
 mod finish;
+mod for_run;
 mod input;
 mod record;
 mod run;
@@ -25,6 +26,7 @@ use agent_framework_engine::ToolLoop;
 
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
+pub use for_run::{RunClient, RunHistory};
 pub use setup::OwnKeys;
 pub use source::RunToolSources;
 pub use stopped::SaveStoppedRuns;

@@ -3,3 +3,7 @@
 ## Unreleased
 
 - First version, in development.
+- Skills in code and in folders, with resources, scripts and a cache.
+- Embeddings, vector stores, filters and search as a tool, with a store in memory and conformance tests for the author of a store.
+- Settings of a client or a store from the program, a `.env` file and the environment, with secrets that no log shows.
+- Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.

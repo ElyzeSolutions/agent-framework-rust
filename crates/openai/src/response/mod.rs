@@ -26,6 +26,7 @@ mod shell;
 mod sse;
 mod stream;
 mod text;
+mod texts;
 mod whole;
 
 use std::sync::Arc;

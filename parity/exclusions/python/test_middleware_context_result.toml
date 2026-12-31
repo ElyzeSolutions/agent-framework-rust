@@ -1,0 +1,8 @@
+[[exclude]]
+reason = "In Python the signal that stops a chain can carry an answer too, so a rule says which of the two answers counts. In Rust an answer has one place, the context."
+tests = [
+    "core/tests/core/test_middleware_context_result.py::TestResultOverrideMiddleware::test_agent_context_result_precedes_termination_result",
+    "core/tests/core/test_middleware_context_result.py::TestResultOverrideMiddleware::test_chat_context_result_precedes_termination_result",
+    "core/tests/core/test_middleware_context_result.py::TestResultOverrideMiddleware::test_agent_context_result_precedes_optional_termination_result",
+    "core/tests/core/test_middleware_context_result.py::TestResultOverrideMiddleware::test_chat_context_result_precedes_optional_termination_result",
+]

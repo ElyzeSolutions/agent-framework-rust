@@ -4,7 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::types::{
-    Annotation, ChatResponseUpdate, Content, ErrorKind, FunctionCall, JsonMap, MergeMode,
+    ChatResponseUpdate, Content, ContinuationToken, ErrorKind, FunctionCall, JsonMap, MergeMode,
     OperationState, Raw, Result, Role,
 };
 use serde::Deserialize;
@@ -17,8 +17,10 @@ use super::citations::search_addresses;
 use super::errors::{Interrupted, ServiceError, body_value, failed, unreadable};
 use super::items::Items;
 use super::json::{Fields, Props, RawJson, is_said, take_text};
-use super::lifecycle::{ItemType, Reply, Stage};
-use super::text::{Place, Thought, annotation, citations, reasoning_part, refusal, text_part};
+use super::lifecycle::{ItemType, Reply, Stage, token};
+use super::repair::or_absent;
+use super::text::{Thought, reasoning_part};
+use super::texts::Texts;
 
 /// Reads the events of one answer in their order. It keeps nothing for another answer.
 pub(super) struct Parser {
@@ -28,13 +30,14 @@ pub(super) struct Parser {
     items: Items,
     /// The function calls by the place of their item. The events of their arguments do not have the name.
     calls: HashMap<i64, KnownCall>,
-    /// The citations that are out already: message, part, number.
-    cited: HashSet<(String, i64, i64)>,
+    texts: Texts,
     /// The addresses of all documents that Azure AI Search found.
     pub(super) addresses: Vec<String>,
     /// The searches with their addresses in the list. The service can send one output two times.
     searches: HashSet<String>,
     response_id: Option<String>,
+    /// The work goes on without this stream. So each update says where another stream can go on.
+    is_background: bool,
     events: usize,
     end: End,
 }
@@ -54,6 +57,8 @@ struct KnownCall {
     call_id: String,
     name: String,
     namespace: Option<String>,
+    /// Letters of its arguments are out.
+    has_arguments: bool,
 }
 
 /// The fields that decide how an event is read. The rest is skipped.
@@ -64,6 +69,8 @@ struct Head<'a> {
     #[serde(borrow)]
     response: Option<&'a RawValue>,
     error: Option<Value>,
+    #[serde(default, deserialize_with = "or_absent")]
+    sequence_number: Option<u64>,
 }
 
 impl Parser {
@@ -73,10 +80,11 @@ impl Parser {
             served_model: context.served_model(),
             items,
             calls: HashMap::new(),
-            cited: HashSet::new(),
+            texts: Texts::default(),
             addresses: Vec::new(),
             searches: HashSet::new(),
             response_id: context.continues.clone(),
+            is_background: context.continues.is_some(),
             events: 0,
             end: End::Open,
             context,
@@ -155,7 +163,20 @@ impl Parser {
             _ if is_progress(kind) => {}
             _ => tracing::debug!(kind, "an event without contents"),
         }
+        if let Some(number) = head.sequence_number {
+            self.set_position(number, &mut update);
+        }
         Ok(update)
+    }
+
+    /// Says in the token after which event another stream goes on.
+    fn set_position(&self, number: u64, update: &mut ChatResponseUpdate) {
+        if self.is_background && self.end == End::Open && update.continuation_token.is_none() {
+            update.continuation_token = self.response_id.as_deref().map(token);
+        }
+        if let Some(ContinuationToken(token)) = &mut update.continuation_token {
+            token.insert("sequence_number".to_owned(), number.into());
+        }
     }
 
     fn lifecycle(
@@ -166,6 +187,7 @@ impl Parser {
     ) -> Result<()> {
         let text = response.map_or("{}", RawValue::get);
         let reply: Reply<ItemType> = serde_json::from_str(text).map_err(unreadable)?;
+        self.is_background |= reply.background == Some(true);
         let (store, headers) = (self.context.store, &self.context.headers);
         reply.describe(update, stage, store, headers);
         if update.response_id.is_some() {
@@ -185,43 +207,40 @@ impl Parser {
         event: &mut Value,
         update: &mut ChatResponseUpdate,
     ) -> Result<()> {
-        let mut item_id = event.name("item_id");
-        update.contents = match kind {
+        match kind {
             "response.output_item.added" => {
                 let item = take_item(event);
-                self.note(event, &item);
-                self.items.started(&item)
+                self.note(event, &item, false);
+                if item.kind() == "message" {
+                    self.texts.started(event, &item);
+                } else {
+                    update.contents = self.items.started(&item);
+                }
             }
             "response.output_item.done" => {
                 let item = take_item(event);
-                item_id = item.name("id");
-                self.note(event, &item);
-                if item.kind() == "message" {
-                    self.message_citations(&item)
-                } else {
-                    self.items.ended(&item)?
+                match item.kind() {
+                    "message" => self.texts.message_ended(event, &item).fill(update),
+                    "function_call" if self.has_call(event, &item) => {}
+                    _ => {
+                        self.note(event, &item, true);
+                        update.contents = self.items.ended(&item)?;
+                    }
                 }
             }
-            "response.content_part.added" | "response.content_part.done" => {
-                self.part(event, kind == "response.content_part.added")
+            "response.output_text.delta" => self.texts.letters(event, false).fill(update),
+            "response.output_text.done" => self.texts.ended(event, false).fill(update),
+            "response.refusal.delta" => self.texts.letters(event, true).fill(update),
+            "response.refusal.done" => self.texts.ended(event, true).fill(update),
+            "response.content_part.added" => self.texts.part_started(event).fill(update),
+            "response.content_part.done" => self.texts.part_ended(event).fill(update),
+            "response.output_text.annotation.added" => self.texts.citation(event).fill(update),
+            "response.image_generation_call.partial_image" => {
+                update.contents = partial_image(event).into();
             }
-            "response.output_text.annotation.added" => {
-                let place = Place::of(event);
-                let number = event.number("annotation_index").unwrap_or_default();
-                let notes = event.field("annotation").map(std::slice::from_ref);
-                let notes = self.new_citations(notes.unwrap_or_default(), place, number);
-                notes
-                    .map(|notes| citations(notes, place))
-                    .into_iter()
-                    .collect()
-            }
-            "response.image_generation_call.partial_image" => partial_image(event).into(),
-            _ if kind.starts_with(SEARCH_OUTPUT) => {
-                self.search(event.text("item_id"), event);
-                Vec::new()
-            }
-            _ => self.piece(kind, event).into_iter().collect(),
-        };
+            _ if kind.starts_with(SEARCH_OUTPUT) => self.search(event.text("item_id"), event),
+            _ => update.contents = self.piece(kind, event).into_iter().collect(),
+        }
         let logprobs = event.field("logprobs");
         let part = event
             .field("part")
@@ -231,31 +250,20 @@ impl Parser {
             let logprobs = ("logprobs".to_owned(), logprobs.clone());
             update.additional_properties = Some(JsonMap::from_iter([logprobs]));
         }
-        // Reasoning and calls have no message id. So they join the message that is open.
-        if update
-            .contents
-            .iter()
-            .any(|content| content.as_text().is_some())
-        {
-            update.message_id = item_id;
-        }
         Ok(())
     }
 
-    /// A piece of a text, of a reasoning, of code or of arguments: the next letters (`delta`), or all of them (`done`).
-    fn piece(&self, kind: &str, event: &mut Value) -> Option<Content> {
+    /// A piece of a reasoning, of code or of arguments: the next letters (`delta`), or all of them (`done`).
+    fn piece(&mut self, kind: &str, event: &mut Value) -> Option<Content> {
         let (name, step) = kind.strip_prefix("response.")?.rsplit_once('.')?;
         let (mode, field) = match (step, name) {
             ("delta", _) => (MergeMode::Append, "delta"),
-            (_, "refusal") => (MergeMode::Replace, "refusal"),
             (_, "function_call_arguments") => (MergeMode::Replace, "arguments"),
             (_, "code_interpreter_call_code") => (MergeMode::Replace, "code"),
             _ => (MergeMode::Replace, "text"),
         };
         let text = take_text(event, field);
         Some(match name {
-            "output_text" => text_part(text, mode, Place::of(event), event.field("logprobs")),
-            "refusal" => refusal(text_part(text, mode, Place::of(event), None)),
             "reasoning_text" => reasoning_part(text, mode, Thought::Full, event),
             "reasoning_summary_text" => reasoning_part(text, mode, Thought::Summary, event),
             "code_interpreter_call_code" => code_part(event, text, mode),
@@ -264,9 +272,10 @@ impl Parser {
     }
 
     /// Letters of the arguments of a function call.
-    fn arguments(&self, event: &Value, text: String, mode: MergeMode) -> Option<Content> {
+    fn arguments(&mut self, event: &Value, text: String, mode: MergeMode) -> Option<Content> {
         let place = event.number("output_index")?;
-        let known = self.calls.get(&place)?;
+        let known = self.calls.get_mut(&place)?;
+        known.has_arguments |= !text.is_empty();
         let call = FunctionCall {
             informational_only: self.items.is_local_shell(&known.name),
             ..FunctionCall::new(&*known.call_id, &*known.name, text)
@@ -281,8 +290,17 @@ impl Parser {
         Some(content)
     }
 
-    /// Keeps what later events need of an item.
-    fn note(&mut self, event: &Value, item: &Value) {
+    /// True when a reader has the arguments of this call. Some services send them only at its end.
+    fn has_call(&self, event: &Value, item: &Value) -> bool {
+        let place = event.number("output_index");
+        let known = place.and_then(|place| self.calls.get(&place));
+        known.is_some_and(|known| {
+            known.has_arguments && item.text("call_id") == Some(known.call_id.as_str())
+        })
+    }
+
+    /// Keeps what later events need of an item. A whole call comes with its arguments.
+    fn note(&mut self, event: &Value, item: &Value, is_whole: bool) {
         match item.kind() {
             "function_call" => {
                 let place = event.number("output_index");
@@ -297,6 +315,7 @@ impl Parser {
                         call_id,
                         name,
                         namespace,
+                        has_arguments: is_whole,
                     };
                     self.calls.insert(place, call);
                 }
@@ -314,71 +333,6 @@ impl Parser {
         if id.is_none_or(|id| self.searches.insert(id.to_owned())) {
             self.addresses.extend(addresses);
         }
-    }
-
-    /// A part of a message starts or ends. Its text comes in events of its own, so the end brings only citations.
-    fn part(&mut self, event: &Value, starts: bool) -> Vec<Content> {
-        let place = Place::of(event);
-        let part = event.field("part").unwrap_or(&Value::Null);
-        match part.kind() {
-            "output_text" => {
-                let notes = self.new_citations(part.list("annotations"), place, 0);
-                if !starts {
-                    return notes
-                        .map(|notes| citations(notes, place))
-                        .into_iter()
-                        .collect();
-                }
-                let text = part.text("text").unwrap_or_default().to_owned();
-                let logprobs = part.field("logprobs");
-                let mut content = text_part(text, MergeMode::Append, place, logprobs);
-                content.annotations = notes;
-                vec![content]
-            }
-            "refusal" if starts => {
-                let text = part.text("refusal").unwrap_or_default().to_owned();
-                vec![refusal(text_part(text, MergeMode::Append, place, None))]
-            }
-            _ => Vec::new(),
-        }
-    }
-
-    fn message_citations(&mut self, item: &Value) -> Vec<Content> {
-        let parts = (0..).zip(item.list("content"));
-        let parts = parts.filter(|(_, part)| part.kind() == "output_text");
-        let contents = parts.filter_map(|(index, part)| {
-            let place = Place {
-                item_id: item.text("id"),
-                index: Some(index),
-            };
-            let notes = self.new_citations(part.list("annotations"), place, 0)?;
-            Some(citations(notes, place))
-        });
-        contents.collect()
-    }
-
-    /// The citations that no event brought before. The service can send each one three times.
-    ///
-    /// The place decides and not the source, because a text can cite one source two times.
-    fn new_citations(
-        &mut self,
-        notes: &[Value],
-        place: Place<'_>,
-        first: i64,
-    ) -> Option<Vec<Annotation>> {
-        let part = place.item_id.filter(|id| !id.is_empty()).zip(place.index);
-        let mut found = Vec::new();
-        for (number, note) in (first..).zip(notes) {
-            let key = part.map(|(item_id, index)| (item_id.to_owned(), index, number));
-            if key.as_ref().is_some_and(|key| self.cited.contains(key)) {
-                continue;
-            }
-            if let Some(note) = annotation(note, Some(number)) {
-                found.push(note);
-                self.cited.extend(key);
-            }
-        }
-        (!found.is_empty()).then_some(found)
     }
 }
 

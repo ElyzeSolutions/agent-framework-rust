@@ -1,0 +1,136 @@
+# Behavior that only .NET covers: each test here gets a Rust test in the target `dotnet`.
+new = [
+  # cosmos: a batch has at most 100 messages, the limit of the service. A smaller number is possible, 0 or more than 100 is an error when the store is built.
+  "CosmosChatHistoryProviderMaxBatchSizeTests.cs::CosmosChatHistoryProviderMaxBatchSizeTests::MaxBatchSize_DefaultsToTheCosmosDbLimit",
+  "CosmosChatHistoryProviderMaxBatchSizeTests.cs::CosmosChatHistoryProviderMaxBatchSizeTests::MaxBatchSize_WithinRange_IsAccepted",
+  "CosmosChatHistoryProviderMaxBatchSizeTests.cs::CosmosChatHistoryProviderMaxBatchSizeTests::MaxBatchSize_OutOfRange_ThrowsArgumentOutOfRangeException",
+  # cosmos: with an owner, the partition key is tenant, user and session, and each document has the three values. Without an owner it is the session, as in Python. Reads use the same key. An owner function that fails stops load, count and clear before any request.
+  "CosmosChatHistoryProviderPartitionKeyTests.cs::CosmosChatHistoryProviderPartitionKeyTests::InvokedAsync_PersistsMetadata_IndependentlyOfPartitionKeyAsync",
+  "CosmosChatHistoryProviderPartitionKeyTests.cs::CosmosChatHistoryProviderPartitionKeyTests::InvokedAsync_CustomPartitionKey_IsUsedForTransactionalBatchAsync",
+  "CosmosChatHistoryProviderPartitionKeyTests.cs::CosmosChatHistoryProviderPartitionKeyTests::ReadOperations_InvokeCustomPartitionKeyFactoryAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokedAsync_WithHierarchicalPartitioning_ShouldAddMessageWithMetadataAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokedAsync_WithHierarchicalMultipleMessages_ShouldAddAllMessagesAsync",
+  # cosmos: the owner works with a key, with a token and with a client of the program.
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithHierarchicalConnectionString_ShouldCreateInstance",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithHierarchicalEndpoint_ShouldCreateInstance",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithHierarchicalCosmosClient_ShouldCreateInstance",
+  # cosmos: two people with the same session id never see each other's messages. A store with owners and one without can work side by side.
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokingAsync_WithHierarchicalPartitionIsolation_ShouldIsolateMessagesByUserIdAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::HierarchicalAndSimplePartitioning_ShouldCoexistAsync",
+  # cosmos: after a session was saved and loaded, another store object finds its messages.
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::StateBag_WithHierarchicalPartitioning_ShouldPreserveStateAcrossProviderInstancesAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::FullWorkflow_AddAndGet_ShouldWorkCorrectlyAsync",
+  # cosmos: what a store writes is what it reads, with roles and in order. The Python tests check writing and reading apart.
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokedAsync_WithSingleMessage_ShouldAddMessageAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokedAsync_WithMultipleMessages_ShouldAddAllMessagesAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokingAsync_WithConversationIsolation_ShouldOnlyReturnMessagesForConversationAsync",
+  # cosmos: without a time to live, a document has no field for it. The service refuses the value null.
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokedAsync_WithNullMessageTtl_ShouldPersistWithoutTtlPropertyAsync",
+  # cosmos: the default name of the store is a part of each document, so it must be the one of Python.
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::StateKeys_ReturnsDefaultKey_WhenNoStateKeyProvided",
+  # cosmos: a program reads all pages, only the newest messages, or only the number of messages. A direct read adds no mark of the source.
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessagesAsync_WithMessages_ShouldReturnAllMessagesAcrossPagesAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessagesAsync_DoesNotApplyInvocationFilterOrSourceAttributionAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::MaxMessagesToRetrieve_ShouldLimitAndReturnMostRecentAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::MaxMessagesToRetrieve_Null_ShouldReturnAllMessagesAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessageCountAsync_WithMessages_ShouldReturnCorrectCountAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessageCountAsync_WithNoMessages_ShouldReturnZeroAsync",
+  # cosmos: clear returns the number of removed messages, and sends no empty batch.
+  "CosmosChatHistoryProviderPartitionKeyTests.cs::CosmosChatHistoryProviderPartitionKeyTests::ClearMessagesAsync_SkipsEmptyIdsAndExecutesOnlyNonemptyBatchesAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::ClearMessagesAsync_WithMessages_ShouldDeleteAndReturnCountAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::ClearMessagesAsync_WithNoMessages_ShouldReturnZeroAsync",
+  # cosmos: a program can give its client to the store, and then close closes it. A closed store answers with an error, and a second close does nothing.
+  "CosmosChatHistoryProviderPartitionKeyTests.cs::CosmosChatHistoryProviderPartitionKeyTests::Dispose_RespectsClientOwnershipOption",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessagesAsync_AfterDispose_ShouldThrowObjectDisposedExceptionAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Dispose_MultipleCalls_ShouldNotThrow",
+  # cosmos: requests go to the database and the container of the settings, and to the partition of the session.
+  "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::WithCosmosDBChatHistoryProvider_ConfiguresOwnedClientRouting",
+  "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::WithCosmosDBChatHistoryProvider_RoutesWritesBySessionAsync",
+  # cosmos: each request names the framework and its version, also with a client of the program. History and memory have different names.
+  "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::CreateOptions_SetsApplicationName_WithComponentAndVersion",
+  "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::CreateOptions_DifferentComponents_ProduceDifferentNames",
+  "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::EnsureApplicationName_SetsName_WhenClientHasNone",
+  "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::CreateOptions_ApplicationName_ContainsVersion",
+  # cosmos: only a missing checkpoint is "not found". Another error of the service, for example too many requests, stays what it is.
+  "CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::RetrieveCheckpointAsync_OnlyTranslatesNotFoundAsync",
+  # cosmos: the list of checkpoints has all pages, in order of time. It can show only the ones that follow a given checkpoint.
+  "CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::RetrieveIndexAsync_BindsFiltersAndReturnsAllPagesInOrderAsync",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveIndexAsync_WithParentFilter_ReturnsFilteredResultsAsync",
+  # cosmos: a closed checkpoint store refuses each operation and does not close the client of the program. A second close does nothing.
+  "CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::Dispose_DisablesOperationsWithoutDisposingSuppliedClientAsync",
+]
+
+# The Python test has the same behavior.
+[same]
+"CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaConstructor" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderInit::test_uses_provided_container_client"
+"CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithConnectionString_ShouldCreateInstance" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderInit::test_constructs_client_with_credential"
+"CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokingAsync_WithNoMessages_ShouldReturnEmptyAsync" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderGetMessages::test_empty_returns_empty"
+"CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessagesAsync_WithNoMessages_ShouldReturnEmptyAsync" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderGetMessages::test_empty_returns_empty"
+"CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Dispose_AfterUse_ShouldNotThrow" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderClose::test_close_closes_owned_client"
+"CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::State_WithEmptyConversationId_ShouldThrowArgumentException" = "azure-cosmos/tests/test_cosmos_history_provider.py::TestCosmosHistoryProviderGetMessages::test_none_session_id_generates_guid_partition_key"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithCosmosClient_SetsProperties" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_uses_provided_cosmos_client"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithConnectionString_SetsProperties" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_constructs_client_with_credential"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_NewCheckpoint_CreatesSuccessfullyAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_save_returns_checkpoint_id"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveCheckpointAsync_ExistingCheckpoint_ReturnsCorrectValueAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_returns_checkpoint"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveCheckpointAsync_NonExistentCheckpoint_ThrowsInvalidOperationExceptionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_load_nonexistent_raises"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveIndexAsync_EmptyStore_ReturnsEmptyCollectionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_empty_returns_empty"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveIndexAsync_WithCheckpoints_ReturnsAllCheckpointsAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_returns_checkpoints_for_workflow"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_WithParent_CreatesHierarchyAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_round_trip_preserves_data"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CheckpointOperations_DifferentRuns_IsolatesDataAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_list_checkpoints_uses_partition_key"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Dispose_AfterDisposal_ThrowsObjectDisposedExceptionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_close_closes_owned_client"
+"CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Dispose_MultipleCalls_DoesNotThrow" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_close_closes_owned_client"
+"CosmosCheckpointStorePersistenceTests.cs::CosmosCheckpointStorePersistenceTests::CheckpointRoundTrip_PersistsPayloadInSessionPartitionAsync" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_round_trip_preserves_data"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_ConfiguresOwnedClientRouting" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_constructs_client_with_credential"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_UsesRequestedContainerFromSuppliedClient" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_uses_provided_cosmos_client"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_RejectsInvalidRoutingBeforeAccessingClient" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_missing_required_settings_raises"
+"CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::CreateCheckpointStore_ReportsMissingAuthenticationInput" = "azure-cosmos/tests/test_cosmos_checkpoint_storage.py::test_init_missing_required_settings_raises"
+
+[[skip]]
+reason = "C# only: a check for null arguments. In Rust an argument cannot be null."
+tests = [
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithNullCosmosClient_ThrowsArgumentNullException",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::Constructor_WithNullConnectionString_ThrowsArgumentException",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_WithNullSessionId_ThrowsArgumentExceptionAsync",
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::RetrieveCheckpointAsync_WithNullCheckpointInfo_ThrowsArgumentNullExceptionAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithNullConnectionString_ShouldThrowArgumentException",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::Constructor_WithNullStateInitializer_ShouldThrowArgumentNullException",
+  "CosmosDBExtensionsTests.cs::CosmosDBExtensionsTests::WithCosmosDBChatHistoryProviderUsingManagedIdentity_MissingCredentialKeepsExistingProvider",
+]
+
+[[skip]]
+reason = "Python has no filter functions for the messages of a history provider. It has fixed settings (store inputs, answers or context, skip excluded messages), and Python tests cover them."
+tests = [
+  "CosmosChatHistoryProviderPartitionKeyTests.cs::CosmosChatHistoryProviderPartitionKeyTests::InvokedAsync_AppliesStorageFiltersFromOptionsAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokedAsync_CustomStorageInputFilter_OverridesDefaultAsync",
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokingAsync_RetrievalOutputFilter_FiltersRetrievedMessagesAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: by default it does not store messages that other context providers added (`store_context_messages` is false), and this test expects them in the store. That loaded history is not stored again is a new test in the list of the project Microsoft.Agents.AI.Abstractions.UnitTests."
+tests = [
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::InvokedAsync_DefaultFilter_ExcludesChatHistoryMessagesFromStorageAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: an id of a session that has only white space is an id like any other one. It has its own partition, so it cannot mix two sessions."
+tests = [
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::State_WithWhitespaceConversationId_ShouldThrowArgumentException",
+]
+
+[[skip]]
+reason = "C# only: a token that is cancelled before the call. In Rust a program drops the future, and nothing is sent any more."
+tests = [
+  "CosmosChatHistoryProviderTests.cs::CosmosChatHistoryProviderTests::GetMessagesAsync_WithCanceledToken_ShouldThrowOperationCanceledExceptionAsync",
+]
+
+[[skip]]
+reason = "The .NET library for Cosmos DB refuses a name of a program with more than 64 characters. The Rust version sends the header itself and has no such limit."
+tests = [
+  "CosmosOptionsHelperTests.cs::CosmosOptionsHelperTests::CreateOptions_ApplicationName_DoesNotExceedMaxLength",
+]
+
+[[skip]]
+reason = "Python keeps checkpoints below the name of a workflow, not below a session. So there is no id of a session that can be empty."
+tests = [
+  "CosmosCheckpointStoreTests.cs::CosmosCheckpointStoreTests::CreateCheckpointAsync_WithEmptySessionId_ThrowsArgumentExceptionAsync",
+]

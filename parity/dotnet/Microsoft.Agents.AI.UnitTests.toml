@@ -663,6 +663,86 @@ new = [
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_OneSideOnlyReportsExtraCounters_PreservesThem",
   # loop: a model call in the middle of a run that reports no usage does not reset or stop the sum of the run.
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Accumulate_SeveralAccumulations_UpdatesAggregate",
+  # text search: state keys, returns default key, when no options provided
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateKeys_ReturnsDefaultKey_WhenNoOptionsProvided",
+  # text search: state keys, returns custom key, when set via options
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaOptions",
+  # text search: before the run, should inject formatted results
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldInjectFormattedResultsAsync",
+  # text search: before the run, redacts log data based on options
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_RedactsLogDataBasedOnOptionsAsync",
+  # text search: before the run, on demand, should expose search tool
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_OnDemand_ShouldExposeSearchToolAsync",
+  # text search: before the run, should not throw, when search fails
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldNotThrow_WhenSearchFailsAsync",
+  # text search: before the run, should not throw, when provider search is canceled
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldNotThrow_WhenProviderSearchIsCanceledAsync",
+  # text search: search, should return formatted results
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::SearchAsync_ShouldReturnFormattedResultsAsync",
+  # text search: before the run, should use context formatter when provided
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldUseContextFormatterWhenProvidedAsync",
+  # text search: before the run, with raw representations, context formatter can access
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRawRepresentations_ContextFormatterCanAccessAsync",
+  # text search: before the run, with no results, should return empty context
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithNoResults_ShouldReturnEmptyContextAsync",
+  # text search: before the run, default filter, excludes non external messages from search input
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_DefaultFilter_ExcludesNonExternalMessagesFromSearchInputAsync",
+  # text search: before the run, custom search input filter, overrides default
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_CustomSearchInputFilter_OverridesDefaultAsync",
+  # text search: after the run, default filter, excludes non external messages from storage
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_DefaultFilter_ExcludesNonExternalMessagesFromStorageAsync",
+  # text search: after the run, custom storage input filter, overrides default
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_CustomStorageInputFilter_OverridesDefaultAsync",
+  # text search: before the run, with configured memory limit, honors saved state
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithConfiguredMemoryLimit_HonorsSavedStateAsync",
+  # text search: before the run, with recent message memory, should include stored messages in search input
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRecentMessageMemory_ShouldIncludeStoredMessagesInSearchInputAsync",
+  # text search: before the run, with accumulated memory across invocations, should include all up to limit
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithAccumulatedMemoryAcrossInvocations_ShouldIncludeAllUpToLimitAsync",
+  # text search: before the run, with recent message roles included, should filter roles
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithRecentMessageRolesIncluded_ShouldFilterRolesAsync",
+  # text search: after the run, should persist messages to session state bag
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokedAsync_ShouldPersistMessagesToSessionStateBagAsync",
+  # text search: state bag, roundtrip restores messages
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::StateBag_RoundtripRestoresMessagesAsync",
+  # text search: before the run, with empty state bag, should have no messages
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithEmptyStateBag_ShouldHaveNoMessagesAsync",
+  # chat memory: state keys, returns default key, when no options provided
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::StateKeys_ReturnsDefaultKey_WhenNoOptionsProvided",
+  # chat memory: state keys, returns custom key, when set via options
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::StateKeys_ReturnsCustomKey_WhenSetViaOptions",
+  # chat memory: constructor, throws, for invalid vector dimensions
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForInvalidVectorDimensions",
+  # chat memory: after the run, concurrent writes share collection initialization
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_ConcurrentWritesShareCollectionInitializationAsync",
+  # chat memory: after the run, upserts messages, to collection
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_UpsertsMessages_ToCollectionAsync",
+  # chat memory: after the run, does not throw, when upsert throws
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DoesNotThrow_WhenUpsertThrowsAsync",
+  # chat memory: after the run, when provider cancels without caller cancellation, does not throw
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
+  # chat memory: after the run, redacts log data based on options
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_RedactsLogDataBasedOnOptionsAsync",
+  # chat memory: after the run, searches vector store
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_SearchesVectorStoreAsync",
+  # chat memory: after the run, creates filter, when search scope provided
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CreatesFilter_WhenSearchScopeProvidedAsync",
+  # chat memory: after the run, combined filter can be compiled, when multiple scope filters provided
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CombinedFilterCanBeCompiled_WhenMultipleScopeFiltersProvidedAsync",
+  # chat memory: before the run, redacts log data based on options
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_RedactsLogDataBasedOnOptionsAsync",
+  # chat memory: before the run, default filter, excludes non external messages from search
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_DefaultFilter_ExcludesNonExternalMessagesFromSearchAsync",
+  # chat memory: before the run, custom search input filter, overrides default
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_CustomSearchInputFilter_OverridesDefaultAsync",
+  # chat memory: after the run, default filter, excludes non external messages from storage
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DefaultFilter_ExcludesNonExternalMessagesFromStorageAsync",
+  # chat memory: after the run, custom storage input filter, overrides default
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_CustomStorageInputFilter_OverridesDefaultAsync",
+  # chat memory: before the run, when provider cancels without caller cancellation, does not throw
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenProviderCancelsWithoutCallerCancellation_DoesNotThrowAsync",
+  # chat memory: message invoking, before the call, no results, returns only input messages
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
 ]
 
 # The Python test with the same behavior.
@@ -3140,4 +3220,45 @@ reason = "C# only: .NET has two functions for the same sum, and the tests compar
 tests = [
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_MatchesUsageDetailsAddSemantics",
   "Shared/UsageAggregatorTests.cs::UsageAggregatorTests::Combine_SumsEveryTokenCountPropertyExposedByUsageDetails",
+]
+
+[[skip]]
+reason = "C# only: the caller passes a token to stop the call. In Rust the caller drops the future, and no code runs after that."
+tests = [
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_ShouldPropagateCancellation_WhenSearchIsCanceledAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_WhenCallerCancels_PropagatesCancellationAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokingAsync_WhenCallerCancels_PropagatesCancellationAsync",
+]
+
+[[skip]]
+reason = "Python behaves differently: a provider is not called after a failed run, so it gets no messages of one."
+tests = [
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::InvokingAsync_WithPreviousFailedRequest_ShouldNotIncludeFailedRequestInputInSearchInputAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::InvokedAsync_DoesNotUpsertMessages_WhenInvokeFailedAsync",
+]
+
+[[skip]]
+reason = "C# has a second kind of provider that only adds messages, and repeats its tests for it. Rust has one kind, and the tests with `InvokingAsync` prove it."
+tests = [
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_SearchesAndReturnsMergedMessagesAsync",
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_OnDemand_ThrowsInvalidOperationExceptionAsync",
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_NoResults_ReturnsOnlyInputMessagesAsync",
+  "Data/TextSearchProviderTests.cs::TextSearchProviderTests::MessageInvokingAsync_BeforeAIInvoke_DefaultFilter_ExcludesNonExternalMessagesAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_SearchesAndReturnsMergedMessagesAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_OnDemand_ThrowsInvalidOperationExceptionAsync",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::MessageInvokingAsync_BeforeAIInvoke_DefaultFilter_ExcludesNonExternalMessagesAsync",
+]
+
+[[skip]]
+reason = "C# only: `Dispose` frees an object by hand. Rust frees it when its owner goes away."
+tests = [
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Dispose_ReleasesCollectionExactlyOnceWithoutInitializingIt",
+]
+
+[[skip]]
+reason = "C# only: the test passes null, or a function gives null back. A Rust value is never null."
+tests = [
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullVectorStore",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullCollectionName",
+  "Memory/ChatHistoryMemoryProviderTests.cs::ChatHistoryMemoryProviderTests::Constructor_Throws_ForNullStateInitializer",
 ]

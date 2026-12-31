@@ -11,6 +11,8 @@ use std::fmt;
 use agent_framework_types::{ContinuationToken, Error, ErrorKind, JsonMap, Result};
 
 pub use choice::{ToolChoice, ToolMode};
+#[cfg(feature = "schema")]
+pub(crate) use format::DATA;
 pub use format::{JsonSchemaFormat, ResponseFormat};
 pub use instructions::Instructions;
 

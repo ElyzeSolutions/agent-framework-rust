@@ -1,16 +1,20 @@
 //! What a person sees, and whose session it is.
 
+use std::sync::Arc;
 use std::time::Duration;
 
-use agent_framework_core::types::{Content, Error, ErrorKind};
-use agent_framework_hosting_telegram::{CommandReply, TelegramLimits};
+use agent_framework_core::types::{Content, Error, ErrorKind, Result};
+use agent_framework_hosting::AgentState;
+use agent_framework_hosting_telegram::{
+    ChatRule, CommandReply, TelegramBot, TelegramLimits, TelegramServer,
+};
 use agent_framework_testkit::{
     Act, ActingAgent, FakeTransport, HttpReply, Logs, agent_update, text_updates,
 };
 use http::StatusCode;
 use serde_json::json;
 
-use crate::site::{ANA, BEN, GROUP, Site, good, refuses, says, sends, telegram};
+use crate::site::{ANA, BEN, BOT, GROUP, SECRET, Site, good, refuses, says, sends, telegram};
 
 const SORRY: &str = "Sorry, something went wrong. Please try again.";
 
@@ -324,4 +328,33 @@ async fn messages_of_one_person_run_one_after_the_other() {
     site.closed().await;
     let last = site.agent.requests().pop().unwrap().session.unwrap();
     assert_eq!(last.get::<u64>("runs").unwrap(), Some(4));
+}
+
+/// The function of the program never comes back. The next message of this chat must not wait for it.
+#[tokio::test(start_paused = true)]
+async fn a_run_without_an_agent_leaves_its_chat() {
+    let state = AgentState::from_factory_each_time("agent", || {
+        std::future::pending::<Result<ActingAgent>>()
+    });
+    let methods = telegram();
+    let bot = TelegramBot::with_transports(
+        BOT,
+        Arc::new(methods.clone()),
+        Arc::new(FakeTransport::new()),
+    );
+    let chats = ChatRule::chats([ANA]);
+    let builder = TelegramServer::builder(state.clone(), bot, SECRET.into(), chats);
+    let builder = builder.limits(TelegramLimits {
+        run_time: Duration::from_secs(5),
+        ..TelegramLimits::default()
+    });
+    let site = Site {
+        agent: ActingAgent::saying("nobody calls it"),
+        methods,
+        server: builder.build().unwrap(),
+    };
+
+    site.finish(&says(1, ANA, ANA, "hi")).await;
+
+    assert_eq!(state.busy_sessions(), 0);
 }

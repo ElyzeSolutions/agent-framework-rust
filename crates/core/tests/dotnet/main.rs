@@ -1,6 +1,7 @@
 //! Tests of .NET for behavior that no Python test covers. Each one keeps its name.
 #![cfg(test)]
 
+mod ai_agent_chat_client_tests;
 mod ai_function_factory_test;
 mod ai_json_utilities_tests;
 mod approval_required_ai_function_tests;

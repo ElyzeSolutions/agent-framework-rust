@@ -61,6 +61,10 @@ impl Skill for Guarded {
         })
     }
 
+    fn held_bytes(&self) -> usize {
+        self.skill.held_bytes()
+    }
+
     fn as_file_skill(&self) -> Option<&FileSkill> {
         Some(&self.skill)
     }

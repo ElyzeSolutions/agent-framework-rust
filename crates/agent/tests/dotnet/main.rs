@@ -1,11 +1,29 @@
 //! Tests of Microsoft for .NET. Each one keeps its name in snake case.
 #![cfg(test)]
 
+mod agent_extensions_tests;
 mod agent_run_options_tests;
+mod agent_session_state_bag_tests;
 mod agent_session_store_tests;
+mod ai_agent_structured_output_tests;
+mod ai_agent_tests;
 mod ai_context_provider_chat_client_tests;
 mod ai_context_provider_tests;
+mod approval_not_required_function_bypassing_chat_client_tests;
+mod approval_requirement_tests;
+mod approval_response_binding_chat_client_tests;
+mod chat_client_agent_approval_retry_tests;
+mod chat_client_agent_approvals_tests;
+mod chat_client_agent_background_responses_tests;
+mod chat_client_agent_chat_history_management_tests;
+mod chat_client_agent_chat_options_merging_tests;
+mod chat_client_agent_duplicate_tool_name_tests;
 mod chat_client_agent_partial_persistence_on_cancellation_tests;
+mod chat_client_agent_session_tests;
+mod chat_client_agent_structured_output_with_format_response_tests;
+mod chat_client_agent_structured_output_with_run_async_tests;
+mod chat_client_agent_tests;
+mod chat_client_extensions_tests;
 mod chat_history_provider_tests;
 mod chat_message_content_equality_tests;
 mod chat_message_extensions_tests;
@@ -14,7 +32,11 @@ mod delegating_ai_agent_tests;
 mod feature_usage_activation_tests;
 mod feature_usage_tests;
 mod in_memory_chat_history_provider_tests;
+mod invocable_function_bypassing_chat_client_tests;
 mod message_ai_context_provider_agent_tests;
 mod message_ai_context_provider_tests;
 mod noted;
 mod open_telemetry_agent_tests;
+mod per_service_call_chat_history_persisting_chat_client_tests;
+mod provider_session_state_tests;
+mod support;

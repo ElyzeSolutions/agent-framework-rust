@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "parity", "versus", "versus/rust"]
+members = ["crates/*", "examples", "parity", "versus", "versus/rust"]
 
 [workspace.package]
 version = "0.1.0"
@@ -31,6 +31,7 @@ agent-framework-rust-engine = { path = "crates/engine", version = "0.1.0" }
 agent-framework-rust-evaluation = { path = "crates/evaluation", version = "0.1.0" }
 agent-framework-rust-exporters = { path = "crates/exporters", version = "0.1.0" }
 agent-framework-rust-foundry = { path = "crates/foundry", version = "0.1.0" }
+agent-framework-rust-foundry-hosting = { path = "crates/foundry-hosting", version = "0.1.0" }
 agent-framework-rust-foundry-local = { path = "crates/foundry_local", version = "0.1.0" }
 agent-framework-rust-gemini = { path = "crates/gemini", version = "0.1.0" }
 agent-framework-rust-harness = { path = "crates/harness", version = "0.1.0" }

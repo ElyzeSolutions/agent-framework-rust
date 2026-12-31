@@ -3,7 +3,9 @@
 use std::time::{Duration, Instant, SystemTime};
 
 use agent_framework_core::{Clock, HistoryStore, Session};
-use agent_framework_testkit::check_history_rule;
+use agent_framework_testkit::{
+    HistorySweep, SweptPlace, check_forgotten_calls, check_history_rule,
+};
 use agent_framework_types::Message;
 use agent_framework_vectors::InMemoryStore;
 use agent_framework_vectors::providers::{ContentsFormat, VectorHistory};
@@ -89,10 +91,7 @@ async fn one_id_for_several_messages_of_a_save_loses_none() {
 #[tokio::test]
 async fn a_later_save_comes_after_all_messages_whatever_the_clock_says() {
     // The second store cannot order its records.
-    let plain = FaultyStore {
-        store: InMemoryStore::new(),
-        fault: Fault::OrderRefused,
-    };
+    let plain = FaultyStore::new(InMemoryStore::new(), Fault::OrderRefused);
     let ordered = InMemoryStore::new();
     let stores: [&dyn VectorStore; 2] = [&ordered, &plain];
     for store in stores {
@@ -133,4 +132,17 @@ async fn saves_of_one_history_at_the_same_time_do_not_mix() {
     for pair in texts.chunks(2) {
         assert_eq!(pair[0], pair[1]);
     }
+}
+
+/// Not each store writes the records of one save in one step.
+fn in_parts() -> SweptPlace {
+    let store = FaultyStore::new(InMemoryStore::new(), Fault::InParts);
+    let troubles = store.troubles.clone();
+    SweptPlace::new(&troubles, move || writer(&store, 1))
+}
+
+#[tokio::test]
+async fn each_request_is_valid_after_a_save_that_ended_in_the_middle() {
+    HistorySweep::new(async || in_parts()).check().await;
+    check_forgotten_calls(async || in_parts()).await;
 }

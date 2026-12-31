@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use agent_framework_core::types::{ConsentRequest, Content, Error, ErrorKind, JsonMap};
+use agent_framework_core::types::{
+    ConsentRequest, Content, ContentKind, Error, ErrorKind, JsonMap,
+};
 use agent_framework_mcp::McpError;
 use serde::Deserialize;
 use serde_json::Value;
@@ -10,6 +12,8 @@ use serde_json::Value;
 use super::ConsentOrigins;
 
 const REQUIRED: &str = "CONSENT_REQUIRED";
+/// The types of a source whose link is for a person.
+const SOURCES: [&str; 2] = ["mcp", "a2a_preview"];
 /// The code of JSON-RPC for a call that needs a consent.
 const NEEDS_CONSENT: i64 = -32006;
 /// The most letters of a name in an error or a log.
@@ -86,6 +90,22 @@ fn content(need: &ConsentNeed) -> Content {
     content
 }
 
+/// The requests for the person when an error is only about consents, for example of a toolbox or of a tool. `None`: the error is about
+/// something else.
+#[must_use]
+pub fn consent_requests(error: &Error) -> Option<Vec<Content>> {
+    if let Some(needed) = ConsentNeeded::of(error) {
+        return Some(needed.contents());
+    }
+    if error.kind() != ErrorKind::UserInputRequired {
+        return None;
+    }
+    let contents = error.detail::<Vec<Content>>()?;
+    let is_consent = |content: &Content| matches!(content.kind, ContentKind::ConsentRequest(_));
+    let is_only_consent = !contents.is_empty() && contents.iter().all(is_consent);
+    is_only_consent.then(|| contents.clone())
+}
+
 /// The error for a failure of the toolbox that is about a consent. Its text and its causes never have a link.
 ///
 /// It is a [`ConsentNeeded`] only when each source failed for a consent and each link can be shown: else the tool still fails after the
@@ -149,6 +169,8 @@ pub(super) fn explain(toolbox: &str, origins: &ConsentOrigins, error: &McpError)
 #[derive(Deserialize)]
 struct Failure {
     name: Option<Value>,
+    #[serde(rename = "type")]
+    kind: Option<Value>,
     error: Option<Cause>,
 }
 
@@ -174,7 +196,9 @@ fn needs(toolbox: &str, failures: &[Failure]) -> Option<Vec<ConsentNeed>> {
     let need = |failure: &Failure| {
         let cause = failure.error.as_ref()?;
         let link = cause.message.as_ref().filter(|link| !link.is_empty())?;
-        if cause.code.as_deref() != Some(REQUIRED) {
+        let kind = failure.kind.as_ref();
+        let is_known = kind.is_none_or(|kind| SOURCES.iter().any(|known| kind == known));
+        if !is_known || cause.code.as_deref() != Some(REQUIRED) {
             return None;
         }
         let source = match &failure.name {

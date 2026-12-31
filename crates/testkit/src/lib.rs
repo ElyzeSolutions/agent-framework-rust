@@ -19,6 +19,8 @@ mod scripted;
 mod session;
 mod small_agent;
 mod socket;
+#[cfg(feature = "agent")]
+mod sweep;
 mod tools;
 mod transport;
 
@@ -43,6 +45,10 @@ pub use scripted::{AgentReply, ScriptedAgent};
 pub use session::{SessionLog, describe, recorded, recorded_results, reloaded, saved_history};
 pub use small_agent::TestAgent;
 pub use socket::FakeSocket;
+#[cfg(feature = "agent")]
+pub use sweep::{
+    HistorySweep, SweptPlace, TroubledHistory, WriteTrouble, WriteTroubles, check_forgotten_calls,
+};
 pub use tools::{failing_tool, tool};
 pub use transport::{FakeTransport, HttpReply};
 

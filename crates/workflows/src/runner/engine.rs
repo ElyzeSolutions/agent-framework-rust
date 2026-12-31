@@ -80,7 +80,7 @@ impl Engine {
     ) -> Result<WorkflowCheckpoint> {
         let mut executors = JsonMap::new();
         for executor in graph.executors() {
-            let saved = executor.save().await.map_err(|error| {
+            let saved = executor.save_state().await.map_err(|error| {
                 let text = format!("Executor {} failed to save its state", executor.id());
                 checkpoint_error(text).with_source(error)
             })?;
@@ -227,7 +227,7 @@ async fn restore_executors(saved: Option<Value>, graph: &WorkflowGraph) -> Resul
         let executor = graph.executor(&id).ok_or_else(|| {
             checkpoint_error(format!("Executor {id} not found during state restoration."))
         })?;
-        executor.restore(values).await.map_err(|error| {
+        executor.restore_state(values).await.map_err(|error| {
             let text = format!("Executor {id} failed to restore its state");
             checkpoint_error(text).with_source(error)
         })?;

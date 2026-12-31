@@ -2,16 +2,17 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{Content, Error, ErrorKind, Result};
+use agent_framework_core::types::{Content, Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{Emitter, ResponseStream};
 use tracing::warn;
 
 use super::{Runs, WorkflowResult, WorkflowRun, WorkflowStream};
+use crate::agent::RUN_VALUES;
 use crate::board::RunFacts;
 use crate::runner::{Progress, RunnerContext, restore_error};
 use crate::{
-    CheckpointStorage, DataType, DataValue, ErrorDetails, RunState, Workflow, WorkflowEvent,
-    WorkflowMessage, internal_source,
+    CheckpointStorage, DataType, DataValue, ErrorDetails, RunState, RunValues, Workflow,
+    WorkflowEvent, WorkflowMessage, internal_source,
 };
 
 impl Runs for Workflow {
@@ -102,6 +103,7 @@ impl Drive {
         let facts = RunFacts {
             streaming,
             tools: run.tools.clone(),
+            values: run.values.clone(),
             designation: Arc::clone(&inner.designation),
             sensitive: inner.settings.sensitive,
             live: true,
@@ -192,12 +194,16 @@ impl Drive {
             .restored
             .clone_from(&self.run.checkpoint_id);
         if let Some(message) = &self.run.message {
+            self.take_values()?;
             engine.progress().iteration = 0;
             self.start_with(message)?;
             self.save().await;
         }
         if let Some(id) = &self.run.checkpoint_id {
             self.restore(id).await?;
+        }
+        if self.run.message.is_none() && self.run.run_values.is_some() {
+            self.take_values()?;
         }
         if !self.run.cancelled.is_empty() {
             self.cancel().await?;
@@ -214,6 +220,19 @@ impl Drive {
         engine
             .run(&self.context, out, &|| Box::pin(self.save()))
             .await
+    }
+
+    /// Puts the values of the run into the shared state. The values of an earlier message do not count for a new one.
+    fn take_values(&self) -> Result<()> {
+        let state = self.context.state();
+        let values = match self.run.run_values.clone() {
+            Some(values) => values.resolve(self.workflow().graph())?,
+            None if state.has(RUN_VALUES) => RunValues::new(),
+            None => return Ok(()),
+        };
+        let values = serde_json::to_value(values)?;
+        state.import(JsonMap::from_iter([(RUN_VALUES.to_owned(), values)]));
+        Ok(())
     }
 
     fn start_with(&self, message: &DataValue) -> Result<()> {
@@ -304,7 +323,7 @@ impl Drive {
             _ => true,
         };
         if found.can_fit(wanted) && readable {
-            return Ok(());
+            return self.workflow().check_answer(request, &message.data);
         }
         let text =
             format!("Response type mismatch for request ID {id}: expected {wanted}, got {found}");

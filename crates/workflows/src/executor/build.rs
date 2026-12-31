@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::{Agent, BoxFuture};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::Mutex;
@@ -11,12 +11,14 @@ use tokio::sync::Mutex;
 use super::handler::{AnswerHandler, Handler};
 use super::memory::Keep;
 use super::{Context, Executor, HandlerResult, Inner, Memory};
-use crate::{Any, BoxError, DataTypes, RequestInfo, Workflow, WorkflowData};
+use crate::{Any, BoxError, DataTypes, DataValue, RequestInfo, Workflow, WorkflowData};
 
 pub(super) type Save = Box<dyn Fn() -> BoxFuture<'static, Result<JsonMap, BoxError>> + Send + Sync>;
 pub(super) type Restore = Box<dyn Fn(JsonMap) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
 pub(super) type Cancel =
     Box<dyn Fn(RequestInfo, Context<Any, Any>) -> BoxFuture<'static, HandlerResult> + Send + Sync>;
+
+pub(super) type CheckAnswer = Box<dyn Fn(&RequestInfo, &DataValue) -> Result<()> + Send + Sync>;
 
 /// Collects the handlers of an executor, see [`Executor::builder`].
 #[must_use]
@@ -41,7 +43,9 @@ impl ExecutorBuilder {
                 save: None,
                 restore: None,
                 cancel: None,
+                check: None,
                 nested: None,
+                agent: None,
                 lock: Mutex::new(()),
             },
             error,
@@ -60,6 +64,12 @@ impl ExecutorBuilder {
     /// Says that the executor runs this workflow inside.
     pub(super) fn nest(&mut self, workflow: Workflow) {
         self.inner.nested = Some(workflow);
+    }
+
+    /// Says that the executor runs this agent.
+    pub(crate) fn agent(mut self, agent: Arc<dyn Agent>) -> Self {
+        self.inner.agent = Some(agent);
+        self
     }
 
     fn fail(&mut self, error: Error) {
@@ -138,6 +148,17 @@ impl ExecutorBuilder {
         R: Future<Output = HandlerResult> + Send + 'static,
     {
         self.inner.restore = Some(Box::new(move |values| Box::pin(restore(values))));
+        self
+    }
+
+    /// Looks at each answer before the workflow takes it. An error refuses all answers of the call, and the requests stay open.
+    ///
+    /// The type of the answer is good already. Use it for a rule that the type cannot say.
+    pub fn check_answers<F>(mut self, check: F) -> Self
+    where
+        F: Fn(&RequestInfo, &DataValue) -> Result<()> + Send + Sync + 'static,
+    {
+        self.inner.check = Some(Box::new(check));
         self
     }
 

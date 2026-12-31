@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::task::{Context, Poll, Waker};
 
-use agent_framework_core::Tool;
+use agent_framework_core::{Tool, Values};
 
 use crate::graph::Designation;
 use crate::{RequestInfo, State, WorkflowEvent, WorkflowMessage};
@@ -31,6 +31,8 @@ pub(crate) struct RunFacts {
     pub(crate) streaming: bool,
     /// Tools of the caller for this run only. They never go into a checkpoint.
     pub(crate) tools: Vec<Tool>,
+    /// Rust values of the caller for this run only.
+    pub(crate) values: Values,
     pub(crate) designation: Arc<Designation>,
     pub(crate) sensitive: bool,
     /// Somebody reads the events while the executors work.

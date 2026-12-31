@@ -11,6 +11,7 @@ use super::handler::{AnswerHandler, Handler, Types};
 use super::{Context, Executor, HandlerResult};
 use crate::{
     Any, BoxError, DataType, DataValue, RequestInfo, Workflow, WorkflowData, WorkflowResult,
+    WorkflowRun,
 };
 
 const CHECKPOINT: &str = "sub_workflow_checkpoint";
@@ -130,12 +131,13 @@ impl SubWorkflow {
                 },
             ));
         }
-        let restored = workflow.clone();
+        let (restored, checked) = (workflow.clone(), workflow.clone());
         build
             .on_cancel(move |request, ctx| {
                 let this = Arc::clone(&this);
                 async move { this.cancel(&request.request_id, &ctx).await }
             })
+            .check_answers(move |request, answer| checked.check_answer(request, answer))
             .on_save(move || {
                 let workflow = workflow.clone();
                 async move {
@@ -175,7 +177,7 @@ impl SubWorkflow {
                 self.workflow.id()
             );
         }
-        let run = self.workflow.run(input).tools(ctx.tools().iter().cloned());
+        let run = self.equip(self.workflow.run(input), ctx)?;
         self.pass_on(&run.await?, ctx);
         Ok(())
     }
@@ -191,16 +193,26 @@ impl SubWorkflow {
             return Ok(());
         }
         let run = self.workflow.resume().answer(id, answer);
-        let result = run.tools(ctx.tools().iter().cloned()).await?;
+        let result = self.equip(run, ctx)?.await?;
         self.pass_on(&result, ctx);
         Ok(())
     }
 
     async fn cancel(&self, id: &str, ctx: &Context<Any, Any>) -> HandlerResult {
         let run = self.workflow.resume().cancel([id]);
-        let result = run.tools(ctx.tools().iter().cloned()).await?;
+        let result = self.equip(run, ctx)?.await?;
         self.pass_on(&result, ctx);
         Ok(())
+    }
+
+    /// Gives the inner run the tools and the values of the outer one.
+    fn equip(&self, run: WorkflowRun, ctx: &Context<Any, Any>) -> Result<WorkflowRun> {
+        let run = run.tools(ctx.tools().iter().cloned());
+        let run = run.typed_values(ctx.typed_values());
+        Ok(match ctx.run_values()? {
+            Some(values) => run.values(values.inside(&self.id, self.workflow.graph())),
+            None => run,
+        })
     }
 
     /// Shows the result of the inner run to the outer workflow.

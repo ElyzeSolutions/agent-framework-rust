@@ -11,8 +11,8 @@ use crate::board::Board;
 use crate::graph::Settings;
 use crate::runner::{Engine, RunnerContext};
 use crate::{
-    DataType, Designation, Executor, RequestInfo, RunState, WorkflowCheckpoint, WorkflowData,
-    WorkflowGraph, WorkflowRun,
+    DataType, DataValue, Designation, Executor, RequestInfo, RunState, WorkflowCheckpoint,
+    WorkflowData, WorkflowGraph, WorkflowRun,
 };
 
 /// A checked graph that can run, see [`WorkflowBuilder`](crate::WorkflowBuilder).
@@ -89,6 +89,15 @@ impl Workflow {
     #[must_use]
     pub fn open_requests(&self) -> Vec<RequestInfo> {
         self.0.board.requests()
+    }
+
+    /// Asks the executor behind an open request whether the answer is good.
+    pub(crate) fn check_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
+        let open = self.open_requests();
+        // The outer workflow shows the request under its own executor. The inner one knows who asked.
+        let own = open.iter().find(|one| one.request_id == request.request_id);
+        let source = own.and_then(|own| self.graph().executor(&own.source_executor_id));
+        source.map_or(Ok(()), |source| source.check_answer(request, answer))
     }
 
     fn context(&self) -> RunnerContext {

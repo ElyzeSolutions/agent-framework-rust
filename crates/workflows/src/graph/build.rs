@@ -6,25 +6,10 @@ use agent_framework_core::types::{Error, ErrorKind, Result};
 
 use super::designation::Choice;
 use super::{
-    Condition, Designation, EdgeGroup, GraphProblem, Selection, SwitchCase, WorkflowGraph, list,
+    Condition, Designation, EdgeGroup, GraphProblem, Node, Selection, SwitchCase, WorkflowGraph,
+    list,
 };
 use crate::{CheckpointStorage, Executor, Workflow};
-
-/// Something that can be a node of a graph. An [`Executor`] becomes one by itself.
-#[derive(Debug, Clone)]
-pub struct Node(Executor);
-
-impl From<Executor> for Node {
-    fn from(executor: Executor) -> Self {
-        Self(executor)
-    }
-}
-
-impl From<&Executor> for Node {
-    fn from(executor: &Executor) -> Self {
-        Self(executor.clone())
-    }
-}
 
 /// The branches of a switch, see [`WorkflowBuilder::switch`].
 #[derive(Debug, Clone, Default)]
@@ -71,7 +56,7 @@ impl Switch {
 /// ```
 #[must_use]
 pub struct WorkflowBuilder {
-    start_id: String,
+    start: Node,
     executors: Vec<Executor>,
     groups: Vec<EdgeGroup>,
     outputs: Choice,
@@ -93,9 +78,9 @@ pub(crate) struct Settings {
 impl WorkflowBuilder {
     /// Starts with the executor that gets the input.
     pub fn new(start: impl Into<Node>) -> Self {
-        let Node(start) = start.into();
+        let start = start.into();
         let mut builder = Self {
-            start_id: start.id().to_owned(),
+            start: start.clone(),
             executors: Vec::new(),
             groups: Vec::new(),
             outputs: Choice::None,
@@ -109,7 +94,7 @@ impl WorkflowBuilder {
             },
             error: None,
         };
-        builder.add(Node(start));
+        builder.add(start);
         builder
     }
 
@@ -119,7 +104,13 @@ impl WorkflowBuilder {
 
     /// Adds an executor once and gives its id.
     fn add(&mut self, node: Node) -> String {
-        let Node(executor) = node;
+        let executor = match node.executor(&self.executors) {
+            Ok(executor) => executor,
+            Err(error) => {
+                self.fail(error);
+                return String::new();
+            }
+        };
         let id = executor.id().to_owned();
         match self.executors.iter().find(|known| known.id() == id) {
             Some(known) if known.is_same(&executor) => {}
@@ -277,7 +268,7 @@ impl WorkflowBuilder {
 
     /// Only the outputs of these executors are outputs of the workflow. Without any choice, all outputs are.
     pub fn output_from<N: Into<Node>>(mut self, executors: impl IntoIterator<Item = N>) -> Self {
-        self.outputs = Choice::List(ids(executors));
+        self.outputs = Choice::List(executors.into_iter().map(Into::into).collect());
         self
     }
 
@@ -292,7 +283,7 @@ impl WorkflowBuilder {
         mut self,
         executors: impl IntoIterator<Item = N>,
     ) -> Self {
-        self.intermediates = Choice::List(ids(executors));
+        self.intermediates = Choice::List(executors.into_iter().map(Into::into).collect());
         self
     }
 
@@ -316,14 +307,15 @@ impl WorkflowBuilder {
                 .map(|one| one.id().to_owned())
                 .collect::<Vec<_>>()
         };
+        let ids = |nodes: &[Node]| nodes.iter().map(|node| node.id(&self.executors)).collect();
         let outputs = match &self.outputs {
             Choice::None | Choice::Others => None,
-            Choice::List(ids) => Some(ids.clone()),
+            Choice::List(nodes) => Some(ids(nodes)),
             Choice::All => Some(all()),
         };
         let intermediates = match &self.intermediates {
             Choice::None => None,
-            Choice::List(ids) => Some(ids.clone()),
+            Choice::List(nodes) => Some(ids(nodes)),
             Choice::All => Some(all()),
             Choice::Others => {
                 let taken = outputs.as_deref().unwrap_or_default();
@@ -367,7 +359,8 @@ impl WorkflowBuilder {
             return Err(error);
         }
         let designation = self.designation()?;
-        let graph = WorkflowGraph::new(self.start_id, self.executors, self.groups)?;
+        let start = self.start.id(&self.executors);
+        let graph = WorkflowGraph::new(start, self.executors, self.groups)?;
         graph.validate(&designation)?;
         Workflow::new(graph, designation, self.settings)
     }
@@ -376,13 +369,8 @@ impl WorkflowBuilder {
 impl std::fmt::Debug for WorkflowBuilder {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("WorkflowBuilder")
-            .field("start_id", &self.start_id)
+            .field("start", &self.start)
             .field("executors", &self.executors)
             .finish_non_exhaustive()
     }
-}
-
-fn ids<N: Into<Node>>(nodes: impl IntoIterator<Item = N>) -> Vec<String> {
-    let nodes = nodes.into_iter();
-    nodes.map(|node| node.into().0.id().to_owned()).collect()
 }

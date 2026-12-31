@@ -6,7 +6,7 @@ use agent_framework_core::types::{Error, Result};
 use agent_framework_workflows::{
     CheckpointStorage, Context, DataType, DeliveryStatus, Designation, EdgeGroup, EdgeRunner,
     Executor, FileCheckpointStorage, GraphProblem, RunState, RunnerContext, Workflow, WorkflowData,
-    WorkflowEvent, WorkflowGraph, WorkflowMessage, WorkflowStream,
+    WorkflowEvent, WorkflowGraph, WorkflowMessage, WorkflowResult, WorkflowRun, WorkflowStream,
 };
 use futures_util::StreamExt as _;
 use serde::{Deserialize, Serialize};
@@ -196,4 +196,16 @@ pub async fn soon<F: Future>(work: F) -> F::Output {
 /// The same storage, as a workflow takes it.
 pub fn shared<T: CheckpointStorage + 'static>(storage: &Arc<T>) -> Arc<dyn CheckpointStorage> {
     Arc::<T>::clone(storage)
+}
+
+/// Runs to the end and gives the result.
+pub async fn done(run: WorkflowRun) -> WorkflowResult {
+    soon(run.into_future()).await.unwrap()
+}
+
+/// Reads all events of a run that ends well.
+pub async fn streamed(run: WorkflowRun) -> Vec<WorkflowEvent> {
+    let (events, error) = soon(read(run.stream())).await;
+    assert!(error.is_none(), "{error:?}");
+    events
 }

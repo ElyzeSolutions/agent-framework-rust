@@ -1,9 +1,12 @@
 //! Tests of Microsoft Agent Framework for Python. Each one keeps its name.
 #![cfg(test)]
 
+mod agents;
 mod helpers;
 mod logs;
+mod test_agent_executor;
 mod test_agent_run_event_typing;
+mod test_agent_utils;
 mod test_checkpoint;
 mod test_checkpoint_decode;
 mod test_checkpoint_encode;
@@ -12,6 +15,7 @@ mod test_checkpoint_unrestricted_pickle;
 mod test_checkpoint_validation;
 mod test_edge;
 mod test_executor;
+mod test_full_conversation;
 mod test_function_executor;
 mod test_functional_workflow;
 mod test_output_designation;

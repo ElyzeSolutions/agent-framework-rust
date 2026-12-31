@@ -10,6 +10,7 @@ mod scope;
 use std::fmt;
 use std::sync::Arc;
 
+use agent_framework_core::Agent;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::json;
 use tokio::sync::Mutex;
@@ -63,7 +64,9 @@ struct Inner {
     save: Option<build::Save>,
     restore: Option<build::Restore>,
     cancel: Option<build::Cancel>,
+    check: Option<build::CheckAnswer>,
     nested: Option<Workflow>,
+    agent: Option<Arc<dyn Agent>>,
     lock: Mutex<()>,
 }
 
@@ -171,6 +174,18 @@ impl Executor {
         self.0.nested.as_ref()
     }
 
+    /// The agent inside, when the executor is an [`AgentExecutor`](crate::AgentExecutor).
+    #[must_use]
+    pub fn agent(&self) -> Option<&Arc<dyn Agent>> {
+        self.0.agent.as_ref()
+    }
+
+    /// Asks the executor about an answer to one of its requests, see [`ExecutorBuilder::check_answers`].
+    pub(crate) fn check_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
+        let check = self.0.check.as_ref();
+        check.map_or(Ok(()), |check| check(request, answer))
+    }
+
     fn has_answers(&self) -> bool {
         !self.0.answers.is_empty()
     }
@@ -265,8 +280,13 @@ impl Executor {
         to_result(cancel(request, Context::new(scope)).await)
     }
 
-    /// The own state for a checkpoint. `None` when the executor keeps nothing.
-    pub(crate) async fn save(&self) -> Result<Option<JsonMap>> {
+    /// The own state for a checkpoint. `None` when the executor keeps nothing. The runner calls it; a host with a runner of its own
+    /// calls it, too.
+    ///
+    /// # Errors
+    ///
+    /// A value has no JSON form, or the function of the author fails.
+    pub async fn save_state(&self) -> Result<Option<JsonMap>> {
         let mut values = match &self.0.save {
             Some(save) => to_result(save().await)?,
             None if self.0.memories.is_empty() => return Ok(None),
@@ -279,7 +299,11 @@ impl Executor {
     }
 
     /// Takes the own state of a checkpoint. A value that is not in it stays as it is.
-    pub(crate) async fn restore(&self, mut values: JsonMap) -> Result<()> {
+    ///
+    /// # Errors
+    ///
+    /// A value does not have the form that the executor needs.
+    pub async fn restore_state(&self, mut values: JsonMap) -> Result<()> {
         for (name, memory) in &self.0.memories {
             if let Some(value) = values.remove(name) {
                 memory.restore(value)?;

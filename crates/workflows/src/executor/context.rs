@@ -3,14 +3,17 @@
 use std::marker::PhantomData;
 use std::sync::Arc;
 
-use agent_framework_core::Tool;
 use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::{Tool, Values};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::scope::Scope;
+use crate::agent::RUN_VALUES;
 use crate::event::reserved;
-use crate::{Carries, DataType, DataTypes, DataValue, EventOrigin, WorkflowData, WorkflowEvent};
+use crate::{
+    Carries, DataType, DataTypes, DataValue, EventOrigin, RunValues, WorkflowData, WorkflowEvent,
+};
 
 /// The door of a handler to the workflow.
 ///
@@ -104,7 +107,7 @@ impl<S, Y> Context<S, Y> {
     }
 
     /// Shows an output of an inner workflow as progress of this executor.
-    pub(super) fn show_progress(&self, data: DataValue) {
+    pub(crate) fn show_progress(&self, data: DataValue) {
         let executor_id = self.scope.shared_id();
         self.scope
             .emit(WorkflowEvent::Intermediate { executor_id, data });
@@ -199,6 +202,31 @@ impl<S, Y> Context<S, Y> {
     #[must_use]
     pub fn tools(&self) -> &[Tool] {
         &self.scope.facts().tools
+    }
+
+    /// The values that the caller gave for this executor: the ones for all executors, its own ones over them, and the Rust values of
+    /// this run.
+    ///
+    /// # Errors
+    ///
+    /// The place of the values in the shared state has something else.
+    pub fn values(&self) -> Result<Values> {
+        let mut values = self.scope.facts().values.clone();
+        if let Some(given) = self.run_values()? {
+            let own = given.get_for(self.executor_id());
+            values.all_json_mut().extend(own);
+        }
+        Ok(values)
+    }
+
+    /// The Rust values of the run.
+    pub(super) fn typed_values(&self) -> Values {
+        self.scope.facts().values.clone()
+    }
+
+    /// The JSON values of the run for all executors.
+    pub(super) fn run_values(&self) -> Result<Option<RunValues>> {
+        self.get_state(RUN_VALUES)
     }
 
     /// Waits until the reader has all events. A handler with many events calls it after each one, so a slow reader slows it down.

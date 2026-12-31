@@ -53,7 +53,7 @@ impl Designation {
 pub(super) enum Choice {
     #[default]
     None,
-    List(Vec<String>),
+    List(Vec<super::Node>),
     All,
     /// All executors that are not chosen as output.
     Others,

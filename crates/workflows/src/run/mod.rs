@@ -7,12 +7,12 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{BoxFuture, ResponseStream, StopToken, Tool};
+use agent_framework_core::{BoxFuture, ResponseStream, StopToken, Tool, Values};
 
 pub(crate) use drive::fit_answer;
 pub use result::WorkflowResult;
 
-use crate::{CheckpointStorage, DataValue, Workflow, WorkflowData, WorkflowEvent};
+use crate::{CheckpointStorage, DataValue, RunValues, Workflow, WorkflowData, WorkflowEvent};
 
 /// The events of a run while it runs, and its result at the end.
 pub type WorkflowStream = ResponseStream<WorkflowEvent, WorkflowResult>;
@@ -41,6 +41,8 @@ pub struct WorkflowRun<W = Workflow> {
     cancelled: BTreeSet<String>,
     pub(crate) storage: Option<Arc<dyn CheckpointStorage>>,
     tools: Vec<Tool>,
+    run_values: Option<RunValues>,
+    values: Values,
     pub(crate) stop: Option<StopToken>,
 }
 
@@ -66,6 +68,26 @@ impl WorkflowRun {
         self.tools.extend(tools);
         self
     }
+
+    /// Gives JSON values to the agents of the workflow. They stay for the runs that answer or continue, also in another process, until
+    /// a run gives others or a new message starts without any.
+    pub fn values(mut self, values: RunValues) -> Self {
+        self.run_values = Some(values);
+        self
+    }
+
+    /// Gives a Rust value to all agents of the workflow for this run. Tools and middleware find it by its type. It is never in a
+    /// checkpoint, so it can hold a secret or a connection.
+    pub fn value<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.values = self.values.with(value);
+        self
+    }
+
+    /// Gives all Rust values of another run.
+    pub(crate) fn typed_values(mut self, values: Values) -> Self {
+        self.values = values;
+        self
+    }
 }
 
 impl<W: Runs> WorkflowRun<W> {
@@ -78,6 +100,8 @@ impl<W: Runs> WorkflowRun<W> {
             cancelled: BTreeSet::new(),
             storage: None,
             tools: Vec::new(),
+            run_values: None,
+            values: Values::new(),
             stop: None,
         }
     }

@@ -3,6 +3,7 @@
 mod build;
 mod designation;
 mod edge;
+mod node;
 mod problem;
 mod route;
 mod signature;
@@ -15,9 +16,10 @@ use std::sync::Arc;
 use agent_framework_core::types::Result;
 
 pub(crate) use build::Settings;
-pub use build::{Node, Switch, WorkflowBuilder};
+pub use build::{Switch, WorkflowBuilder};
 pub use designation::{Designation, Yielded};
 pub use edge::{Edge, EdgeGroup, EdgeGroupKind, SwitchCase};
+pub use node::Node;
 pub use problem::GraphProblem;
 pub use route::{Condition, Selection};
 pub(crate) use signature::{canonical, sha256};

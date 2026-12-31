@@ -1,11 +1,13 @@
 //! Graph workflows: executors that send typed messages along edges, in rounds that can be saved and continued.
 //!
 //! - [`Executor`]: a node. Async functions take messages, a [`Context`] sends messages and yields outputs.
+//! - [`AgentExecutor`]: an agent as a node.
 //! - [`WorkflowBuilder`]: connects executors. It checks the types at each edge before anything runs.
 //! - [`Workflow`]: the checked graph.
 //! - [`FunctionWorkflow`]: the other way to write a workflow, as one async function with [`Step`]s.
 //! - [`WorkflowData`]: what can travel. Plain JSON (`serde_json::Value`) can, too.
 
+mod agent;
 mod board;
 mod checkpoint;
 mod data;
@@ -19,6 +21,7 @@ mod runner;
 mod state;
 mod workflow;
 
+pub use agent::{AgentExecutor, AgentExecutorRequest, AgentExecutorResponse, RunValues};
 pub use checkpoint::{
     CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,
     latest_checkpoint,

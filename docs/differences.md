@@ -1448,6 +1448,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 **Deployment**
 
 - The container is built for a Rust program. A `Dockerfile` of the developer stays as it is. Python writes over it.
+- The image has no `.env` (also not `.env.*`), no keys and no `.git`: the build gets a copy of the folder without them. The answer names
+  the variables that the app needs, without their values. Python copies all files of the folder into the image.
 - A deployment stops when the page that shows it is closed.
 - Names and addresses go to `az` as arguments. No shell reads them.
 

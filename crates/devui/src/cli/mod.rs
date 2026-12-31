@@ -51,6 +51,7 @@ fn start_log(level: Level) {
 pub fn server(options: &Options, environment: Environment) -> Result<Server> {
     let variables = options.variables.clone();
     let loader = DefinitionLoader::new(move |needs| Ok(models::factories(needs, &variables)));
+    let loader = loader.settings(models::settings(&environment));
     let sign_in = match &options.token {
         _ if !options.has_sign_in => SignIn::Off,
         Some(token) => SignIn::Token(token.clone()),

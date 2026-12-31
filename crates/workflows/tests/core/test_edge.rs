@@ -10,6 +10,8 @@ use serde_json::Value;
 
 use crate::helpers::{MockMessage, mock};
 
+mod tracing;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct SecondMessage {
     second: Value,

@@ -1,0 +1,41 @@
+[package]
+name = "agent-framework-rust-exporters"
+description = "Sets up OpenTelemetry for Agent Framework for Rust: OTLP, console, resource and views"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "agent_framework_exporters"
+
+[dependencies]
+agent-framework-rust-core.workspace = true
+agent-framework-rust-opentelemetry.workspace = true
+async-trait.workspace = true
+http.workspace = true
+opentelemetry.workspace = true
+opentelemetry-appender-tracing = { version = "0.33", default-features = false }
+opentelemetry-http = { version = "0.33", default-features = false, features = ["reqwest"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["grpc-tonic", "gzip-http", "gzip-tonic", "http-proto", "logs", "metrics", "tls-aws-lc", "tls-roots", "trace"] }
+opentelemetry-stdout = { version = "0.33", default-features = false, features = ["logs", "metrics", "trace"] }
+opentelemetry_sdk.workspace = true
+percent-encoding.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+tonic = { version = "0.14", default-features = false }
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[dev-dependencies]
+agent-framework-rust-telemetry.workspace = true
+agent-framework-rust-testkit.workspace = true
+opentelemetry-proto = { version = "0.33", default-features = false, features = ["gen-tonic", "trace"] }
+opentelemetry_sdk = { workspace = true, features = ["testing"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "time"] }
+tonic = { version = "0.14", default-features = false, features = ["router", "server"] }
+
+[lints]
+workspace = true

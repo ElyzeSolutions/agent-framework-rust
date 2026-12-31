@@ -59,8 +59,8 @@ OpenAiChatClient::builder().credential(AzureCredential::default_chain()?).build(
 # }
 ```
 
-This needs the feature `azure-identity`. In Azure the same program takes its managed identity or its workload identity. Set `AZURE_TOKEN_CREDENTIALS` to `prod` there. With a key,
-use `OpenAiChatClient::from_environment()` and `AZURE_OPENAI_API_KEY`.
+This needs the feature `azure-identity`. In Azure the same program takes its managed identity or its workload identity. Set
+`AZURE_TOKEN_CREDENTIALS` to `prod` there. With a key, use `OpenAiChatClient::from_environment()` and `AZURE_OPENAI_API_KEY`.
 
 With Ollama you need no account. Use a model that can call tools.
 
@@ -122,6 +122,7 @@ and no key.
 | `options={"response_format": MyModel}`, `answer.value` | `agent.run(text).typed::<MyType>().await?`, `answer.value` |
 | `async for update in stream` | `while let Some(update) = stream.next().await` |
 | `AzureCliCredential()`, `DefaultAzureCredential()` | `AzureCredential::cli()`, `AzureCredential::default_chain()?` |
+| `@function_middleware` on an async function | `from_async_fn(function)` in a `MiddlewareSet` |
 | `@workflow` on a function | `FunctionWorkflow::builder(name, function).build()` |
 | `SequentialBuilder(participants=[a, b]).build()` | `SequentialBuilder::new([a, b]).build()?` |
 | `WorkflowBuilder(start_executor=a).add_edge(a, b)` | `WorkflowBuilder::new(&a).edge(&a, &b)` |

@@ -236,6 +236,14 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   credentials, leave the tenant out without a word, so the token can be of another tenant. `OneTenant` names the tenant of such a
   credential.
 
+## Sign-in to Azure
+
+- Python programs give a client a credential of `azure-identity`. `AzureCredential` does the same work with the official library for Rust.
+- `AzureCredential::default_chain` knows an app with a secret, a workload identity, a managed identity, the Azure CLI and the Azure
+  Developer CLI. The chain of Python knows more, for example Visual Studio Code and PowerShell. The library for Rust does not have them.
+- An app with a certificate is an error with a reason. The other ways of the library work with `AzureCredential::from_library`.
+- `AZURE_TOKEN_CREDENTIALS` with a value that nobody knows is an error, and the chain does not start.
+
 ## Azure Content Understanding
 
 **Requests**

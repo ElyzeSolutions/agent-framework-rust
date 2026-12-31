@@ -49,7 +49,6 @@ pub type EventStream = ResponseStream<Event, ()>;
 /// ```no_run
 /// use agent_framework_ag_ui::{AgUiAgent, RunContext, RunInput};
 /// use agent_framework_core::{Agent, types::Result};
-/// use futures_util::StreamExt;
 ///
 /// # async fn show(agent: impl Agent + 'static, input: RunInput) -> Result<()> {
 /// let agent = AgUiAgent::new(agent);

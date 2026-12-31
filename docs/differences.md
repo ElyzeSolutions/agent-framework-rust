@@ -61,3 +61,55 @@ This file lists what this version does in another way on purpose.
 - Two tests of Python send the event at the end alone: `test_streaming_completed_text_preserves_annotations_without_replaying_text` and
   `test_streaming_completed_text_without_annotations_emits_no_content`. Here they send the text first and then its end, and still prove that
   nothing is shown twice.
+
+## Amazon Bedrock
+
+**Connection**
+
+- Requests are signed by the crate `agent-framework-rust-aws` and not by an SDK. Keys come from the program, from a `Session`, from the
+  environment, or from your own `CredentialSource`. Profile files, single sign-on and the identity of a machine are not read.
+- An API key in `AWS_BEARER_TOKEN_BEDROCK` or from the program goes out as a bearer token.
+- The chat client also reads `AWS_REGION` and `AWS_DEFAULT_REGION`, as the embedding client does. A region with other letters than a region
+  can have is an error, because it is a part of the name of the host.
+- The client sends each request one time. Retries are a job of the transport. The Python SDK repeats a request itself.
+- A refused login has its own kind of error, `ChatClientInvalidAuth`. The status, the code and the text of the service are in the
+  `ServiceError` behind each error.
+
+**Requests**
+
+- Each field of the Converse API can stand in `ChatOptions::extra`. It wins over the field of the client.
+- A tool result with a number, a boolean or a text goes out as text, also inside of a list. The service refuses it as JSON.
+- Empty texts and empty tool descriptions are left out. The service refuses them.
+- A conversation with tool calls works without tools. When the program gives no tools, the request names the ones of the history. With the
+  tool choice `none` the calls and results go out as text. The service refuses both cases as Python sends them.
+- Neighboring messages of one role become one message, and results find all calls before them. In Python this is so only for results.
+- An id of a call that Bedrock refuses, for example of another provider, is replaced by a stable one in the call and in its result.
+- `additionalProperties: false` goes only into schemas, and not into a property or a default value that looks like one. The name of a schema
+  has only letters that the service takes.
+- The response format "JSON without a schema" is an error, because the service has no such form.
+- A mark for the prompt cache becomes a `cachePoint`.
+
+**Answers**
+
+- A stream that ends before `messageStop` is an error. The detail `Interrupted` says how far it came. In Python the part looks like a
+  complete answer.
+- Reasoning that only the service can read comes one time, when its block is complete.
+- Texts with sources (`citationsContent`) keep the text and the sources.
+- The end reason `model_context_window_exceeded` counts as `length`.
+- The id of the request in the logs of the service stands for the id of the answer, when the answer has none.
+
+**Embeddings**
+
+- Up to 16 requests run at the same time. All inputs are checked before the first one.
+- Errors have the kinds of other services (`Integration…`) and not the ones of a chat client.
+
+## Cohere and NVIDIA embeddings
+
+- Parts that make one vector together go into `CohereEmbeddingClient::embed_combined`. A list of contents gives one vector for each.
+- The client for Microsoft Foundry is the same type, made with `CohereEmbeddingClient::foundry()`. An address without HTTPS is an error when
+  the client is made, and not only at the first request.
+- A redirect is an error. No key and no token can go to another address.
+- The statuses 408 and 429 have the kind `Integration` and not `IntegrationInvalidRequest`: the same request can work later. The clients do
+  not repeat it, that is a job of the transport.
+- The NVIDIA client does not use the OpenAI client. `NvidiaSettings` saves the model and the address, never the key.
+- An answer of NVIDIA must have exactly one vector for each text. In Python a missing vector moves the ones behind it to the wrong texts.

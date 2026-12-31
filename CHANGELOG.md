@@ -8,3 +8,6 @@
 - Evaluations: checks of answers in the program, a trait for services that score, gates for a build, and runs of an agent with test questions.
 - Settings of a client or a store from the program, a `.env` file and the environment, with secrets that no log shows.
 - Live texts of the Responses API say what they are for, where they belong and where they end. Texts and function calls that come only at the end of a stream arrive, and a stream in the background can go on after each event.
+- Amazon Bedrock: a chat client of the Converse API with streams, tools, images, reasoning and structured answers, and an embedding client of the Titan models. Requests are signed with keys of the environment or of your own source, or use an API key.
+- Cohere: an embedding client for texts, images and both together, at Cohere or in Microsoft Foundry.
+- NVIDIA NIM: an embedding client that splits long lists of texts.

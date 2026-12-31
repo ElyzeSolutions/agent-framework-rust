@@ -3,3 +3,4 @@
 
 mod test_function_invocation_layout;
 mod test_function_invocation_logic;
+mod test_function_invocation_recovery;

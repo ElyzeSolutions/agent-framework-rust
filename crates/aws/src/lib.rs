@@ -8,7 +8,6 @@
 //! the workspace uses anyway.
 
 mod credentials;
-mod date;
 mod frame;
 mod frame_reader;
 mod sign;

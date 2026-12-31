@@ -3,6 +3,7 @@
 use std::fmt;
 
 use agent_framework_core::types::{ChatResponse, Message, Raw, Result, Role};
+use agent_framework_transport::utc;
 use bytes::Bytes;
 use http::{HeaderMap, StatusCode};
 use serde::Deserialize;
@@ -13,7 +14,6 @@ use super::{CompletionDialect, usage};
 use crate::response::AnswerFacts;
 use crate::response::errors::{error_of, failed, unreadable};
 use crate::response::json::{Fields, RawJson};
-use crate::response::lifecycle::utc;
 use crate::response::repair::or_absent;
 
 /// The fields of an answer, whole or in pieces. A field of an odd type counts as absent.

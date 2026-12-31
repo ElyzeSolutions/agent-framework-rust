@@ -28,7 +28,6 @@ mod provider;
 mod ready;
 mod render;
 mod result;
-mod time;
 
 pub use client::{API_VERSION, ContentUnderstandingClient, Operation, ServiceFailure, Source};
 pub use document::{DocumentEntry, DocumentStatus};

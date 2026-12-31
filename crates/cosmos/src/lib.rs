@@ -14,7 +14,6 @@ mod error;
 mod history;
 mod memory;
 mod rest;
-mod time;
 
 pub use agent_framework_core::Environment;
 pub use client::{

@@ -382,6 +382,7 @@ version = "0.1.0"
 dependencies = [
  "agent-framework-rust-core",
  "agent-framework-rust-transcript",
+ "agent-framework-rust-transport",
  "agent-framework-rust-types",
  "agent-framework-rust-vectors",
  "base64 0.22.1",

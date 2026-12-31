@@ -30,7 +30,7 @@ pub use product::{PRODUCT_SWITCH, name_product};
 pub use request::{CallInfo, HeaderNames, TransportRequest};
 pub use response::{Body, TransportResponse};
 pub use service_error::{ServiceError, header_text, request_id};
-pub use time::utc;
+pub use time::{http_date, iso_time, parse_http_date, short_time, unix_nanos, utc};
 
 #[cfg(feature = "reqwest")]
 pub use reqwest_transport::HttpTransport;

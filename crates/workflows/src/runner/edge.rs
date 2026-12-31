@@ -3,10 +3,9 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use futures_util::future::try_join_all;
 use serde_json::{Value, json};
 
-use super::RunnerContext;
+use super::{RunnerContext, all};
 use crate::executor::Delivery;
 use crate::graph::list;
 use crate::{
@@ -127,7 +126,7 @@ impl EdgeRunner {
                 .execute(delivery, &context.board, &context.facts)
                 .await
         });
-        try_join_all(work).await?;
+        all(work).await?;
         Ok(status)
     }
 

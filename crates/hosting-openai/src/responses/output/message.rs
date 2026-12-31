@@ -23,12 +23,15 @@ struct OpenPart {
 }
 
 impl OpenPart {
-    fn json(self) -> Value {
+    fn json(self, is_full: bool) -> Value {
         if self.is_refusal {
-            json!({"type": "refusal", "refusal": self.text})
-        } else {
-            json!({"type": "output_text", "text": self.text, "annotations": self.notes})
+            return json!({"type": "refusal", "refusal": self.text});
         }
+        let mut json = json!({"type": "output_text", "text": self.text, "annotations": self.notes});
+        if let Some(fields) = json.as_object_mut().filter(|_| is_full) {
+            fields.insert("logprobs".to_owned(), json!([]));
+        }
+        json
     }
 }
 
@@ -124,6 +127,7 @@ impl Writer {
     }
 
     fn open_part(&mut self, is_refusal: bool) {
+        let is_full = self.full;
         let Some(message) = &mut self.message else {
             return;
         };
@@ -135,7 +139,7 @@ impl Writer {
         };
         self.events.push("response.content_part.added", || {
             let [id, output, content] = place(message);
-            [id, output, content, ("part", empty().json())]
+            [id, output, content, ("part", empty().json(is_full))]
         });
         message.part = Some(empty());
     }
@@ -211,6 +215,7 @@ impl Writer {
     }
 
     pub(super) fn close_part(&mut self) {
+        let is_full = self.full;
         let Some(message) = &mut self.message else {
             return;
         };
@@ -218,7 +223,7 @@ impl Writer {
             return;
         };
         let is_refusal = part.is_refusal;
-        let json = part.json();
+        let json = part.json(is_full);
         let text = |key: &str| json.get(key).cloned().unwrap_or_default();
         let [id, output, content] = place(message);
         if is_refusal {

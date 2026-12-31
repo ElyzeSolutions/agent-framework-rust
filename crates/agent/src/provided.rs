@@ -88,6 +88,10 @@ impl Agent for ProvidedAgent {
         self.next.provider_keys().into_iter().chain(own).collect()
     }
 
+    fn keeps_state(&self) -> bool {
+        self.next.keeps_state()
+    }
+
     fn history_keys(&self) -> Vec<String> {
         self.next.history_keys()
     }

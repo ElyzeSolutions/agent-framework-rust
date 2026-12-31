@@ -15,10 +15,13 @@ name = "agent_framework_hosting"
 default = ["axum"]
 # Requests and answers of `axum`.
 axum = ["dep:axum", "tokio/time"]
+# Workflows with a saved state for each conversation.
+workflows = ["dep:agent-framework-rust-workflows"]
 
 [dependencies]
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-core.workspace = true
+agent-framework-rust-workflows = { workspace = true, optional = true }
 axum = { version = "0.8", default-features = false, optional = true }
 futures-util.workspace = true
 http.workspace = true
@@ -30,6 +33,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-testkit.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "test-util", "time"] }
 
@@ -38,11 +42,15 @@ all-features = true
 
 [[test]]
 name = "dotnet"
-required-features = ["axum"]
+required-features = ["axum", "workflows"]
+
+[[test]]
+name = "hosting"
+required-features = ["workflows"]
 
 [[test]]
 name = "own"
-required-features = ["axum"]
+required-features = ["axum", "workflows"]
 
 [lints]
 workspace = true

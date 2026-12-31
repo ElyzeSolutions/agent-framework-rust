@@ -1,12 +1,12 @@
 //! The `input` of a request, as messages.
 
 use agent_framework_core::types::{
-    ApprovalResponse, Content, ContentKind, FunctionCall, JsonMap, Message, Role,
+    ApprovalResponse, Content, FunctionCall, JsonMap, Message, Role,
 };
 use agent_framework_hosting::HostResult;
 use serde_json::{Value, json};
 
-use crate::input::{file_with_data, filled, reason, wrong};
+use crate::input::{file_of_type, file_with_data, filled, reason, set_name, wrong};
 use crate::media::type_of_sound;
 
 /// Turns the `input` of a request into messages: a text, or a list of parts and messages.
@@ -114,12 +114,17 @@ fn part(item: &JsonMap) -> HostResult<Content> {
 }
 
 fn image(item: &JsonMap) -> HostResult<Content> {
-    let url = item.get("image_url");
-    let url = url.and_then(|url| url.get("url")).or(url);
-    let text = || "input_image requires a non-empty string `image_url`".to_owned();
-    let url = filled(url, text)?;
-    let is_picture = url.starts_with("data:image/");
-    let content = uri("image_url", url, (!is_picture).then_some("image/*"))?;
+    let given = |key: &str| item.get(key).filter(|value| !value.is_null());
+    let url = given("image_url").map(|url| url.get("url").unwrap_or(url));
+    let content = if let Some(id) = given("file_id").filter(|_| url.is_none()) {
+        let text = || "input_image `file_id` must be a non-empty string".to_owned();
+        Content::hosted_file(filled(Some(id), text)?)
+    } else {
+        let text = || "input_image requires a non-empty string `image_url`".to_owned();
+        let url = filled(url, text)?;
+        let is_picture = url.starts_with("data:image/");
+        uri("image_url", url, (!is_picture).then_some("image/*"))?
+    };
     let detail = item.get("detail").and_then(Value::as_str);
     let own = match detail {
         Some(detail) => json!({"content_type": "input_image", "image_detail": detail}),
@@ -164,16 +169,6 @@ fn file(item: &JsonMap) -> HostResult<Content> {
     })
 }
 
-/// Gives a file its name.
-pub(crate) fn set_name(content: &mut Content, name: Option<&str>) {
-    let name = name.map(str::to_owned);
-    if let Some(media) = content.as_media_mut() {
-        media.name = name;
-    } else if let ContentKind::HostedFile(file) = &mut content.kind {
-        file.name = name;
-    }
-}
-
 fn audio(item: &JsonMap) -> HostResult<Content> {
     let audio = item.get("input_audio");
     let field = |key: &str| {
@@ -185,11 +180,7 @@ fn audio(item: &JsonMap) -> HostResult<Content> {
         })
     };
     let (data, format) = (field("data")?, field("format")?);
-    if data.starts_with("data:") {
-        return file_with_data("input_audio `data`", data, None);
-    }
-    let data = format!("data:{};base64,{data}", type_of_sound(format));
-    file_with_data("input_audio `data`", &data, None)
+    file_of_type("input_audio `data`", data, type_of_sound(format))
 }
 
 fn uri(field: &str, uri: &str, media_type: Option<&str>) -> HostResult<Content> {

@@ -1,5 +1,6 @@
 //! Where conversations live.
 
+use std::cmp::Reverse;
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -95,15 +96,15 @@ pub trait ConversationStore: Send + Sync {
 #[derive(Debug)]
 pub struct MemoryConversations {
     rows: Shelf<(Owner, String), Arc<Mutex<Row>>>,
-    /// A new conversation and an old one with the same id must not cross.
-    creating: Mutex<()>,
-    /// The ids of an owner in the order of their creation.
-    ids: Shelf<Owner, Arc<Mutex<Vec<String>>>>,
+    /// How many conversations began. A new one and an old one with the same id must not cross, so only one begins at a time.
+    begun: Mutex<u64>,
 }
 
 #[derive(Debug)]
 struct Row {
     head: Conversation,
+    /// Its place in the order of the creation.
+    place: u64,
     items: Vec<Arc<Value>>,
     ids: HashSet<String>,
 }
@@ -118,8 +119,7 @@ impl MemoryConversations {
     pub fn new(limits: ShelfLimits) -> Self {
         Self {
             rows: Shelf::new(limits),
-            creating: Mutex::default(),
-            ids: Shelf::new(limits),
+            begun: Mutex::default(),
         }
     }
 
@@ -130,39 +130,35 @@ impl MemoryConversations {
     }
 
     fn insert(&self, owner: &Owner, new: &Conversation) -> bool {
-        let _alone = lock(&self.creating);
+        let mut begun = lock(&self.begun);
         let key = (owner.clone(), new.id.clone());
         if self.rows.get(&key).is_some() {
             return false;
         }
+        *begun += 1;
         let row = Row {
             head: new.clone(),
+            place: *begun,
             items: Vec::new(),
             ids: HashSet::new(),
         };
         self.rows.put(key, Arc::new(Mutex::new(row)));
-        let ids = self.ids.get(owner).unwrap_or_default();
-        lock(&ids).push(new.id.clone());
-        self.ids.put(owner.clone(), ids);
         true
     }
 
     fn of(&self, owner: &Owner, agent_id: &str) -> Vec<Conversation> {
-        let Some(ids) = self.ids.get(owner) else {
-            return Vec::new();
-        };
-        let mut found = Vec::new();
-        // The shelf forgets a conversation after a time. Its id goes away here.
-        lock(&ids).retain(|id| {
-            let head = self.row(owner, id, |row| row.head.clone());
-            let is_here = head.is_some();
-            found.extend(head.filter(|head| {
-                head.metadata.get("agent_id").and_then(Value::as_str) == Some(agent_id)
-            }));
-            is_here
+        let rows = self.rows.find(|(of, _)| of == owner);
+        let heads = rows.iter().map(|row| {
+            let row = lock(row);
+            (row.place, row.head.clone())
         });
-        found.reverse();
-        found
+        let mut found: Vec<_> = heads
+            .filter(|(_, head)| {
+                head.metadata.get("agent_id").and_then(Value::as_str) == Some(agent_id)
+            })
+            .collect();
+        found.sort_unstable_by_key(|(place, _)| Reverse(*place));
+        found.into_iter().map(|(_, head)| head).collect()
     }
 }
 

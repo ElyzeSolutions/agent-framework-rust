@@ -23,6 +23,6 @@ pub use input::messages_from_responses_input;
 pub use output::MediaRule;
 pub use payload::ResponseHead;
 pub use request::{ResponsesRun, create_conversation_id, create_response_id, responses_to_run};
-pub use server::{ResponsesReply, ResponsesServer, ResponsesSettings};
+pub use server::{ResponseReader, ResponsesReply, ResponsesServer, ResponsesSettings};
 pub use session::{Continuation, responses_session_id};
 pub use stream::{ResponseEvents, responses_from_run, responses_from_streaming_run};

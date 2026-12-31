@@ -126,11 +126,16 @@ pub(super) fn model(result: &AgentResponse) -> Option<&str> {
 }
 
 /// The last fields of an answer: counts, notes, and why it has a gap.
-pub(super) fn end(payload: &mut JsonMap, result: &AgentResponse, status: &str) -> Result<()> {
+pub(super) fn end(
+    payload: &mut JsonMap,
+    result: &AgentResponse,
+    status: &str,
+    is_full: bool,
+) -> Result<()> {
     if let Some(metadata) = metadata(result)? {
         payload.insert("metadata".to_owned(), metadata);
     }
-    if let Some(usage) = usage(result)? {
+    if let Some(usage) = usage(result, is_full)? {
         payload.insert("usage".to_owned(), usage);
     }
     if let Some(error) = field(result, "error", false) {
@@ -173,8 +178,8 @@ fn incomplete_details(result: &AgentResponse, status: &str) -> Option<Value> {
 }
 
 /// The counts. The form of the API needs all of them, so an answer with a gap in its counts, or with counts that do not fit
-/// together, has none. A count that is no count is a mistake.
-fn usage(result: &AgentResponse) -> Result<Option<Value>> {
+/// together, has none. `fills` takes 0 for a missing detail instead. A count that is no count is a mistake.
+fn usage(result: &AgentResponse, fills: bool) -> Result<Option<Value>> {
     let given = sources(result).find_map(|source| {
         let is_response = source.get("object").and_then(Value::as_str) == Some("response");
         source
@@ -200,9 +205,10 @@ fn usage(result: &AgentResponse) -> Result<Option<Value>> {
     let input = count(UsageDetails::INPUT)?;
     let output = count(UsageDetails::OUTPUT)?;
     let total = count(UsageDetails::TOTAL)?;
-    let read = count(UsageDetails::CACHE_READ)?;
-    let written = count(UsageDetails::CACHE_CREATION)?;
-    let reasoning = count(UsageDetails::REASONING)?;
+    let detail = |name: &str| count(name).map(|count| count.or(fills.then_some(0)));
+    let read = detail(UsageDetails::CACHE_READ)?;
+    let written = detail(UsageDetails::CACHE_CREATION)?;
+    let reasoning = detail(UsageDetails::REASONING)?;
     let (Some(input), Some(output), Some(read), Some(written), Some(reasoning)) =
         (input, output, read, written, reasoning)
     else {

@@ -1,6 +1,6 @@
 //! Parts of a request that Responses, Conversations and Chat Completions share: a file with its data, and a text that must not be empty.
 
-use agent_framework_core::types::{Content, Error};
+use agent_framework_core::types::{Content, ContentKind, Error};
 use agent_framework_hosting::{HostError, HostResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -40,6 +40,16 @@ pub(crate) fn file_with_data(field: &str, data: &str, name: Option<&str>) -> Hos
     Content::uri(format!("{head},{payload}"), None).map_err(|error| invalid(reason(&error)))
 }
 
+/// The same as [`file_with_data`], when another field says the type. `data:;base64,` is an address without a type.
+pub(crate) fn file_of_type(field: &str, data: &str, kind: &str) -> HostResult<Content> {
+    let payload = data.strip_prefix("data:;base64,");
+    let payload = payload.or_else(|| (!data.starts_with("data:")).then_some(data));
+    match payload {
+        Some(payload) => file_with_data(field, &format!("data:{kind};base64,{payload}"), None),
+        None => file_with_data(field, data, None),
+    }
+}
+
 /// Reads the text in steps, so a large file needs no second place in the memory.
 fn check_base64(text: &str) -> Result<(), base64::DecodeError> {
     const STEP: usize = 4096;
@@ -62,6 +72,16 @@ fn check_base64(text: &str) -> Result<(), base64::DecodeError> {
             return Err(base64::DecodeError::InvalidByte(STEP - 1, b'='));
         }
         rest = later;
+    }
+}
+
+/// Gives a file its name.
+pub(crate) fn set_name(content: &mut Content, name: Option<&str>) {
+    let name = name.map(str::to_owned);
+    if let Some(media) = content.as_media_mut() {
+        media.name = name;
+    } else if let ContentKind::HostedFile(file) = &mut content.kind {
+        file.name = name;
     }
 }
 

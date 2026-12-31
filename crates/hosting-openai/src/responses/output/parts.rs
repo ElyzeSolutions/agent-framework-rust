@@ -32,20 +32,6 @@ pub(super) fn content_text(content: &Content) -> String {
     json_text(&Value::Object(content.to_json()))
 }
 
-/// The text of a failure in the answer.
-pub(super) fn error_text(content: &Content) -> Option<String> {
-    let ContentKind::Error(error) = &content.kind else {
-        return None;
-    };
-    let message = error.message.as_deref().filter(|text| !text.is_empty());
-    let message = message.unwrap_or("Unknown error");
-    let code = error.error_code.as_deref().filter(|code| !code.is_empty());
-    Some(match code {
-        Some(code) => format!("Error {code}: {message}"),
-        None => message.to_owned(),
-    })
-}
-
 /// What a tool gave. The reason of a failure is not for the caller: only a fixed text tells about it, when the tool wrote nothing.
 pub(super) fn result_output(result: &FunctionResult) -> Value {
     let parts = result.items.as_deref().unwrap_or_default();

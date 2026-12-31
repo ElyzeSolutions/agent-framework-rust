@@ -3,7 +3,7 @@ use agent_framework_hosting::{HostError, Owner, new_id};
 use agent_framework_testkit::Logs;
 
 #[test]
-fn a_failed_run_tells_the_caller_nothing_and_the_log_everything() {
+fn the_reason_of_a_failed_run_is_not_for_the_caller_and_not_in_the_log() {
     let logs = Logs::start();
     let error = Error::new(ErrorKind::Agent, "https://secret.example/key=abc");
 
@@ -11,8 +11,12 @@ fn a_failed_run_tells_the_caller_nothing_and_the_log_everything() {
 
     assert_eq!(told.status, 500);
     assert!(!told.to_json().to_string().contains("secret"));
-    let lines = logs.lines();
-    assert!(lines.iter().any(|(_, line)| line.contains("key=abc")));
+    let log = logs.texts().join("\n");
+    assert!(
+        log.contains("a run failed") && log.contains("Agent"),
+        "{log}"
+    );
+    assert!(!log.contains("key=abc"), "{log}");
 }
 
 #[test]

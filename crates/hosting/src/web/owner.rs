@@ -28,6 +28,9 @@ use crate::{HostError, HostResult, Owner};
 /// ```
 ///
 /// A program for one person says so: `OwnerRule::new(|_| Owner::new("me").ok())`.
+///
+/// A browser sends a cookie also when a page of somebody else makes the request. The routers do not look at the origin of a request, so a
+/// sign-in with a cookie needs a layer that does.
 #[derive(Clone)]
 pub struct OwnerRule(Arc<Rule>);
 

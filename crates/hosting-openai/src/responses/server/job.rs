@@ -17,8 +17,8 @@ use crate::page::Page;
 use crate::responses::stream::Ending;
 use crate::responses::{ResponseEvent, ResponseEvents};
 
-/// The last item of the conversation that the agent knows.
-const KNOWN: &str = "hosting_openai.known_item";
+/// The last item of the conversation that the agent knows. The line in front hides the key from an inner agent.
+const KNOWN: &str = "_hosting_openai.known_item";
 
 /// Which session the run needs.
 #[derive(Debug, Clone)]
@@ -100,17 +100,23 @@ impl Job {
             ..RunRequest::new(messages)
         };
         let agent = self.agent.agent().await?;
-        let (talk, input) = (self.talk, self.input);
+        let (talk, input) = (self.talk.as_ref(), self.input);
         let read = async |run: AgentStream| {
             let ending = follow(run, session.session(), events, reader).await?;
             if let Some(talk) = talk {
-                write(&talk, session.session(), input, &ending).await?;
+                write(talk, session.session(), input, &ending).await?;
             }
             Ok(ending)
         };
-        session
-            .run(&*agent as &dyn Agent, request, &self.stop, read)
-            .await
+        let end = session.run(&*agent as &dyn Agent, request, &self.stop, read);
+        let end = end.await;
+        if let Some(talk) = talk
+            && let Ok(None) = talk.store.get(&talk.owner, &talk.id).await
+        {
+            // The run saved its session after somebody deleted the conversation, and nobody could delete the session any more.
+            self.agent.session_store().delete(&self.key).await?;
+        }
+        end
     }
 
     /// The items that came into the conversation without this agent, as messages.

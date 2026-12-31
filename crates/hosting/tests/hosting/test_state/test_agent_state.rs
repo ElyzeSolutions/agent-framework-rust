@@ -8,8 +8,12 @@ use agent_framework_agent::{MemorySessionStore, SessionKey, SessionStore};
 use agent_framework_core::types::Result;
 use agent_framework_core::{Agent, BoxFuture, Session};
 use agent_framework_hosting::AgentState;
-use agent_framework_testkit::{ActingAgent, in_time};
+use agent_framework_telemetry::LoggedAgent;
+use agent_framework_testkit::{ActingAgent, Logs, in_time};
+use agent_framework_workflows::{FunctionWorkflow, RunContext};
 use futures_util::future::join_all;
+
+use crate::workflows::echo;
 
 /// Remembers the calls. Each one gives way to the other tasks first.
 #[derive(Default)]
@@ -229,4 +233,54 @@ async fn test_get_or_create_session_reuses_a_session_set_on_the_state() {
     assert!(!known.contains("mark"));
     assert_eq!(session.id(), known.id());
     assert_eq!(store.saves().len(), 1);
+}
+
+fn is_refused(result: Result<Arc<dyn Agent>>) {
+    let error = result.err().unwrap();
+    let text = error.to_string();
+    assert!(
+        text.contains("keeps the state of its conversation"),
+        "{text}"
+    );
+}
+
+/// A graph and a function as agents.
+fn workflow_agents() -> [Arc<dyn Agent>; 2] {
+    let graph = echo().unwrap().as_agent().build().unwrap();
+    let function = async |text: String, _: RunContext| Ok(text);
+    let function = FunctionWorkflow::builder("echo", function).build();
+    [
+        Arc::new(graph),
+        Arc::new(function.as_agent().build().unwrap()),
+    ]
+}
+
+/// The type of an agent does not say that it is a workflow, so the first use refuses it.
+#[tokio::test]
+async fn test_rejects_workflow_agent_instance() {
+    for agent in workflow_agents() {
+        let logs = Logs::start();
+        is_refused(AgentState::from_shared(Arc::clone(&agent)).agent().await);
+        assert!(logs.texts().join(" ").contains("WorkflowState"));
+        // A wrapper does not hide it.
+        is_refused(
+            AgentState::new(LoggedAgent::from_shared(agent))
+                .agent()
+                .await,
+        );
+    }
+}
+
+/// A new one for each request shares nothing, so it is allowed. Python refuses it, too.
+#[tokio::test]
+async fn test_rejects_workflow_agent_from_factory() {
+    let once = AgentState::from_factory("flow", async || {
+        echo().and_then(|flow| flow.as_agent().build())
+    });
+    is_refused(once.agent().await);
+    let each = AgentState::from_factory_each_time("flow", async || {
+        echo().and_then(|flow| flow.as_agent().build())
+    });
+    let (first, second) = (each.agent().await.unwrap(), each.agent().await.unwrap());
+    assert!(!Arc::ptr_eq(&first, &second));
 }

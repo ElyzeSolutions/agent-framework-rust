@@ -25,9 +25,12 @@ agent-framework-rust-transport = { path = "../transport", version = "0.1.0", def
 http.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# Requests at the same time wait for one new token, and a program can wait for an update of memories or for an evaluation.
-tokio = { workspace = true, features = ["macros", "sync", "time"] }
+# Requests at the same time wait for one new token, and a program can wait for an update of memories or for an evaluation. The upload
+# reads a file, and deletes the files of a stopped call.
+tokio = { workspace = true, features = ["fs", "macros", "rt", "sync", "time"] }
 tracing.workspace = true
+# Separates the parts of an upload.
+uuid.workspace = true
 
 [dev-dependencies]
 agent-framework-rust-testkit.workspace = true

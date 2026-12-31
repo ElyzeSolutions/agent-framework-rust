@@ -20,9 +20,11 @@ mod feature_usage_user_agent_policy_tests;
 #[path = "../common/foundry.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod foundry;
+mod foundry_agent_extensions_tests;
 mod foundry_agent_tests;
 mod foundry_ai_tool_tests;
 mod foundry_chat_client_tests;
+mod foundry_chat_client_vector_store_tests;
 mod foundry_eval_converter_tests;
 mod foundry_evals_tests;
 mod foundry_feature_usage_activation_tests;
@@ -36,4 +38,7 @@ mod project_responses_client_extensions_tests;
 #[expect(dead_code, reason = "the tests of the crate openai use more of it")]
 mod requests;
 mod served_model_policy_tests;
+#[path = "../common/stores.rs"]
+#[expect(dead_code, reason = "the own tests use more of it")]
+mod stores;
 mod testable_ai_project_client_tests;

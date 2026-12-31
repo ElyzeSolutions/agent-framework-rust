@@ -1,12 +1,8 @@
 //! Starts a run at the service and waits for its end.
 
-use std::time::Duration;
-
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{StopReason, StopToken};
 use agent_framework_evaluation::{EvalItemResult, EvalResults, RunStatus};
-use agent_framework_openai::response::ServiceError;
-use agent_framework_transport::{TransportError, TransportErrorKind};
 use http::Method;
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep, timeout};
@@ -14,9 +10,6 @@ use tokio::time::{Instant, sleep, timeout};
 use super::{Inner, PROVIDER, read};
 use crate::chat::FOLDER;
 use crate::project::encoded;
-
-/// How often one question is asked again when the service has a short problem.
-const TRIES: u32 = 3;
 
 /// What a run measures and the data for it.
 pub(super) struct Plan {
@@ -153,42 +146,10 @@ impl Inner {
     /// Reads from the service. A run takes minutes and costs money, so a short problem of the connection does not end it.
     async fn get(&self, path: &str) -> Result<Value> {
         let path = format!("{FOLDER}{path}");
-        let mut tries = 1;
-        loop {
-            let error = match self.project.call(Method::GET, &path, None, &[]).await {
-                Ok(found) => return Ok(found),
-                Err(error) if tries < TRIES && is_short(&error) => error,
-                Err(error) => return Err(error),
-            };
-            tracing::debug!(%error, tries, "the service has a problem, so the same question comes again");
-            tries += 1;
-            let wanted = error.downcast_ref::<ServiceError>();
-            let wanted = wanted
-                .and_then(ServiceError::retry_after)
-                .unwrap_or(Duration::ZERO);
-            sleep(self.interval.max(wanted).min(self.limit)).await;
-        }
+        self.project
+            .ask(&path, &[], self.interval, self.limit)
+            .await
     }
-}
-
-/// True for a problem that can be gone a moment later.
-fn is_short(error: &Error) -> bool {
-    if let Some(error) = error.downcast_ref::<ServiceError>() {
-        let status = error.status.map(|status| status.as_u16());
-        return matches!(status, Some(408 | 429 | 500..=599));
-    }
-    let kind = error
-        .downcast_ref::<TransportError>()
-        .map(TransportError::kind);
-    matches!(
-        kind,
-        Some(
-            TransportErrorKind::Connect
-                | TransportErrorKind::Interrupted
-                | TransportErrorKind::TimedOut
-                | TransportErrorKind::Busy
-        )
-    )
 }
 
 fn stopped(reason: StopReason) -> Error {

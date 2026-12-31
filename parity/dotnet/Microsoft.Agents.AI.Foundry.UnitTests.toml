@@ -151,6 +151,28 @@ new = [
   "FoundryEvalsTests.cs::FoundryEvalsTests::ParseRubricScores_NonApplicableDimension_KeepsNullScoreWhenMissing",
   # foundry: an evaluator shows its name and its version, so a log can tell two versions of a rubric apart.
   "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_DescribesEvaluatorKindAndVersion",
+  # foundry: files of a project: POST openai/v1/files with a form, and DELETE openai/v1/files/{id}, for the project of a chat client and of an agent. Python has no function for it.
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode1_UploadsViaProjectOpenAIClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_Mode2_UploadsViaProjectOpenAIClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_FileNotFound_ThrowsFileNotFoundExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_Mode1_CallsDeleteOnFileClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_Mode2_CallsDeleteOnFileClientAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_EmptyId_ThrowsArgumentExceptionAsync",
+  # foundry: vector stores of a project: upload, create, wait until the service has read the files, and delete the uploaded files when a later step fails.
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_UploadsThenCreates_WithFileIds_ReturnsVectorStoreAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_WithExpiresAfter_SerializesLastActiveAtAnchorAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_WithNullExpiresAfter_OmitsExpirationPolicyAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_PollsUntilStoreLeavesInProgress_Async",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_PollingTimeout_ThrowsTimeoutExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_MidUploadFailure_DeletesAlreadyUploadedFilesAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_MidUploadFailure_CleanupSwallowsDeleteErrorsAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_Mode1_CallsDeleteAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_Mode2_CallsDeleteAsync",
+  # foundry: the same files and vector stores, reached from an agent through its client and its project.
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::UploadFileAsync_Forwards_ToInnerFoundryChatClient_Async",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteFileAsync_Forwards_ToInnerFoundryChatClient_Async",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::CreateVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteVectorStoreAsync_Forwards_ToInnerFoundryChatClient_Async",
 ]
 
 # The Python test with the same behavior.
@@ -435,6 +457,15 @@ tests = [
   "Memory/FoundryMemoryProviderTests.cs::FoundryMemoryProviderTests::StateInitializer_Throws_WhenScopeIsNull",
   "ClientHeadersExtensionsTests.cs::ClientHeadersExtensionsTests::WithClientHeader_RejectsNullName",
   "ClientHeadersExtensionsTests.cs::ClientHeadersExtensionsTests::WithClientHeader_RejectsNullValue",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_NullFilePath_ThrowsArgumentNullExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_NullId_ThrowsArgumentExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_NullName_ThrowsArgumentExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_NullFilePaths_ThrowsArgumentNullExceptionAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_NullId_ThrowsArgumentExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::UploadFileAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteFileAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::CreateVectorStoreAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
+  "FoundryAgentExtensionsTests.cs::FoundryAgentExtensionsTests::DeleteVectorStoreAsync_NullAgent_ThrowsArgumentNullExceptionAsync",
 ]
 
 [[skip]]
@@ -623,4 +654,19 @@ tests = [
   "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_Default_IsNotValid",
   "FoundryEvalsTests.cs::FoundryEvalsTests::FoundryEvaluatorSpec_EnsureValid_DefaultThrows",
   "FoundryEvalsTests.cs::FoundryEvalsTests::EnsureAllSpecsValid_DefaultEntry_ThrowsWithParamName",
+]
+
+[[skip]]
+reason = "C# only: these tests give a token that is cancelled already. In Rust a call stops when the program drops its future, and an own test shows that a stopped upload deletes its files again."
+tests = [
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::UploadFileAsync_HonorsCancellationAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteFileAsync_HonorsCancellationAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_HonorsCancellationAsync",
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::DeleteVectorStoreAsync_HonorsCancellationAsync",
+]
+
+[[skip]]
+reason = "The same request as `CreateVectorStoreAsync_WithNullExpiresAfter_OmitsExpirationPolicyAsync`, which also makes a store without a file."
+tests = [
+  "FoundryChatClientVectorStoreTests.cs::FoundryChatClientVectorStoreTests::CreateVectorStoreAsync_EmptyFilesList_CreatesEmptyStoreAsync",
 ]

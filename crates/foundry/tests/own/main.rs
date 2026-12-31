@@ -19,6 +19,7 @@ mod embedding;
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod embeddings;
 mod evals;
+mod files;
 #[path = "../common/foundry.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod foundry;
@@ -32,5 +33,7 @@ mod requests;
 #[path = "../common/evals.rs"]
 #[expect(dead_code, reason = "the tests of Python use more of it")]
 mod runs;
+#[path = "../common/stores.rs"]
+mod stores;
 mod tokens;
 mod tools;

@@ -1,15 +1,20 @@
 //! Requests to a project that are no model calls: JSON in, JSON out.
 
 use std::fmt::Write as _;
+use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_openai::response::{ServiceError, service_error};
-use agent_framework_transport::{Transport, TransportError, TransportRequest};
+use agent_framework_transport::{Transport, TransportError, TransportErrorKind, TransportRequest};
 use http::header::{ACCEPT, CONTENT_TYPE};
 use http::{HeaderName, HeaderValue, Method};
 use serde_json::Value;
+use tokio::time::sleep;
 
 use super::FoundryProject;
+
+/// How often one question is asked when the service has a short problem.
+const TRIES: u32 = 3;
 
 const LONGEST_BODY: usize = 64 * 1024 * 1024;
 
@@ -23,6 +28,32 @@ impl FoundryProject {
         headers: &[(&'static str, &'static str)],
     ) -> Result<Value> {
         call(&*self.0.transport, method, path, body, headers).await
+    }
+
+    /// Reads something that a long work waits for. A short problem of the connection does not end that work, so the same question comes
+    /// again after a pause.
+    pub(crate) async fn ask(
+        &self,
+        path: &str,
+        headers: &[(&'static str, &'static str)],
+        pause: Duration,
+        longest: Duration,
+    ) -> Result<Value> {
+        let mut tries = 1;
+        loop {
+            let error = match self.call(Method::GET, path, None, headers).await {
+                Ok(found) => return Ok(found),
+                Err(error) if tries < TRIES && is_short(&error) => error,
+                Err(error) => return Err(error),
+            };
+            tracing::debug!(%error, tries, "the service has a problem, so the same question comes again");
+            tries += 1;
+            let wanted = error.downcast_ref::<ServiceError>();
+            let wanted = wanted
+                .and_then(ServiceError::retry_after)
+                .unwrap_or(Duration::ZERO);
+            sleep(pause.max(wanted).min(longest)).await;
+        }
     }
 }
 
@@ -46,6 +77,14 @@ pub(crate) async fn call(
         let value = HeaderValue::from_static(value);
         request.headers.insert(name, value);
     }
+    exchange(transport, request).await
+}
+
+/// Sends one request and reads the JSON of the answer. An empty answer is `null`.
+pub(crate) async fn exchange(
+    transport: &dyn Transport,
+    request: TransportRequest,
+) -> Result<Value> {
     let answer = transport.send(request).await.map_err(no_answer)?;
     let body = answer.body.read(LONGEST_BODY).await.map_err(no_answer);
     if !answer.status.is_success() {
@@ -64,6 +103,26 @@ pub(crate) async fn call(
         let text = "The Foundry project answered with something that is not JSON.";
         Error::new(ErrorKind::Integration, text).with_source(error)
     })
+}
+
+/// True for a problem that can be gone a moment later.
+fn is_short(error: &Error) -> bool {
+    if let Some(error) = error.downcast_ref::<ServiceError>() {
+        let status = error.status.map(|status| status.as_u16());
+        return matches!(status, Some(408 | 429 | 500..=599));
+    }
+    let kind = error
+        .downcast_ref::<TransportError>()
+        .map(TransportError::kind);
+    matches!(
+        kind,
+        Some(
+            TransportErrorKind::Connect
+                | TransportErrorKind::Interrupted
+                | TransportErrorKind::TimedOut
+                | TransportErrorKind::Busy
+        )
+    )
 }
 
 fn no_answer(error: TransportError) -> Error {

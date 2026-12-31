@@ -6,6 +6,7 @@
 //! - [`definition`]: what a project knows about an agent, and how a program publishes one.
 //! - [`embeddings`]: texts become vectors, with a model of a project or of a Foundry resource.
 //! - [`evals`]: the evaluators of a project.
+//! - [`files`]: files and vector stores for the tools of a project.
 //! - [`memory`]: what a project remembers about a person.
 //! - [`tools`]: the tools that Foundry runs.
 
@@ -16,6 +17,7 @@ pub mod definition;
 pub mod embeddings;
 pub mod evals;
 mod features;
+pub mod files;
 pub mod memory;
 pub mod project;
 pub mod tools;

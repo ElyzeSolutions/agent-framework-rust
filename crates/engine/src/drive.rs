@@ -113,7 +113,7 @@ async fn run_calls(
         Err(error) => return Err(run.abort_unknown(response, calls, error).await),
     };
     run.keep_answer_of_batch(&response);
-    let done = run.execute(steps).await;
+    let done = run.execute(steps, out).await;
     if let Some(error) = done.failure {
         return Err(run.abort(response, done.calls, error).await);
     }

@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use agent_framework_core::types::{Content, Error, FunctionCall, JsonMap};
 use agent_framework_core::{
-    Endpoint, MiddlewareFuture, Next, ResultProperties, RunEvent, Tool, ToolCall, ToolContext,
-    ToolError, ToolStatus,
+    Endpoint, MiddlewareFuture, Next, Progress, ResultProperties, RunEvent, Tool, ToolCall,
+    ToolContext, ToolError, ToolStatus,
 };
 
 use futures_util::FutureExt as _;
@@ -31,6 +31,8 @@ pub(super) struct Track {
     ended: Mutex<Option<Ended>>,
     /// The observer knows the start of the call and not its end.
     is_open: AtomicBool,
+    /// What the tool says about its work.
+    pub(super) progress: Progress,
 }
 
 impl Track {
@@ -42,6 +44,7 @@ impl Track {
 
     fn end(&self, ended: Ended) {
         *self.ended.lock().unwrap_or_else(PoisonError::into_inner) = Some(ended);
+        self.progress.close();
         self.is_open.store(false, Ordering::Release);
     }
 }
@@ -89,7 +92,7 @@ pub(super) async fn one_call(
     }
     track.is_open.store(true, Ordering::Release);
     let id = crate::contents::id_of(&call).map(str::to_owned);
-    let (ended, status) = run_call(&scope, executable).await;
+    let (ended, status) = run_call(&scope, executable, &track.progress).await;
     let abort = match &ended.after {
         After::Abort(error) => Some(error.clone()),
         _ => None,
@@ -122,7 +125,11 @@ pub(super) fn started_event(call: &Content) -> RunEvent {
     )
 }
 
-async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) {
+async fn run_call(
+    scope: &Scope,
+    executable: Executable,
+    progress: &Progress,
+) -> (Ended, ToolStatus) {
     let Executable {
         call,
         tool,
@@ -138,6 +145,7 @@ async fn run_call(scope: &Scope, executable: Executable) -> (Ended, ToolStatus) 
     };
     let is_counted = counts(Some(&tool));
     let mut state = prepare(scope, &call, tool, is_approved);
+    state.call.context.progress = progress.clone();
     let body = Body {
         checked: state.checked,
         approved: Approved::of(&call, &state.call),

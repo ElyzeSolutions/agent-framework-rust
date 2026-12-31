@@ -3,6 +3,7 @@
 mod changed;
 pub(crate) mod classify;
 mod one_call;
+mod progress;
 pub(crate) mod result;
 mod waves;
 

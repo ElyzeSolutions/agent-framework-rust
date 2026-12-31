@@ -61,7 +61,7 @@ impl Run {
                 return Err(self.abort_replay(slots, error).await);
             }
         };
-        let done = self.execute(plan.steps).await;
+        let done = self.execute(plan.steps, out).await;
         if let Some(error) = done.failure {
             return Err(self.abort_replay(done.calls, error).await);
         }

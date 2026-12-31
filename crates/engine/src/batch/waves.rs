@@ -9,7 +9,9 @@ use tokio::task::JoinSet;
 use tracing::Instrument as _;
 
 use super::one_call::{Scope, Track, one_call};
+use super::progress::{self, Follower};
 use super::{Done, Executable, Slot, Step, result};
+use crate::drive::Out;
 use crate::run::{Run, stopped};
 
 /// A call with its place in the batch.
@@ -17,7 +19,7 @@ type Placed = (usize, Executable);
 
 impl Run {
     /// Runs a batch. The results have the order of the model. The ends of the calls can have any order.
-    pub(crate) async fn execute(&mut self, steps: Vec<Step>) -> Done {
+    pub(crate) async fn execute(&mut self, steps: Vec<Step>, out: &Out) -> Done {
         let mut calls = Vec::with_capacity(steps.len());
         let mut waiting: Vec<Placed> = Vec::new();
         for (place, step) in steps.into_iter().enumerate() {
@@ -49,7 +51,8 @@ impl Run {
             .refuse_calls_without_place(&mut waiting, &mut calls)
             .await;
         if failure.is_none() {
-            failure = run_waves(&scope, waiting, &tracks).await;
+            let followers = self.followers(&waiting, &tracks);
+            failure = run_and_show(run_waves(&scope, waiting, &tracks), followers, out).await;
         }
         for (slot, track) in calls.iter_mut().zip(tracks) {
             let (ended, is_uncertain) = track.take();
@@ -66,6 +69,18 @@ impl Run {
             }
         }
         Done { calls, failure }
+    }
+
+    /// Without a reader of updates, nobody follows the calls.
+    fn followers(&self, waiting: &[Placed], tracks: &[Arc<Track>]) -> Vec<Follower> {
+        if !self.setup.has_updates() {
+            return Vec::new();
+        }
+        let calls = waiting.iter().filter_map(|(place, executable)| {
+            let track = tracks.get(*place)?;
+            Some(Follower::new(&executable.call, &track.progress))
+        });
+        calls.collect()
     }
 
     fn tool_context(&self) -> ToolContext {
@@ -128,6 +143,25 @@ impl Run {
 /// True when a call takes a place under the limit of tool calls.
 pub(super) fn counts(tool: Option<&Tool>) -> bool {
     tool.is_none_or(|tool| tool.spec().counts)
+}
+
+/// Runs the waves and shows the progress of their calls beside them. After a good end, the reader gets the last values first: the
+/// results come behind them.
+async fn run_and_show(
+    waves: impl Future<Output = Option<Error>>,
+    followers: Vec<Follower>,
+    out: &Out,
+) -> Option<Error> {
+    let waves = std::pin::pin!(waves);
+    let shown = std::pin::pin!(progress::show(followers, out));
+    match select(waves, shown).await {
+        Either::Left((None, shown)) => {
+            shown.await;
+            None
+        }
+        Either::Left((failure, _)) => failure,
+        Either::Right(((), waves)) => waves.await,
+    }
 }
 
 /// Runs all waves. The answer is the reason why the batch stopped before its end.

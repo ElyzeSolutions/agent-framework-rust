@@ -2,7 +2,9 @@
 
 use std::collections::HashSet;
 
-use agent_framework_core::types::{Content, ContentKind, Error, ErrorKind, Result, Role};
+use agent_framework_core::types::{
+    AgentResponseUpdate, Content, ContentKind, Error, ErrorKind, Result, Role,
+};
 use serde_json::{Value, json};
 
 use super::MediaRule;
@@ -30,6 +32,7 @@ pub(in crate::responses) struct Writer {
     pub(super) works: Vec<OpenWork>,
     message_id: Option<String>,
     role: Option<Role>,
+    author: Option<String>,
     pub(super) used_ids: HashSet<String>,
 }
 
@@ -47,6 +50,7 @@ impl Writer {
             works: Vec::new(),
             message_id: None,
             role: None,
+            author: None,
             used_ids: HashSet::new(),
         }
     }
@@ -79,27 +83,29 @@ impl Writer {
         Ok(())
     }
 
-    /// Adds the contents of one piece of a stream. Another role or another id of the message begins a new message.
-    pub(in crate::responses) fn add_piece(
-        &mut self,
-        id: Option<&str>,
-        role: Option<&Role>,
-        contents: &[Content],
-    ) -> Result<()> {
-        let id = id.filter(|id| !id.is_empty());
+    /// Adds the contents of one piece of a stream. Another id of the message, another role or another author begins a new message.
+    pub(in crate::responses) fn add_piece(&mut self, update: &AgentResponseUpdate) -> Result<()> {
+        let filled = |text: &'_ Option<String>| text.clone().filter(|text| !text.is_empty());
+        let (id, author) = (filled(&update.message_id), filled(&update.author_name));
         let differs = |old: Option<&str>, new: Option<&str>| matches!((old, new), (Some(old), Some(new)) if old != new);
-        if differs(self.message_id.as_deref(), id)
+        let role = update.role.as_ref();
+        if differs(self.message_id.as_deref(), id.as_deref())
             || differs(self.role.as_ref().map(Role::as_str), role.map(Role::as_str))
+            || differs(self.author.as_deref(), author.as_deref())
         {
             self.close_all();
         }
-        if let Some(id) = id {
-            self.message_id = Some(id.to_owned());
+        if id.is_some() {
+            self.message_id = id;
+        }
+        if author.is_some() {
+            self.author = author;
         }
         if let Some(role) = role {
             self.role = Some(role.clone());
         }
-        contents.iter().try_for_each(|content| self.add(content))
+        let mut contents = update.contents.iter();
+        contents.try_for_each(|content| self.add(content))
     }
 
     /// Ends the items that are still open.

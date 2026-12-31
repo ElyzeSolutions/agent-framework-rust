@@ -17,8 +17,8 @@ use crate::page::Page;
 use crate::responses::stream::Ending;
 use crate::responses::{ResponseEvent, ResponseEvents};
 
-/// The last item of the conversation that the agent knows.
-const KNOWN: &str = "hosting_openai.known_item";
+/// The last item of the conversation that the agent knows. The line in front hides the key from an inner agent.
+const KNOWN: &str = "_hosting_openai.known_item";
 
 /// Which session the run needs.
 #[derive(Debug, Clone)]

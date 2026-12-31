@@ -2,7 +2,9 @@
 
 use agent_framework_core::transcript::{Entry, Origin};
 use agent_framework_core::types::Message;
-use agent_framework_core::types::{Content, FunctionCall, OtherContent, Phase, Raw, Role};
+use agent_framework_core::types::{
+    Content, FunctionCall, FunctionResult, OtherContent, Phase, Raw, Role,
+};
 use agent_framework_core::{ChatOptions, ChatRequest, Instructions};
 use serde_json::{Value, json};
 
@@ -215,4 +217,36 @@ fn the_phase_of_a_text_goes_back() {
     assert_eq!(stateless(&[message.clone()])[0]["phase"], "commentary");
     message.role = Role::USER;
     assert!(stateless(&[message])[0].get("phase").is_none());
+}
+
+/// The service takes a list only when each entry is an input. Python sends every list, and the request fails.
+#[test]
+fn a_list_of_data_is_a_text() {
+    let output = |value: Value| {
+        let result = Content::from(FunctionResult {
+            result: Some(value),
+            ..FunctionResult::new("call_1", Vec::new())
+        });
+        stateless(&[Message::tool(vec![result])])[0]["output"].clone()
+    };
+    let parts = json!([{"type": "input_text", "text": "a"}]);
+    assert_eq!(output(parts.clone()), parts);
+    assert_eq!(output(json!([1, "ü"])), r#"[1, "\u00fc"]"#);
+    assert!(output(json!([{"type": "city", "a": 1}])).is_string());
+}
+
+/// A tool that says nothing about an output did not print the word for nothing. Python sends `None`.
+#[test]
+fn a_shell_output_of_null_is_empty() {
+    let result = Content::from(FunctionResult {
+        result: Some(json!({"stdout": null, "stderr": null, "exit_code": 2})),
+        ..FunctionResult::new("sh_1", Vec::new())
+    });
+    let result = result.with_property("openai", json!({"shell_output_type": "shell_call_output"}));
+    let expected =
+        json!([{"stdout": "", "stderr": "", "outcome": {"type": "exit", "exit_code": 2}}]);
+    assert_eq!(
+        stateless(&[Message::tool(vec![result])])[0]["output"],
+        expected
+    );
 }

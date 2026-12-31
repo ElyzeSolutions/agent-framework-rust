@@ -10,11 +10,12 @@ use super::search::wrong;
 const ENCRYPTED: &str = "reasoning.encrypted_content";
 
 /// Keys of open options that are not fields of this API, or that the client writes itself.
-const NOT_FIELDS: [&str; 16] = [
+const NOT_FIELDS: [&str; 17] = [
     "continuation_token",
     "conversation_id",
     "extra_body",
     "extra_headers",
+    "extra_query",
     "frequency_penalty",
     "input",
     "logit_bias",

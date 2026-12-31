@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use agent_framework_core::types::{Error, ErrorKind, Result};
+use agent_framework_core::types::{ContinuationToken, Error, ErrorKind, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, ChatStream, Delivery};
 use agent_framework_transport::TransportRequest;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderName, HeaderValue};
@@ -64,19 +64,23 @@ impl Inner {
             local_shell: local_shell_name(&options.tools).map(str::to_owned),
             ..AnswerContext::default()
         };
+        let mut query = extra_query(options)?;
         let mut model = None;
         let mut out = if let Some(token) = &options.continuation_token {
             options.validate()?;
             let id = response_id(token.0.get("response_id"))?;
             context.continues = Some(id.to_owned());
             let path = format!("responses/{}", wire::encoded(id));
-            let stream = streamed.then_some("stream=true");
-            TransportRequest::new(Method::GET, self.path(path, stream), Vec::new())
+            if streamed {
+                query.insert(0, ("stream".to_owned(), "true".to_owned()));
+                query.extend(position(token)?);
+            }
+            TransportRequest::new(Method::GET, self.path(path, &query), Vec::new())
         } else {
             let body = self.prepare(&request)?;
             let name = body.fields.get("model").and_then(Value::as_str);
             model = name.map(str::to_owned);
-            let path = self.path("responses".to_owned(), None);
+            let path = self.path("responses".to_owned(), &query);
             let mut out = TransportRequest::new(Method::POST, path, body.to_bytes()?);
             let json = HeaderValue::from_static("application/json");
             out.headers.insert(CONTENT_TYPE, json);
@@ -100,12 +104,19 @@ impl Inner {
         Ok((out, context))
     }
 
-    fn path(&self, path: String, more: Option<&str>) -> String {
-        let query: Vec<_> = more.into_iter().chain(self.query.as_deref()).collect();
-        if query.is_empty() {
+    fn path(&self, path: String, query: &[(String, String)]) -> String {
+        let mut all: Vec<_> = query
+            .iter()
+            .map(|(name, value)| format!("{}={}", wire::encoded(name), wire::encoded(value)))
+            .collect();
+        // A version of this one call wins.
+        if !query.iter().any(|(name, _)| name == "api-version") {
+            all.extend(self.query.clone());
+        }
+        if all.is_empty() {
             path
         } else {
-            format!("{path}?{}", query.join("&"))
+            format!("{path}?{}", all.join("&"))
         }
     }
 
@@ -131,6 +142,36 @@ fn response_id(id: Option<&Value>) -> Result<&str> {
         .and_then(Value::as_str)
         .filter(|id| id.bytes().any(|byte| byte != b'.'));
     id.ok_or_else(|| wrong("continuation_token requires a response_id."))
+}
+
+/// Where a stream goes on: after the event with this number. A token without it asks for the whole stream.
+fn position(token: &ContinuationToken) -> Result<Option<(String, String)>> {
+    let Some(number) = token.0.get("sequence_number").filter(|it| !it.is_null()) else {
+        return Ok(None);
+    };
+    let number = number.as_u64();
+    let number = number.ok_or_else(|| wrong("The sequence_number of a token must be a number."))?;
+    Ok(Some(("starting_after".to_owned(), number.to_string())))
+}
+
+/// The open option `extra_query`: more parameters of the address, for example for a gateway.
+fn extra_query(options: &ChatOptions) -> Result<Vec<(String, String)>> {
+    let refused = || wrong("extra_query must be a mapping with texts, numbers or booleans.");
+    let fields = match options.extra.get("extra_query") {
+        None | Some(Value::Null) => return Ok(Vec::new()),
+        Some(Value::Object(fields)) => fields,
+        Some(_) => return Err(refused()),
+    };
+    let fields = fields.iter().filter(|(_, value)| !value.is_null());
+    let mut query = fields
+        .map(|(name, value)| match value {
+            Value::String(text) => Ok((name.clone(), text.clone())),
+            Value::Number(_) | Value::Bool(_) => Ok((name.clone(), value.to_string())),
+            _ => Err(refused()),
+        })
+        .collect::<Result<Vec<_>>>()?;
+    query.sort_unstable();
+    Ok(query)
 }
 
 /// Headers of this one call: in its values, or in the open options.

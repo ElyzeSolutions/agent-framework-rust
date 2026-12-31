@@ -8,7 +8,9 @@ use agent_framework_openai::client::ExtraHeaders;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 use serde_json::{Value, json};
 
-use crate::requests::{Service, builder, client, client_of, hello, map, open, run, send, whole};
+use crate::requests::{
+    Service, body_of, builder, client, client_of, hello, map, open, run, send, whole,
+};
 
 const ENDPOINT: &str = "https://test.openai.azure.com";
 
@@ -220,4 +222,102 @@ fn many_calls_can_use_one_client() {
         futures_util::future::join_all(calls).await
     });
     assert_eq!(service.requests().len(), 20);
+}
+
+/// As in Python: a field of `extra_body` takes the place of the one that the client wrote.
+#[test]
+fn an_extra_body_wins_over_the_fields_of_the_client() {
+    let tool = json!({"type": "web_search"});
+    let item = json!({"type": "message", "role": "user", "content": "own"});
+    let extra = json!({"input": [item], "tools": [tool], "model": "other", "more": {"a": null}});
+    let mut options = open(json!({"extra_body": extra, "tools": [{"type": "computer"}]}));
+    options.temperature = Some(0.5);
+    let sent = body_of(options);
+    assert_eq!(sent["input"], json!([item]));
+    assert_eq!(sent["tools"], json!([tool]));
+    assert_eq!(sent["model"], "other");
+    assert_eq!(sent["more"], json!({"a": null}));
+    assert_eq!(sent["temperature"], 0.5);
+    let text = body_of(open(json!({"extra_body": {"input": "own"}})));
+    assert_eq!(
+        text["input"],
+        json!([{"type": "message", "role": "user", "content": "own"}])
+    );
+}
+
+/// The client reads the answer in the form that the caller wants. Another value here would break it.
+#[test]
+fn an_extra_body_does_not_choose_the_form_of_the_answer() {
+    let service = Service::new();
+    let options = open(json!({"extra_body": {"stream": true}}));
+    let _ = send(&client_of(&service), whole(hello(options)));
+    assert_eq!(service.body()["stream"], false);
+    for wrong in [json!("a"), json!({"input": 1}), json!({"tools": "a"})] {
+        let request = hello(open(json!({"extra_body": wrong})));
+        let error = client().prepare(&request).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
+    }
+}
+
+/// These are no fields of the body: the service refuses a field that it does not know.
+#[test]
+fn an_extra_query_goes_into_the_address() {
+    let service = Service::new();
+    let query = json!({"b": "x y&z", "a": 1, "c": true, "d": null});
+    let options = open(json!({"extra_query": query}));
+    let _ = send(&client_of(&service), hello(options));
+    assert_eq!(service.request().path, "responses?a=1&b=x%20y%26z&c=true");
+    assert!(service.body().get("extra_query").is_none());
+    for wrong in [json!("a=1"), json!({"a": {"b": 1}})] {
+        let request = hello(open(json!({"extra_query": wrong})));
+        let error = send(&client_of(&service), request).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
+    }
+    assert_eq!(service.requests().len(), 1);
+}
+
+#[test]
+fn a_version_of_one_call_wins_at_azure() {
+    let service = Service::new();
+    let seen = service.clone();
+    let client = builder()
+        .model("test-model")
+        .api_key("test-key")
+        .azure_endpoint(ENDPOINT)
+        .connect_with(|_| Ok(service))
+        .build()
+        .unwrap();
+    let options = open(json!({"extra_query": {"api-version": "2025-04-01-preview"}}));
+    let _ = send(&client, hello(options));
+    let path = seen.request().path;
+    assert_eq!(path, "responses?api-version=2025-04-01-preview");
+}
+
+/// .NET keeps the number of the last event in its token, so a broken stream goes on after it.
+#[test]
+fn a_token_with_a_position_goes_on_after_it() {
+    let token = |number: Value| {
+        let mut options = continuing(&json!("resp_1"));
+        let token = options.continuation_token.as_mut().unwrap();
+        token.0.insert("sequence_number".into(), number);
+        hello(options)
+    };
+    let service = Service::new();
+    let _ = send(&client_of(&service), token(json!(0)));
+    let _ = send(&client_of(&service), token(Value::Null));
+    // Only a stream has a position.
+    let _ = send(&client_of(&service), whole(token(json!(7))));
+    let paths: Vec<_> = service.requests().into_iter().map(|it| it.path).collect();
+    assert_eq!(
+        paths,
+        [
+            "responses/resp_1?stream=true&starting_after=0",
+            "responses/resp_1?stream=true",
+            "responses/resp_1",
+        ]
+    );
+    for wrong in [json!(-1), json!("7"), json!(1.5)] {
+        let error = send(&client_of(&service), token(wrong)).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
+    }
 }

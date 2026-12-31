@@ -209,7 +209,10 @@ fn outputs(result: &FunctionResult) -> Vec<Value> {
         return direct.clone();
     }
     let output = |payload: JsonMap| {
-        let text = |key: &str| payload.get(key).map_or_default(plain_text);
+        let text = |key: &str| {
+            let value = payload.get(key).filter(|value| !value.is_null());
+            value.map_or_default(plain_text)
+        };
         let mut outcome = JsonMap::new();
         if has_timed_out(&payload) {
             outcome.insert("type".to_owned(), "timeout".into());

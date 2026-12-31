@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{ChatOptions, Tool, ToolGroup};
-use agent_framework_openai::request::local_shell;
+use agent_framework_openai::request::{McpServer, local_shell};
 use serde_json::{Value, json};
 
 use crate::requests::{body_of, map, open, tools};
@@ -83,4 +83,33 @@ fn a_tool_without_a_schema_takes_no_arguments() {
     let sent = tools(vec![Tool::declaration("now", "", Value::Null)]);
     let expected = json!({"type": "object", "properties": {}, "additionalProperties": false});
     assert_eq!(sent[0]["parameters"], expected);
+}
+
+/// The service takes only one search for tools.
+#[test]
+fn a_search_in_the_open_tools_is_not_added_again() {
+    let mut options = open(json!({"tools": [search()]}));
+    options.tools = vec![tool("one").deferred()];
+    let sent = body_of(options);
+    assert_eq!(sent["tools"].as_array().unwrap().len(), 2);
+    assert_eq!(sent["tools"][1], search());
+}
+
+/// The headers of a server can have a password.
+#[test]
+fn no_text_about_a_tool_has_a_secret() {
+    for connector_id in [None, Some("connector".to_owned())] {
+        let server = McpServer {
+            name: "docs".into(),
+            url: "https://x.test".into(),
+            connector_id,
+            headers: [("Authorization".to_owned(), "Bearer secret".to_owned())].into(),
+            ..McpServer::default()
+        };
+        let texts = [format!("{server:?}"), format!("{:?}", Tool::from(server))];
+        assert!(
+            texts.iter().all(|text| !text.contains("secret")),
+            "{texts:?}"
+        );
+    }
 }

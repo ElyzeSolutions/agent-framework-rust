@@ -117,20 +117,25 @@ impl Writer<'_> {
         if let Some(instructions) = &options.instructions {
             add_instructions(instructions, stored, &mut fields, &mut input);
         }
-        let mut tools = tools::write(&options.tools, self.tools, self.dialect)?;
-        tools.extend(open_tools(options)?);
+        let open = options.extra.get("tools");
+        let mut tools = tools::write(
+            &options.tools,
+            tools::has_search(open),
+            self.tools,
+            self.dialect,
+        )?;
+        tools.extend(tool_list(open)?);
         options::add_choice(&mut fields, options.tool_choice.as_ref(), !tools.is_empty())?;
         add_format(options, &mut fields)?;
-        let streamed = request.delivery == Delivery::Streamed;
-        fields.insert("stream".to_owned(), streamed.into());
-        if let Some(Value::Object(more)) = options.extra.get("extra_body") {
-            fields.extend(more.clone());
-        }
         let mut body = RequestBody {
             fields,
             tools,
             input,
         };
+        add_extra_body(options, &mut body)?;
+        // The client reads the answer in this form, so nothing else can choose it.
+        let streamed = request.delivery == Delivery::Streamed;
+        body.fields.insert("stream".to_owned(), streamed.into());
         self.dialect.finish(&mut body, request)?;
         Ok(body)
     }
@@ -140,9 +145,33 @@ fn has_model(fields: &JsonMap) -> bool {
     not_empty(fields.get("model").and_then(Value::as_str)).is_some()
 }
 
-/// Tools in the open options, in the form of the service.
-fn open_tools(options: &ChatOptions) -> Result<Vec<RawJson>> {
-    match options.extra.get("tools") {
+/// The open option `extra_body`: each of its fields takes the place of the one that the client wrote.
+fn add_extra_body(options: &ChatOptions, body: &mut RequestBody) -> Result<()> {
+    let mut more = match options.extra.get("extra_body") {
+        None | Some(Value::Null) => return Ok(()),
+        Some(Value::Object(more)) => more.clone(),
+        Some(_) => return Err(search::wrong("extra_body must be a mapping.")),
+    };
+    if let Some(tools) = more.remove("tools") {
+        body.tools = tool_list(Some(&tools))?;
+    }
+    match more.remove("input") {
+        None => {}
+        Some(Value::Array(input)) => body.input = input,
+        // For the service a text is one message of the user.
+        Some(Value::String(text)) => {
+            let message = Item::new("message").with("role", "user");
+            body.input = vec![message.with("content", text).into()];
+        }
+        Some(_) => return Err(search::wrong("input must be a list or a text.")),
+    }
+    body.fields.extend(more);
+    Ok(())
+}
+
+/// Tools that are in the form of the service already.
+fn tool_list(tools: Option<&Value>) -> Result<Vec<RawJson>> {
+    match tools {
         None | Some(Value::Null) => Ok(Vec::new()),
         Some(Value::Array(tools)) => tools.iter().map(RawJson::new).collect(),
         Some(_) => Err(search::wrong("tools must be a list.")),

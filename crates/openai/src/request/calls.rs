@@ -112,8 +112,8 @@ pub(super) fn result(content: &Content, result: &FunctionResult) -> Result<Value
 fn text_output(result: Option<&Value>) -> Value {
     match result {
         None | Some(Value::Null) => "".into(),
-        // A list has the form of the service already.
-        Some(value @ (Value::String(_) | Value::Array(_))) => value.clone(),
+        Some(Value::String(text)) => text.as_str().into(),
+        Some(list @ Value::Array(parts)) if parts.iter().all(parts::is_input) => list.clone(),
         Some(value) => json_text(value).into(),
     }
 }

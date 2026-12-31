@@ -54,14 +54,17 @@ enum Slot<'a> {
 }
 
 /// The list `tools`. The order is the order of the program, because each change of it costs the prompt cache.
+///
+/// `has_search`: the search for tools comes from another place already. The service takes only one.
 pub(super) fn write(
     tools: &[Tool],
+    mut has_search: bool,
     cache: &ToolCache,
     dialect: &dyn Dialect,
 ) -> Result<Vec<RawJson>> {
     let mut slots: Vec<Slot<'_>> = Vec::with_capacity(tools.len());
     let mut namespaces: HashMap<&str, usize> = HashMap::new();
-    let (mut has_hidden, mut has_search) = (false, false);
+    let mut has_hidden = false;
     for tool in tools {
         let spec = tool.spec();
         let kind = service_kind(tool);
@@ -97,6 +100,12 @@ pub(super) fn write(
         out.push(RawJson::new(&search())?);
     }
     Ok(out)
+}
+
+/// True when a list in the form of the service has the search for tools.
+pub(super) fn has_search(tools: Option<&Value>) -> bool {
+    let mut tools = tools.and_then(Value::as_array).into_iter().flatten();
+    tools.any(|tool| tool.get("type").and_then(Value::as_str) == Some("tool_search"))
 }
 
 /// The tool with which the model finds hidden tools.

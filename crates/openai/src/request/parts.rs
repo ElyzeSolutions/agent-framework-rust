@@ -20,6 +20,12 @@ const MP3: [&str; 5] = [
 /// The parts that can have a mark for the cache.
 const INPUTS: [&str; 3] = ["input_text", "input_image", "input_file"];
 
+/// True for JSON that is a part in the form of the service already.
+pub(super) fn is_input(part: &Value) -> bool {
+    let kind = part.get("type").and_then(Value::as_str);
+    kind.is_some_and(|kind| INPUTS.contains(&kind))
+}
+
 /// One part of a message, or nothing when the service has no form for it.
 pub(super) fn part(role: &Role, content: &Content) -> Result<Option<Value>> {
     let is_assistant = *role == Role::ASSISTANT;
@@ -67,14 +73,13 @@ const BREAKPOINT: &str = "prompt_cache_breakpoint";
 /// Only an input can have the mark. An output of the model or of a tool keeps its form, because another form would be another text for
 /// the cache.
 pub(super) fn end_cached_part(part: Option<&mut Value>) {
+    let part = part.filter(|part| is_input(part));
     let part = part.and_then(Value::as_object_mut);
-    let kind = |part: &JsonMap| part.get("type")?.as_str().map(str::to_owned);
-    match part.map(|part| (kind(part), part)) {
-        Some((Some(kind), part)) if INPUTS.contains(&kind.as_str()) => {
-            let mark = || JsonMap::from_iter([("mode".to_owned(), "explicit".into())]).into();
-            part.entry(BREAKPOINT).or_insert_with(mark);
-        }
-        _ => tracing::debug!("this message cannot be the end of the cached part"),
+    if let Some(part) = part {
+        let mark = || JsonMap::from_iter([("mode".to_owned(), "explicit".into())]).into();
+        part.entry(BREAKPOINT).or_insert_with(mark);
+    } else {
+        tracing::debug!("this message cannot be the end of the cached part");
     }
 }
 

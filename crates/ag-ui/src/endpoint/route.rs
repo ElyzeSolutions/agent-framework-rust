@@ -2,15 +2,13 @@
 
 use std::convert::Infallible;
 
+use agent_framework_hosting::web::{WebLimits, read_body};
 use axum::body::Body;
 use axum::extract::Request;
 use axum::response::Response;
 use axum::routing::{MethodRouter, post};
-use bytes::{Bytes, BytesMut};
 use futures_util::StreamExt as _;
-use http::StatusCode;
 
-use super::request::too_large;
 use super::{Endpoint, Refusal};
 
 impl Endpoint {
@@ -36,26 +34,14 @@ impl Endpoint {
 
     async fn answer(&self, request: Request) -> Response {
         let (parts, body) = request.into_parts();
-        let response = match read(body, self.0.max_body).await {
-            Ok(body) => self.handle(Request::from_parts(parts, body)).await,
-            Err(refusal) => refusal.into_response(),
+        let limits = WebLimits {
+            body: self.0.max_body,
+            ..WebLimits::default()
+        };
+        let response = match read_body(&parts, body, &limits).await {
+            Ok(body) => self.handle(Request::from_parts(parts, body.into())).await,
+            Err(error) => Refusal::new(error.status, error.message).into_response(),
         };
         response.map(|frames| Body::from_stream(frames.map(Ok::<_, Infallible>)))
     }
-}
-
-async fn read(body: Body, max: usize) -> Result<Bytes, Refusal> {
-    let mut parts = body.into_data_stream();
-    let mut whole = BytesMut::new();
-    while let Some(part) = parts.next().await {
-        let part = part.map_err(|_| {
-            let text = "The body did not arrive completely.";
-            Refusal::new(StatusCode::BAD_REQUEST, text)
-        })?;
-        if part.len() > max - whole.len() {
-            return Err(too_large());
-        }
-        whole.extend_from_slice(&part);
-    }
-    Ok(whole.freeze())
 }

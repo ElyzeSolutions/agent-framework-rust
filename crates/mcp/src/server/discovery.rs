@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use agent_framework_core::telemetry::{features, mark_feature_used};
+use agent_framework_core::telemetry::{Telemetry, features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use serde_json::Value;
 use tracing::Instrument as _;
@@ -317,7 +317,10 @@ impl Core {
         let span = self.trace.span(method, Subject::Nothing);
         let send = in_time(self.settings.request_timeout, open.link.request(request));
         send.instrument(span.clone()).await.map_err(|cause| {
-            self.trace.fail(&span, cause.name(), &cause.to_string());
+            // All runs share the lists, so the switch of the process counts.
+            let telemetry = Telemetry::process();
+            self.trace
+                .fail(telemetry, &span, cause.name(), &cause.to_string());
             let noun = noun(kind);
             if cause.is_connection_loss() {
                 let operation = format!("{noun} discovery");

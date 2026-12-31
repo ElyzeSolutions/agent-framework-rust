@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 
 use agent_framework_core::types::Result;
 
-use crate::formula::{Formula, FormulaError};
-use crate::state::WorkflowState;
+use crate::formula::{Formula, FormulaError, FormulaLimits};
+use crate::state::{WorkflowState, check_template};
 use crate::value::{Record, Value};
 
 /// A field of an action. A text that starts with `=` is a formula, also inside of a record or a table.
@@ -20,25 +20,28 @@ pub(crate) enum Term {
 }
 
 impl Term {
-    pub(crate) fn read(value: &Value) -> Self {
+    pub(crate) fn read(value: &Value, limits: FormulaLimits) -> Self {
         match value {
             Value::Text(text) => match text.strip_prefix('=') {
-                Some(formula) => Self::parse(formula),
+                Some(formula) => Self::parse(formula, limits),
                 None => Self::Fixed(value.clone()),
             },
             Value::Record(record) => {
                 let fields = record.iter();
-                let fields = fields.map(|(name, value)| (name.to_owned(), Self::read(value)));
+                let fields =
+                    fields.map(|(name, value)| (name.to_owned(), Self::read(value, limits)));
                 Self::Record(fields.collect())
             }
-            Value::Table(rows) => Self::Table(rows.iter().map(Self::read).collect()),
+            Value::Table(rows) => {
+                Self::Table(rows.iter().map(|row| Self::read(row, limits)).collect())
+            }
             value => Self::Fixed(value.clone()),
         }
     }
 
     /// A formula without its `=`.
-    pub(crate) fn parse(formula: &str) -> Self {
-        Formula::parse(formula).map_or_else(Self::Broken, Self::Formula)
+    pub(crate) fn parse(formula: &str, limits: FormulaLimits) -> Self {
+        Formula::parse_within(formula, limits).map_or_else(Self::Broken, Self::Formula)
     }
 
     /// Which entries of the program the value can name: one, or all when only a run knows it.
@@ -94,12 +97,16 @@ pub(crate) enum Prose {
 
 impl Prose {
     /// Reads a text, or the `text` of a record around it.
-    pub(crate) fn read(value: &Value) -> Self {
+    pub(crate) fn read(value: &Value, limits: FormulaLimits) -> Self {
         let value = value.get("text").unwrap_or(value);
-        match value {
-            Value::Text(text) if !text.starts_with('=') => Self::Template(text.clone()),
-            Value::Record(record) => Self::Template(unquoted(record).unwrap_or_default()),
-            value => Self::Term(Term::read(value)),
+        let template = match value {
+            Value::Text(text) if !text.starts_with('=') => text.clone(),
+            Value::Record(record) => unquoted(record).unwrap_or_default(),
+            value => return Self::Term(Term::read(value, limits)),
+        };
+        match check_template(&template, limits) {
+            Ok(()) => Self::Template(template),
+            Err(error) => Self::Term(Term::Broken(error)),
         }
     }
 

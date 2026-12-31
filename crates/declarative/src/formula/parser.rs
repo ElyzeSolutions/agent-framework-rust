@@ -3,27 +3,23 @@
 use super::error::{FormulaError, FormulaErrorKind};
 use super::functions;
 use super::lexer::{Lexer, Token};
+use super::limits::FormulaLimits;
 use super::syntax::{Expr, ExprKind, Operator, STRENGTHS};
 use crate::value::{Operation, Value};
 
-/// The most characters of a formula.
-const MAX_LENGTH: usize = 10_000;
-/// The most levels of brackets, calls and signs.
-const MAX_DEPTH: usize = 64;
+/// The most fields after a value: `a.b.c` has two.
+const MAX_FIELDS: usize = 64;
 
-pub(super) fn parse(text: &str) -> Result<Expr, FormulaError> {
-    if text.len() > MAX_LENGTH && text.chars().count() > MAX_LENGTH {
-        return Err(FormulaError::new(
-            FormulaErrorKind::Limit,
-            0,
-            format!("The formula has more than {MAX_LENGTH} characters"),
-        ));
+pub(super) fn parse(text: &str, limits: FormulaLimits) -> Result<Expr, FormulaError> {
+    if let Some(most) = limits.passed_by(text) {
+        return Err(FormulaError::too_long(most));
     }
     let mut parser = Parser {
         lexer: Lexer::new(text),
         token: Token::End,
         at: 0,
         depth: 0,
+        max_depth: limits.max_depth(),
     };
     let result = parser.advance().and_then(|()| {
         let expr = parser.expr()?;
@@ -41,6 +37,7 @@ struct Parser<'a> {
     token: Token,
     at: usize,
     depth: usize,
+    max_depth: usize,
 }
 
 type Parsed = Result<Expr, FormulaError>;
@@ -87,11 +84,12 @@ impl Parser<'_> {
     }
 
     fn deeper(&mut self, inner: impl FnOnce(&mut Self) -> Parsed) -> Parsed {
-        if self.depth == MAX_DEPTH {
+        let most = self.max_depth;
+        if self.depth >= most {
             return Err(FormulaError::new(
                 FormulaErrorKind::Limit,
                 self.at,
-                format!("The formula has more than {MAX_DEPTH} levels"),
+                format!("The formula has more than {most} levels"),
             ));
         }
         self.depth += 1;
@@ -209,11 +207,11 @@ impl Parser<'_> {
                 return Ok(expr);
             };
             fields += 1;
-            if fields > MAX_DEPTH {
+            if fields > MAX_FIELDS {
                 return Err(FormulaError::new(
                     FormulaErrorKind::Limit,
                     at,
-                    format!("A value has more than {MAX_DEPTH} fields in a row"),
+                    format!("A value has more than {MAX_FIELDS} fields in a row"),
                 ));
             }
             expr = Expr { kind, at };

@@ -21,13 +21,14 @@ use super::running::GIVE_BACK;
 use super::{Fault, Signals, Tasks};
 use crate::sdk_gaps::execute;
 
-/// More items than a pool of threads can run.
-const ALL: u32 = 1 << 20;
+/// So many items run at the same time, and others wait. Each one holds a thread for blocking work. The pool of tokio has 512 of them, and
+/// the code of an item needs some too, for example for a file or an address: without a free one, no item could end.
+const ALL: u32 = 256;
 
 /// Runs one item at a time for each call, without a connection to the scheduler. A host such as Azure Functions brings the item and
 /// takes the answer.
 ///
-/// [`Fault::Redeliver`] says that the item is not done, and that the scheduler must give it out again. A clone is the same runner.
+/// At most 256 items run at the same time, and the next ones wait for a place. [`Fault::Redeliver`] says that the item is not done, and that the scheduler must give it out again. A clone is the same runner.
 #[derive(Clone)]
 pub struct Runner {
     tasks: Arc<Tasks>,

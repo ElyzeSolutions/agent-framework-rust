@@ -3,13 +3,17 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use agent_framework_core::telemetry::Telemetry;
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use tracing::Instrument as _;
+use tokio::task::JoinSet;
+use tracing::instrument::WithSubscriber as _;
 
 use super::Core;
 use super::connection::{Connection, Host, LineLimit, Open};
+use super::pauses::Pauses;
 use crate::McpError;
-use crate::link::{LinkSetup, McpHost, McpRequest, Target, in_time};
+use crate::elicitation::{Elicitation, Elicitor};
+use crate::link::{LinkSetup, McpHost, McpLink, McpRequest, Target, in_time};
 use crate::sampling::Sampler;
 use crate::trace::Subject;
 
@@ -110,6 +114,8 @@ impl Core {
             core: Arc::downgrade(self),
             connection: Arc::downgrade(connection),
             sampler: Sampler::new(&self.settings.name, self.settings.sampling.clone()),
+            elicitor: Elicitor::new(&self.settings.name, self.settings.elicitation.clone()),
+            pauses: Pauses::default(),
             server: self.settings.name.clone(),
             is_over: AtomicBool::new(false),
             lines: LineLimit::default(),
@@ -119,19 +125,26 @@ impl Core {
             host: shared,
             headers: connection.headers.clone(),
             offers_sampling: self.settings.sampling.is_some(),
+            offers_forms: self.settings.elicitation.is_some(),
+            offers_addresses: self
+                .settings
+                .elicitation
+                .as_ref()
+                .is_some_and(Elicitation::takes_addresses),
             offers_tasks: self.settings.tasks.is_some(),
             max_response_bytes: self.settings.max_response_bytes.get(),
             log_level: self.settings.log_level.clone(),
         };
         let span = self.trace.span("initialize", Subject::Nothing);
-        let connect = in_time(self.settings.request_timeout, self.connector.connect(setup));
-        let link = connect
-            .instrument(span.clone())
-            .await
-            .inspect_err(|cause| {
-                self.trace.fail(&span, cause.name(), &cause.to_string());
-            })?;
+        let connect = in_time(self.settings.request_timeout, self.connect(setup));
+        let link = connect.await.inspect_err(|cause| {
+            // All runs share the connection, so the switch of the process counts.
+            let telemetry = Telemetry::process();
+            self.trace
+                .fail(telemetry, &span, cause.name(), &cause.to_string());
+        })?;
         if let Some(version) = &link.facts().protocol_version {
+            // Safe in a span: `version` is the one of the protocol.
             span.record("mcp.protocol.version", version.as_str());
         }
         drop(span);
@@ -146,6 +159,22 @@ impl Core {
         self.set_log_level(&open).await;
         self.start_watch(connection, &open).await;
         Ok(open)
+    }
+
+    /// Opens a link in a task of its own, outside of all spans.
+    ///
+    /// The SDK keeps the span around it for the whole life of the connection. That span, and each span around it, would end only when the
+    /// connection ends, so nobody would see the run that opened it.
+    async fn connect(&self, setup: LinkSetup) -> Result<Arc<dyn McpLink>, McpError> {
+        let connector = Arc::clone(&self.connector);
+        // The set ends the task when the caller goes away.
+        let mut task = JoinSet::new();
+        task.spawn(async move { connector.connect(setup).await }.with_current_subscriber());
+        match task.join_next().await {
+            Some(Ok(link)) => link,
+            Some(Err(end)) if end.is_panic() => std::panic::resume_unwind(end.into_panic()),
+            _ => Err(McpError::Closed),
+        }
     }
 
     /// Tells the server which lines of its log to send. Only the old protocol has this request.

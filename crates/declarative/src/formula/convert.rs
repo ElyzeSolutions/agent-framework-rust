@@ -38,13 +38,13 @@ pub(super) fn boolean(value: &Value) -> Result<bool, Reason> {
     match value {
         Value::Blank => Ok(false),
         Value::Boolean(value) => Ok(*value),
-        Value::Number(number) => Ok(!number.is_zero()),
+        Value::Number(number) if number.as_moment().is_none() => Ok(!number.is_zero()),
         Value::Text(text) => match text.to_ascii_lowercase().as_str() {
             "true" => Ok(true),
             "" | "false" => Ok(false),
             _ => Err("The text is not true or false".to_owned()),
         },
-        Value::Record(_) | Value::Table(_) => Err(wrong(value, "true or false")),
+        Value::Number(_) | Value::Record(_) | Value::Table(_) => Err(wrong(value, "true or false")),
     }
 }
 

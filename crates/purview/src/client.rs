@@ -287,6 +287,7 @@ fn make_request<B: Serialize>(call: &Call<'_, B>) -> Result<TransportRequest> {
     request.headers.insert(CONTENT_TYPE, json);
     let id = request_id(call.correlation_id);
     if let Ok(text) = id.to_str() {
+        // Safe in a span: `text` is the id of the request.
         Span::current().record("correlation_id", text);
         // Safe in a log: `text` is the id of the request.
         debug!(correlation_id = text, "request to Purview: {}", call.name);

@@ -51,6 +51,7 @@ pub trait PolicyCheck: Send + Sync {
     ) -> BoxFuture<'a, Result<Verdict>>;
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T: PolicyCheck + ?Sized> PolicyCheck for Arc<T> {
     fn check<'a>(
         &'a self,

@@ -1,6 +1,6 @@
 //! One message.
 
-use agent_framework_core::types::{Error, JsonMap, Message, Result};
+use agent_framework_core::types::{JsonMap, Message, Result};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -42,10 +42,9 @@ pub(crate) fn message_to_core(message: &JsonMap, owner: Owner) -> Result<Message
         .iter()
         .map(|content| content_to_core(content, owner));
     target.insert("contents".to_owned(), contents.collect::<Result<_>>()?);
-    Message::deserialize(Value::Object(target)).map_err(|error: serde_json::Error| {
+    Message::deserialize(Value::Object(target)).map_err(|_| {
         // The text of the error can have a part of the message.
         invalid("A stored message has no form that this program can read.")
-            .with_source(Error::other(error))
     })
 }
 

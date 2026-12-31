@@ -8,6 +8,7 @@ use agent_framework_workflows::{Context, Executor, ExecutorBuilder, HandlerResul
 
 use super::step::Step;
 use crate::definition::AllowedValues;
+use crate::formula::FormulaClock;
 use crate::state::{StateLimits, WorkflowState};
 use crate::value::Record;
 
@@ -22,6 +23,16 @@ pub(crate) type Place = Context<Step, String>;
 pub(crate) struct Shared {
     pub(crate) limits: StateLimits,
     pub(crate) values: AllowedValues,
+    pub(crate) clock: FormulaClock,
+}
+
+impl Shared {
+    /// Gives a state what it needs for its formulas and does not save.
+    pub(super) fn around(&self, state: WorkflowState) -> WorkflowState {
+        state
+            .allowed_values(self.values.clone())
+            .formula_clock(self.clock.clone())
+    }
 }
 
 /// One run of an action.
@@ -38,7 +49,7 @@ impl Call {
             Some(saved) => WorkflowState::from_json(&saved, shared.limits)?,
             None => WorkflowState::with_limits(Record::new(), shared.limits)?,
         };
-        let state = state.allowed_values(shared.values.clone());
+        let state = shared.around(state);
         Ok(Self { state, ctx, step })
     }
 

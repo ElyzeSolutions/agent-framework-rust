@@ -19,6 +19,7 @@
 - Policies of Microsoft Purview as a middleware for an agent and for model calls. A forbidden prompt does not reach the model, and a forbidden answer does not reach the reader.
 - Clients for images, speech to text, text to speech, files and vector stores, also at OpenAI and at Azure.
 - Live sessions with sound and text over one web socket, at OpenAI and at Azure. A transport of your own can open the web socket. A layer runs the tools that the model calls, while the person and the model go on.
+- Several calls of one answer that a history has as several messages go out as one message to Chat Completions and Mistral, and as one turn to Gemini. These services refuse a call whose result does not follow directly.
 - Tools check the limits of a Rust type, for example `#[schemars(range(min = 1))]`, before they run.
 - `ChatOptions` can be saved as JSON and read again. `FileData` can be saved to a file.
 - Spans and measurements for images, speech, files and live sessions (`ObservedMedia`), one span for each answer in a live session.
@@ -29,6 +30,7 @@
 - Spans, measurements and log lines for agents, model calls and tools, with the names of the GenAI conventions of OpenTelemetry. Private texts are only there when the program allows it.
 - Spans for workflows: build, run, executors, edges and messages, with links from an executor to the senders of its messages, also after a restart from a checkpoint.
 - A log line has the text of an error, of a model, a tool or a service only when the program allows private data. Without it, it has the kind of the error and the status, the code and the request id of the service. `telemetry::log_text` and `log_private` do the same for your own lines.
+- An MCP server gets the place of each call in the trace (`traceparent`) without a setting. The span of a run with an MCP server ends with the run, not with the connection.
 - The exporters take own certificates from the program or from the usual variables, and the compression `deflate`.
 - Agents and workflows from YAML: models, tools, MCP servers and output schemas, and workflows with variables, conditions, loops, questions to a person, agents, tools, HTTP and MCP. Formulas have the syntax of PowerFx. A definition reaches only what the program registered or allowed.
 - Seventeen short programs for a new user, in `examples`, each with a test that needs no key, and the page `docs/getting-started.md` that leads through them.
@@ -44,7 +46,8 @@
 - Foundry Local: a client for models on this computer. The program brings the way to the service, or the feature `sdk` does.
 - `execute_code` in Monty, an interpreter for a part of Python without access to the computer, and in Hyperlight, a small virtual machine. Files, network, tools, time, memory and output have rules and limits. The program brings the interpreter or the machine, or the features `pool` of Monty and `wasm` of Hyperlight do, and without one the code does not run.
 - Tools, prompts, skills and sampling of MCP servers over HTTP and child processes, with a sign-in for each person, limits, long tasks and tools that the model loads when it needs them.
-- AG-UI: an agent or a workflow for a screen, with streams of events, shared state, approvals, tools of the screen, stored conversations and surfaces of A2UI. The endpoint works with every web framework, and the feature `axum` has a route. One person never sees or stops the work of another one. A chat client for such an endpoint is there too.
+- `Agent::note` and `ContextProvider::note`: a host tells an agent which messages it kept itself and which questions a person closed. The security labels of a stored conversation stay right with it, also when a run fails.
+- AG-UI: an agent or a workflow for a screen, with streams of events, shared state, approvals, tools of the screen, stored conversations and surfaces of A2UI. The endpoint works with every web framework, and the feature `axum` has a route. One person never sees or stops the work of another one, and a conversation has one run at a time. A chat client for such an endpoint is there too.
 - A person who approves a call sees which arguments the program sets, for example with `force_values` of an MCP server. The text is "set by the program", and the value of the model is not shown.
 - A local shell for an agent, with one session or a new shell for each command, a policy, limits of the output, an approval and a hook. A stopped or dropped run ends everything that the command started.
 - A local shell can get only the variables of the program that you name (`LocalShellOptions::inherit`). A command does not run when its working directory is gone.
@@ -63,4 +66,7 @@
 - The Responses host in Microsoft Foundry takes toolboxes (`ResponsesHost::offer_toolboxes`): each answer opens them for its own caller, asks for a consent when one is needed, and ends the connections. It also binds each session to its hosted user.
 - Agents as a bot of Telegram: functions for the JSON of the Bot API, a bot client that shows its token nowhere, and a server for the webhook with a secret, a rule for the chats, sessions for each person, limits, and answers that grow in the chat.
 - Agents behind the chat window of OpenAI ChatKit: the JSON of threads, items and events, a converter from the items of a thread to messages, and events for the browser from the answer of an agent.
+- Workflows from YAML: `formula_limits` of a `WorkflowFactory` sets the most characters and levels of a formula.
+- Formulas of YAML: dates and times (`Now`, `Date`, `DateAdd`, `DateDiff`, `Weekday` and others), formats for dates and numbers in `Text`,
+  and languages in `Text`, `Value` and `DateValue`. `FormulaClock` sets the clock and the time zone.
 - Hosts in Microsoft Foundry: one server can have several protocols for one agent, and refuses a second agent. `bind_hosted_user` binds a session to the first user of it, and refuses it for another one.

@@ -35,6 +35,7 @@ impl<T: Record> VectorSearch<T> for Collection<T> {
     }
 }
 
+#[deny(clippy::missing_trait_methods)]
 impl<T, S: VectorSearch<T> + ?Sized> VectorSearch<T> for Arc<S> {
     fn search(&self, search: Search) -> BoxFuture<'_, Result<SearchResults<T>>> {
         (**self).search(search)

@@ -6,6 +6,7 @@ use std::time::Duration;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 
 use super::detached::DetachedRuns;
+use super::turns::DirectRuns;
 use super::{Access, Caller, Endpoint, EventSource, Refusal, Resolver, Shared};
 use crate::ids::new_id;
 use crate::run::RunContext;
@@ -95,7 +96,8 @@ impl EndpointBuilder {
     /// the other scopes keep their places.
     ///
     /// The default is a quarter of [`max_detached`](Self::max_detached), and at least one. With
-    /// [`single_user`](Self::single_user) one person can use all places.
+    /// [`single_user`](Self::single_user) one person can use all places. A program that gives one scope to many people, for example to
+    /// a whole company, must set the number: by default they have 8 places together.
     pub fn max_detached_per_scope(mut self, max: usize) -> Self {
         self.max_detached_per_scope = Some(max);
         self
@@ -162,6 +164,7 @@ impl EndpointBuilder {
             default_state: self.default_state,
             keepalive: self.keepalive,
             detached,
+            direct: DirectRuns::default(),
             max_body: self.max_body,
         })))
     }

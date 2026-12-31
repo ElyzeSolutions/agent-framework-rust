@@ -1,10 +1,13 @@
 //! The border to the SDK `rmcp`. No other module names it.
 
+mod call;
 mod direct;
 mod errors;
+mod headers;
 mod host;
 mod http;
 mod process;
+mod progress;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -29,10 +32,13 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::sync::Mutex;
 
+use self::call::Caller;
 use self::errors::{connect_error, request_error};
 use self::host::HostHandler;
+use self::progress::Listeners;
 use crate::McpError;
 use crate::link::{LinkFacts, LinkSetup, ListWatch, McpLink, McpRequest, Notice};
+use crate::progress::CallProgress;
 
 pub(crate) use self::http::{ConfigureHttp, HttpConnector};
 pub(crate) use self::process::ProcessConnector;
@@ -51,6 +57,7 @@ struct SdkLink {
     facts: LinkFacts,
     log_level: Option<String>,
     peer: Peer<RoleClient>,
+    listeners: Listeners,
     stop: std::sync::Mutex<Option<RunningServiceCancellationToken>>,
     // `None` after the close.
     service: Mutex<Option<Service>>,
@@ -65,7 +72,8 @@ where
         preferred_versions: vec![ProtocolVersion::LATEST],
         legacy_version: None,
     };
-    let handler = HostHandler::new(setup);
+    let listeners = Listeners::default();
+    let handler = HostHandler::new(setup, listeners.clone());
     let service = serve_client_with_lifecycle(handler, transport, mode)
         .await
         .map_err(|error| connect_error(&error))?;
@@ -78,6 +86,7 @@ where
         // An old server gets it with a request of its own.
         log_level: setup.log_level.clone().filter(|_| !facts.is_legacy),
         facts,
+        listeners,
         peer: service.peer().clone(),
         stop: std::sync::Mutex::new(Some(service.cancellation_token())),
         service: Mutex::new(Some(service)),
@@ -132,7 +141,11 @@ impl SdkLink {
             .map_err(|error| McpError::Other(error.to_string()))
     }
 
-    async fn send(&self, request: McpRequest) -> Result<JsonMap, McpError> {
+    async fn send(
+        &self,
+        request: McpRequest,
+        progress: Option<CallProgress>,
+    ) -> Result<JsonMap, McpError> {
         let peer = &self.peer;
         if peer.is_transport_closed() {
             return Err(McpError::Closed);
@@ -157,7 +170,13 @@ impl SdkLink {
             }
             McpRequest::CallTool(_) => {
                 let params: CallToolRequestParams = self.typed(&request)?;
-                match peer.call_tool_once(params).await.map_err(failed)? {
+                let caller = Caller {
+                    peer,
+                    listeners: &self.listeners,
+                    progress,
+                };
+                let called = headers::call_tool(&caller, params, self.facts.is_legacy).await;
+                match called.map_err(failed)? {
                     CallToolResponse::Complete(result) => json(result),
                     CallToolResponse::Task(task) => json(task),
                     CallToolResponse::InputRequired(questions) => json(questions),
@@ -255,7 +274,15 @@ impl McpLink for SdkLink {
     }
 
     fn request(&self, request: McpRequest) -> BoxFuture<'_, Result<JsonMap, McpError>> {
-        Box::pin(self.send(request))
+        Box::pin(self.send(request, None))
+    }
+
+    fn request_with_progress(
+        &self,
+        request: McpRequest,
+        progress: CallProgress,
+    ) -> BoxFuture<'_, Result<JsonMap, McpError>> {
+        Box::pin(self.send(request, Some(progress)))
     }
 
     fn watch(&self) -> BoxFuture<'_, Result<Box<dyn ListWatch>, McpError>> {

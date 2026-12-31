@@ -1,0 +1,25 @@
+{
+  "why": "The run of the inner agent is below the span of the tool that started it.",
+  "telemetry": "private_data",
+  "agent": {
+    "name": "Lead",
+    "history": "memory",
+    "tools": [
+      {
+        "name": "ask_expert",
+        "description": "Asks the expert.",
+        "agent": {"name": "Expert", "instructions": "Answer in one word."}
+      }
+    ]
+  },
+  "turns": [
+    {
+      "input": "What is the capital of France?",
+      "model": [
+        {"items": [{"call": {"name": "ask_expert", "arguments": {"task": "The capital of France"}}}]},
+        {"items": [{"text": "Paris"}]},
+        {"items": [{"text": "It is Paris."}]}
+      ]
+    }
+  ]
+}

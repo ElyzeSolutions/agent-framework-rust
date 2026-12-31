@@ -7,8 +7,9 @@ use agent_framework_ag_ui::{
     Decision, MemorySnapshots, NewApproval, Permit, RunContext,
 };
 use agent_framework_core::Agent;
+use agent_framework_core::types::JsonMap;
 use agent_framework_testkit::{FakeClient, Logs, tool};
-use agent_framework_workflows::WorkflowBuilder;
+use agent_framework_workflows::{AgentExecutor, WorkflowBuilder};
 use serde_json::{Value, json};
 
 use crate::support::*;
@@ -155,9 +156,39 @@ fn a_kept_yes_has_the_changes_of_the_person() {
     let (store, decided) = changed_yes(ApprovalOwner::Local);
     store.retain(&decided.permits[0]).unwrap();
     for _ in 0..2 {
-        let kept = store.claim_retained(&at("thread"));
+        let kept = store.claim_retained(&at("thread")).unwrap();
         assert_eq!(kept[0].0.arguments, CHANGED);
         store.release(&kept[0].0, false).unwrap();
+    }
+}
+
+/// The time of a kept yes ends, also while a run is between its last step and the save. The agent must not use the yes, and the
+/// person gets one error, not one for each later message.
+#[test]
+fn a_kept_yes_that_is_too_old_is_an_error_one_time() {
+    let yes = |call: &str| {
+        let answer = json!({"type": "function_approval_response", "function_call": {"id": call}});
+        JsonMap::from_iter([("collected".to_owned(), json!([answer]))])
+    };
+    for (saved_first, call, is_error) in [
+        (true, "q", true),
+        (false, "q", true),
+        (true, "other", false),
+    ] {
+        let (store, decided) = changed_yes(ApprovalOwner::Local);
+        let (store, clock) = with_clock(store.pending_for(secs(30)).unwrap());
+        let place = at("thread");
+        store.retain(&decided.permits[0]).unwrap();
+        if saved_first {
+            store.save_session(&place, yes(call)).unwrap();
+        }
+        clock.advance(secs(31));
+        if !saved_first {
+            store.save_session(&place, yes(call)).unwrap();
+        }
+        assert_eq!(store.claim_retained(&place).is_err(), is_error);
+        assert_eq!(store.session(&place).is_none(), is_error);
+        assert_eq!(store.claim_retained(&place).unwrap(), []);
     }
 }
 
@@ -267,4 +298,34 @@ async fn a_screen_cannot_choose_whose_memories_a_workflow_reads() {
     let screen = AgUiAgent::new(agent);
     play_as(&screen, &input, RunContext::scoped("ana")).await;
     assert_eq!(*read.lock().unwrap(), ["ana"]);
+}
+
+/// The agent names no keys, so nothing protects them. But it works in a session of the workflow, and no value of a screen gets there.
+#[tokio::test]
+async fn a_screen_reaches_no_session_inside_a_workflow() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = Arc::clone(&seen);
+    let inner = Acting::new(move |request, _| {
+        let state = request.session.unwrap().state().unwrap();
+        log.lock().unwrap().push(Value::from(state));
+        async { Ok(()) }
+    });
+    let inner: Arc<dyn Agent> = Arc::new(inner);
+    let as_agent = |inner: Arc<dyn Agent>| {
+        let executor = AgentExecutor::new(inner).id("inner").build().unwrap();
+        let workflow = WorkflowBuilder::new(&executor).build().unwrap();
+        workflow.as_agent().build().unwrap()
+    };
+    let nested = as_agent(Arc::new(as_agent(Arc::clone(&inner))));
+    let state = json!({"approvals": [{"id": "1"}], "service handle": "of ben", "own": 1});
+    for agent in [as_agent(inner), nested] {
+        let mut input = user_in("thread", "Hello");
+        input["state"] = state.clone();
+        play(&AgUiAgent::new(agent), &input).await;
+    }
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.len(), 2);
+    for key in ["approvals", "service handle", "own"] {
+        assert!(seen.iter().all(|one| one.get(key).is_none()), "{seen:?}");
+    }
 }

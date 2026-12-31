@@ -162,8 +162,8 @@ fn passes_on(item: &ImplItem) -> bool {
         return false;
     };
     let name = function.sig.ident.to_string();
-    // Each agent collects these ids from its tools and its providers, so this alone makes no wrapper.
-    if name == "state_ids" {
+    // Each agent asks its tools and its providers for these, and tells its providers what a host did. This alone makes no wrapper.
+    if ["history_keys", "note", "state_ids"].contains(&name.as_str()) {
         return false;
     }
     let mut calls = Calls::default();

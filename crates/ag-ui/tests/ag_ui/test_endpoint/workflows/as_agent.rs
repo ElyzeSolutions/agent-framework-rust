@@ -4,8 +4,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use agent_framework_ag_ui::AgUiAgent;
+use agent_framework_agent::ChatAgent;
 use agent_framework_core::types::{Content, Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Turn};
+use agent_framework_orchestrations::SequentialBuilder;
+use agent_framework_testkit::FakeClient;
 use agent_framework_workflows::{ExecutorBuilder, WorkflowAgentBuilder};
 
 use crate::support::workflow::{Open, alone, approval, starts, texts};
@@ -156,4 +159,21 @@ async fn test_endpoint_workflow_as_agent_rejection_retries_after_transient_failu
     let events = resume(&talk, rejected).await;
     no_error(&events);
     assert_eq!(texts(&events), "function_approval_response:false");
+}
+
+#[tokio::test]
+async fn test_endpoint_with_workflow_as_agent_stream_output() {
+    let named = |name: &str, text: &str| {
+        let client = FakeClient::new([says(text)]);
+        let agent = ChatAgent::builder(client).name(name).build();
+        Arc::new(agent.expect("an agent"))
+    };
+    let agents = [named("brainstorm", "Idea"), named("reviewer", "Review")];
+    let workflow = SequentialBuilder::new(agents).build().unwrap();
+    let agent = AgUiAgent::new(workflow.as_agent().build().unwrap());
+    let events = Talk::new(agent, "thread-sequence").say("Hello").await;
+    in_order(
+        &events,
+        &["RUN_STARTED", "TEXT_MESSAGE_CONTENT", "RUN_FINISHED"],
+    );
 }

@@ -8,14 +8,15 @@ use std::sync::Arc;
 use agent_framework_core::transcript::{MessageList, Origin, Transcript};
 use agent_framework_core::types::{AgentResponse, Error, ErrorKind, Message, Result};
 use agent_framework_core::{
-    ChatOptions, ContextProvider, FinishedTurn, History, MessageFilter, Session, StateId, Turn,
-    keys,
+    ChatOptions, ContextProvider, FinishedTurn, History, HostNote, MessageFilter, Session, StateId,
+    Turn, keys,
 };
-use agent_framework_engine::{HeldAnswer, SaveGate};
+use agent_framework_engine::{HeldAnswer, HeldTurn, SaveGate};
 
 pub use filtered::FilteredProvider;
 pub use save::SavedPart;
 
+use crate::outside::waiting_of;
 use crate::{SessionHistory, remove_finished_approvals};
 
 /// Who saves the history of a run, and when.
@@ -58,7 +59,11 @@ pub struct ForRun {
 /// Before the model works, they run in this order; after it, in the reverse order. Always one after the other. A copy shares the
 /// providers.
 #[derive(Clone, Default)]
-pub struct Providers(Vec<Arc<dyn ContextProvider>>);
+pub struct Providers {
+    list: Vec<Arc<dyn ContextProvider>>,
+    /// Earlier runs whose saves still wait for a check. For this run they are history.
+    waiting: Arc<[HeldTurn]>,
+}
 
 impl Providers {
     /// Takes the providers of an agent.
@@ -87,29 +92,59 @@ impl Providers {
                 keys::HISTORY
             ));
         }
-        Ok(Self(providers))
+        Ok(Self {
+            list: providers,
+            ..Self::default()
+        })
     }
 
     /// The providers in order.
     pub fn iter(&self) -> impl DoubleEndedIterator<Item = &Arc<dyn ContextProvider>> {
-        self.0.iter()
+        self.list.iter()
     }
 
     /// The histories in order.
     pub fn histories(&self) -> impl DoubleEndedIterator<Item = &History> {
-        self.0.iter().filter_map(ContextProvider::as_history)
+        self.list.iter().filter_map(ContextProvider::as_history)
     }
 
     /// The memories of the agents that the providers can start, see [`Agent::state_ids`](agent_framework_core::Agent::state_ids).
     #[must_use]
     pub fn state_ids(&self) -> Vec<StateId> {
-        self.0.iter().flat_map(ContextProvider::state_ids).collect()
+        self.list
+            .iter()
+            .flat_map(ContextProvider::state_ids)
+            .collect()
+    }
+
+    /// The keys of a session in which the providers keep their state. An agent gives them as its
+    /// [`provider_keys`](agent_framework_core::Agent::provider_keys).
+    #[must_use]
+    pub fn keys(&self) -> Vec<String> {
+        self.iter().map(|one| one.id().to_owned()).collect()
+    }
+
+    /// The keys of a session with the messages of the histories. An agent gives them as its
+    /// [`history_keys`](agent_framework_core::Agent::history_keys).
+    #[must_use]
+    pub fn history_keys(&self) -> Vec<String> {
+        let ids = self.histories().map(|one| one.store.id().to_owned());
+        ids.collect()
+    }
+
+    /// Tells each provider what a host did with the conversation. An agent calls it in its [`note`](agent_framework_core::Agent::note).
+    ///
+    /// # Errors
+    ///
+    /// A provider refuses it.
+    pub fn note(&self, session: &Session, note: HostNote<'_>) -> Result<()> {
+        self.iter().try_for_each(|one| one.note(session, note))
     }
 
     /// True without any provider.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.list.is_empty()
     }
 
     /// The providers for one run. When nobody else keeps the messages, a [`SessionHistory`] goes before all others.
@@ -122,7 +157,7 @@ impl Providers {
         if run.has_session && !is_kept {
             // A write-only history can have the same id. When it saves in the session too, this one finds nothing new after it.
             let history = History::new(SessionHistory::new());
-            providers.0.insert(0, Arc::new(history));
+            providers.list.insert(0, Arc::new(history));
         }
         providers
     }
@@ -130,8 +165,8 @@ impl Providers {
     /// These providers with another history in the place of the ones that load messages.
     pub(crate) fn with_run_history(&self, history: History) -> Result<Self> {
         let loads = |one: &Arc<dyn ContextProvider>| one.as_history().is_some_and(|own| own.load);
-        let place = self.0.iter().position(loads).unwrap_or_default();
-        let mut providers = self.clone().without_loading().0;
+        let place = self.list.iter().position(loads).unwrap_or_default();
+        let mut providers = self.clone().without_loading().list;
         // Nothing before the first one of them went away.
         providers.insert(place, Arc::new(history));
         Self::new(providers)
@@ -139,10 +174,38 @@ impl Providers {
 
     /// These providers without the histories that load messages.
     #[must_use]
-    pub(crate) fn without_loading(self) -> Self {
-        let mut providers = self.0;
-        providers.retain(|one| one.as_history().is_none_or(|history| !history.load));
-        Self(providers)
+    pub(crate) fn without_loading(mut self) -> Self {
+        let is_loaded = |one: &Arc<dyn ContextProvider>| one.as_history().is_some_and(|it| it.load);
+        self.list.retain(|one| !is_loaded(one));
+        self
+    }
+
+    /// These providers without the histories in the session. For a turn that waited while the session went back to an older state.
+    #[must_use]
+    pub(crate) fn without_session(mut self) -> Self {
+        let is_there = |one: &Arc<dyn ContextProvider>| {
+            let history = one.as_history();
+            history.is_some_and(|history| history.store.is_in_session())
+        };
+        self.list.retain(|one| !is_there(one));
+        self
+    }
+
+    /// These providers for a run behind a gate where these turns wait.
+    #[must_use]
+    pub(crate) fn behind(mut self, waiting: Vec<HeldTurn>) -> Self {
+        self.waiting = waiting.into();
+        self
+    }
+
+    pub(crate) fn waiting(&self) -> &[HeldTurn] {
+        &self.waiting
+    }
+
+    /// The waiting turns whose input a history saves. When they are saved, the session forgets the results of their tools.
+    pub(crate) fn waiting_input(&self) -> &[HeldTurn] {
+        let is_saved = self.histories().any(|history| history.save_input);
+        if is_saved { &self.waiting } else { &[] }
     }
 
     /// Runs the providers before the first model call. A history adds its messages, and each provider sees what the ones before it
@@ -152,11 +215,18 @@ impl Providers {
     ///
     /// A provider failed. The later ones do not run, and nothing is saved.
     pub async fn before_run(&self, turn: &mut Turn, mode: HistoryMode) -> Result<()> {
+        // An agent whose work happens elsewhere has its gate in the values of the turn.
+        let outside = waiting_of(turn);
+        let waiting = if outside.is_empty() {
+            &*self.waiting
+        } else {
+            &outside
+        };
         for provider in self.iter() {
             match provider.as_history() {
                 None => provider.before_run(turn).await?,
                 Some(history) if history.load && mode != HistoryMode::EachCallInService => {
-                    let messages = load(history, &turn.session).await?;
+                    let messages = self.load(history, &turn.session, waiting).await?;
                     turn.add_messages(history.store.id(), messages);
                 }
                 Some(_) => {}
@@ -176,7 +246,7 @@ impl Providers {
     }
 
     /// The messages of all histories that the model gets, each list with its id. The loop reads them again before a later model call,
-    /// when each call is saved.
+    /// when each call is saved. The earlier runs that still wait for a check are a part of them.
     ///
     /// # Errors
     ///
@@ -184,9 +254,35 @@ impl Providers {
     pub async fn load_histories(&self, session: &Session) -> Result<Vec<(Arc<str>, Vec<Message>)>> {
         let mut loaded = Vec::new();
         for history in self.histories().filter(|history| history.load) {
-            loaded.push((history.store.id().into(), load(history, session).await?));
+            let messages = self.load(history, session, &self.waiting).await?;
+            loaded.push((history.store.id().into(), messages));
         }
         Ok(loaded)
+    }
+
+    /// Loads a history for the model, and puts the waiting turns behind it, as it will save them. Questions about approvals that are
+    /// answered already do not go to the model.
+    async fn load(
+        &self,
+        history: &History,
+        session: &Session,
+        waiting: &[HeldTurn],
+    ) -> Result<Vec<Message>> {
+        let mut messages = history.store.load(session).await?;
+        let is_in_session = history.store.is_in_session();
+        let is_seen = |turn: &&HeldTurn| !(is_in_session && turn.is_left_out());
+        for turn in waiting.iter().filter(is_seen) {
+            let part = SavedPart {
+                context: turn.context(),
+                input: turn.input(),
+                answer: &turn.answer(),
+            };
+            messages.extend(self.messages_for(history, session, part));
+        }
+        Ok(MessageFilter::apply(
+            history.filter_loaded.as_ref(),
+            remove_finished_approvals(messages),
+        ))
     }
 
     /// Runs the providers after a good run, in the reverse order. A history saves the messages of the run now, if the loop did not do
@@ -249,7 +345,7 @@ impl Providers {
     /// A provider failed. The error of one that waited goes to the middleware.
     pub async fn finish(
         &self,
-        mut turn: FinishedTurn,
+        turn: FinishedTurn,
         end: RunEnd,
         gate: Option<&SaveGate>,
     ) -> Result<()> {
@@ -264,14 +360,28 @@ impl Providers {
         } else {
             HeldAnswer::new(messages)
         };
+        let turn = Arc::new(turn);
         let (allowed, providers) = (held.clone(), self.clone());
+        let mut saved = Arc::clone(&turn);
+        let waiting = HeldTurn::new(turn, Some(held.clone()));
+        let left_out = waiting.clone();
         let work = async move {
+            let providers = if left_out.is_left_out() {
+                providers.without_session()
+            } else {
+                providers
+            };
             if let Some(messages) = allowed.changed() {
-                turn.answer.messages = messages;
+                Arc::make_mut(&mut saved).answer.messages = messages;
             }
-            providers.after_run(&turn, mode, end, &input_saved).await
+            providers.after_run(&saved, mode, end, &input_saved).await
         };
-        gate.save_answer(held, work).await
+        if end == RunEnd::Turn {
+            // The runs of this turn saved their messages, so here is nothing for a history.
+            gate.save_answer(held, work).await
+        } else {
+            gate.save_turn(waiting, work).await
+        }
     }
 
     /// The list of messages for the loop: first the ones of the providers, then the input. Each message knows where it comes from, so
@@ -295,15 +405,6 @@ impl Providers {
         }
         transcript
     }
-}
-
-/// Loads a history for the model. Questions about approvals that are answered already do not go to it.
-async fn load(history: &History, session: &Session) -> Result<Vec<Message>> {
-    let messages = remove_finished_approvals(history.store.load(session).await?);
-    Ok(MessageFilter::apply(
-        history.filter_loaded.as_ref(),
-        messages,
-    ))
 }
 
 /// Adds the instructions and the tools of the providers to these options.

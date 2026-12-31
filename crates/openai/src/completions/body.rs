@@ -9,7 +9,7 @@ use serde::{Serialize, Serializer};
 use serde_json::{Value, json};
 
 use super::tools::Functions;
-use super::{CompletionDialect, messages, options, tools};
+use super::{CompletionDialect, messages, options, tools, turns};
 use crate::request::{JsonText, has_model, tool_list, write_body, wrong};
 
 /// The body of a request before it is written.
@@ -126,7 +126,9 @@ impl Writer<'_> {
         let mut out = Vec::with_capacity(seen.len() + 1);
         let mut write = |message: &Message, is_cached| {
             let written = messages::write(message, is_cached, self.dialect)?;
-            out.extend(written.into_iter().map(Value::Object));
+            for message in written {
+                turns::add(&mut out, message, self.dialect.reasoning_field());
+            }
             Ok::<_, Error>(())
         };
         let instructions = match &request.options.instructions {

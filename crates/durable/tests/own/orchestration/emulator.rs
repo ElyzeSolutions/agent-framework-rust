@@ -33,6 +33,7 @@ fn twice(context: &mut Orchestration<'_, '_>, _: Value) -> anyhow::Result<Value>
 async fn a_long_run_with_decisions_and_two_agents_at_once_on_the_emulator() {
     /// More than the turns of one instance.
     const ROUNDS: usize = 53;
+    let _alone = crate::backend::emulator::HUB.lock().await;
     let port = std::env::var("DTS_EMULATOR_PORT").unwrap().parse().unwrap();
     let scheduler = Scheduler::emulator(port, "default").await.unwrap();
     let (model, sent) = (model(ROUNDS), Arc::<Mutex<Vec<Value>>>::default());

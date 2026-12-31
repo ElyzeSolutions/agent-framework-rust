@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Message};
-use agent_framework_core::{Agent, StopToken};
+use agent_framework_core::{Agent, OwnState as _, Owner, StopToken};
 use agent_framework_orchestrations::{
     AgentManager, GROUP_CHAT_EVENT, GroupChatBuilder, GroupChatEvent, GroupChatParticipantMessage,
     GroupChatRequestMessage, GroupChatResponseMessage, RoundRobinManager,
@@ -48,6 +48,18 @@ async fn a_second_input_tells_everybody_what_they_missed() {
     let run = workflow.run(Message::user("third"));
     done(run).await;
     assert_eq!(two.runs(), 0);
+}
+
+/// The orchestrator keeps the conversation, also when no participant is an agent.
+#[test]
+fn a_chat_of_executors_belongs_to_the_first_one() {
+    let mute = Executor::builder("mute")
+        .on(|_: GroupChatParticipantMessage, _: Context| async { Ok(()) })
+        .on(|_: GroupChatRequestMessage, _: Context| async { Ok(()) });
+    let builder = GroupChatBuilder::new([&mute.build().unwrap()]).manager(RoundRobinManager::new);
+    let owners = builder.build().unwrap().owners();
+    assert!(Owner::claim(&owners, Some("anna")));
+    assert!(!Owner::claim(&owners, Some("ben")));
 }
 
 /// An executor that answers three times for one request does not get three turns.

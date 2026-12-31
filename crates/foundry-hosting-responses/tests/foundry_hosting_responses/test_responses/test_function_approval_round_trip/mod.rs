@@ -6,6 +6,7 @@ mod links;
 mod mixed;
 mod model;
 mod new_input;
+mod queued;
 mod records;
 mod service;
 mod stale;

@@ -212,20 +212,19 @@ impl McpServerBuilder {
     }
 
     /// Changes each new tool, for example puts it into a group or defers it. It sees what the server said about the tool.
-    /// A second function gets the tool of the first one.
     pub fn adapt(
         mut self,
         adapt: impl Fn(&RemoteTool, Tool) -> Tool + Send + Sync + 'static,
     ) -> Self {
-        self.settings.adapt = Some(match self.settings.adapt.take() {
-            Some(first) => Arc::new(move |remote, tool| adapt(remote, first(remote, tool))),
-            None => Arc::new(adapt),
-        });
+        self.settings.adapt = Some(Arc::new(adapt));
         self
     }
 
     /// Gives an error of the program in place of one of the server, for example when its text has a link that no log may have.
     /// `None` keeps the usual error.
+    ///
+    /// When a tool of a run fails with an error of the kind [`UserInputRequired`](agent_framework_core::types::ErrorKind) that has a
+    /// `Vec<Content>` as its detail, the run asks the person with these contents.
     pub fn explain_errors(
         mut self,
         explain: impl Fn(&McpError) -> Option<Error> + Send + Sync + 'static,

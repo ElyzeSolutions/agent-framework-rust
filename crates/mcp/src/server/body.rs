@@ -56,13 +56,23 @@ impl ToolBody for RemoteBody {
     }
 }
 
+/// A failure, or the contents for the person who must do something first.
+fn tool_error(error: Error) -> ToolError {
+    if error.kind() == ErrorKind::UserInputRequired
+        && let Some(contents) = error.detail::<Vec<Content>>()
+    {
+        return ToolError::NeedsInput(contents.clone());
+    }
+    ToolError::Failed(error)
+}
+
 /// Works until somebody stops the run. A stop drops the request, and the server gets a notice of it.
 pub(crate) async fn until_stopped(
     context: &ToolContext,
     work: impl Future<Output = Result<Vec<Content>, Error>>,
 ) -> Result<Vec<Content>, ToolError> {
     tokio::select! {
-        result = work => result.map_err(ToolError::Failed),
+        result = work => result.map_err(tool_error),
         reason = context.stop.stopped() => {
             let text = format!("The run was stopped: {}", reason.as_str());
             Err(ToolError::Failed(Error::new(ErrorKind::Cancelled, text)))

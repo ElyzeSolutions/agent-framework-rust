@@ -206,15 +206,18 @@ async fn the_program_can_give_its_own_error_for_one_of_the_server() {
 }
 
 #[tokio::test]
-async fn two_functions_can_change_a_tool() {
+async fn an_error_of_the_server_can_become_a_question_for_the_person() {
     let fake = FakeServer::new().with_tools([tool("a")]);
-    let builder = fake.builder();
-    let builder = builder.adapt(|_, tool| tool.with_property("order", "first"));
-    let builder = builder.adapt(|_, tool| {
-        assert_eq!(tool.spec().additional_properties["order"], "first");
-        tool.with_property("order", "second")
+    let builder = fake.builder().explain_errors(|_| {
+        let error = Error::new(ErrorKind::UserInputRequired, "sign in first");
+        Some(error.with_detail(vec![Content::text("the question")]))
     });
     let server = builder.build().unwrap();
     let tools = server.tools(&Values::new(), None).await.unwrap();
-    assert_eq!(tools[0].spec().additional_properties["order"], "second");
+    fake.next("tools/call", Err(McpError::rpc(-5, "https://secret")));
+    let result = run_with(&tools[0], json!({}), ToolContext::default()).await;
+    let Err(ToolError::NeedsInput(contents)) = result else {
+        panic!("{result:?}");
+    };
+    assert_eq!(crate::support::text(&contents), "the question");
 }

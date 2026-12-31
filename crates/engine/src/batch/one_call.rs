@@ -69,15 +69,7 @@ impl Endpoint<ToolCall> for Body {
     fn call<'a>(&'a self, call: &'a mut ToolCall) -> MiddlewareFuture<'a, ToolCall> {
         Box::pin(async move {
             self.approved.check(&call.arguments)?;
-            if self.checked.as_ref() != Some(&call.arguments) {
-                call.arguments = call.tool().check_arguments(call.arguments.clone())?;
-            }
-            let work = call
-                .tool()
-                .run(call.arguments.clone(), call.context.clone());
-            let output = work.await?;
-            call.output = Some(output);
-            Ok(())
+            call.run_tool(self.checked.as_ref()).await
         })
     }
 }
@@ -143,7 +135,7 @@ async fn run_call(
     let Executable {
         call,
         tool,
-        is_approved,
+        approval,
     } = executable;
     let Some(tool) = tool else {
         let ended = Ended {
@@ -154,7 +146,7 @@ async fn run_call(
         return (ended, ToolStatus::Refused);
     };
     let is_counted = counts(Some(&tool));
-    let mut state = prepare(&scope.context, &call, tool, is_approved);
+    let mut state = prepare(&scope.context, &call, tool, approval);
     state.call.context.progress = progress.clone();
     let body = Body {
         checked: state.checked,
@@ -199,7 +191,7 @@ pub(super) fn prepare(
     context: &ToolContext,
     call: &Content,
     tool: Tool,
-    is_approved: bool,
+    approval: Option<String>,
 ) -> Prepared {
     let body = call.as_function_call();
     let raw = body.map_or_default(FunctionCall::arguments_map);
@@ -212,7 +204,10 @@ pub(super) fn prepare(
     }
     let call = ToolCall::new(tool, checked.clone().unwrap_or(raw), context);
     Prepared {
-        call: if is_approved { call.approved() } else { call },
+        call: match approval {
+            Some(request_id) => call.approved().answers(request_id),
+            None => call,
+        },
         checked,
     }
 }

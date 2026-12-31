@@ -11,7 +11,10 @@ use agent_framework_core::types::{Content, JsonMap, Result};
 use crate::arguments::TraceContext;
 use crate::credentials::Credentials;
 use crate::error::wrong_setting;
-use crate::{Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, TaskOptions};
+use crate::{
+    Approval, ExtraArguments, RemoteTool, ResultContent, Sampling, ServerAnswer, ServerGuard,
+    TaskOptions,
+};
 
 /// Makes the contents for the model from a result, as JSON of the protocol.
 pub(crate) type ParseResult = Arc<dyn Fn(&JsonMap) -> Result<Vec<Content>> + Send + Sync>;
@@ -66,6 +69,7 @@ pub(crate) struct Settings {
     pub(crate) headers: http::HeaderMap,
     pub(crate) tasks: Option<TaskOptions>,
     pub(crate) adapt: Option<Adapt>,
+    pub(crate) guard: Option<Arc<dyn ServerGuard>>,
     pub(crate) trace_context: Option<TraceContext>,
     pub(crate) shows_text: bool,
     pub(crate) log_level: Option<String>,
@@ -98,6 +102,7 @@ impl Settings {
             headers: http::HeaderMap::new(),
             tasks: Some(TaskOptions::default()),
             adapt: None,
+            guard: None,
             trace_context: None,
             shows_text: false,
             log_level: None,
@@ -129,6 +134,18 @@ impl Settings {
             return Err(wrong_setting(text));
         }
         self.tasks.as_ref().map_or(Ok(()), TaskOptions::check)
+    }
+
+    /// Shows the guard what an answer gives.
+    pub(crate) fn guarded(
+        &self,
+        answer: ServerAnswer<'_>,
+        mut contents: Result<Vec<Content>>,
+    ) -> Result<Vec<Content>> {
+        if let Some(guard) = &self.guard {
+            guard.answer(answer, &mut contents);
+        }
+        contents
     }
 
     /// All names of tools that the settings use.

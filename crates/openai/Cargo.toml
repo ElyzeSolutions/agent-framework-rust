@@ -32,6 +32,7 @@ uuid.workspace = true
 agent-framework-rust-agent.workspace = true
 agent-framework-rust-compaction.workspace = true
 agent-framework-rust-core = { workspace = true, features = ["testkit"] }
+agent-framework-rust-security.workspace = true
 agent-framework-rust-telemetry.workspace = true
 agent-framework-rust-testkit.workspace = true
 schemars.workspace = true

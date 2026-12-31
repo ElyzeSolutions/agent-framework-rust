@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::BoxFuture;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Content, Result};
+use agent_framework_core::{BoxFuture, ToolContext};
 
 use crate::{SkillFrontmatter, SkillResource, SkillScript};
 
@@ -19,6 +19,16 @@ pub trait Skill: Send + Sync {
 
     /// The text for the model. It names the resources and the scripts, see [`skill_text`](crate::skill_text).
     fn content(&self) -> BoxFuture<'_, Result<Arc<str>>>;
+
+    /// The text as the model gets it. A skill that knows more about its text, for example who may read it, writes this into the
+    /// properties of the content. `context` is the call that wants the text. `None`: the program puts it into a run itself.
+    fn instructions<'a>(
+        &'a self,
+        context: Option<&'a ToolContext>,
+    ) -> BoxFuture<'a, Result<Content>> {
+        let _ = context;
+        Box::pin(async { Ok(Content::text(self.content().await?.as_ref())) })
+    }
 
     /// Finds a resource without regard to case.
     fn resource<'a>(
@@ -49,6 +59,13 @@ impl<T: Skill + ?Sized> Skill for Arc<T> {
 
     fn content(&self) -> BoxFuture<'_, Result<Arc<str>>> {
         (**self).content()
+    }
+
+    fn instructions<'a>(
+        &'a self,
+        context: Option<&'a ToolContext>,
+    ) -> BoxFuture<'a, Result<Content>> {
+        (**self).instructions(context)
     }
 
     fn resource<'a>(

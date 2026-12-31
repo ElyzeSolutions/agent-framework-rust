@@ -13,7 +13,8 @@ pub const A2UI_SCHEMA_CONTEXT: &str = "A2UI Component Schema — available compo
 
 /// The components and the rules of the client for its surfaces.
 ///
-/// All of it comes from the client. The model gets it as data of a user, and never as an instruction of the server.
+/// All of it comes from the client. The model of the agent gets it as data of a user, and never as an instruction of the server. The
+/// model that designs surfaces gets it between its rules. It has one tool, so the client can only spoil its own surface. Write no secret into these rules.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct A2uiContext {
     /// The entries that are not the components.

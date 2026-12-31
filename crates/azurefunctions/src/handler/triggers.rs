@@ -16,7 +16,7 @@ use prost::Message;
 use prost_types::value::Kind;
 use serde_json::Value;
 
-use crate::host::{Invocation, Outcome, mark, restore, unmark};
+use crate::host::{Invocation, Outcome, fit, mark, restore, unmark};
 use crate::manifest::{CONTEXT, INPUT};
 
 pub(super) async fn orchestration(runner: &Runner, call: &Invocation) -> Outcome {
@@ -35,6 +35,7 @@ pub(super) async fn orchestration(runner: &Runner, call: &Invocation) -> Outcome
     match runner.orchestration(request).await {
         Ok(mut answer) => {
             mark(&mut answer);
+            fit(&mut answer);
             write(&answer)
         }
         Err(Fault::Redeliver) => write(&again),

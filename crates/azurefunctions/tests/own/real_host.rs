@@ -210,7 +210,7 @@ async fn a_caller_waits_for_a_workflow_in_a_real_host() {
     );
 }
 
-/// The documents of the host name a limit of 16 KB for a status. A question can be larger.
+/// The host fails a run with a status of more than 16 KB. A question can be larger: then the status says so, and the run goes on.
 #[tokio::test]
 #[ignore = "needs a Functions host with the example; set FUNCTIONS_HOST_URL"]
 async fn a_large_question_reaches_a_person_in_a_real_host() {
@@ -223,5 +223,13 @@ async fn a_large_question_reaches_a_person_in_a_real_host() {
     };
     let waiting = until(&run, is_ready).await;
     let question = &waiting["pendingHumanInputRequests"][0];
-    assert_eq!(question["requestData"], expense);
+    assert!(question["requestData"]["note"].is_string(), "{waiting}");
+    let respond = path_of(&question["respondUrl"]);
+    let answer = json!({"approved": false, "why": "too long"}).to_string();
+    let (status, body) = send("POST", &respond, &answer).await;
+    assert_eq!(status, 200, "{body}");
+    let done = until(&run, |body| body["runtimeStatus"] != "Running").await;
+    assert_eq!(done["runtimeStatus"], "Completed");
+    let output = done["output"].to_string();
+    assert!(output.contains("xxx is refused: too long"));
 }

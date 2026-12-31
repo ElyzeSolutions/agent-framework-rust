@@ -137,7 +137,7 @@ pub(super) fn durable(
     check_name(&workflow, app)?;
     let durable = DurableWorkflow::new(make)?
         .with_version(options.version.as_str())
-        // The host refuses a status with more than 16 KB.
+        // The host takes no status with more than 16 KB.
         .without_events();
     let configure = options.configure.as_ref();
     let configure = configure

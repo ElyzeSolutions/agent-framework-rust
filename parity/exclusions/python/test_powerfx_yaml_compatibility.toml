@@ -1,0 +1,5 @@
+[[exclude]]
+reason = "The .NET engine that Python uses writes its errors in the language of the computer. Rust has no such setting."
+tests = [
+  "declarative/tests/test_powerfx_yaml_compatibility.py::TestPowerFxUndefinedVariables::test_undefined_variable_returns_none_with_non_english_ui_culture",
+]

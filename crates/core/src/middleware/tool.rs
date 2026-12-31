@@ -115,7 +115,8 @@ impl ToolCall {
             }
             self.arguments.clone()
         };
-        self.output = Some(self.tool.run(arguments, context).await?);
+        let shown = self.hidden.as_ref().map(|_| &self.arguments);
+        self.output = Some(self.tool.run_for(arguments, shown, context).await?);
         Ok(())
     }
 }

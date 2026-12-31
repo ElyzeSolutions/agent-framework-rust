@@ -246,6 +246,7 @@ impl Tool {
         let arguments = self.check_arguments(arguments)?;
         self.observe(
             arguments,
+            None,
             context,
             |body, arguments, context| body.call_raw(arguments, context),
             trace::value_text,
@@ -279,8 +280,20 @@ impl Tool {
         arguments: JsonMap,
         context: ToolContext,
     ) -> Result<Vec<Content>, ToolError> {
+        self.run_for(arguments, None, context).await
+    }
+
+    /// The same for arguments that nobody else may read. The telemetry gets `shown` in their place, and no text of an error: it can
+    /// repeat an argument.
+    pub(crate) async fn run_for(
+        &self,
+        arguments: JsonMap,
+        shown: Option<&JsonMap>,
+        context: ToolContext,
+    ) -> Result<Vec<Content>, ToolError> {
         self.observe(
             arguments,
+            shown,
             context,
             |body, arguments, context| body.call(arguments, context),
             |contents| trace::contents_text(contents),
@@ -292,12 +305,13 @@ impl Tool {
     async fn observe<'a, T>(
         &'a self,
         arguments: JsonMap,
+        shown: Option<&JsonMap>,
         context: ToolContext,
         call: impl FnOnce(&'a dyn ToolBody, JsonMap, ToolContext) -> BoxFuture<'a, Result<T, ToolError>>,
         show: fn(&T) -> String,
     ) -> Result<T, ToolError> {
         let body = self.body()?;
-        let trace = Trace::start(self.spec(), &arguments, &context);
+        let trace = Trace::start(self.spec(), &arguments, shown, &context);
         let work = async {
             self.reserve()?;
             self.count_failure(call(body, arguments, context).await)

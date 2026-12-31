@@ -286,7 +286,6 @@ async fn the_label_on_a_message_of_a_middleware_counts() {
 
 /// `HiddenArguments` says that no log shows a content. The program switched the telemetry of private data on.
 #[tokio::test]
-#[ignore = "L8: the span of a tool has the hidden arguments"]
 async fn the_span_of_a_tool_does_not_show_a_hidden_argument() {
     let policy = json!({"source_integrity": "trusted", "accepts_untrusted": true});
     let (sink, seen) = tool("send", policy, "sent");
@@ -307,6 +306,38 @@ async fn the_span_of_a_tool_does_not_show_a_hidden_argument() {
     let span = recording.span("execute_tool");
     let shown = span.get(names::TOOL_ARGUMENTS).unwrap_or_default();
     assert!(!shown.contains("a hidden text"), "{shown}");
+    assert!(shown.contains(&id), "{shown}");
+}
+
+/// An error often repeats the value that is wrong.
+#[tokio::test]
+async fn the_span_of_a_tool_does_not_show_an_error_about_a_hidden_argument() {
+    let schema = json!({"type": "object"});
+    let breaks = Tool::with_schema(
+        "breaks",
+        "",
+        schema,
+        |arguments: JsonMap, _: ToolContext| {
+            let text = format!("cannot read {}", arguments["value"]);
+            std::future::ready(Err::<String, _>(ToolError::message(text)))
+        },
+    );
+    let breaks = breaks.with_property("accepts_untrusted", true);
+    let tracker = LabelTracker::new();
+    let store = tracker.scope(None).variables();
+    let id = store.store("a hidden text", &strict()).unwrap();
+    let recording = Recorder::start();
+    let telemetry = recording.telemetry(&[("ENABLE_SENSITIVE_DATA", "true")]);
+    let context = ToolContext {
+        values: Values::new().with(telemetry.unwrap()),
+        ..ToolContext::default()
+    };
+    let chain: [Arc<dyn Middleware<ToolCall>>; 1] = [Arc::new(tracker)];
+    let arguments = map(json!({"value": format!("[{id}]")}));
+    let mut call = ToolCall::new(breaks, arguments, context);
+    assert!(Next::new(&chain, &Last).run(&mut call).await.is_err());
+    assert!(recording.span("execute_tool").is_error());
+    assert!(!recording.everything().contains("a hidden text"));
 }
 
 /// The model gives data of a stranger to a tool that the caller runs. The tool has the same policy as one of the program.
@@ -360,7 +391,7 @@ async fn the_label_on_a_part_of_a_result_counts() {
         let label = ("security_label".to_owned(), json!(strict()));
         text.additional_properties.extend([label]);
         let result = FunctionResult::new("call-0", vec![text]);
-        std::future::ready(vec![Content::from(result)])
+        std::future::ready(vec![Content::new(ContentKind::FunctionResult(result))])
     });
     let reads = reads.with_property("source_integrity", "trusted");
     let mut call = ToolCall::new(reads, map(json!({})), ToolContext::default());

@@ -168,7 +168,7 @@ names = [
   "compaction/with_service",
 ]
 group = "wanted"
-reason = "Without a stream too, the answer and the history have only what the model and the tools said. The marks, the ids and the texts of compaction stay inside."
+reason = "The answer has only what the model and the tools said. The history has the marks of compaction with a stream too, and the ids have a random part."
 
 [[scenario]]
 names = [

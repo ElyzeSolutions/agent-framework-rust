@@ -9,9 +9,10 @@ use agent_framework_core::{
     Agent as _, AgentContext, AgentStream, Endpoint, Halt, MiddlewareFuture, Next, RunRequest,
     StopToken,
 };
-use agent_framework_engine::run_until_stopped;
+use agent_framework_engine::{is_stopped_by_person, run_until_stopped};
 use futures_util::StreamExt as _;
 
+use super::stopped::{LastTry, LeftBefore, Reader};
 use super::{ChatAgent, setup};
 
 /// Makes the stream of a run. Nothing happens before the first read.
@@ -22,12 +23,23 @@ pub(super) fn start(agent: ChatAgent, mut request: RunRequest) -> AgentStream {
     let caller = std::mem::replace(&mut request.stop, own.clone());
     let stop = own.clone();
     let mut stream = AgentStream::generate_with(own, move |out| async move {
-        let mut reply = open(&agent, request, &stop).await?;
-        reply.follow(&stop);
-        while let Some(update) = reply.next().await {
-            out.send(update?).await;
-        }
-        reply.finish().await
+        let last = LastTry::default();
+        let reader = Reader::new(last.clone());
+        let end = async {
+            let mut reply = open(&agent, request, &stop, &last).await?;
+            reply.follow(&stop);
+            // Declared behind the reply, so it is dropped before it.
+            let _left = LeftBefore(&last);
+            loop {
+                match reply.next().await {
+                    Some(update) => out.send(update?).await,
+                    None => return reply.finish().await,
+                }
+            }
+        };
+        let end = end.await;
+        reader.end(end.is_err() && is_stopped_by_person(&stop));
+        end
     });
     stream.follow(&caller);
     stream
@@ -35,12 +47,18 @@ pub(super) fn start(agent: ChatAgent, mut request: RunRequest) -> AgentStream {
 
 /// Runs the agent middleware until there is a reply. A stop ends the work of a middleware at once, but the tool loop ends in order:
 /// its error has what the run had made.
-async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Result<AgentStream> {
+async fn open(
+    agent: &ChatAgent,
+    request: RunRequest,
+    stop: &StopToken,
+    last: &LastTry,
+) -> Result<AgentStream> {
     mark_feature_used(features::AGENT);
     let mut chain = agent.0.settings.middleware.agent.clone();
     chain.extend(request.middleware.agent.iter().cloned());
     let end = RunStep {
         agent: agent.clone(),
+        last: last.clone(),
         is_running: Arc::default(),
     };
     let mut context = AgentContext::new(agent.info().clone(), request);
@@ -50,7 +68,13 @@ async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Resul
         .typed_mut()
         .insert(agent.providers().clone());
     let next = Next::new(&chain, &end);
-    match run_until_stopped(&next, &mut context, stop).await {
+    let ended = {
+        let mut work = std::pin::pin!(run_until_stopped(&next, &mut context, stop));
+        // Declared behind the work, so it is dropped before it.
+        let _left = LeftBefore(last);
+        work.as_mut().await
+    };
+    match ended {
         Ok(()) | Err(Halt::Stop) => {}
         Err(Halt::Fail(error)) => return Err(error),
     }
@@ -67,6 +91,7 @@ async fn open(agent: &ChatAgent, request: RunRequest, stop: &StopToken) -> Resul
 #[derive(Clone)]
 struct RunStep {
     agent: ChatAgent,
+    last: LastTry,
     /// The tool loop works, and it hears of a stop itself. A copy in the stream of a middleware says it for this one too.
     is_running: Arc<AtomicBool>,
 }
@@ -92,9 +117,12 @@ impl Endpoint<AgentContext> for RunStep {
         Box::pin(async move {
             // The reply of an earlier try holds the session.
             context.reply = None;
+            self.last.forget();
             let mut request = context.request.clone();
             let mut span = setup::span(&self.agent, &mut request);
-            let (request, finish) = span.prepare(setup::prepare(&self.agent, request)).await?;
+            let prepared = span.prepare(setup::prepare(&self.agent, request, &self.last));
+            // After an error the caller can send the question again.
+            let (request, finish) = prepared.await.inspect_err(|_| self.last.forget())?;
             let mut reply = span.around(|| finish.around(self.agent.0.tool_loop.run(request)));
             let running = Running::new(&self.is_running);
             // A middleware can try again after a refused request, so it must hear of the refusal here.

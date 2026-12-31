@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{ChatOptions, ClientInfo, Session};
-use agent_framework_engine::LOCAL_HISTORY_CONVERSATION;
+use agent_framework_engine::{HistoryOwner, LOCAL_HISTORY_CONVERSATION};
 use serde_json::Value;
 
 /// The name of the option for the token in the facts of a client.
@@ -18,6 +18,15 @@ pub(super) struct Conversation {
 }
 
 impl Conversation {
+    /// Who keeps the history, for the loop.
+    pub(super) fn owner(self) -> HistoryOwner {
+        if self.service_keeps {
+            HistoryOwner::Unknown
+        } else {
+            HistoryOwner::Program
+        }
+    }
+
     /// Decides it, and leaves exactly one way to continue in the options.
     ///
     /// The order is: a continuation token, the id in the session, the id in the options, another option of the client.

@@ -15,12 +15,14 @@
 //! | `recovery` | What the session keeps when a run fails, and the requests that give results to a service |
 //! | `late` | Messages that arrive while the run works |
 //! | `injection` | Such messages in the session |
+//! | `compacted` | What compaction decided about the new messages, for a store |
 //! | `chain` | Runs a chain of middleware and gives its reply |
 
 mod approvals;
 mod batch;
 mod budget;
 mod chain;
+mod compacted;
 mod config;
 mod contents;
 mod drive;
@@ -46,7 +48,8 @@ pub use contents::answer_to;
 pub use injection::{SessionInbox, enqueue_messages, pending_messages};
 pub use recovery::{
     CallHistory, HeldSaves, LOCAL_HISTORY_CONVERSATION, NamedMessages, RequestKeys, RunInput,
-    SaveEachCall, SaveGate, SavedCall, run_saved,
+    STOPPED_ANSWER, SaveEachCall, SaveGate, SavedCall, StoppedRun, is_stopped_by_person, run_saved,
+    stopped_messages,
 };
 pub use request::{HistoryOwner, LoopAnswer, LoopRequest, LoopStream, RunEnd, RunSession};
 pub use tool_loop::ToolLoop;

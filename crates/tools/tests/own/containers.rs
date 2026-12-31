@@ -154,8 +154,7 @@ async fn a_command_in_a_container_marks_the_use_of_the_shell_tools() {
 }
 
 #[tokio::test]
-#[ignore = "F10: dropping container cleanup lets the next run reuse an unclean container"]
-async fn review_drop_during_cleanup_replaces_the_container() {
+async fn a_run_dropped_during_the_cleaning_replaces_the_container() {
     let docker = Docker::new();
     let tool = tool(docker.persistent());
     tokio::time::timeout(Duration::from_secs(20), async {
@@ -176,4 +175,55 @@ async fn review_drop_during_cleanup_replaces_the_container() {
     })
     .await
     .unwrap();
+}
+
+/// A command that waits gets the container only after the cleaning, and a new one when the run in front was dropped.
+#[tokio::test]
+async fn a_command_that_waits_never_sees_a_half_cleaned_container() {
+    for is_dropped in [false, true] {
+        let docker = Docker::new();
+        let tool = tool(docker.persistent());
+        tool.start().await.unwrap();
+        docker.set("hang-exec", "");
+        let front = {
+            let tool = std::sync::Arc::clone(&tool);
+            tokio::spawn(async move { tool.run("exit 1", None).await })
+        };
+        // The cleaning runs now.
+        id_in(&docker.file("id-exec")).await;
+        let next = tool.run("printf next", None);
+        let mut next = std::pin::pin!(next);
+        let early = tokio::time::timeout(Duration::from_millis(300), &mut next).await;
+        assert!(early.is_err(), "{early:?}");
+        assert_eq!(docker.commands(), ["run", "exec", "exec"]);
+        std::fs::remove_file(docker.file("hang-exec")).unwrap();
+        if is_dropped {
+            front.abort();
+        }
+        assert_eq!(next.await.unwrap().stdout, "next");
+        let calls = docker.commands();
+        assert_eq!(calls, ["run", "exec", "exec", "rm", "run", "exec"]);
+        tool.close().await.unwrap();
+    }
+}
+
+/// The close ends the running command, and the ones behind it do not start a new container.
+#[tokio::test]
+async fn a_close_refuses_the_commands_that_wait() {
+    let docker = Docker::new();
+    let tool = tool(docker.persistent());
+    tool.start().await.unwrap();
+    let (command, file) = (waiting(&docker), docker.file("id"));
+    let close = async {
+        id_in(&file).await;
+        tool.close().await.unwrap();
+    };
+    let (first, second, ()) = tokio::join!(tool.run(&command, None), tool.run("true", None), close);
+    first.unwrap_err();
+    second.unwrap_err();
+    assert_eq!(docker.containers(), 0);
+    assert_eq!(
+        docker.commands().iter().filter(|it| *it == "run").count(),
+        1
+    );
 }

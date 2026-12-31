@@ -21,7 +21,6 @@ use agent_framework_engine::pending_approvals;
 use agent_framework_testkit::{
     FakeClient, Reply, answer, broken_pair, describe, in_time, reloaded, say, tool,
 };
-use futures_util::StreamExt;
 use serde_json::json;
 
 /// The numbers of `SplitMix64`. The same seed gives the same numbers on each machine.

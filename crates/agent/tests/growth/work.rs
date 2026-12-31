@@ -9,7 +9,6 @@ use agent_framework_core::{
     AgentExt, BoxFuture, Compaction, ContextProvider, History, HistoryStore, Session, Turn,
 };
 use agent_framework_testkit::{FakeClient, Reply, answer, in_time, say, tool, update};
-use futures_util::StreamExt;
 use tokio::runtime::Builder;
 
 /// What the counted run does.

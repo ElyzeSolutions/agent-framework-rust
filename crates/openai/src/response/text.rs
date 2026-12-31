@@ -1,9 +1,11 @@
 //! Texts, refusals and reasoning.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use agent_framework_core::types::{
-    Annotation, Content, JsonMap, MergeMode, ReasoningContent, get_property, with_property,
+    Annotation, Content, JsonMap, MergeMode, ReasoningContent, TextPlace, get_property,
+    with_property,
 };
 use serde_json::{Value, json};
 
@@ -14,6 +16,8 @@ use super::json::{Fields, Props, part_id, raw};
 pub(super) struct Place<'a> {
     pub(super) item_id: Option<&'a str>,
     pub(super) index: Option<i64>,
+    /// The number of the message in the answer.
+    output: Option<i64>,
 }
 
 impl<'a> Place<'a> {
@@ -22,7 +26,37 @@ impl<'a> Place<'a> {
         Self {
             item_id: event.text("item_id"),
             index: event.number("content_index"),
+            output: event.number("output_index"),
         }
+    }
+
+    /// A part of the item that an event brings.
+    pub(super) fn of_item(event: &Value, item: &'a Value, index: Option<i64>) -> Self {
+        Self {
+            item_id: item.text("id"),
+            index,
+            output: event.number("output_index"),
+        }
+    }
+
+    /// True when a later content can find this text again.
+    pub(super) fn is_known(self) -> bool {
+        self.item_id.is_some_and(|id| !id.is_empty()) && self.index.is_some()
+    }
+
+    /// What tells this message from the others. Some services send no ids.
+    pub(super) fn key(self) -> Cow<'a, str> {
+        match self.item_id.filter(|id| !id.is_empty()) {
+            Some(id) => id.into(),
+            None => format!("\0{}", self.output.unwrap_or_default()).into(),
+        }
+    }
+
+    /// The place for a program that shows the text live.
+    pub(super) fn for_reader(self, is_done: bool) -> Option<TextPlace> {
+        let id = self.item_id.filter(|id| !id.is_empty())?;
+        let place = TextPlace::new(id, u32::try_from(self.index?).ok()?);
+        Some(if is_done { place.done() } else { place })
     }
 
     fn props(self) -> JsonMap {

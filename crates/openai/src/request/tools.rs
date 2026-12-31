@@ -12,7 +12,7 @@ use serde_json::Value;
 
 use super::Dialect;
 use super::item::{Item, fact};
-use super::raw_cache::{RawCache, RawJson};
+use super::raw_cache::{JsonText, RawCache};
 
 /// The kind of a tool that runs shell commands.
 pub(crate) const SHELL: &str = "shell";
@@ -31,7 +31,7 @@ struct Function<'a> {
     kind: &'static str,
     name: &'a str,
     description: &'a str,
-    parameters: &'a RawJson,
+    parameters: &'a JsonText,
     strict: bool,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     defer_loading: bool,
@@ -45,11 +45,11 @@ struct Namespace<'a> {
     name: &'a str,
     #[serde(skip_serializing_if = "str::is_empty")]
     description: &'a str,
-    tools: Vec<RawJson>,
+    tools: Vec<JsonText>,
 }
 
 enum Slot<'a> {
-    Tool(RawJson),
+    Tool(JsonText),
     Namespace(Namespace<'a>),
 }
 
@@ -61,7 +61,7 @@ pub(super) fn write(
     mut has_search: bool,
     cache: &ToolCache,
     dialect: &dyn Dialect,
-) -> Result<Vec<RawJson>> {
+) -> Result<Vec<JsonText>> {
     let mut slots: Vec<Slot<'_>> = Vec::with_capacity(tools.len());
     let mut namespaces: HashMap<&str, usize> = HashMap::new();
     let mut has_hidden = false;
@@ -78,7 +78,7 @@ pub(super) fn write(
             ToolRunner::Service(json) => service_tool(json, cache, dialect)?,
             _ if kind == Some(SHELL) => {
                 let item = Item::new(SHELL).maybe("environment", environment(spec).cloned());
-                RawJson::new(&item.into_map())?
+                JsonText::new(&item.into_map())?
             }
             _ => function(spec, is_hidden, cache)?,
         };
@@ -92,12 +92,12 @@ pub(super) fn write(
     for slot in slots {
         out.push(match slot {
             Slot::Tool(tool) => tool,
-            Slot::Namespace(namespace) => RawJson::new(&namespace)?,
+            Slot::Namespace(namespace) => JsonText::new(&namespace)?,
         });
     }
     // The model finds a hidden tool only with this one.
     if has_hidden && !has_search {
-        out.push(RawJson::new(&search())?);
+        out.push(JsonText::new(&search())?);
     }
     Ok(out)
 }
@@ -125,7 +125,7 @@ fn service_kind(tool: &Tool) -> Option<&str> {
 /// A namespace is at the place of its first tool.
 fn add_to_group<'a>(
     group: &'a ToolGroup,
-    tool: RawJson,
+    tool: JsonText,
     slots: &mut Vec<Slot<'a>>,
     namespaces: &mut HashMap<&'a str, usize>,
 ) {
@@ -151,9 +151,9 @@ fn add_to_group<'a>(
     }
 }
 
-fn function(spec: &ToolSpec, defer_loading: bool, cache: &ToolCache) -> Result<RawJson> {
+fn function(spec: &ToolSpec, defer_loading: bool, cache: &ToolCache) -> Result<JsonText> {
     let parameters = cache.schemas.get(&spec.parameters, schema)?;
-    RawJson::new(&Function {
+    JsonText::new(&Function {
         kind: "function",
         name: &spec.name,
         description: &spec.description,
@@ -164,7 +164,7 @@ fn function(spec: &ToolSpec, defer_loading: bool, cache: &ToolCache) -> Result<R
 }
 
 /// Writes a schema with sorted keys. The service wants `additionalProperties: false`; the schema of the tool stays as it is.
-fn schema(schema: &Value) -> Result<RawJson> {
+fn schema(schema: &Value) -> Result<JsonText> {
     let mut root: BTreeMap<String, Value> = match canonical_schema(schema.clone()) {
         Value::Object(map) => map.into_iter().collect(),
         _ => BTreeMap::from([
@@ -173,19 +173,19 @@ fn schema(schema: &Value) -> Result<RawJson> {
         ]),
     };
     root.insert("additionalProperties".to_owned(), false.into());
-    RawJson::new(&root)
+    JsonText::new(&root)
 }
 
-fn service_tool(json: &Arc<JsonMap>, cache: &ToolCache, dialect: &dyn Dialect) -> Result<RawJson> {
-    let write = |json: &JsonMap| RawJson::new(&dialect.service_tool(json.clone())?);
+fn service_tool(json: &Arc<JsonMap>, cache: &ToolCache, dialect: &dyn Dialect) -> Result<JsonText> {
+    let write = |json: &JsonMap| JsonText::new(&dialect.service_tool(json.clone())?);
     cache.services.get(json, write)
 }
 
 /// A tool of the service that the model must search for.
-fn hidden(json: &JsonMap, dialect: &dyn Dialect) -> Result<RawJson> {
+fn hidden(json: &JsonMap, dialect: &dyn Dialect) -> Result<JsonText> {
     let mut json = dialect.service_tool(json.clone())?;
     json.insert("defer_loading".to_owned(), true.into());
-    RawJson::new(&json)
+    JsonText::new(&json)
 }
 
 fn environment(spec: &ToolSpec) -> Option<&Value> {

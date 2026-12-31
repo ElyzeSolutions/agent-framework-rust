@@ -13,7 +13,7 @@ use agent_framework_engine::{is_stopped_by_person, run_until_stopped};
 use futures_util::StreamExt as _;
 
 use super::stopped::{LastTry, LeftBefore, Reader};
-use super::{ChatAgent, OwnKeys, setup};
+use super::{ChatAgent, KeptQuestion, OwnKeys, setup};
 
 /// Makes the stream of a run. Nothing happens before the first read.
 pub(super) fn start(agent: ChatAgent, mut request: RunRequest) -> AgentStream {
@@ -71,6 +71,7 @@ async fn open(
     let about = context.metadata.typed_mut();
     about.insert(agent.providers().clone());
     about.insert(keys);
+    about.insert(KeptQuestion::new(last.clone()));
     let next = Next::new(&chain, &end);
     let ended = {
         let mut work = std::pin::pin!(run_until_stopped(&next, &mut context, stop));

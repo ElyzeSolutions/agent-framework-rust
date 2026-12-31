@@ -28,9 +28,9 @@ pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
 pub use setup::OwnKeys;
 pub use source::RunToolSources;
-pub use stopped::SaveStoppedRuns;
+pub use stopped::{KeptQuestion, SaveStoppedRuns};
 
-use crate::{AgentTool, Providers};
+use crate::{AgentClient, AgentTool, Providers};
 use builder::Settings;
 
 /// A model with instructions, tools, context providers and middleware.
@@ -84,6 +84,12 @@ impl ChatAgent {
     /// Starts a tool that gives its work to this agent.
     pub fn as_tool(&self) -> AgentTool {
         AgentTool::new(self.clone())
+    }
+
+    /// This agent as a model client, for a program that knows only models.
+    #[must_use]
+    pub fn as_client(&self) -> AgentClient {
+        AgentClient::of_chat_agent(self, self.0.settings.telemetry_provider.as_deref())
     }
 
     /// The model.

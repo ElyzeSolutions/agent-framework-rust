@@ -4,19 +4,20 @@ use std::collections::HashMap;
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use chrono::{DateTime, Utc};
+use agent_framework_core::types::Result;
 use serde_json::{Value, json};
 
 use super::{PAUSE, Settings};
 use crate::backend::EntitySignal;
+use crate::invalid;
 use crate::journal::{Journal, TurnKey};
 use crate::state::SessionState;
 use crate::worker::{EntityCall, EntityReply, Fault};
-use crate::{invalid, time};
 
 /// The operation that removes the notes of a deleted conversation. An entity sends it to itself.
 pub(super) const FORGET: &str = "forget_notes";
-const END: &str = "endedAt";
+/// The number of the conversation that a signal is about.
+pub(super) const GENERATION: &str = "generation";
 
 /// More sessions than this are not kept here. Their notes go away with their time.
 const MOST: usize = 10_000;
@@ -65,6 +66,22 @@ impl fmt::Debug for OpenNotes {
     }
 }
 
+/// Where the notes of a conversation are. Each conversation of an address has its own place. The text of an entity begins with `@`, so
+/// a number before it is clear.
+pub(super) fn scope(entity: &str, generation: u64) -> String {
+    match generation {
+        0 => entity.to_owned(),
+        number => format!("{number}{entity}"),
+    }
+}
+
+/// The conversation that a signal is about.
+pub(super) fn generation_of(call: &EntityCall) -> Result<u64> {
+    let number = call.input.as_ref().and_then(|input| input.get(GENERATION));
+    let number = number.and_then(Value::as_u64);
+    number.ok_or_else(|| invalid("The signal does not say which conversation it is about."))
+}
+
 impl Settings {
     /// Remembers that the store can have notes about this turn.
     pub(super) fn has_notes(&self, key: &TurnKey) {
@@ -96,36 +113,27 @@ impl Settings {
         });
     }
 
-    /// The signal that removes the notes of a conversation that ends now. Without this, a request of the old conversation that comes
-    /// again would bring back its answer and its messages.
+    /// The signal that removes the notes of a deleted conversation.
     ///
-    /// The scheduler takes the signal and the end of the conversation in one step. Before that, the notes must stay: when the delivery
-    /// gets lost, only they stop a second run of the tools.
-    pub(super) fn forget_later(&self, call: &EntityCall) -> Option<EntitySignal> {
-        let end = DateTime::<Utc>::from(self.journal.as_ref()?.now());
-        let input = json!({ END: time::write(end) });
-        Some(EntitySignal::new(call.entity.clone(), FORGET, Some(input)))
+    /// The scheduler takes the signal and the deletion in one step. Before that, the notes must stay: when the delivery gets lost, only
+    /// they stop a second run of the tools.
+    pub(super) fn forget_later(call: &EntityCall, generation: u64) -> EntitySignal {
+        let input = json!({ GENERATION: generation });
+        EntitySignal::new(call.entity.clone(), FORGET, Some(input))
     }
 
-    /// Does what the signal of [`forget_later`](Self::forget_later) asks for. A new conversation can have started since, and its notes
-    /// stay.
+    /// Does what the signal of [`forget_later`](Self::forget_later) asks for. A new conversation has another place for its notes.
     pub(super) async fn forget_notes(&self, call: &EntityCall) -> Result<EntityReply, Fault> {
-        let end = call.input.as_ref().and_then(|input| input.get(END));
-        let end = end.and_then(Value::as_str).and_then(time::read);
-        let end = end.ok_or_else(|| invalid("The end of the conversation is not a time."))?;
+        let generation = generation_of(call)?;
         let Some(journal) = &self.journal else {
             return Ok(EntityReply::default());
         };
-        if !call.is_saved {
-            // An old turn before this signal was given out again, and it is not saved yet.
-            let again = EntitySignal::new(call.entity.clone(), FORGET, call.input.clone());
-            return Ok(EntityReply {
-                signals: vec![again],
-                ..EntityReply::default()
-            });
+        if self.open(call)?.state.generation()? <= generation {
+            // The conversation is not deleted, so its notes are in use.
+            return Ok(EntityReply::default());
         }
-        let session = call.entity.to_string();
-        if let Err(error) = journal.forget_session(&session, end.into()).await {
+        let session = scope(&call.entity.to_string(), generation);
+        if let Err(error) = journal.forget_session(&session).await {
             tracing::warn!(kind = ?error.kind(), "the notes of a deleted conversation cannot be removed, so the signal comes again");
             let _is_ending = tokio::time::timeout(PAUSE, call.ending.stopped()).await;
             return Err(Fault::Redeliver);

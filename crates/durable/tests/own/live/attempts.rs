@@ -75,6 +75,65 @@ async fn the_end_comes_when_the_answer_is_saved() {
     assert!(in_time(updates.next()).await.is_none());
 }
 
+/// A store that gives the events of one run at a time.
+struct Pages(MemoryLive);
+
+impl LiveChannel for Pages {
+    fn push<'a>(&'a self, turn: &'a TurnKey, events: Vec<LiveEvent>) -> BoxFuture<'a, Result<()>> {
+        self.0.push(turn, events)
+    }
+
+    fn read<'a>(
+        &'a self,
+        turn: &'a TurnKey,
+        after: Option<&'a str>,
+    ) -> BoxFuture<'a, Result<LivePage>> {
+        Box::pin(async move {
+            let mut page = self.0.read(turn, after).await?;
+            let end = page
+                .iter()
+                .position(|(_, event)| matches!(event.kind, LiveKind::Ended));
+            page.truncate(end.map_or(page.len(), |end| end + 1));
+            Ok(page)
+        })
+    }
+
+    fn stop<'a>(&'a self, turn: &'a TurnKey) -> BoxFuture<'a, Result<()>> {
+        self.0.stop(turn)
+    }
+
+    fn is_stopped<'a>(&'a self, turn: &'a TurnKey) -> BoxFuture<'a, Result<bool>> {
+        self.0.is_stopped(turn)
+    }
+}
+
+/// The first worker wrote its end, and its delivery got lost. The answer of the second one is saved before somebody reads.
+#[tokio::test]
+async fn the_end_of_a_run_whose_answer_was_not_saved_is_no_end() {
+    use agent_framework_durable::worker::{EntityCall, EntityHandler as _};
+
+    let live: Arc<dyn LiveChannel> = Arc::new(Pages(MemoryLive::new()));
+    let model = FakeClient::new([parts(&["the ", "saved one"])]);
+    let room = Room::open(Arc::clone(&live), &model, Vec::new());
+    let session = room.agent().create_session();
+    let entity = session.address().unwrap().unwrap().entity().unwrap();
+
+    let lost = ChatAgent::builder(FakeClient::new([parts(&["lost"])])).name("poet");
+    let lost = DurableAgent::new(Arc::new(lost.build().unwrap())).unwrap();
+    let request = json!({"message": "hi", "correlationId": "t"});
+    let call = EntityCall::new(entity, "run", Some(request));
+    let _ = in_time(lost.with_live(live).call(call)).await.unwrap();
+    // Without notes the clock says which run is the later one.
+    tokio::time::sleep(Duration::from_millis(5)).await;
+
+    let request = RunRequest::new("hi", "t").unwrap();
+    let turn = room.agent().start(&request, Some(&session)).await.unwrap();
+    let answer = in_time(turn.answer()).await;
+    assert_eq!(answer.response.text(), "the saved one");
+    let all = ["<start>", "lost", "<start>", "the ", "saved one", "<end>"];
+    assert_eq!(seen(&turn, None).await, all);
+}
+
 /// The events of two real runs of one turn are in order: with notes and without them.
 #[tokio::test]
 async fn a_worker_numbers_its_runs() {

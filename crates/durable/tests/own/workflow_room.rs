@@ -136,6 +136,41 @@ async fn a_question_without_any_room_comes_when_others_have_their_answers() {
     shop.close().await;
 }
 
+/// The id of a question comes from the program, and it can be very long. It must not hide the question or the other ones.
+#[tokio::test]
+async fn a_long_id_hides_no_question() {
+    let shop = small("Long", StatusLimit::Utf8(1_024), || {
+        let ask = |_: String, ctx: Context<(), String>| async move {
+            ctx.ask_with_id::<String, String>(&"x".repeat(512), "first".to_owned());
+            ctx.ask_with_id::<String, String>("short", "second".to_owned());
+            Ok(())
+        };
+        let answered = |question: String, answer: String, ctx: Context<(), String>| async move {
+            ctx.output(format!("{question}={answer}"));
+            Ok(())
+        };
+        let ask = Executor::builder("ask").on(ask).on_answer(answered);
+        single("Long", &ask.build().unwrap())
+    });
+    let run = shop.client.start("go").await.unwrap();
+    let mut seen = Vec::new();
+    while seen.len() < 2 {
+        let question = open(&shop, &run).await.swap_remove(0);
+        let text = status(&shop, &run).await;
+        assert!(text.len() <= 1_024, "{}", text.len());
+        if !seen.contains(&question.request_id) {
+            let answer = shop.client.answer(&run, &question.request_id, "yes");
+            in_time(answer).await.unwrap();
+            seen.push(question.request_id);
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    let mut texts = shop.texts(&run).await;
+    texts.sort_unstable();
+    assert_eq!(texts, ["first=yes", "second=yes"]);
+    shop.close().await;
+}
+
 /// The address of a question leads to an inner run that has no room in the status, too.
 #[tokio::test]
 async fn an_inner_run_without_room_takes_its_answer() {

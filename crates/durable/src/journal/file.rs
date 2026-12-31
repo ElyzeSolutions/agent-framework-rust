@@ -243,13 +243,9 @@ impl JournalStore for FileJournal {
         self.run("removed", move |own| own.remove_folder(&turn))
     }
 
-    fn remove_session<'a>(
-        &'a self,
-        session: &'a str,
-        expires: SystemTime,
-    ) -> BoxFuture<'a, Result<()>> {
+    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
         let session = self.session(session);
-        self.run("removed", move |own| own.purge_session(&session, expires))
+        self.run("removed", move |own| own.remove_folder(&session))
     }
 
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {

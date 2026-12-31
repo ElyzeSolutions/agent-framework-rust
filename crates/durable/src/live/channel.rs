@@ -50,6 +50,10 @@ pub struct LiveEvent {
     /// The later run of a turn has the higher number. A late event of an older run can come after the first ones of the new run.
     #[serde(default)]
     pub order: u64,
+    /// With [`LiveKind::Ended`]: the digest of the answer that the run gave. Two workers can come to the end of one turn, and only the
+    /// answer of one is saved. A reader takes the end that belongs to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<String>,
     /// What happened.
     #[serde(flatten)]
     pub kind: LiveKind,
@@ -61,8 +65,16 @@ impl LiveEvent {
         Self {
             run: run.into(),
             order: 0,
+            answer: None,
             kind,
         }
+    }
+
+    /// Says which answer the run gave.
+    #[must_use]
+    pub fn with_answer(mut self, digest: impl Into<String>) -> Self {
+        self.answer = Some(digest.into());
+        self
     }
 
     /// Sets the place of the run among the runs of its turn.
@@ -85,7 +97,7 @@ pub enum LiveKind {
     /// Some events are lost.
     Missing,
     /// The agent is done. The worker writes it into the channel before the scheduler has the state, and
-    /// [`RunHandle::updates`](crate::RunHandle::updates) gives it when the answer is saved.
+    /// [`RunHandle::updates`](crate::RunHandle::updates) gives it when the answer of this run is saved.
     Ended,
 }
 

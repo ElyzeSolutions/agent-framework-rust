@@ -10,6 +10,7 @@ use futures_util::stream::unfold;
 use tokio::time::{Instant, timeout};
 
 use super::RunHandle;
+use super::handle::TurnEnd;
 use crate::journal::TurnKey;
 use crate::live::{LiveChannel, LiveEvent, LiveKind};
 
@@ -35,9 +36,10 @@ pub struct LiveUpdate {
 impl RunHandle {
     /// The parts of the answer while the agent writes them. `after`: the cursor of the last event that the reader has.
     ///
-    /// The stream ends with [`LiveKind::Ended`], and then the answer is in the state. It also ends without it when the answer is there
-    /// and the event got lost, and when nothing came for the time of [`Polling`](super::Polling). So call [`answer`](Self::answer) after it
-    /// in each case. Without a [channel](super::DurableClient::with_live) it has no event. Only a text that is no cursor gives an error.
+    /// The stream ends with [`LiveKind::Ended`], and then the answer of this run is in the state. It also ends without it: when the
+    /// answer is there and the event got lost, when the saved answer comes from a run that wrote no end, and when nothing came for the
+    /// time of [`Polling`](super::Polling). So call [`answer`](Self::answer) after it in each case. Without a
+    /// [channel](super::DurableClient::with_live) it has no event. Only a text that is no cursor gives an error.
     ///
     /// After a second [`LiveKind::Started`] a reader throws away the text from before. It also comes when the store does not have the
     /// start of the new run any more, and then [`LiveKind::Missing`] follows. An older run cannot write into the text of a new one.
@@ -58,7 +60,7 @@ impl RunHandle {
             ready: VecDeque::new(),
             page: VecDeque::new(),
             end: None,
-            is_answered: false,
+            answered: None,
             last_news: Instant::now(),
         });
         unfold(reader, |reader| async {
@@ -134,10 +136,24 @@ struct Reader {
     ready: VecDeque<LiveUpdate>,
     page: VecDeque<(String, LiveEvent)>,
     /// The end of the run. The worker sends it before the scheduler has the state, so the reader gets it when the answer is there.
-    end: Option<LiveUpdate>,
+    end: Option<RunEnd>,
     /// The answer is there, so an empty page is the end.
-    is_answered: bool,
+    answered: Option<TurnEnd>,
     last_news: Instant,
+}
+
+/// The end of a run, and the digest of its answer.
+struct RunEnd {
+    update: LiveUpdate,
+    answer: Option<String>,
+}
+
+impl RunEnd {
+    /// The answer of this run is the saved one, as far as anybody can see. A worker that lost its turn also comes to an end.
+    fn is_of(&self, turn: &TurnEnd) -> bool {
+        let answers = self.answer.as_ref().zip(turn.answer.as_ref());
+        answers.is_none_or(|(own, saved)| own == saved)
+    }
 }
 
 impl Reader {
@@ -152,7 +168,12 @@ impl Reader {
             }
             // The answer is often there already, and a read of the channel can wait.
             if self.end.is_some() && self.has_answer().await {
-                return self.end.take().map(Ok);
+                let end = self.end.take();
+                let end =
+                    end.filter(|end| self.answered.as_ref().is_some_and(|turn| end.is_of(turn)));
+                if let Some(end) = end {
+                    return Some(Ok(end.update));
+                }
             }
             let page = self.channel.read(&self.turn, self.cursor.as_deref());
             match timeout(CALL, page).await {
@@ -163,7 +184,7 @@ impl Reader {
                 Ok(Err(error)) if error.kind() == ErrorKind::InvalidValue => {
                     return Some(Err(error));
                 }
-                _ if self.is_answered => return self.end.take().map(Ok),
+                _ if self.answered.is_some() => return None,
                 _ => {
                     // The last events can come between the read and this look, so one more read follows.
                     if !self.has_answer().await {
@@ -178,11 +199,11 @@ impl Reader {
     }
 
     async fn has_answer(&mut self) -> bool {
-        if !self.is_answered {
-            let look = timeout(CALL, self.handle.look()).await;
-            self.is_answered = matches!(look, Ok(Ok(Some(_))));
+        if self.answered.is_none() {
+            let look = timeout(CALL, self.handle.look_end()).await;
+            self.answered = look.ok().and_then(Result::ok).flatten();
         }
-        self.is_answered
+        self.answered.is_some()
     }
 
     /// Makes one event ready for the reader. A worker that lost its turn can still write, and its events do not count.
@@ -202,7 +223,7 @@ impl Reader {
                 return;
             }
         };
-        let id = event.run;
+        let (id, answer) = (event.run, event.answer);
         let run = self.run.insert(Run { order, id });
         if is_cut {
             // The start is gone. The place is the one before this event, so a reader that comes back gets the event again.
@@ -225,7 +246,7 @@ impl Reader {
         self.cursor = Some(cursor);
         self.end = None;
         if matches!(update.kind, LiveKind::Ended) {
-            self.end = Some(update);
+            self.end = Some(RunEnd { update, answer });
         } else {
             self.ready.push_back(update);
         }

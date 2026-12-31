@@ -154,13 +154,16 @@ impl CosmosJournal {
     }
 
     /// Removes the notes that expire at this time or before.
-    async fn remove_until(&self, scope: Scope, expires: SystemTime) -> Result<()> {
+    async fn remove_until(&self, expires: SystemTime) -> Result<()> {
         // A worker can go on with an old turn in this moment. Then its new note stays.
         let text =
             "SELECT c.id, c.session, c._etag FROM c WHERE c.kind = @kind AND c.expires <= @end";
-        let query = Query::new(text, scope)
-            .with("@kind", document::KIND)
-            .with("@end", document::seconds(expires));
+        let query = Query::new(text, Scope::All).with("@end", document::seconds(expires));
+        self.remove_found(query).await
+    }
+
+    async fn remove_found(&self, query: Query) -> Result<()> {
+        let query = query.with("@kind", document::KIND);
         let found = self.open().await?.query(&query).await?;
         let mut found: Vec<_> = found.iter().filter_map(Old::read).collect();
         found.sort_unstable();
@@ -245,22 +248,18 @@ impl JournalStore for CosmosJournal {
         })
     }
 
-    fn remove_session<'a>(
-        &'a self,
-        session: &'a str,
-        expires: SystemTime,
-    ) -> BoxFuture<'a, Result<()>> {
+    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let session = document::hash(session);
-            let partition = PartitionKey::new(session.as_str());
-            self.remove_until(Scope::Partition(partition), expires)
-                .await
+            let scope = Scope::Partition(PartitionKey::new(session.as_str()));
+            let text = "SELECT c.id, c.session FROM c WHERE c.kind = @kind";
+            self.remove_found(Query::new(text, scope)).await
         })
     }
 
     /// The service does it alone, but not in a container of the program without a time to live.
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {
-        Box::pin(self.remove_until(Scope::All, now))
+        Box::pin(self.remove_until(now))
     }
 }
 

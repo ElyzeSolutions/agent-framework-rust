@@ -53,6 +53,9 @@ const CHECK_END: &str = "CheckAndDeleteIfExpired";
 /// After an error of the store of the notes.
 const PAUSE: Duration = Duration::from_secs(1);
 
+/// The operation that removes the last trace of a deleted conversation. An entity sends it to itself.
+const FORGET_DELETION: &str = "forget_deletion";
+
 /// How an agent gets the older messages of its conversation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -388,6 +391,8 @@ impl Settings {
             Ok(self.check_end(&call)?)
         } else if is(notes::FORGET) {
             self.forget_notes(&call).await
+        } else if is(FORGET_DELETION) {
+            Ok(self.forget_deletion(&call)?)
         } else {
             let text = format!(
                 "Agent entity operation '{}' is not supported.",

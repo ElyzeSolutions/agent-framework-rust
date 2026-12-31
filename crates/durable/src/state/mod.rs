@@ -11,6 +11,7 @@ mod check;
 mod delivery;
 mod entry;
 mod failure;
+mod generation;
 mod identity;
 mod json;
 mod legacy;

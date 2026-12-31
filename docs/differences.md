@@ -2236,9 +2236,15 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
-- The notes about a turn go away when the scheduler gives out the state that has the turn. A `delete` with a journal ends the
-  conversation first, and the entity then sends itself the signal `forget_notes`, which removes the notes from before the delete. It comes
-  again until the store has done it. Without a journal there is no signal.
+- The notes about a turn go away when the scheduler gives out the state that has the turn.
+- With a journal, a `delete` and the end of the time to live leave a small state: the number of the conversation, and nothing of its
+  content. This number is a part of the address of the notes, so a request that comes again after the delete runs as a new one and never
+  finds an old answer. No clock decides it. The entity sends itself two signals. `forget_notes` removes the notes of the old conversation,
+  and it comes again until the store has done it. `forget_deletion` removes the small state after two times the time of the notes, when no
+  new conversation started. Without a journal the state goes at once, as in Python.
+- Two workers can come to the end of one turn when a delivery gets lost, and only one answer is saved. The end of a live stream has the
+  digest of its answer, and a reader gets only the end of the saved one. A stream can also stop without an end, so a program reads the
+  answer after it.
 - An item that `Runner` runs keeps its place until its code ends, also when the caller drops the request. `stop` waits for it.
 - The live events have a number for each run of a turn. So a reader that comes back after a long time changes to the new run, and a late
   event of an older run does not count.
@@ -2362,7 +2368,7 @@ framework, so a .NET program cannot read it.
 - Two requests with the same id in one run get different ids: the second one ends with `#2`. The events, the status and `requests` all show
   the id that `answer` needs.
 - The id `sub~0~approve` always means the request `approve` of the first run inside of the executor `sub`. A client sees an own request
-  whose id has a `~` with a double one, `sub~~0~~approve`. An id that begins with `dafxrq_v1_`, or that has more than 512 bytes, becomes a
+  whose id has a `~` with a double one, `sub~~0~~approve`. An id that begins with `dafxrq_v1_`, or that has more than 100 bytes, becomes a
   hash. `WorkflowPlace::request_id` and `names::public_request_id` give this form. In Python the own request and the one of the child have
   the same id. No published version had other ids. A run of an older development version that waits for a request with such an id cannot
   take the answer any more: end it and start it again. All other runs go on.

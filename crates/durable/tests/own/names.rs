@@ -119,11 +119,11 @@ fn each_request_has_an_event_name_that_the_scheduler_takes() {
 /// An id of a program cannot look like the address of another question.
 #[test]
 fn each_request_has_an_address_of_its_own() {
-    for id in ["approve", "auto::0", "turn/content", "é", &"x".repeat(512)] {
+    for id in ["approve", "auto::0", "turn/content", "é", &"x".repeat(100)] {
         assert_eq!(public_request_id(id), id);
     }
     let made = answer_event_name("turn/content");
-    let long = "x".repeat(513);
+    let (long, doubled) = ("x".repeat(101), "~".repeat(51));
     let ids = [
         "sub~0~approve",
         "sub~~0~~approve",
@@ -137,6 +137,7 @@ fn each_request_has_an_address_of_its_own() {
         "dafxrq_v1_",
         &*long,
         &*public_request_id(&long),
+        &*doubled,
     ];
     let mut addresses = Vec::new();
     for id in ids {

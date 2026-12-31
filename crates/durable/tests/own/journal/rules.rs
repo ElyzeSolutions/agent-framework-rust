@@ -164,7 +164,7 @@ async fn notes_go_away_with_the_turn_the_session_and_the_time() {
         }
         assert_eq!(left().await, [1, 2, 3]);
         for _ in 0..2 {
-            journal.forget_session("a", clock.wall()).await.unwrap();
+            journal.forget_session("a").await.unwrap();
         }
         assert_eq!(left().await, [2, 3]);
         clock.advance(Duration::from_hours(12));
@@ -175,37 +175,17 @@ async fn notes_go_away_with_the_turn_the_session_and_the_time() {
     }
 }
 
-/// The signal that removes the notes of an old conversation can come after the first turn of a new one.
-#[tokio::test]
-async fn the_end_of_a_session_does_not_touch_what_was_written_later() {
-    let (_folder, stores) = stores();
-    for store in stores {
-        let (journal, clock) = journal(Arc::clone(&store));
-        let keys = ["old", "new"].map(|turn| TurnKey::new("s", turn));
-        ours(journal.claim(&keys[0]).await.unwrap());
-        let end = clock.wall();
-        clock.advance(Duration::from_millis(1));
-        ours(journal.claim(&keys[1]).await.unwrap());
-        journal.forget_session("s", end).await.unwrap();
-        assert!(store.read(&keys[0]).await.unwrap().is_none());
-        assert!(store.read(&keys[1]).await.unwrap().is_some());
-    }
-}
-
 /// A worker that comes back after its turn was removed and started again must not write into the new one.
 #[tokio::test]
 async fn an_old_worker_cannot_write_into_a_new_turn_with_the_same_id() {
     let (_folder, stores) = stores();
     for store in stores {
-        let (journal, clock) = journal(store);
+        let (journal, _clock) = journal(store);
         let old = ours(journal.claim(&key()).await.unwrap());
         journal.forget(&key()).await.unwrap();
         old.save(&Session::new()).await.unwrap_err();
         let old = ours(journal.claim(&key()).await.unwrap());
-        journal
-            .forget_session(&key().session, clock.wall())
-            .await
-            .unwrap();
+        journal.forget_session(&key().session).await.unwrap();
         let new = ours(journal.claim(&key()).await.unwrap());
         old.finish(json!("old")).await.unwrap_err();
         new.finish(json!("new")).await.unwrap();
@@ -242,12 +222,8 @@ impl JournalStore for Unsure {
         self.inner.remove(key)
     }
 
-    fn remove_session<'a>(
-        &'a self,
-        session: &'a str,
-        expires: SystemTime,
-    ) -> BoxFuture<'a, Result<()>> {
-        self.inner.remove_session(session, expires)
+    fn remove_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
+        self.inner.remove_session(session)
     }
 
     fn purge(&self, now: SystemTime) -> BoxFuture<'_, Result<()>> {
@@ -327,7 +303,7 @@ async fn the_longest_times_are_only_very_long() {
         let claim = journal.claim(&key()).await.unwrap();
         assert!(matches!(claim, Claim::Finished(answer) if answer == json!(1)));
         let session = "@dafx-writer@k1";
-        journal.forget_session(session, clock.wall()).await.unwrap();
+        journal.forget_session(session).await.unwrap();
         ours(journal.claim(&key()).await.unwrap());
     }
 }

@@ -2,11 +2,12 @@
 
 use std::collections::HashMap;
 
-use agent_framework_core::types::{Content, ContentKind};
+use agent_framework_core::types::{Content, ContentKind, Message};
 use serde_json::Value;
 
 use super::{Pins, SharedTokenizer, group_strategy, older_tool_groups};
 use crate::groups::{GroupRef, Groups};
+use crate::links::is_text_result;
 use crate::reason;
 use crate::result_text::{contents_text, output_text, value_text};
 
@@ -65,9 +66,9 @@ impl Default for ToolResultCompactionStrategy {
 /// The visible results of a group, each with the name of its tool.
 fn results(group: &GroupRef<'_>) -> Vec<String> {
     let visible = group.entries().filter(|entry| !entry.is_excluded());
-    let contents: Vec<&Content> = visible.flat_map(|entry| &entry.message.contents).collect();
-    let names: HashMap<_, _> = contents
-        .iter()
+    let messages: Vec<&Message> = visible.map(|entry| entry.message.as_ref()).collect();
+    let contents = || messages.iter().flat_map(|message| &message.contents);
+    let names: HashMap<_, _> = contents()
         .filter_map(|content| match &content.kind {
             ContentKind::FunctionCall(call) => Some((call.call_id.as_str(), call.name.as_str())),
             ContentKind::McpCall(call) => Some((call.call_id.as_str(), call.tool_name.as_str())),
@@ -76,7 +77,7 @@ fn results(group: &GroupRef<'_>) -> Vec<String> {
         })
         .filter(|(id, name)| !id.is_empty() && !name.is_empty())
         .collect();
-    let labelled = |content: &&Content| {
+    let labelled = |content: &Content| {
         let (id, text) = result(content)?;
         let text = match names.get(id) {
             Some(name) => format!("{name}: {text}"),
@@ -84,7 +85,14 @@ fn results(group: &GroupRef<'_>) -> Vec<String> {
         };
         Some(text.trim().to_owned())
     };
-    contents.iter().filter_map(labelled).collect()
+    let texts = |message: &&Message| {
+        if is_text_result(message) {
+            vec![message.text().trim().to_owned()]
+        } else {
+            message.contents.iter().filter_map(labelled).collect()
+        }
+    };
+    messages.iter().flat_map(texts).collect()
 }
 
 fn result(content: &Content) -> Option<(&str, String)> {

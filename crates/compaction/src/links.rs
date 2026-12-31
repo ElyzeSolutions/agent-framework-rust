@@ -268,31 +268,44 @@ pub fn approval_pairs(messages: &[Message]) -> Vec<(usize, usize)> {
     answers.map(|link| (link.earlier, link.later)).collect()
 }
 
+/// True for a message of a tool that has only text. It names no call, so it answers the calls before it.
+pub(crate) fn is_text_result(message: &Message) -> bool {
+    let is_text = |content: &Content| matches!(content.kind, ContentKind::Text(_));
+    message.role == Role::TOOL
+        && !message.contents.is_empty()
+        && message.contents.iter().all(is_text)
+}
+
 /// True when a call that runs here has no result yet, or a person did not answer a request.
 ///
 /// A tool that the service runs is never open: its answer is complete when it arrives.
 pub(crate) fn has_open_call<'a>(messages: impl Iterator<Item = &'a Message>) -> bool {
     let mut calls: HashMap<CallKey<'_>, usize> = HashMap::new();
     let mut requests = HashSet::new();
-    for content in messages.flat_map(|message| &message.contents) {
-        match &content.kind {
-            ContentKind::ApprovalRequest(_) => {
-                requests.extend(approval_identity(content));
-            }
-            ContentKind::ApprovalResponse(_) => {
-                requests.remove(&approval_identity(content).unwrap_or_default());
-            }
-            ContentKind::FunctionCall(_) | ContentKind::ComputerCall(_)
-                if !content.is_informational() =>
-            {
-                if let Some(key) = call_key(content) {
-                    *calls.entry(key).or_default() += 1;
+    for message in messages {
+        if is_text_result(message) {
+            calls.clear();
+        }
+        for content in &message.contents {
+            match &content.kind {
+                ContentKind::ApprovalRequest(_) => {
+                    requests.extend(approval_identity(content));
                 }
-            }
-            _ => {
-                let call = result_key(content).and_then(|key| calls.get_mut(&key));
-                if let Some(open) = call {
-                    *open = open.saturating_sub(1);
+                ContentKind::ApprovalResponse(_) => {
+                    requests.remove(&approval_identity(content).unwrap_or_default());
+                }
+                ContentKind::FunctionCall(_) | ContentKind::ComputerCall(_)
+                    if !content.is_informational() =>
+                {
+                    if let Some(key) = call_key(content) {
+                        *calls.entry(key).or_default() += 1;
+                    }
+                }
+                _ => {
+                    let call = result_key(content).and_then(|key| calls.get_mut(&key));
+                    if let Some(open) = call {
+                        *open = open.saturating_sub(1);
+                    }
                 }
             }
         }

@@ -2,11 +2,11 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Debug;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
-use tracing::{Event, Level, Metadata, Subscriber};
+use tracing::{Dispatch, Event, Level, Metadata, Subscriber};
 
 /// One line of the log.
 #[derive(Debug, Clone)]
@@ -22,8 +22,13 @@ impl Line {
     }
 }
 
+/// `tracing` keeps for each log line whether somebody reads it. With one reader only, it asks the thread that comes first to the
+/// line, and that can be a test without a reader. A second reader that never goes away makes it ask all readers.
+static SECOND_READER: LazyLock<Dispatch> = LazyLock::new(|| Dispatch::new(Catch(Arc::default())));
+
 /// Runs `work` to its end and gives its value and all log lines.
 pub fn logs_of<T>(work: impl Future<Output = T>) -> (T, Vec<Line>) {
+    LazyLock::force(&SECOND_READER);
     let lines = Arc::new(Mutex::new(Vec::new()));
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()

@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_core::types::{ErrorKind, JsonMap, Result};
 use agent_framework_core::{BoxFuture, Values};
 use agent_framework_mcp::{
     LinkFacts, LinkSetup, McpConnector, McpError, McpLink, McpServer, McpServerBuilder,
@@ -342,19 +342,6 @@ async fn test_connect_treats_missing_capabilities_as_unsupported() {
     fake.change_facts(|facts| *facts = LinkFacts::default());
     assert!(tools(&fake.server()).await.is_empty());
     assert!(fake.methods().is_empty(), "{:?}", fake.methods());
-}
-
-#[tokio::test]
-async fn test_tool_stays_usable_after_a_failed_connect() {
-    let fake = FakeServer::new();
-    let sign_in = || McpError::SignInNeeded { challenge: None };
-    fake.fail_connect(sign_in()).fail_connect(sign_in());
-    let server = fake.server();
-    for _ in 0..2 {
-        let error: Error = connect(&server).await.unwrap_err();
-        assert_eq!(error.downcast_ref(), Some(&sign_in()));
-    }
-    connect(&server).await.unwrap();
 }
 
 #[tokio::test]

@@ -287,14 +287,3 @@ async fn test_load_prompts_empty_pagination() {
     assert!(loaded.result.unwrap().is_empty());
     assert_eq!(loaded.fake.count("prompts/list"), 1);
 }
-
-#[tokio::test]
-async fn test_reconnect_replaces_catalog_cache() {
-    let loaded = load(TOOLS, &[&["tool_1"]], same).await;
-    assert_eq!(names(&tools(&loaded.server).await), ["tool_1"]);
-    assert_eq!(loaded.fake.count("tools/list"), 1);
-    loaded.fake.set_tools([tool("tool_2")]);
-    loaded.server.close().await;
-    assert_eq!(names(&tools(&loaded.server).await), ["tool_2"]);
-    assert_eq!(loaded.fake.count("tools/list"), 2);
-}

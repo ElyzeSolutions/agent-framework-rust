@@ -527,6 +527,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - The token comes from the program: a text, a function that gives it for each request, or a `SignIn` of the program. Python signs the
   person in with the library MSAL one time, and an agent that lives longer than the token stops working. There is no such library of
   Microsoft for Rust. The order is the same: first a saved sign-in, then the person.
+- A saved sign-in counts only when there is no doubt: it is the only one, or the only one with the name of `username`. Else the person must
+  sign in. Python takes the first one, also when it is another person.
+- One answer can have 32 MiB and 50,000 activities. `StreamLimits` changes both. Python reads without an end.
 - The right that a sign-in asks for belongs to the chosen cloud. Python asks for the public cloud also when the agent is in another
   one.
 - A line of an answer can have 2 MiB. Python gives the number 1 MiB to its HTTP library, and this library stops at two times the number.
@@ -556,6 +559,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A stop, a dropped stream and an error end the program and the commands in its group. In Python the program can live on for a time.
 - After a run that stopped in the middle, a program of the caller starts again with the same conversation. In Python the next run reads
   the rest of the old answer.
+- With a program of the caller, the model and the permission mode of a run end with this run. The next one has the ones of the settings
+  again, and without a mode in the settings it has `default`. In Python the next run keeps them, also when it is for another person.
 - The tools of a run count, and Python ignores them. A tool with a name that has other signs than letters, numbers, `_` and `-` is an
   error, because the name stands in a list of rules.
 - `session_id` and `continue_conversation` are not there: the session of the framework says which conversation goes on.
@@ -574,6 +579,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   one.
 - Without a function for permissions, a tool with `needs_approval` runs only after a yes for this call, also when Copilot does not ask,
   and a tool without it runs at once. Python refuses both. With such a function, Copilot asks it, as in Python.
+  A yes is for one call: when Copilot calls the tool without a question or with other arguments, the tool asks the function again, also after
+  an answer "for the session". In Python the tool runs then.
 - When the caller sends a new message and no answer, Copilot gets a no for the calls that waited.
 - An approval request has an id of its own, because Copilot can use its ids again. An answer is for this one question. For a tool of the
   framework it allows one call with the same id, the same tool and the same arguments. When Copilot does not tell the id of the call, the

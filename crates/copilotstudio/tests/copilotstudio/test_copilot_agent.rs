@@ -77,7 +77,7 @@ mod test_copilot_studio_agent {
     fn test_init_with_client() {
         let limits = StreamLimits {
             line: 77,
-            silence: None,
+            ..StreamLimits::default()
         };
         let client = Service::default().agent_with(|client| client.with_limits(limits));
         let agent = CopilotStudioAgent::builder().client(client.client().clone());
@@ -127,6 +127,7 @@ mod test_copilot_studio_agent {
         let limits = StreamLimits {
             line: 123,
             silence: Some(Duration::from_secs(9)),
+            ..StreamLimits::default()
         };
         let agent = builder().limits(limits).build().unwrap();
         assert_eq!(agent.client().limits(), limits);

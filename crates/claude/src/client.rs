@@ -231,3 +231,24 @@ pub(crate) async fn change(link: &mut Link, model: Option<&str>, mode: Option<&s
     }
     Ok(())
 }
+
+/// Takes back what [`change`] did, so that the next run has the model and the rights of the settings.
+///
+/// Claude Code does not tell which mode it had. Without a mode in the settings it gets `default`, which asks.
+pub(crate) async fn restore(
+    link: &mut Link,
+    options: &ClaudeOptions,
+    has_model: bool,
+    has_mode: bool,
+) -> Result<()> {
+    if has_mode {
+        let mode = options.permission_mode.as_deref().unwrap_or("default");
+        change(link, None, Some(mode)).await?;
+    }
+    if has_model {
+        // Without a name, Claude Code takes its usual model.
+        let request = json!({ "subtype": "set_model", "model": options.model });
+        link.request(request).await?;
+    }
+    Ok(())
+}

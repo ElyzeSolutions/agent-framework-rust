@@ -579,6 +579,38 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A list without an order has the order of the keys, so that the pages fit together.
 - A key of another type in the collection is an error of the answer.
 
+## Redis
+
+**All parts**
+
+- A program gives a `RedisConnection` to each part. It closes when nobody uses it any more. Unknown options in the address are an error.
+- An error has the code of the server. The words of the server are only in its source, because they can repeat a part of the command.
+- Redis Search needs database 0 and the protocol RESP2. Another connection is refused at the start.
+
+**History**
+
+- A session always has an id. The list `<prefix>:default` of old Python versions has no use.
+- An entry that is no message is left out with a warning, as in .NET. In Python it stops the load.
+- After a lost answer the save first looks if the messages are there. So no message is there two times.
+- `max_loaded` and `count` come from .NET.
+
+**Vector store**
+
+- The values of a filter go next to the query as parameters. Python writes them into the query, and there texts such as `tea.` or `it's`
+  find nothing.
+- A filter with a text that the index cannot hold finds nothing. In Python it is an error.
+- Dates, times, durations, decimals and UUIDs can be stored, but not indexed.
+- A field without a type is JSON. In Python it is a text.
+- To delete a collection that is not there is no error.
+
+**Memory**
+
+- The words of a question are cut at the same signs as in the index, so `green-tea` is found as `green` and `tea`.
+- The program cannot add its own filter in the language of the server.
+- All messages of a run are stored in one step, or none.
+- An index that fits is used as it is. After an error the next run looks at the index again, so a deleted index comes back.
+- An empty name for the application, the agent or the user is an error. `overwrite_index` works one time.
+
 ## Workflows
 
 **Checkpoints and state**

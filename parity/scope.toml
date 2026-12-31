@@ -743,12 +743,15 @@ in = [
 [redis]
 in = [
   "tests/test_context_provider_edges.py",
-  "tests/test_context_provider_integration.py",
   "tests/test_context_provider_sdk.py",
   "tests/test_providers.py",
   "tests/test_vector_settings.py",
   "tests/test_vector_store.py",
 ]
+
+[[redis.out]]
+reason = "Live tests against a service or an emulator."
+files = ["tests/test_context_provider_integration.py"]
 
 [sql-server]
 in = [

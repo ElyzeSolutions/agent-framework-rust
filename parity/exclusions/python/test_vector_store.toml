@@ -67,6 +67,7 @@ tests = ["mongodb/tests/mongodb/test_vector_store.py::test_default_typed_object_
 reason = "A search asks for one record or more. The framework refuses zero before the store gets the search."
 tests = ["mongodb/tests/mongodb/test_vector_store.py::test_zero_top_search_validates_but_does_not_aggregate"]
 
+[[exclude]]
 reason = "The driver of Python blocks its thread, so the store of Python has a worker thread and waits for it. The driver here is asynchronous and has no such thread. The tests of the shared crate show that a call that stops leaves no change in the database."
 tests = [
     "sql-server/tests/sql_server/test_vector_store.py::test_cancelled_failing_operation_preserves_cancellation_until_worker_cleanup",
@@ -85,3 +86,19 @@ tests = ["sql-server/tests/sql_server/test_vector_store.py::test_public_api_has_
 [[exclude]]
 reason = "The limit is a duration here. It cannot be negative, a text or a flag, so the compiler refuses these values."
 tests = ["sql-server/tests/sql_server/test_vector_store.py::test_query_timeout_requires_non_negative_integer"]
+
+[[exclude]]
+reason = "A program gives a vector as numbers. The crate makes the bytes for the server, so nobody can give bytes that do not fit."
+tests = ["redis/tests/test_vector_store.py::test_binary_vectors_both_storage_types"]
+
+[[exclude]]
+reason = "The program cannot give its own open client that this crate must not close. A connection closes when nobody uses it any more."
+tests = ["redis/tests/test_vector_store.py::test_owned_and_borrowed_client_lifecycle"]
+
+[[exclude]]
+reason = "The form of the storage is an enum with two values, so the compiler refuses an empty one."
+tests = ["redis/tests/test_vector_store.py::test_empty_collection_storage_override_is_rejected"]
+
+[[exclude]]
+reason = "The test checks which names the Python package exports. In Rust the tests use the public names, or they do not compile."
+tests = ["redis/tests/test_vector_store.py::test_public_namespace_and_existing_providers"]

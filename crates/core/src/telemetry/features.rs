@@ -62,6 +62,8 @@ features! {
     AZURE_COSMOS = 66, "azure_cosmos";
     /// The provider of Azure Content Understanding took part in a run.
     AZURE_CONTENTUNDERSTANDING = 67, "azure_contentunderstanding";
+    /// A history or a search in Redis took part in a run.
+    REDIS = 68, "redis";
     /// The memory of Mem0 took part in a run.
     MEM0 = 69, "mem0";
     /// The client of Microsoft Purview was used.

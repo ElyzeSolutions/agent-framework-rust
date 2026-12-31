@@ -53,8 +53,9 @@ async fn a_yes_after_a_released_approval_runs_the_arguments_that_the_screen_show
         "paid".to_owned()
     });
     let approvals = Arc::new(ApprovalStore::new());
-    let with =
-        |agent| AgUiAgent::shared(Arc::new(agent), AgUiOptions::new(), Arc::clone(&approvals));
+    let with = |agent| {
+        AgUiAgent::with_approvals(Arc::new(agent), AgUiOptions::new(), Arc::clone(&approvals))
+    };
     let away = with(chat_agent(&FakeClient::default(), NO_TOOLS));
     let back = with(chat_agent(
         &FakeClient::new([says("Done")]),
@@ -229,7 +230,7 @@ async fn the_client_never_sees_the_id_of_the_service() {
     let store = Arc::new(MemorySnapshots::new());
     let options = AgUiOptions::new()
         .conversation(Conversation::Service)
-        .shared_snapshots(Arc::<MemorySnapshots>::clone(&store));
+        .snapshots(Arc::<MemorySnapshots>::clone(&store));
     let agent = AgUiAgent::with_options(stub, options);
     let events = play_as(
         &agent,

@@ -125,7 +125,7 @@ async fn the_text_of_a_panic_is_not_shown() {
         say("done"),
     ]);
     let agent = agent_framework_agent::ChatAgent::builder(client.clone());
-    let agent = agent.shared_provider(Arc::clone(&talk.secure) as _);
+    let agent = agent.provider(Arc::clone(&talk.secure));
     talk.agent = agent.tools(breaks);
     talk = talk.build(|agent| agent.tool_loop(|config| config.shows_errors_to_model = true));
     talk.say("Go").await;

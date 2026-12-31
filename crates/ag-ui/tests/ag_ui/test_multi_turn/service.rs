@@ -23,7 +23,7 @@ fn options(store: &Arc<MemorySnapshots>) -> AgUiOptions {
     let shared: Arc<dyn SnapshotStore> = Arc::<MemorySnapshots>::clone(store);
     AgUiOptions::new()
         .conversation(Conversation::Service)
-        .shared_snapshots(shared)
+        .snapshots(shared)
 }
 
 impl Service {

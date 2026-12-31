@@ -20,7 +20,7 @@ async fn main() -> Result<()> {
 async fn ask(client: Arc<dyn ChatClient>, url: &str) -> Result<String> {
     // Each tool of this server can run without a question. For a server that changes something, set `approval`.
     let docs = McpServer::http("docs", url).build()?;
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .instructions("You answer questions about the documentation. Search before you answer.")
         .tool_source(docs)
         .build()?;

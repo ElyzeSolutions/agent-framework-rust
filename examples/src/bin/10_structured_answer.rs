@@ -25,7 +25,7 @@ async fn main() -> Result<()> {
 }
 
 async fn ask(client: Arc<dyn ChatClient>) -> Result<City> {
-    let agent = ChatAgent::builder_with(client)
+    let agent = ChatAgent::builder(client)
         .instructions("You describe cities in a structured format.")
         .build()?;
     let options = ChatOptions {

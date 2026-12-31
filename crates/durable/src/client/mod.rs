@@ -29,7 +29,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use agent_framework_core::types::Result;
-use agent_framework_core::{Clock, SystemClock};
+use agent_framework_core::{Clock, SystemClock, share};
 
 use crate::backend::Backend;
 use crate::names::AddressVersion;
@@ -46,14 +46,8 @@ pub struct DurableClient {
 impl DurableClient {
     /// A client of this scheduler.
     pub fn new(backend: impl Backend + 'static) -> Self {
-        Self::shared(Arc::new(backend))
-    }
-
-    /// A client of a scheduler that other parts of the program use, too.
-    #[must_use]
-    pub fn shared(backend: Arc<dyn Backend>) -> Self {
         Self {
-            backend,
+            backend: share(backend, |it| it),
             polling: Polling::default(),
             version: AddressVersion::default(),
             clock: Arc::new(SystemClock),

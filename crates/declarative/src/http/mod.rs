@@ -127,3 +127,9 @@ pub trait HttpRequestHandler: Send + Sync {
     /// There is no answer. An answer with any status is no error here.
     fn send(&self, request: HttpRequestInfo) -> BoxFuture<'_, Result<HttpRequestResult>>;
 }
+
+impl<H: HttpRequestHandler + ?Sized> HttpRequestHandler for std::sync::Arc<H> {
+    fn send(&self, request: HttpRequestInfo) -> BoxFuture<'_, Result<HttpRequestResult>> {
+        (**self).send(request)
+    }
+}

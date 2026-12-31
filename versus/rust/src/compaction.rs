@@ -29,7 +29,7 @@ pub(crate) fn build(spec: &Compaction, summaries: &Arc<dyn ChatClient>) -> Resul
     {
         let inner = strategy(inner, summaries)?;
         let triggered =
-            AgentTriggeredCompactionStrategy::shared(inner)?.exclude_trigger(*exclude_trigger);
+            AgentTriggeredCompactionStrategy::new(inner)?.exclude_trigger(*exclude_trigger);
         return Ok(Built {
             tool: Some(triggered.tool().clone()),
             strategy: Arc::new(triggered),

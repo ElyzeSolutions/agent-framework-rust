@@ -68,7 +68,7 @@ impl Providers {
     /// - A provider has the id `in_memory` and is no history that saves the questions and the answers. The session keeps its messages
     ///   under this id when nobody else keeps them.
     pub fn new(providers: Vec<Arc<dyn ContextProvider>>) -> Result<Self> {
-        let mut ids: Vec<_> = providers.iter().map(|provider| provider.id()).collect();
+        let mut ids: Vec<_> = providers.iter().map(ContextProvider::id).collect();
         ids.sort_unstable();
         let refuse = |text| Err(Error::new(ErrorKind::InvalidValue, text));
         if ids.first().is_some_and(|id| id.is_empty()) {
@@ -96,7 +96,7 @@ impl Providers {
 
     /// The histories in order.
     pub fn histories(&self) -> impl DoubleEndedIterator<Item = &History> {
-        self.0.iter().filter_map(|provider| provider.as_history())
+        self.0.iter().filter_map(ContextProvider::as_history)
     }
 
     /// True without any provider.

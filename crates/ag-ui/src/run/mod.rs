@@ -25,7 +25,7 @@ mod work;
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
-use agent_framework_core::{Agent, ResponseStream, StopToken};
+use agent_framework_core::{Agent, ResponseStream, StopToken, share};
 
 use crate::approvals::ApprovalStore;
 use crate::protocol::{Event, RunInput};
@@ -82,19 +82,19 @@ impl AgUiAgent {
     /// An agent with these options.
     #[must_use]
     pub fn with_options(agent: impl Agent + 'static, options: AgUiOptions) -> Self {
-        Self::shared(Arc::new(agent), options, Arc::new(ApprovalStore::new()))
+        Self::with_approvals(agent, options, Arc::new(ApprovalStore::new()))
     }
 
-    /// An agent that others use too, and a store for its approvals. Two agents of one program can use the same store only when
+    /// An agent with these options and this store for its approvals. Two agents of one program can use the same store only when
     /// their threads never have the same id.
     #[must_use]
-    pub fn shared(
-        agent: Arc<dyn Agent>,
+    pub fn with_approvals(
+        agent: impl Agent + 'static,
         options: AgUiOptions,
         approvals: Arc<ApprovalStore>,
     ) -> Self {
         Self(Arc::new(Parts {
-            agent,
+            agent: share(agent, |it| it),
             options,
             approvals,
         }))

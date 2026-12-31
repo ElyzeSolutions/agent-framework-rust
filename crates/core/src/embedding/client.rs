@@ -1,7 +1,6 @@
 //! The contract of an embedding client.
 
 use std::fmt;
-use std::sync::Arc;
 
 use agent_framework_types::{Content, Error, ErrorKind, Result, ShownUri};
 
@@ -99,20 +98,6 @@ impl EmbeddingClientInfo {
     pub fn default_dimensions(mut self, dimensions: usize) -> Self {
         self.default_dimensions = Some(dimensions);
         self
-    }
-}
-
-impl<T: EmbeddingClient + ?Sized> EmbeddingClient for Arc<T> {
-    fn embed<'a>(
-        &'a self,
-        inputs: &'a [Content],
-        options: &'a EmbeddingOptions,
-    ) -> BoxFuture<'a, Result<Embeddings>> {
-        (**self).embed(inputs, options)
-    }
-
-    fn info(&self) -> EmbeddingClientInfo {
-        (**self).info()
     }
 }
 

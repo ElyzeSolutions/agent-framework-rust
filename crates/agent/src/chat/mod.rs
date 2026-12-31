@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
-    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool, ToolSource,
+    Agent, AgentInfo, AgentStream, ChatClient, ChatOptions, RunRequest, Tool, ToolSource, share,
 };
 use agent_framework_engine::ToolLoop;
 
@@ -65,14 +65,9 @@ struct Parts {
 }
 
 impl ChatAgent {
-    /// Starts an agent with this model.
+    /// Starts an agent with this model. It can be an `Arc` that other parts use too.
     pub fn builder(client: impl ChatClient + 'static) -> ChatAgentBuilder {
-        ChatAgentBuilder::new(Arc::new(client))
-    }
-
-    /// Starts an agent with a model that other parts use too.
-    pub fn builder_with(client: Arc<dyn ChatClient>) -> ChatAgentBuilder {
-        ChatAgentBuilder::new(client)
+        ChatAgentBuilder::new(share(client, |it| it))
     }
 
     /// Starts another agent with the settings of this one, and with the same id.

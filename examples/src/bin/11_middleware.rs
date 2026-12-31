@@ -55,7 +55,7 @@ fn guarded_agent(client: Arc<dyn ChatClient>) -> Result<ChatAgent> {
         "Get the weather for a given location.",
         async |place: Place| format!("The weather in {} is sunny.", place.location),
     );
-    ChatAgent::builder_with(client)
+    ChatAgent::builder(client)
         .instructions("You are a helpful weather assistant.")
         .tools(weather)
         .middleware(MiddlewareSet::new().with_agent(guard).with_tool(timer))

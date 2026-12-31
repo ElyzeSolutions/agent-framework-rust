@@ -38,7 +38,7 @@ async fn an_approval_is_only_for_the_persons_that_it_showed() {
         let client = FakeClient::new([calls("send", json!({"value": format!("[{id}]")}))]);
         let client = client.then(say("done"));
         let agent = agent_framework_agent::ChatAgent::builder(client);
-        let agent = agent.shared_provider(std::sync::Arc::clone(&talk.secure) as _);
+        let agent = agent.provider(std::sync::Arc::clone(&talk.secure));
         talk.agent = agent.tools(sink);
         let asked = question(&talk.say("Send it").await);
         if is_changed {

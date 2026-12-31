@@ -102,3 +102,9 @@ pub trait McpToolHandler: Send + Sync {
     /// The server did not answer. It ends the run of the workflow. A tool that failed is no error here, see [`McpToolResult::failed`].
     fn invoke_tool(&self, invocation: McpToolInvocation) -> BoxFuture<'_, Result<McpToolResult>>;
 }
+
+impl<H: McpToolHandler + ?Sized> McpToolHandler for std::sync::Arc<H> {
+    fn invoke_tool(&self, invocation: McpToolInvocation) -> BoxFuture<'_, Result<McpToolResult>> {
+        (**self).invoke_tool(invocation)
+    }
+}

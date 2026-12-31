@@ -6,7 +6,7 @@ use std::sync::atomic::AtomicBool;
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
     AgentInfo, ChatClient, ChatOptions, Compaction, ContextProvider, Instructions, IntoTools,
-    MiddlewareSet, ToolChoice, ToolSource, join_tools,
+    MiddlewareSet, ToolChoice, ToolSource, join_tools, share,
 };
 use agent_framework_engine::{LoopConfig, ToolLoop};
 
@@ -132,13 +132,8 @@ impl ChatAgentBuilder {
     }
 
     /// Adds tools that the agent learns only in a run.
-    pub fn tool_source(self, source: impl ToolSource + 'static) -> Self {
-        self.shared_tool_source(Arc::new(source))
-    }
-
-    /// Adds a source of tools that other parts use too.
-    pub fn shared_tool_source(mut self, source: Arc<dyn ToolSource>) -> Self {
-        self.settings.sources.push(source);
+    pub fn tool_source(mut self, source: impl ToolSource + 'static) -> Self {
+        self.settings.sources.push(share(source, |it| it));
         self
     }
 
@@ -149,12 +144,8 @@ impl ChatAgentBuilder {
     }
 
     /// Adds a context provider or a [`History`](agent_framework_core::History) behind the ones that are there.
-    pub fn provider(self, provider: impl ContextProvider + 'static) -> Self {
-        self.shared_provider(Arc::new(provider))
-    }
-
-    /// Adds a context provider that other agents use too.
-    pub fn shared_provider(mut self, provider: Arc<dyn ContextProvider>) -> Self {
+    pub fn provider(mut self, provider: impl ContextProvider + 'static) -> Self {
+        let provider = share(provider, |it| it);
         self.settings.context_providers.push(provider);
         self
     }
@@ -269,7 +260,7 @@ impl ChatAgentBuilder {
         }
         Ok(ChatAgent(Arc::new(Parts {
             providers: Providers::new(self.settings.context_providers.clone())?,
-            tool_loop: ToolLoop::from_shared(self.client, self.config)?,
+            tool_loop: ToolLoop::new(self.client, self.config)?,
             info: self.info,
             settings: self.settings,
             is_open: AtomicBool::new(false),

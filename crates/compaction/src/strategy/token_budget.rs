@@ -159,6 +159,6 @@ impl CompactionStrategy for TokenBudgetComposedStrategy {
     fn requires_client_managed_history(&self) -> bool {
         self.strategies
             .iter()
-            .any(|strategy| strategy.requires_client_managed_history())
+            .any(CompactionStrategy::requires_client_managed_history)
     }
 }

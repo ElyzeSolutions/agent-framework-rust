@@ -30,6 +30,7 @@ pub(super) struct State {
     pub(super) parts: usize,
     pub(super) page: usize,
     pub(super) etag: u64,
+    pub(super) is_strict: bool,
 }
 
 impl Fake {
@@ -178,7 +179,7 @@ impl State {
             return (413, HeaderMap::new(), json!({ "message": "fake" }));
         }
         let partition = seen.partition().as_array().unwrap().clone();
-        let parts = self.parts;
+        let (parts, is_strict) = (self.parts, self.is_strict);
         let etags: Vec<_> = operations.iter().map(|_| self.next_etag()).collect();
         let table = self.tables.get_mut(name).unwrap();
         let mut results = Vec::new();
@@ -200,7 +201,8 @@ impl State {
             let same =
                 |stored: &Stored| stored.partition == partition && stored.document["id"] == *id;
             let place = table.documents.iter().position(same);
-            let condition = operation.get("ifMatch");
+            let is_read = operation["operationType"] == "Read";
+            let condition = operation.get("ifMatch").filter(|_| is_strict || !is_read);
             let fits = |place: usize| {
                 condition.is_none_or(|etag| table.documents[place].document["_etag"] == *etag)
             };

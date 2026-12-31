@@ -159,7 +159,40 @@ async fn the_etag_finds_a_conversation_that_somebody_cleared() {
     let batches = fake.batches();
     assert_eq!(batches[1].operations("Read").len(), 1);
     assert!(batches[1].body[0]["ifMatch"].is_string());
-    assert_eq!(stored(&fake).await.last().unwrap(), "C");
+    assert_eq!(stored(&fake).await, ["A", "B", "C"]);
+}
+
+/// The documentation of the service names the condition only for writes. So the ids alone must be enough.
+#[tokio::test]
+async fn a_conversation_that_somebody_replaced_is_found() {
+    for is_strict in [true, false] {
+        let session = Session::with_id("s1");
+        let other = Fake::new();
+        let others = [Message::user("X"), Message::assistant("Y")];
+        store(&other).save(&session, &others).await.unwrap();
+        let others = other.documents("history");
+
+        let fake = Fake::new();
+        if !is_strict {
+            fake.ignore_conditions_of_reads();
+        }
+        let store = store(&fake);
+        let mut messages = vec![Message::user("A"), Message::assistant("B")];
+        store.save(&session, &messages).await.unwrap();
+        messages.push(Message::user("C"));
+        let replace = move |fake: &Fake| {
+            fake.remove("history", |_| true);
+            for document in others {
+                fake.put("history", document);
+            }
+        };
+        fake.trouble(Seen::is_batch, Trouble::Before(Box::new(replace)));
+
+        store.save(&session, &messages).await.unwrap();
+
+        assert_eq!(fake.batches().len(), 3);
+        assert_eq!(stored(&fake).await, ["X", "Y", "A", "B", "C"]);
+    }
 }
 
 #[tokio::test(start_paused = true)]

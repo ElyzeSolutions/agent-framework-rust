@@ -92,6 +92,7 @@ impl Fake {
             parts: 1,
             page: usize::MAX,
             etag: 0,
+            is_strict: true,
         })))
     }
 
@@ -139,6 +140,11 @@ impl Fake {
     /// The service gives at most so many documents in one answer.
     pub fn set_page(&self, page: usize) {
         self.lock().page = page;
+    }
+
+    /// The service does not look at the condition of a read in a batch.
+    pub fn ignore_conditions_of_reads(&self) {
+        self.lock().is_strict = false;
     }
 
     /// The next request that matches meets this trouble.

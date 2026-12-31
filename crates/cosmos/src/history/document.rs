@@ -82,13 +82,14 @@ impl Target {
     /// The id of the document that comes after another one.
     ///
     /// It depends only on the document before it. So two writers that saw the same end of a conversation use the same id, and the
-    /// service lets only one of them win.
-    pub(super) fn next_id(&self, before: Option<&str>) -> String {
+    /// service lets only one of them win. The place is a part of it: after somebody cleared a conversation, new messages get new ids.
+    pub(super) fn next_id(&self, before: Option<&str>, sort_key: Option<i64>) -> String {
         let mut hash = Sha256::new();
         for part in [self.source_id.as_str(), before.unwrap_or_default()] {
             hash.update((part.len() as u64).to_be_bytes());
             hash.update(part.as_bytes());
         }
+        hash.update(sort_key.unwrap_or_default().to_be_bytes());
         let hash = hash.finalize();
         let mut id = String::with_capacity(32);
         for byte in hash.iter().take(16) {

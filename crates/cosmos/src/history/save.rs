@@ -202,7 +202,7 @@ impl Writer<'_> {
             if count > 0 && bytes > limits::BATCH_BYTES {
                 break;
             }
-            let id = self.target.next_id(before.as_deref());
+            let id = self.target.next_id(before.as_deref(), sort_key);
             let place = next_sort_key(now, sort_key);
             let ttl = self.history.ttl;
             let document = self
@@ -269,6 +269,8 @@ impl Writer<'_> {
             if !was_beaten {
                 pause(tries).await;
             }
+            // The condition on the end of the conversation failed: somebody cleared it. So the save starts again from the first message.
+            let is_replaced = was_beaten && error.kind() != CosmosErrorKind::Conflict;
             // Also a lost race can be a race with an own request whose answer was lost.
             let first = (batch.first.0.as_str(), batch.first.1);
             let looked = async {
@@ -277,13 +279,21 @@ impl Writer<'_> {
                     self.look_only_for_the_end().await?;
                     return Ok(true);
                 }
+                if is_replaced {
+                    self.done = 0;
+                }
                 if was_beaten {
                     self.look().await?;
                 }
                 Ok(was_beaten)
             };
             match looked.await {
-                Ok(true) => batch = self.batch(),
+                Ok(true) => {
+                    if self.done < self.offset {
+                        self.prepare().map_err(|error| (error, None))?;
+                    }
+                    batch = self.batch();
+                }
                 // The same batch again: when the lost request arrives late, one of the two fails.
                 Ok(false) => {}
                 Err(second) => {

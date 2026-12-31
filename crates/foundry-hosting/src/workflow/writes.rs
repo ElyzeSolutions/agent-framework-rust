@@ -66,6 +66,8 @@ impl Claim {
 pub(super) struct Written {
     pub(super) id: String,
     pub(super) pending: BTreeMap<String, RequestInfo>,
+    /// No message waits, so only an answer of the caller can start another round.
+    pub(super) is_idle: bool,
 }
 
 #[derive(Default)]
@@ -135,6 +137,7 @@ impl Writes {
         notes.last = Some(Written {
             id,
             pending: checkpoint.pending_request_info_events.clone(),
+            is_idle: checkpoint.messages.values().all(Vec::is_empty),
         });
         Ok(())
     }

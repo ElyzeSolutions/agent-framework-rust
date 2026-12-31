@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 
 use agent_framework_core::types::{Content, Message, Result};
+use agent_framework_workflows::{DataType, DataValue};
 use serde_json::{Map, Value};
 
 use crate::InvalidHostedRequest;
@@ -169,9 +170,7 @@ impl UriPolicy {
             let content = serde_json::to_value(content);
             // A content without a JSON form cannot be saved, so it is no answer.
             if !content.is_ok_and(|content| self.allows_all(&content)) {
-                return Err(InvalidHostedRequest::new(
-                    "A typed content workflow reply contains an invalid or disallowed attachment URI.",
-                ));
+                return Err(wrong_reply());
             }
         }
         Ok(())
@@ -203,6 +202,59 @@ impl UriPolicy {
         parts.into_iter().all(|part| self.allows_all(part))
     }
 
+    /// Checks an answer to a question of a workflow. `kind` is the type that the workflow asked for.
+    ///
+    /// Plain JSON, texts and numbers have no contents for the framework, so they pass. In each other type, also in one of the program,
+    /// a part that has the form of an attachment counts as one.
+    ///
+    /// # Errors
+    ///
+    /// An address is not allowed.
+    pub fn check_reply(
+        &self,
+        kind: &DataType,
+        reply: &DataValue,
+    ) -> std::result::Result<(), InvalidHostedRequest> {
+        if self.0.is_none() || !has_contents(kind) {
+            return Ok(());
+        }
+        // A value without a JSON form cannot be saved, so it is no answer.
+        let is_good = reply.to_json().is_ok_and(|reply| self.allows_parts(&reply));
+        is_good.then_some(()).ok_or_else(wrong_reply)
+    }
+
+    /// Looks at all parts of a value.
+    fn allows_parts(&self, value: &Value) -> bool {
+        // The value can be very deep, so this is no recursion.
+        let mut open = vec![value];
+        while let Some(value) = open.pop() {
+            let fields = match value {
+                Value::Array(all) => {
+                    open.extend(all);
+                    continue;
+                }
+                Value::Object(fields) => fields,
+                _ => continue,
+            };
+            let kind = fields.get("type").and_then(Value::as_str);
+            // Arguments and results of tools are data of the program.
+            let data = match kind {
+                Some("uri" | "data") if fields.contains_key("uri") => {
+                    if !self.allows(fields.get("uri").and_then(Value::as_str), false) {
+                        return false;
+                    }
+                    ""
+                }
+                Some("function_call") => "arguments",
+                Some("function_result") => "result",
+                _ => "",
+            };
+            let parts = fields.iter().filter(|(name, _)| *name != data);
+            open.extend(parts.map(|(_, part)| part));
+        }
+        true
+    }
+
     /// The same for the contents of messages.
     ///
     /// # Errors
@@ -213,6 +265,27 @@ impl UriPolicy {
         messages: &[Message],
     ) -> std::result::Result<(), InvalidHostedRequest> {
         self.check_contents(messages.iter().flat_map(|message| &message.contents))
+    }
+}
+
+fn wrong_reply() -> InvalidHostedRequest {
+    InvalidHostedRequest::new(
+        "A typed content workflow reply contains an invalid or disallowed attachment URI.",
+    )
+}
+
+/// True when a value of this type can have contents of the framework.
+fn has_contents(kind: &DataType) -> bool {
+    match kind {
+        DataType::Any => false,
+        DataType::Named(name) => !matches!(
+            &**name,
+            "string" | "boolean" | "integer" | "number" | "null"
+        ),
+        DataType::List(inner) | DataType::Map(inner) => has_contents(inner),
+        DataType::OneOf(members) => members.iter().any(has_contents),
+        // A type that this version does not know.
+        _ => true,
     }
 }
 

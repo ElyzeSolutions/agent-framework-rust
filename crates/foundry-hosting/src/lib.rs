@@ -33,8 +33,8 @@ mod workflow;
 
 pub use agent::{AgentSource, ExtraFields, ParsedAgentRequest};
 pub use approvals::{
-    ApprovalReply, bind_approvals, close_approvals, issue_approvals, prune_approvals,
-    unanswered_approvals,
+    ApprovalReply, IssuedApproval, OpenApprovals, bind_approvals, close_approvals, issue_approvals,
+    issue_approvals_as, prune_approvals, unanswered_approvals,
 };
 pub use config::{HostConfig, LiveConfig};
 pub use context::{CallId, RequestContext, RequestScope};
@@ -48,12 +48,12 @@ pub use sessions::{
     FoundrySessionStore, FoundrySessions, SessionStores, SharedSessions, session_key,
 };
 pub use store::{
-    HttpStateStores, KeyPage, LocalStateStores, MemoryStateStores, StateItem, StateStore,
-    StateStores, StoreError, StoreErrorKind, StoreResult, WriteRule,
+    HttpStateStores, KeyPage, LocalStateStores, MemoryStateStores, ProjectStorage, StateItem,
+    StateStore, StateStores, StorageRequest, StoreError, StoreErrorKind, StoreResult, WriteRule,
 };
 pub use uri::{Disallowed, UriPolicy};
 pub use workflow::{
     CheckpointStores, ConflictKind, FoundryCheckpointStore, FoundryCheckpoints, HostedWorkflowRun,
     TurnAction, TurnRequest, WorkflowConflict, WorkflowEvents, WorkflowSource, WorkflowStates,
-    WorkflowTurn,
+    WorkflowTurn, public_output,
 };

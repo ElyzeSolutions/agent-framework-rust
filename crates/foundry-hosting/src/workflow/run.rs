@@ -153,6 +153,13 @@ impl HostedWorkflowRun {
         }
     }
 
+    /// True when this turn wrote a checkpoint and the last one has no work and no question, so the workflow is at its end.
+    #[must_use]
+    pub fn is_at_end(&self) -> bool {
+        let written = self.writes.as_ref().and_then(|writes| writes.last());
+        written.is_some_and(|written| written.is_idle && written.pending.is_empty())
+    }
+
     /// The id of the last checkpoint that this turn wrote, or of the one that it begins with.
     #[must_use]
     pub fn checkpoint_id(&self) -> Option<String> {

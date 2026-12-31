@@ -3,6 +3,7 @@
 mod http;
 mod local;
 mod memory;
+mod storage;
 
 use std::fmt;
 use std::sync::Arc;
@@ -13,6 +14,7 @@ use agent_framework_core::types::{Error, ErrorKind, JsonMap};
 pub use http::HttpStateStores;
 pub use local::LocalStateStores;
 pub use memory::MemoryStateStores;
+pub use storage::{ProjectStorage, StorageRequest};
 
 use crate::CallId;
 

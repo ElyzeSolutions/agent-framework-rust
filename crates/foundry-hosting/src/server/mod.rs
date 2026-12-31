@@ -228,6 +228,19 @@ impl FoundryServer {
         self.split().0
     }
 
+    /// The routes for a server of your own, and its end. The future refuses new work, finishes the open answers, and runs the work at
+    /// the end, so wait for it before the process ends.
+    pub fn into_parts(self) -> (Router, impl Future<Output = ()> + Send + 'static) {
+        let limit = self.config.now().shutdown_timeout;
+        let stopping = self.stopping.clone();
+        let (router, shutdown) = self.split();
+        let end = async move {
+            stopping.stop("the server ends");
+            shutdown.run(limit).await;
+        };
+        (router, end)
+    }
+
     /// Answers requests until `stop` stops. Then it takes no new ones, finishes the open ones, and runs the work at the end. Each of
     /// these parts ends after the time of [`HostConfig::shutdown_timeout`].
     ///

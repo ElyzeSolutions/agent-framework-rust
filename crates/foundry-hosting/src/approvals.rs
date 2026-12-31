@@ -106,6 +106,69 @@ impl Open {
     }
 }
 
+/// The questions of a session that a caller can answer now.
+#[derive(Debug, Default)]
+pub struct OpenApprovals {
+    /// The questions and their occurrences, by the id of the agent.
+    questions: BTreeMap<String, (Content, String)>,
+    /// The id of the agent for each id of the caller.
+    ids: BTreeMap<String, String>,
+}
+
+impl OpenApprovals {
+    /// Reads the questions of a session.
+    ///
+    /// # Errors
+    ///
+    /// The session is damaged.
+    pub fn of(session: &Session) -> Result<Self> {
+        let open = Open::read(session)?;
+        let issued = open.issued(session)?;
+        let aliases = open.aliases(session)?.unwrap_or_default();
+        let is_current =
+            |alias: &Alias| issued.get(&*alias.request_id) == Some(&&*alias.occurrence_id);
+        let ids = aliases.into_iter().filter(|(_, alias)| is_current(alias));
+        let ids = ids.map(|(id, alias)| (id, alias.request_id)).collect();
+        let questions = open.pending.iter().filter_map(|request| {
+            let occurrence = (*issued.get(id_of(request))?).to_owned();
+            Some((id_of(request).to_owned(), (request.clone(), occurrence)))
+        });
+        Ok(Self {
+            questions: questions.collect(),
+            ids,
+        })
+    }
+
+    /// The question for an id of the caller, with the id of its occurrence.
+    #[must_use]
+    pub fn find(&self, id: &str) -> Option<(&Content, &str)> {
+        self.get(self.ids.get(id)?)
+    }
+
+    /// The question for an id of the agent.
+    #[must_use]
+    pub fn get(&self, id: &str) -> Option<(&Content, &str)> {
+        let (request, occurrence) = self.questions.get(id)?;
+        Some((request, occurrence))
+    }
+
+    /// The ids of the agent for all questions. A caller answers all of them together.
+    pub fn ids(&self) -> impl ExactSizeIterator<Item = &str> {
+        self.questions.keys().map(String::as_str)
+    }
+}
+
+/// A question that got a new id for the caller.
+#[derive(Debug, Clone)]
+pub struct IssuedApproval {
+    /// The id for the caller.
+    pub id: String,
+    /// The id of the agent.
+    pub request_id: String,
+    /// This occurrence of the question. The caller never sees it.
+    pub occurrence: String,
+}
+
 fn wrong_output(text: &str) -> Error {
     Error::new(ErrorKind::AgentInvalidResponse, text)
 }
@@ -124,6 +187,23 @@ fn comparable(request: &Content) -> Option<Value> {
 ///
 /// The questions are not the open ones of the session. A question that nobody can answer must not go out.
 pub fn issue_approvals(session: &Session, emitted: &[Content]) -> Result<Vec<Content>> {
+    let issued = issue_approvals_as(session, emitted, || format!("apr_{}", random()))?;
+    let issued = emitted.iter().zip(issued);
+    Ok(issued
+        .map(|(request, issued)| for_caller(request, &issued.id))
+        .collect())
+}
+
+/// The same for a protocol that has its own form of ids. The answer has the order of the questions.
+///
+/// # Errors
+///
+/// The same as for [`issue_approvals`].
+pub fn issue_approvals_as(
+    session: &Session,
+    emitted: &[Content],
+    mut new_id: impl FnMut() -> String,
+) -> Result<Vec<IssuedApproval>> {
     let open = Open::read(session)?;
     let queued = queued_approval_ids(session)?;
     let mut occurrences = BTreeMap::new();
@@ -172,18 +252,21 @@ pub fn issue_approvals(session: &Session, emitted: &[Content]) -> Result<Vec<Con
     write_occurrences(session, &new)?;
     let mut aliases = open.aliases(session)?.unwrap_or_default();
     let mut issued = Vec::with_capacity(emitted.len());
-    for (request, id) in emitted.iter().map(|request| (request, id_of(request))) {
-        let Some(occurrence_id) = occurrences.remove(id) else {
+    for id in emitted.iter().map(id_of) {
+        let Some(occurrence) = occurrences.remove(id) else {
             continue;
         };
-        let caller_id = format!("apr_{}", random());
-        issued.push(for_caller(request, &caller_id));
-        let request_id = id.to_owned();
+        let caller_id = new_id();
         let alias = Alias {
-            request_id,
-            occurrence_id,
+            request_id: id.to_owned(),
+            occurrence_id: occurrence.clone(),
         };
-        aliases.insert(caller_id, alias);
+        aliases.insert(caller_id.clone(), alias);
+        issued.push(IssuedApproval {
+            id: caller_id,
+            request_id: id.to_owned(),
+            occurrence,
+        });
     }
     session.set(ALIASES, aliases);
     Ok(issued)

@@ -78,7 +78,8 @@ impl WorkflowEvents {
         Ok(None)
     }
 
-    async fn check_state(&self) -> Result<()> {
+    /// It takes `&mut`, because the stream cannot be shared between threads, and a host reads the events in a task.
+    async fn check_state(&mut self) -> Result<()> {
         match &self.writes {
             Some(writes) => writes.failure(),
             None => check_live_sessions(&self.workflow).await,

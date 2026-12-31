@@ -1,9 +1,9 @@
 //! `AIJsonUtilitiesTests.cs`, for the schemas of typed answers.
 
-use agent_framework_core::{ChatOptions, ResponseFormat};
+use agent_framework_core::{ChatOptions, JsonSchemaFormat, ResponseFormat};
 use serde_json::{Value, json};
 
-use crate::requests::body_of;
+use crate::requests::{body_of, client, hello};
 
 /// The schema as the service gets it.
 fn sent(schema: Value) -> Value {
@@ -22,7 +22,6 @@ fn transform_json_schema_disallow_additional_properties() {
             "foo": {"type": "string"},
             "bar": {"properties": {"x": false}},
             "baz": true,
-            "counts": {"type": "object", "additionalProperties": {"type": "integer"}},
             "list": {"type": "array", "items": {"type": ["object", "null"]}},
             "one": {"anyOf": [{"type": "object"}, {"type": "null"}]},
             "named": {"$ref": "#/$defs/named"},
@@ -35,13 +34,34 @@ fn transform_json_schema_disallow_additional_properties() {
     assert_eq!(fields["bar"]["additionalProperties"], false);
     assert_eq!(fields["bar"]["properties"]["x"], false);
     assert_eq!(fields["baz"], true);
-    // The value of the caller stays.
-    let counts = &fields["counts"]["additionalProperties"];
-    assert_eq!(*counts, json!({"type": "integer"}));
     assert_eq!(fields["list"]["items"]["additionalProperties"], false);
     assert_eq!(fields["one"]["anyOf"][0]["additionalProperties"], false);
     assert_eq!(fields["named"], json!({"$ref": "#/$defs/named"}));
     assert_eq!(schema["$defs"]["named"]["additionalProperties"], false);
+}
+
+/// The other half of that test: the rule of the caller stays. The service refuses such an object in the strict mode, so there it is an
+/// error before the request, and without that mode the schema goes out as it is.
+#[test]
+fn transform_json_schema_disallow_additional_properties_keeps_the_rule_of_the_caller() {
+    let schema = json!({
+        "type": "object",
+        "properties": {
+            "counts": {"type": "object", "additionalProperties": {"type": "integer"}},
+        },
+    });
+    let options = |strict| ChatOptions {
+        response_format: Some(ResponseFormat::JsonSchema(JsonSchemaFormat {
+            name: "answer".to_owned(),
+            schema: schema.clone().into(),
+            strict,
+            description: None,
+        })),
+        ..ChatOptions::default()
+    };
+    let error = client().prepare(&hello(options(true))).unwrap_err();
+    assert!(error.message().contains("'properties.counts'"), "{error}");
+    assert_eq!(body_of(options(false))["text"]["format"]["schema"], schema);
 }
 
 #[test]

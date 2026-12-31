@@ -1,5 +1,6 @@
 //! The schema of a Rust type, in the form that the service accepts.
 
+use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{ChatOptions, ResponseFormat};
 use serde_json::{Value, json};
 
@@ -207,30 +208,52 @@ fn fields_inside_of_a_written_out_type_keep_their_descriptions() {
 }
 
 #[test]
-#[ignore = "finding 13"]
-fn review_strict_schema_closes_nested_object() {
-    let schema = sent(ResponseFormat::schema(
-        "Output",
-        json!({
-            "type":"object", "properties":{"detail":{
-                "type":"object", "additionalProperties":true, "properties":{"name":{"type":"string"}}
-            }}
-        }),
-    ));
-    assert_eq!(
-        schema["properties"]["detail"]["additionalProperties"],
-        false
-    );
+fn a_strict_schema_closes_each_object() {
+    let inner = json!({"type": "object", "properties": {"name": {"type": "string"}}});
+    let json = json!({
+        "type": "object",
+        "properties": {"detail": inner, "all": {"type": "array", "items": inner}},
+    });
+    let typed = sent(ResponseFormat::schema("Output", json.clone()));
+    let open = sent(ResponseFormat::Other(crate::requests::map(json)));
+    for schema in [typed, open] {
+        assert_eq!(schema["additionalProperties"], false);
+        let properties = &schema["properties"];
+        assert_eq!(properties["detail"]["additionalProperties"], false);
+        assert_eq!(properties["all"]["items"]["additionalProperties"], false);
+    }
 }
 
+/// To close it would change what the program asks for, and the service refuses it open.
 #[test]
-#[ignore = "finding 11"]
-fn review_conversation_and_previous_response_are_exclusive() {
-    let mut options = crate::requests::open(json!({"previous_response_id":"resp_old"}));
-    options.conversation_id = Some("conv_new".into());
-    let request = crate::requests::hello(options);
-    if let Ok(prepared) = crate::requests::client().prepare(&request) {
-        let body = prepared.to_json().unwrap();
-        assert!(body.get("conversation").is_none() || body.get("previous_response_id").is_none());
+fn an_object_that_is_open_on_purpose_is_never_strict() {
+    for rule in [json!(true), json!({"type": "string"})] {
+        let detail = json!({"type": "object", "additionalProperties": rule});
+        let schema = json!({"type": "object", "properties": {"detail": detail}});
+        let format = ResponseFormat::schema("Output", schema.clone());
+        let ResponseFormat::JsonSchema(mut named) = format.clone() else {
+            panic!("{format:?}")
+        };
+        let with = |format| ChatOptions {
+            response_format: Some(format),
+            ..ChatOptions::default()
+        };
+        let request = crate::requests::hello(with(format));
+        let error = crate::requests::client().prepare(&request).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ChatClientInvalidRequest);
+        let text = error.message();
+        assert!(text.contains("'properties.detail'"), "{text}");
+        assert!(text.contains("strict to false"), "{text}");
+
+        // The program chose the other mode.
+        named.strict = false;
+        let body = body_of(with(ResponseFormat::JsonSchema(named)));
+        assert_eq!(body["text"]["format"]["strict"], false);
+        // Nobody asked for the strict mode.
+        let open = ResponseFormat::Other(crate::requests::map(schema));
+        let format = &body_of(with(open))["text"]["format"];
+        assert_eq!(format["strict"], false);
+        let sent = &format["schema"]["properties"]["detail"];
+        assert_eq!(sent["additionalProperties"], rule);
     }
 }

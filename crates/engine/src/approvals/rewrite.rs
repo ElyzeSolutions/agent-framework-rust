@@ -8,11 +8,12 @@ use agent_framework_core::types::{Content, ContentKind, Message, Role};
 
 use super::correlate::{Correlation, Kind, Occurrence, Place, correlate};
 use super::decide::{Decision, Part, Unit};
-use super::mixed::is_same;
+use super::mixed::is_copy;
 use super::state::{CallRef, call_in};
 use super::store::json_of;
 use crate::contents::is_hosted_approval;
 use crate::fold::by_role;
+use crate::recovery::Counted;
 
 /// What changes in a conversation.
 #[derive(Debug, Default)]
@@ -68,7 +69,7 @@ impl Rewrite {
             }
         }
         rewrite.drops.extend(claims(&decided, entries, found));
-        rewrite.missing_calls = missing_calls(&decision.units, found);
+        rewrite.missing_calls = missing_calls(&decision.units, entries, found);
         rewrite
     }
 
@@ -77,19 +78,17 @@ impl Rewrite {
         let entries = std::mem::take(conversation.entries_mut());
         let mut inserts = self.inserts.into_iter().peekable();
         let is_input = |entry: &Entry| entry.origin == Origin::Input;
-        // The caller or a history can bring the same message again. Most conversations have nothing that waited.
-        let known: HashSet<String> = if self.saved_input.is_empty() {
-            HashSet::new()
+        // The caller can bring the same message again. Most conversations have nothing that waited.
+        let mut known: Counted = if self.saved_input.is_empty() {
+            Counted::default()
         } else {
-            entries
-                .iter()
-                .map(|entry| json_of(&entry.message))
-                .collect()
+            let input = entries.iter().filter(|entry| is_input(entry));
+            input.map(|entry| json_of(&entry.message)).collect()
         };
         let mut saved = self
             .saved_input
             .into_iter()
-            .filter(|message| !known.contains(&json_of(message)));
+            .filter(|message| !known.take(&json_of(message)));
         for (number, mut entry) in entries.into_iter().enumerate() {
             // The results come first: a service has the calls directly before them.
             let here = std::iter::from_fn(|| inserts.next_if(|(place, _)| *place <= number));
@@ -170,7 +169,7 @@ fn replay(
     places.find(|place| {
         let known = at(entries, *place);
         known.is_some_and(|(entry, content)| {
-            entry.origin != Origin::Input && is_same(content, result)
+            entry.origin != Origin::Input && is_copy(content, result)
         })
     })
 }
@@ -201,9 +200,15 @@ fn claims(
 }
 
 /// A result without its call is an error for each service. The record has the call.
-fn missing_calls(units: &[Unit], found: &Correlation<'_>) -> Vec<Vec<Content>> {
+fn missing_calls(units: &[Unit], entries: &[Entry], found: &Correlation<'_>) -> Vec<Vec<Content>> {
+    // An older call with the same `call_id` has its result from a history. The caller cannot answer the calls of the record.
+    let is_older = |call: &Occurrence<'_>| {
+        let mut results = call.results.iter().filter_map(|place| at(entries, *place));
+        call.id.is_none() && results.any(|(entry, _)| entry.origin != Origin::Input)
+    };
     let shown = found.occurrences.iter();
     let shown = shown.filter(|call| !call.calls.is_empty() || !call.requests.is_empty());
+    let shown = shown.filter(|call| !is_older(call));
     let shown: HashSet<(Option<&str>, &str)> = shown.map(|call| (call.id, call.call_id)).collect();
     let missing = |part: &Part| {
         let call = match part {

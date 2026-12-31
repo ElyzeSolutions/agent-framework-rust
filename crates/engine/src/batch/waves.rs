@@ -57,7 +57,10 @@ impl Run {
             context: self.tool_context(),
         });
         let tracks: Vec<Arc<Track>> = calls.iter().map(|_| Arc::default()).collect();
-        let mut failure = self.announce_answered(&answered, &calls).await.err();
+        let mut failure = self.announce_session().await.err();
+        if failure.is_none() {
+            failure = self.announce_answered(&answered, &calls).await.err();
+        }
         if failure.is_none() {
             failure = self
                 .refuse_calls_without_place(&mut waiting, &mut calls)
@@ -67,16 +70,17 @@ impl Run {
             let followers = self.followers(&waiting, &tracks);
             failure = run_and_show(run_waves(&scope, waiting, &tracks), followers, out).await;
         }
+        let mut open = Vec::new();
         for (slot, track) in calls.iter_mut().zip(tracks) {
-            let (ended, is_uncertain) = track.take();
-            slot.is_uncertain = is_uncertain;
+            let (ended, status) = track.take();
+            slot.is_uncertain = status == Some(ToolStatus::Uncertain);
+            open.extend(status.map(|status| ended_event(&slot.call, status)));
             if ended.is_some() {
                 slot.ended = ended;
             }
         }
         // Each started call gets its end, also when the batch stopped.
-        for slot in calls.iter().filter(|slot| slot.is_uncertain) {
-            let event = ended_event(&slot.call, ToolStatus::Uncertain);
+        for event in open {
             if let Err(error) = self.setup.observe(event).await {
                 failure.get_or_insert(error);
             }
@@ -159,10 +163,10 @@ impl Run {
 
     /// The start and the end of a call that did not run.
     async fn announce(&self, call: &Content, status: ToolStatus) -> Result<()> {
-        self.setup
-            .observe(super::one_call::started_event(call))
-            .await?;
-        self.setup.observe(ended_event(call, status)).await
+        let event = super::one_call::started_event(call);
+        let started = self.setup.observe(event).await;
+        let ended = self.setup.observe(ended_event(call, status)).await;
+        started.and(ended)
     }
 }
 

@@ -54,7 +54,7 @@ fn held(name: &str, text: &'static str) -> (Tool, Arc<Notify>) {
 }
 
 /// A model whose service keeps the conversation.
-fn storing(client: FakeClient) -> FakeClient {
+pub(super) fn storing(client: FakeClient) -> FakeClient {
     client.with_info(ClientInfo {
         stores_by_default: true,
         ..ClientInfo::default()
@@ -119,7 +119,7 @@ impl HistoryStore for Broken {
 }
 
 /// An answer with these calls, in this conversation.
-fn calls_on(conversation: Option<&str>, calls: Vec<Content>) -> ChatResponse {
+pub(super) fn calls_on(conversation: Option<&str>, calls: Vec<Content>) -> ChatResponse {
     let answer = agent_framework_testkit::answer(calls);
     match conversation {
         Some(id) => with_conversation(answer, id),

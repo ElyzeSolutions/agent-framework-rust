@@ -9,9 +9,10 @@ use agent_framework_core::types::{
 use agent_framework_core::{Session, keys};
 
 use super::correlate::Place;
-use super::mixed::is_same;
+use super::mixed::is_copy;
 use super::state::{Approvals, CallRef, Group, Item, ItemKind, Pause, request_id};
 use crate::contents::{is_hosted_approval, is_result};
+use crate::recovery::Counted;
 use crate::run::Run;
 
 /// The calls of a batch that could run and wait for others. The caller gets no request for them.
@@ -100,7 +101,7 @@ impl Run {
             return Ok(());
         }
         // The items have the results and the requests already.
-        let is_new = |content: &Content| !contents.iter().any(|known| is_same(known, content));
+        let is_new = |content: &Content| !contents.iter().any(|known| is_copy(known, content));
         let messages = input.unwrap_or_default().iter();
         let messages = messages.filter_map(|message| for_later(message, is_new));
         let messages = messages.collect();
@@ -120,7 +121,7 @@ impl Run {
 }
 
 /// An input without all answers. With a conversation of the service, no history has the other messages of this input, so they wait
-/// with the batch. A caller that tries again brings them again: one copy is enough.
+/// with the batch. A caller that tries again brings them again: each message that waits takes the place of one equal message.
 pub(super) fn keep_input(record: &mut Approvals, entries: &[Entry], used: &HashSet<Place>) {
     let messages = if let Some(pause) = &mut record.pause {
         &mut pause.messages
@@ -131,7 +132,7 @@ pub(super) fn keep_input(record: &mut Approvals, entries: &[Entry], used: &HashS
         };
         &mut group.messages
     };
-    let mut known: HashSet<String> = messages.iter().map(json_of).collect();
+    let mut known: Counted = messages.iter().map(json_of).collect();
     for (number, entry) in entries.iter().enumerate() {
         if entry.origin != Origin::Input {
             continue;
@@ -139,7 +140,7 @@ pub(super) fn keep_input(record: &mut Approvals, entries: &[Entry], used: &HashS
         let mut places = (0..).map(|part| (number, part));
         let is_rest = |_: &Content| places.next().is_none_or(|place| !used.contains(&place));
         let rest = for_later(&entry.message, is_rest);
-        messages.extend(rest.filter(|rest| known.insert(json_of(rest))));
+        messages.extend(rest.filter(|rest| !known.take(&json_of(rest))));
     }
 }
 

@@ -231,14 +231,15 @@ fn test_invocations_shutdown_wait_reaches_the_sdk_only_when_supplied() {
 
 #[tokio::test]
 async fn test_workflow_hosts_keep_superseded_state_by_default() {
-    for (deletes_old, kept) in [(None, 2), (Some(true), 1)] {
+    // The turn before the last one always stays.
+    for (deletes_old, kept) in [(None, 3), (Some(true), 2)] {
         let (states, agent) = (States::default(), ActingAgent::saying("ok"));
         let mut host = workflow_host(&states, &agent);
         if let Some(is_on) = deletes_old {
             host = host.delete_old(is_on);
         }
         let caller = Caller::local(host);
-        for call in ["call-1", "call-2"] {
+        for call in ["call-1", "call-2", "call-3"] {
             let caller = caller.with_header("x-agent-foundry-call-id", call);
             assert!(is_complete(&caller.say("hello", false).await));
         }
@@ -298,7 +299,12 @@ async fn test_every_host_frees_the_key_when_a_streaming_caller_disconnects() {
     for kind in KINDS {
         for has_started in [false, true] {
             let partial = text_updates("msg-1", &["partial"]);
-            let agent = ActingAgent::new(Act::Wait(partial)).then(Act::say("ok"));
+            // Without a first read nothing runs, so the next request is the first run.
+            let agent = if has_started {
+                ActingAgent::new(Act::Wait(partial)).then(Act::say("ok"))
+            } else {
+                ActingAgent::saying("ok")
+            };
             let caller = Setup::new(&agent).caller(kind);
             let body = json!({"messages": "first", "stream": true});
             let mut reader = Reader::new(caller.open(&body).await);

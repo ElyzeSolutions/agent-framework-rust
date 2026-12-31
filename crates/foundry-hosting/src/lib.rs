@@ -1,0 +1,46 @@
+//! Runs agents and workflows as hosted agents of Microsoft Foundry.
+//!
+//! The service starts a container for each session of a user and sends the requests of this user to it. This crate is the server in the
+//! container:
+//!
+//! - [`FoundryServer`]: the routes and the headers that the service expects, and an end in order.
+//! - [`HostConfig`]: what the service says at the start. [`LiveConfig`] also follows a restart from a kept memory.
+//! - [`RequestContext`] and [`RequestScope`]: who asks. Both come from headers that only the service writes, never from the body.
+//! - [`StateStores`]: the state store of the project, or files on your own machine.
+//! - [`FoundrySessions`]: the sessions of an agent in this store. Two requests at the same time never mix.
+//! - [`issue_approvals`] and [`bind_approvals`]: a question to the user, which one answer closes.
+//!
+//! On your own machine the same program runs with files and without a sign-in.
+
+mod address;
+mod agent;
+mod approvals;
+mod config;
+mod context;
+mod hash;
+pub mod headers;
+mod refusal;
+mod server;
+mod sessions;
+mod shutdown;
+mod store;
+mod uri;
+
+pub use agent::{AgentSource, ExtraFields, ParsedAgentRequest};
+pub use approvals::{
+    ApprovalReply, bind_approvals, issue_approvals, prune_approvals, unanswered_approvals,
+};
+pub use config::{HostConfig, LiveConfig};
+pub use context::{CallId, RequestContext, RequestScope};
+pub use refusal::{InvalidHostedRequest, RefusalKind, SessionConflict, is_session_conflict};
+pub use server::{
+    ErrorSource, FoundryServer, Protocol, RestoredSession, error_response, request_context,
+};
+pub use sessions::{
+    FoundrySessionStore, FoundrySessions, SessionStores, SharedSessions, session_key,
+};
+pub use store::{
+    HttpStateStores, KeyPage, LocalStateStores, MemoryStateStores, StateItem, StateStore,
+    StateStores, StoreError, StoreErrorKind, StoreResult, WriteRule,
+};
+pub use uri::{Disallowed, UriPolicy};

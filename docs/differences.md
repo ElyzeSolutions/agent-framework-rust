@@ -128,7 +128,6 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. All scopes together have at most 10,000. A live workflow has no size
   that can be measured, so this limit is a number of threads. Python keeps all.
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
-- The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
   `WORKFLOW_RESUME_NOT_FOUND`.
 - An instruction (`system`) in an answer to a question is refused.
@@ -1726,6 +1725,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - `ResponsesServer` keeps answers, runs them in the background and gives them again, as the server of .NET. Python has only the functions.
 - A new answer never takes an id from the request. An id of another owner is not there, also for `cancel`: status 404. .NET says 400 there.
+- Messages with the role `system` or `developer` are left out, with a warning in the log, also in Chat Completions and in the items of a
+  conversation. A person who writes to the agent must not give it instructions. When nothing else is in the request, it is the same as a
+  request without input. `AllowedOptions::trust_client_instructions(true)` keeps them, and `ConversationsServer` has a setting with the same
+  name. Python and .NET always give them to the model.
 - An unknown `previous_response_id` is an error. Python starts a new session, and the agent has forgotten the conversation without a word.
 - `previous_response_id` together with `conversation` is an error, as in Python. .NET takes the older answer.
 - `function_call`, `function_call_output`, `mcp_approval_response`, `input_audio` and a picture by its `file_id` are read. Python refuses them,

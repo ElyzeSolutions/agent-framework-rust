@@ -14,6 +14,8 @@ use crate::media::type_of_sound;
 /// Parts without a message become one message of the user. The answers of the caller to a call (`function_call_output`) and to an
 /// approval request (`mcp_approval_response`) are parts of a list too.
 ///
+/// Each role stays as it is, also `system` and `developer`. [`responses_to_run`](super::responses_to_run) leaves these two out.
+///
 /// # Errors
 ///
 /// The input is empty or has a form that the framework has no content for. The error is for the caller.

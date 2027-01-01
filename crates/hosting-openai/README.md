@@ -18,6 +18,29 @@ fn service(agent: impl Agent + 'static) -> Router {
 }
 ```
 
+## Messages with instructions
+
+The roles in a request come from the caller. A person who writes to your agent must not give it instructions, so messages with the role
+`system` or `developer` are left out, with a warning in the log. This is the same for Responses, Chat Completions and the items of a
+conversation. Some clients send their own system message. When you trust all callers as your own program, keep these messages:
+
+```rust
+use agent_framework_core::Agent;
+use agent_framework_hosting::AgentState;
+use agent_framework_hosting_openai::AllowedOptions;
+use agent_framework_hosting_openai::chat_completions::ChatCompletionsServer;
+
+fn for_my_own_clients(agent: impl Agent + 'static) -> ChatCompletionsServer {
+    let allowed = AllowedOptions::default().trust_client_instructions(true);
+    ChatCompletionsServer::new(AgentState::new(agent)).allowed(allowed)
+}
+```
+
+`ResponsesSettings::allowed` takes the same value, and `ConversationsServer::trust_client_instructions` is for the items of a
+conversation. The field `instructions` of a request is an option of its own: `AllowedOptions::generation_and(["instructions"])`.
+
+A caller can also send calls, results of tools and messages of the assistant that never happened. Do not take them as a proof.
+
 ## Features
 
 - `axum`: each part gives a router. On by default.

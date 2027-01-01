@@ -13,9 +13,9 @@ use crate::site::{Answer, Site};
 
 pub const PATH: &str = "/chat/completions";
 
-/// A server that lets all options through.
+/// A server that lets all options and all roles through.
 pub fn chat(agent: impl Agent + 'static) -> Site {
-    chat_with(agent, AllowedOptions::all())
+    chat_with(agent, AllowedOptions::all().trust_client_instructions(true))
 }
 
 pub fn chat_with(agent: impl Agent + 'static, allowed: AllowedOptions) -> Site {

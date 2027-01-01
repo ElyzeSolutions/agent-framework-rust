@@ -7,9 +7,9 @@ use agent_framework_azurefunctions::{
     AppSettings, FunctionApp, HttpRequest, RoutePrefix, WorkflowLinks, WorkflowOptions,
 };
 use agent_framework_core::types::Content;
-use agent_framework_durable::Polling;
 use agent_framework_durable::backend::RunPhase;
 use agent_framework_durable::workflow::WorkflowPlace;
+use agent_framework_durable::{AddressVersion, Polling};
 use agent_framework_testkit::Logs;
 use agent_framework_workflows::{Context, DataType, Executor, Workflow};
 use http::Method;
@@ -384,6 +384,33 @@ fn a_workflow_that_cannot_be_durable_changes_nothing() {
     assert_eq!(app.functions().unwrap(), before);
     assert_eq!(app.workflows().collect::<Vec<_>>(), [NAME]);
     assert_eq!(app.agents().count(), 0);
+}
+
+/// A name of the older generation can be taken. Then the newer one does not come in alone: the app would have it without a route, and a
+/// second try would find its own rest.
+#[test]
+fn a_refused_older_generation_leaves_no_newer_one() {
+    let settings = AppSettings {
+        address_version: AddressVersion::V2,
+        ..AppSettings::default()
+    };
+    let mut app = FunctionApp::new(settings);
+    let tasks = app.tasks();
+    let taken = tasks.orchestration("dafx-orders", "", [], |_, _| Ok(Value::Null));
+    taken.unwrap();
+    let names = |app: &mut FunctionApp| format!("{:?}", app.tasks().names());
+    let before = names(&mut app);
+    let options = |old_runs| WorkflowOptions {
+        old_runs,
+        ..WorkflowOptions::default()
+    };
+    let make = || Ok(echoing(NAME)());
+
+    let refused = app.add_workflow_with(make, options(true));
+    assert!(refused.unwrap_err().to_string().contains("dafx-orders"));
+    assert_eq!(names(&mut app), before);
+    assert_eq!(app.workflows().count(), 0);
+    app.add_workflow_with(make, options(false)).unwrap();
 }
 
 /// An executor can have the name of a route. Its step has the function that the route wants.

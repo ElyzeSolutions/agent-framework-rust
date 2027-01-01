@@ -120,6 +120,31 @@ impl DurableWorkflow {
     /// call of [`new`](Self::new) makes another workflow, also with the same function, see [`sharing`](Self::sharing). Clones of one
     /// `DurableWorkflow` are the same.
     pub fn register(self, tasks: &mut Tasks) -> Result<()> {
+        Self::register_all(&[self], tasks)
+    }
+
+    /// The same for several forms of a workflow, for example one for each generation of names. The worker gets all of them or none.
+    ///
+    /// # Errors
+    ///
+    /// As for [`register`](Self::register).
+    pub fn register_all(forms: &[Self], tasks: &mut Tasks) -> Result<()> {
+        // A refused workflow leaves nothing behind, so that a corrected one can come. So all names are looked at before the first is added.
+        let mut taken = Taken::new(tasks);
+        let mut new = Vec::new();
+        for form in forms {
+            for part in form.parts()? {
+                new.extend(taken.take(part, tasks)?.map(|part| (form, part)));
+            }
+        }
+        for (form, part) in new {
+            form.add(part, tasks)?;
+        }
+        Ok(())
+    }
+
+    /// What the worker needs for the workflow and for all workflows inside.
+    fn parts(&self) -> Result<Vec<Part>> {
         let mut found = BTreeMap::new();
         collect(&self.workflow, &mut found)?;
         for workflow in found.values() {
@@ -132,18 +157,8 @@ impl DurableWorkflow {
                 self.workflow.name()
             )));
         }
-        // A refused workflow leaves nothing behind, so that a corrected one can come. So all names are looked at before the first is added.
-        let mut taken = Taken::new(tasks);
         let parts = found.into_values().map(|workflow| self.plan(workflow));
-        let parts = parts.collect::<Result<Vec<_>>>()?;
-        let mut new = Vec::new();
-        for part in parts {
-            new.extend(taken.take(part, tasks)?);
-        }
-        for part in new {
-            self.add(part, tasks)?;
-        }
-        Ok(())
+        parts.collect()
     }
 
     /// What the worker needs for one workflow.

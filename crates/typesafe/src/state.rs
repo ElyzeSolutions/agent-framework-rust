@@ -169,19 +169,28 @@ fn unwrapped(text: &str) -> String {
     inner().unwrap_or_else(|| text.to_owned())
 }
 
-/// A score with six digits and without zeros at the end, as Python writes it.
+/// A score with six digits and without zeros at the end, as Python writes it with `:g`.
 fn short_number(number: f64) -> String {
-    // The place of the first digit: 5 is for 100000, and -4 for 0.0001.
-    let sizes = (-4..=5).zip((0..=9_usize).rev());
-    let fitting = sizes
-        .into_iter()
-        .find(|(place, _)| number.abs() < 10_f64.powi(place + 1));
-    let Some((_, decimals)) = fitting else {
+    let rounded = format!("{number:.5e}");
+    let parts = rounded.split_once('e');
+    let Some((digits, place)) =
+        parts.and_then(|(digits, place)| Some((digits, place.parse::<i32>().ok()?)))
+    else {
         return number.to_string();
     };
-    let text = format!("{number:.decimals$}");
-    if !text.contains('.') {
-        return text;
+    let short = |text: &str| {
+        let text = if text.contains('.') {
+            text.trim_end_matches('0').trim_end_matches('.')
+        } else {
+            text
+        };
+        text.to_owned()
+    };
+    match usize::try_from(5 - place) {
+        Ok(decimals) if place >= -4 => short(&format!("{number:.decimals$}")),
+        _ => {
+            let sign = if place < 0 { '-' } else { '+' };
+            format!("{}e{sign}{:02}", short(digits), place.unsigned_abs())
+        }
     }
-    text.trim_end_matches('0').trim_end_matches('.').to_owned()
 }

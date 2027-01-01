@@ -81,6 +81,8 @@ pub struct ToolCallPlan {
     tools: Vec<PlannedTool>,
     /// Without it, the model must call the first tool.
     route: Option<String>,
+    /// The model could say that it wants no tool.
+    offers_none: bool,
 }
 
 impl ToolCallPlan {
@@ -155,6 +157,7 @@ impl ToolCallPlan {
             questions,
             tools: planned,
             route,
+            offers_none: !is_required,
         }))
     }
 
@@ -179,7 +182,7 @@ impl ToolCallPlan {
             None => self.tools.first(),
             Some(question) => {
                 let label = choice_of(answers, question)?;
-                if label == NO_TOOL {
+                if self.offers_none && label == NO_TOOL {
                     return Ok(None);
                 }
                 let tool = self.tools.iter().find(|tool| tool.label == label);

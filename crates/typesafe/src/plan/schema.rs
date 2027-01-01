@@ -3,7 +3,7 @@
 use agent_framework_core::types::JsonMap;
 use serde_json::{Value, json};
 
-use super::Unfit;
+use super::{Unfit, describe_value};
 
 /// Keys that say something to a reader, and nothing about the value.
 pub(super) const NOTES: [&str; 10] = [
@@ -137,10 +137,37 @@ fn join_constants(schema: &mut JsonMap) {
     let parts = schema.get("oneOf").and_then(Value::as_array);
     let values: Option<Vec<_>> = parts.and_then(|parts| parts.iter().map(constant).collect());
     let has_others = !other_keys(schema, &[&NOTES, &["oneOf"]]).is_empty();
-    if let Some(values) = values.filter(|_| !has_others) {
+    if let Some(mut values) = values.filter(|_| !has_others) {
+        // A value that fits two parts fits no `oneOf`.
+        let all = values.clone();
+        values.retain(|value| all.iter().filter(|other| is_same(value, other)).count() == 1);
         schema.remove("oneOf");
         schema.insert("enum".to_owned(), values.into());
     }
+}
+
+/// JSON Schema compares numbers by value: `1` and `1.0` are the same.
+fn is_same(one: &Value, other: &Value) -> bool {
+    one == other || one.is_number() && one.as_f64() == other.as_f64()
+}
+
+/// Fails when a value does not have the type beside it. A call with it would break the schema.
+pub(super) fn check_types(values: &[Value], schema: &JsonMap, place: &str) -> Result<(), Unfit> {
+    let names = types(schema.get("type"), place)?;
+    let is_right = |value: &Value| names.is_empty() || names.iter().any(|name| fits(value, name));
+    let Some(wrong) = values.iter().find(|value| !is_right(value)) else {
+        return Ok(());
+    };
+    let declared = match names.as_slice() {
+        [one] => json!(one),
+        many => json!(many),
+    };
+    Err(format!(
+        "{place} value {} does not match declared type {}",
+        describe_value(wrong),
+        describe_value(&declared)
+    )
+    .into())
 }
 
 /// The names in `type`.

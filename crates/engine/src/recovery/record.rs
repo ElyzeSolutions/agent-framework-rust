@@ -395,7 +395,11 @@ impl Run {
     pub(crate) fn clear_record(&mut self) -> Result<()> {
         self.kept.has_caller_results = false;
         let Some(session) = self.setup.caller_session() else {
-            return Ok(());
+            // Only the service has this conversation, so the answer is all that the late messages need.
+            return match self.setup.history {
+                HistoryOwner::Program => Ok(()),
+                HistoryOwner::Unknown => self.forget_taken(),
+            };
         };
         if self.setup.history == HistoryOwner::Program {
             return Ok(());
@@ -444,12 +448,14 @@ impl Run {
     /// The run ended. After a good end, the caller or the service has all results. After an error, results that are nowhere else go
     /// into the record: the next run sends them first.
     pub(crate) fn close_record(&mut self, is_good: bool) {
+        if is_good {
+            self.log_failure(self.forget_taken());
+        }
         let Some(session) = self.setup.caller_session() else {
             return;
         };
         if is_good {
             open_batch::remove(session);
-            self.log_failure(self.forget_taken());
         } else {
             self.log_failure(open_batch::close(session));
         }

@@ -2,12 +2,14 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{ChatResponse, Error, ErrorKind, Message};
-use agent_framework_core::{ChatRequest, MessageSource as _, Session, Tool};
+use agent_framework_core::types::{ChatResponse, Content, Error, ErrorKind, Message};
+use agent_framework_core::{ChatRequest, Delivery, MessageSource as _, Session, Tool};
 use agent_framework_engine::{
     LoopConfig, RunEnd, SessionInbox, enqueue_messages, pending_messages,
 };
-use agent_framework_testkit::{FakeClient, Play, Played, Reply, answer, options, partial, say};
+use agent_framework_testkit::{
+    FakeClient, Play, Played, Reply, answer, in_time, options, partial, say, update,
+};
 use serde_json::json;
 
 use super::{call, gives, with_conversation};
@@ -131,4 +133,30 @@ async fn an_inbox_gives_each_message_one_time() {
     assert_eq!(texts, ["one", "two"]);
     assert_ne!(taken[0].0, taken[1].0);
     assert!(first.close().await.unwrap());
+}
+
+/// A direct run can take messages from a session and have none itself. Then the session of the messages keeps them until an answer has
+/// them.
+#[tokio::test]
+async fn a_dropped_run_without_a_session_loses_no_message() {
+    let session = Session::new();
+    let run = |client: &FakeClient| {
+        let inbox = SessionInbox::new(&session);
+        Play::new(client, options(&[]))
+            .request(|request| request.late_messages = Some(Arc::new(inbox)))
+    };
+    enqueue_messages(&session, "one").unwrap();
+    let first = FakeClient::new([Reply::Silent(vec![update(vec![Content::text("so")])])]);
+    let mut stream = run(&first).open(Delivery::Streamed).unwrap();
+    in_time(stream.next()).await.unwrap().unwrap();
+    assert_eq!(waiting(&session), [""; 0], "the run that works has it");
+    drop(stream);
+    assert_eq!(waiting(&session), ["one"]);
+
+    let second = FakeClient::new([say("done"), say("again")]);
+    run(&second).whole().await.unwrap();
+    assert_eq!(texts(&second.requests()[0]), ["hello", "one"]);
+    assert_eq!(waiting(&session), [""; 0]);
+    run(&second).whole().await.unwrap();
+    assert_eq!(texts(&second.requests()[1]), ["hello"]);
 }

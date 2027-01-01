@@ -176,3 +176,32 @@ async fn half_a_purge_is_no_note() {
         .unwrap();
     assert_eq!(files(folder.path()).len(), 0);
 }
+
+/// The clock went back, so the numbers of the new turn meet the ones of the old turn.
+#[tokio::test]
+async fn a_worker_of_a_removed_turn_never_writes_into_the_new_one() {
+    use std::time::{Duration, SystemTime};
+
+    use agent_framework_durable::journal::JournalNote;
+
+    let folder = tempfile::tempdir().unwrap();
+    let store = FileJournal::new(folder.path()).unwrap();
+    let note = |text| JournalNote::new(text, SystemTime::now() + Duration::from_hours(1));
+    let old = store.write(&key(), None, note("old")).await.unwrap();
+    let [file] = files(folder.path()).try_into().unwrap();
+    let number = file.file_name().unwrap().to_owned();
+    store.remove(&key()).await.unwrap();
+    store.write(&key(), None, note("new")).await.unwrap();
+    let [file] = files(folder.path()).try_into().unwrap();
+    fs::rename(&file, file.with_file_name(number)).unwrap();
+
+    let late = store.write(&key(), old.as_deref(), note("late")).await;
+    assert_eq!(late.unwrap(), None);
+    let left = store.read(&key()).await.unwrap().unwrap();
+    assert_eq!(left.text, "new");
+    // The worker of the new turn goes on.
+    let next = store
+        .write(&key(), Some(&left.revision), note("next"))
+        .await;
+    assert!(next.unwrap().is_some());
+}

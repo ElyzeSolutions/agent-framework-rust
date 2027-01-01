@@ -24,9 +24,10 @@ const LOOKS: u32 = 20;
 /// Notes in a folder of a local disk. Many programs on one machine can use the same folder. A network drive is not safe: many of them
 /// do not have the operations that make a write one step.
 ///
-/// Each turn has a folder, and each write makes a new file with a higher number. A hard link makes the file, so two workers cannot
-/// write the same number, and nobody reads half a file. The purge writes one too: a file without a text and without a time says that there is no note.
-/// Names of files are hashes.
+/// Each turn has a folder, and in it one folder with a random name. Each write makes a new file there with a higher number. A hard link
+/// makes the file, so two workers cannot write the same number, and nobody reads half a file. When a turn is removed and starts again, it
+/// gets another random name, so a late worker of the old one finds nothing. The purge writes a file too: one without a text and without
+/// a time says that there is no note. The other names are hashes.
 #[derive(Clone)]
 pub struct FileJournal(Arc<PathBuf>);
 
@@ -50,24 +51,30 @@ impl FileJournal {
     }
 
     /// Makes the first note of a turn. `None`: there is one.
-    fn first(&self, turn: &Path, note: &JournalNote) -> io::Result<Option<u64>> {
+    fn first(&self, turn: &Path, note: &JournalNote) -> io::Result<Option<String>> {
         match look(turn) {
             Ok(None) => self.first_of_all(turn, note),
             // A purge is not at its end, or its program died.
-            Ok(Some(found)) if found.text.is_none() => self.next(turn, found.number, note),
+            Ok(Some(found)) if found.text.is_none() => self.next(turn, &found.place, note),
             Ok(Some(_)) => Ok(None),
             Err(error) => gone(Err(error)).map(|()| None),
         }
     }
 
-    fn first_of_all(&self, turn: &Path, note: &JournalNote) -> io::Result<Option<u64>> {
-        // A later note of a turn that was removed must not look like a note of this one, so numbers start at the time.
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let nanos = now.unwrap_or_default().as_nanos();
-        let number = u64::try_from(nanos).unwrap_or(u64::MAX / 2);
+    fn first_of_all(&self, turn: &Path, note: &JournalNote) -> io::Result<Option<String>> {
+        // A purge that died can leave an empty folder.
+        for start in folders(turn)? {
+            empty(fs::remove_dir(start))?;
+        }
+        let place = Place {
+            start: uuid::Uuid::new_v4().simple().to_string(),
+            number: 1,
+        };
         let work = self.work();
-        make_folder(&work)?;
-        write_file(&work.join(name(number)), note)?;
+        let start = place.folder(&work);
+        make_folder(&start)?;
+        write_file(&place.file(&work), note)?;
+        sync_folder(&start)?;
         sync_folder(&work)?;
         // The folder comes with the note in it. This fails when the turn has a folder with a note.
         let mut moved = fs::rename(&work, turn);
@@ -85,7 +92,7 @@ impl FileJournal {
             if let Some(session) = turn.parent() {
                 sync_folder(session)?;
             }
-            return Ok(Some(number));
+            return Ok(Some(place.revision()));
         }
         fs::remove_dir_all(&work)?;
         if turn.is_dir() {
@@ -95,14 +102,18 @@ impl FileJournal {
     }
 
     /// Makes the note after `old`. `None`: somebody was faster, or the note is gone.
-    fn next(&self, turn: &Path, old: u64, note: &JournalNote) -> io::Result<Option<u64>> {
-        let number = old.saturating_add(1);
-        if newest(turn)?.is_none_or(|newest| newest != old) {
+    fn next(&self, turn: &Path, old: &Place, note: &JournalNote) -> io::Result<Option<String>> {
+        let folder = old.folder(turn);
+        if newest(&folder)? != Some(old.number) {
             return Ok(None);
         }
+        let new = Place {
+            start: old.start.clone(),
+            number: old.number.saturating_add(1),
+        };
         let work = self.work();
         write_file(&work, note)?;
-        let linked = fs::hard_link(&work, turn.join(name(number)));
+        let linked = fs::hard_link(&work, new.file(turn));
         fs::remove_file(&work)?;
         match linked {
             Ok(()) => {}
@@ -111,13 +122,9 @@ impl FileJournal {
             }
             Err(error) => return Err(error),
         }
-        // Somebody could have removed the turn and started it again before the link. Then the new one has a higher number.
-        if newest(turn)? != Some(number) {
-            return Ok(None);
-        }
-        sync_folder(turn)?;
-        gone(fs::remove_file(turn.join(name(old))))?;
-        Ok(Some(number))
+        sync_folder(&folder)?;
+        gone(fs::remove_file(old.file(turn)))?;
+        Ok(Some(new.revision()))
     }
 
     fn work(&self) -> PathBuf {
@@ -149,9 +156,14 @@ impl FileJournal {
     fn purge_session(&self, session: &Path, end: SystemTime) -> io::Result<()> {
         for turn in folders(session)? {
             match look(&turn) {
-                Ok(None) => empty(fs::remove_dir(&turn))?,
+                Ok(None) => {
+                    for start in folders(&turn)? {
+                        empty(fs::remove_dir(start))?;
+                    }
+                    empty(fs::remove_dir(&turn))?;
+                }
                 Ok(Some(found)) if found.expires.is_none_or(|expires| expires <= end) => {
-                    self.purge_turn(&turn, found.number)?;
+                    self.purge_turn(&turn, &found.place)?;
                 }
                 Ok(Some(_)) => {}
                 // Somebody writes the next note.
@@ -162,7 +174,7 @@ impl FileJournal {
     }
 
     /// Removes the notes of a turn up to `old`. When another worker writes the next one, that one stays.
-    fn purge_turn(&self, turn: &Path, old: u64) -> io::Result<()> {
+    fn purge_turn(&self, turn: &Path, old: &Place) -> io::Result<()> {
         let mark = JournalNote {
             text: String::new(),
             expires: UNIX_EPOCH,
@@ -170,14 +182,19 @@ impl FileJournal {
         let Some(mark) = self.next(turn, old, &mark)? else {
             return Ok(());
         };
-        for entry in fs::read_dir(turn)? {
+        let Some(mark) = Place::read(&mark) else {
+            return Ok(());
+        };
+        let folder = mark.folder(turn);
+        for entry in fs::read_dir(&folder)? {
             let entry = entry?;
-            if number_of(&entry.file_name()).is_none_or(|number| number < mark) {
+            if number_of(&entry.file_name()).is_none_or(|number| number < mark.number) {
                 gone(fs::remove_file(entry.path()))?;
             }
         }
         // The mark goes last. Before that, an older note would count again.
-        gone(fs::remove_file(turn.join(name(mark))))?;
+        gone(fs::remove_file(mark.file(turn)))?;
+        empty(fs::remove_dir(folder))?;
         empty(fs::remove_dir(turn))
     }
 
@@ -211,7 +228,7 @@ impl JournalStore for FileJournal {
                 let saved = found.and_then(|found| {
                     Some(SavedNote {
                         text: found.text?,
-                        revision: found.number.to_string(),
+                        revision: found.place.revision(),
                     })
                 });
                 return Ok(saved);
@@ -227,14 +244,11 @@ impl JournalStore for FileJournal {
         note: JournalNote,
     ) -> BoxFuture<'a, Result<Option<String>>> {
         let turn = self.turn(key);
-        let expected = expected.map(str::parse);
-        self.run("written", move |own| {
-            let number = match expected {
-                None => own.first(&turn, &note)?,
-                Some(Ok(old)) => own.next(&turn, old, &note)?,
-                Some(Err(_)) => None,
-            };
-            Ok(number.map(|number| number.to_string()))
+        let expected = expected.map(Place::read);
+        self.run("written", move |own| match expected {
+            None => own.first(&turn, &note),
+            Some(Some(old)) => own.next(&turn, &old, &note),
+            Some(None) => Ok(None),
         })
     }
 
@@ -286,9 +300,44 @@ fn empty(result: io::Result<()>) -> io::Result<()> {
     }
 }
 
+/// Where a note is in the folder of its turn.
+struct Place {
+    /// The random name of this start of the turn. Empty: the first version had the files in the folder of the turn.
+    start: String,
+    number: u64,
+}
+
+impl Place {
+    fn read(revision: &str) -> Option<Self> {
+        let (start, number) = revision.split_once('-').unwrap_or(("", revision));
+        Some(Self {
+            start: start.to_owned(),
+            number: number.parse().ok()?,
+        })
+    }
+
+    fn revision(&self) -> String {
+        match self.start.as_str() {
+            "" => self.number.to_string(),
+            start => format!("{start}-{}", self.number),
+        }
+    }
+
+    fn folder(&self, turn: &Path) -> PathBuf {
+        match self.start.as_str() {
+            "" => turn.to_owned(),
+            start => turn.join(start),
+        }
+    }
+
+    fn file(&self, turn: &Path) -> PathBuf {
+        self.folder(turn).join(format!("{:020}", self.number))
+    }
+}
+
 /// The newest file of a turn.
 struct Found {
-    number: u64,
+    place: Place,
     /// `None`: the file cannot be read as a note.
     expires: Option<SystemTime>,
     /// `None`: a purge says that there is no note.
@@ -297,28 +346,39 @@ struct Found {
 
 /// Looks for the newest file. The error `NotFound` says that somebody removed it in this moment.
 fn look(turn: &Path) -> io::Result<Option<Found>> {
-    let Some(number) = newest(turn)? else {
+    let Some(place) = find(turn)? else {
         return Ok(None);
     };
-    let text = fs::read_to_string(turn.join(name(number)))?;
+    let text = fs::read_to_string(place.file(turn))?;
     let (expires, text) = match split(&text) {
         Some((expires, "")) if expires == UNIX_EPOCH => (Some(expires), None),
         Some((expires, text)) => (Some(expires), Some(text.to_owned())),
         None => (None, Some(String::new())),
     };
     Ok(Some(Found {
-        number,
+        place,
         expires,
         text,
     }))
 }
 
-fn number_of(name: &OsStr) -> Option<u64> {
-    name.to_str()?.parse().ok()
+fn find(turn: &Path) -> io::Result<Option<Place>> {
+    for folder in folders(turn)? {
+        if let Some(number) = newest(&folder)? {
+            let start = folder.file_name().unwrap_or_default();
+            let start = start.to_string_lossy().into_owned();
+            return Ok(Some(Place { start, number }));
+        }
+    }
+    let number = newest(turn)?;
+    Ok(number.map(|number| Place {
+        start: String::new(),
+        number,
+    }))
 }
 
-fn name(number: u64) -> String {
-    format!("{number:020}")
+fn number_of(name: &OsStr) -> Option<u64> {
+    name.to_str()?.parse().ok()
 }
 
 /// The highest number in the folder. No folder: no number.

@@ -1,11 +1,13 @@
 //! Writes the notes while a run works.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{BoxFuture, RunEvent, RunObserver, Session, Verdict};
+use serde_json::Value;
 
 use super::TurnJournal;
 
@@ -20,7 +22,11 @@ pub struct JournalObserver {
     is_broken: AtomicBool,
     /// The observer of the program. It sees an event after the note about it.
     next: Option<Arc<dyn RunObserver>>,
+    arrived: Option<ArrivedInputs>,
 }
+
+/// Gives the numbers of the input messages in the conversation with this id at the service.
+pub(crate) type ArrivedInputs = Arc<dyn Fn(Option<&str>) -> BTreeSet<usize> + Send + Sync>;
 
 impl JournalObserver {
     /// Writes the notes about a run on this session.
@@ -36,7 +42,14 @@ impl JournalObserver {
             is_answered: AtomicBool::new(false),
             is_broken: AtomicBool::new(false),
             next,
+            arrived: None,
         }
+    }
+
+    /// Also notes which input messages arrived.
+    pub(crate) fn with_arrived(mut self, arrived: ArrivedInputs) -> Self {
+        self.arrived = Some(arrived);
+        self
     }
 
     /// True when the run stopped because a note was not saved. Such a run did not fail: another worker can go on with it. A note that can
@@ -71,7 +84,11 @@ impl JournalObserver {
         if self.is_answered.load(Ordering::Acquire) {
             return Verdict::Continue;
         }
-        match self.journal.save(&self.session).await {
+        let arrived = self.arrived.as_ref().map(|arrived| {
+            let id = self.session.service_id();
+            arrived(id.as_ref().and_then(Value::as_str))
+        });
+        match self.journal.save_with(&self.session, arrived).await {
             Ok(()) => Verdict::Continue,
             Err(error) => {
                 // A note that no store takes stops each worker at the same place, so this one ends the turn.

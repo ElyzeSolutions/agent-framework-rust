@@ -1,6 +1,7 @@
 //! A worker dies in the middle of a turn of an agent, and another one gets the same request.
 
 mod batch;
+mod filtered;
 mod sweep;
 
 use std::sync::Arc;

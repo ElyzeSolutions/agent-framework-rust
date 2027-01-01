@@ -250,6 +250,7 @@ impl Settings {
         left: Option<Left>,
     ) -> Result<Finished, Fault> {
         let has_input = left.as_ref().is_some_and(|left| left.has_input);
+        let sent = Arrived::before(left.as_ref());
         let input = if has_input {
             Vec::new()
         } else {
@@ -277,8 +278,10 @@ impl Settings {
             let Some(journal) = journal else {
                 return progress;
             };
+            let inputs = Arc::clone(&progress);
             let observer =
-                JournalObserver::new(Arc::clone(journal), session.clone(), Some(progress));
+                JournalObserver::new(Arc::clone(journal), session.clone(), Some(progress))
+                    .with_arrived(Arc::new(move |id| inputs.arrived_until(id)));
             let observer = Arc::new(observer);
             let mut notes = notes
                 .lock()
@@ -342,11 +345,7 @@ impl Settings {
             now,
             Some(session),
             has_answer,
-            if has_input {
-                Arrived::All
-            } else {
-                Arrived::Some(ended.arrived)
-            },
+            sent.and(ended.arrived),
         ))
     }
 

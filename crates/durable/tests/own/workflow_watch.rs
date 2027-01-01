@@ -1,6 +1,7 @@
 //! Data that another program wrote: the status and the output of a run, and the input of a step.
 
 use agent_framework_durable::backend::RunPhase;
+use agent_framework_durable::names::child_instance_id;
 use agent_framework_durable::worker::Fault;
 use agent_framework_durable::{RunNews, WorkflowClient};
 use agent_framework_testkit::in_time;
@@ -8,7 +9,7 @@ use agent_framework_workflows::WorkflowEvent;
 use futures_util::TryStreamExt as _;
 use serde_json::json;
 
-use crate::bench::{Bench, Board, Todo, pass, single, state};
+use crate::bench::{Bench, Board, Todo, open, pass, single, state};
 
 #[tokio::test]
 async fn a_very_large_number_of_lost_events_is_no_error() {
@@ -53,4 +54,27 @@ async fn an_error_about_a_wrong_form_does_not_show_the_data() {
             next = error.source();
         }
     }
+}
+
+/// A small status can hide an inner run or a request for a time. The question is still the same one.
+#[tokio::test]
+async fn a_request_that_had_no_room_for_a_time_comes_one_time() {
+    let below = child_instance_id("instance-1", "sub", 0).unwrap();
+    let top = open("top", "gate");
+    let shown = json!({"subworkflows": {"sub": {"0": below.clone()}}, "pending_requests": [top]});
+    let hidden = json!({"subworkflows_hidden": 1, "pending_requests_hidden": 1});
+    let looks = [&shown, &hidden, &shown].map(|status| (RunPhase::Running, status.clone()));
+    let looks = looks.into_iter().chain([(RunPhase::Terminated, json!({}))]);
+    let looks = looks.map(|(phase, status)| state("instance-1", phase, status));
+    let waits = json!({"pending_requests": [open("inner", "leaf")]});
+    let mut inner = state(&below, RunPhase::Running, waits);
+    inner.parent = Some("instance-1".to_owned());
+    let client = WorkflowClient::new(Board::showing(looks.chain([inner])), "orders").unwrap();
+    let news = client.attach("instance-1").watch().try_collect::<Vec<_>>();
+    let news = in_time(news).await.unwrap();
+    let asked = news.iter().filter_map(|news| match news {
+        RunNews::Request(request) => Some(request.request_id.as_str()),
+        _ => None,
+    });
+    assert_eq!(asked.collect::<Vec<_>>(), ["top", "sub~0~inner"]);
 }

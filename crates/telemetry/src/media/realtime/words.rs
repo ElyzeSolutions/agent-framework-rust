@@ -1,6 +1,6 @@
 //! What was said, as messages of the conventions.
 
-use agent_framework_core::types::{Content, ContentKind, Role};
+use agent_framework_core::types::{Content, Role};
 use agent_framework_media::realtime::{ClientAction, RealtimeItem};
 use serde_json::{Value, json};
 
@@ -41,13 +41,10 @@ pub(super) fn sent(action: &ClientAction) -> Option<Value> {
     }
 }
 
-/// An item of the model. `is_said` means that its words came already, in a message of their own.
-pub(super) fn item(item: &RealtimeItem, is_said: bool) -> Option<Value> {
-    let is_new = |content: &&Content| {
-        let is_words = matches!(content.kind, ContentKind::Text(_) | ContentKind::Data(_));
-        !(is_said && is_words)
-    };
-    let parts: Vec<Value> = item.contents.iter().filter(is_new).map(part).collect();
+/// An item of the model, with the contents that have no message yet.
+pub(super) fn item(item: &RealtimeItem, mut is_new: impl FnMut(&Content) -> bool) -> Option<Value> {
+    let new = item.contents.iter().filter(|content| is_new(content));
+    let parts: Vec<Value> = new.map(part).collect();
     (!parts.is_empty()).then(|| message(role(item), &parts))
 }
 

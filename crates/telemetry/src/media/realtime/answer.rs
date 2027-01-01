@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use agent_framework_core::telemetry::metrics::TIME_TO_FIRST_CHUNK;
 use agent_framework_core::telemetry::names;
-use agent_framework_core::types::{Content, Error};
+use agent_framework_core::types::{Content, ContentKind, Error};
 use agent_framework_media::realtime::{
-    Answered, RealtimeSession, ResponseStatus, Said, ServerBody, ServerMessage,
+    Answered, RealtimeItem, RealtimeSession, ResponseStatus, Said, ServerBody, ServerMessage,
     ServerMessageKind as Kind,
 };
 use serde_json::Value;
@@ -49,13 +49,9 @@ impl Answers {
             ServerBody::Item(item) if message.kind == Kind::RESPONSE_ITEM_DONE => {
                 let answer = self.answer(item.response_id.as_deref());
                 answer.received("item");
-                if let Some(item) = item
-                    .item
-                    .as_ref()
-                    .filter(|_| answer.operation.shows_content())
-                {
-                    let is_said = answer.is_said;
-                    answer.messages.extend(words::item(item, is_said));
+                let item = item.item.as_ref();
+                if let Some(item) = item.filter(|_| answer.operation.shows_content()) {
+                    answer.item_done(item);
                 }
             }
             ServerBody::Response(response) if message.kind == Kind::RESPONSE_DONE => {
@@ -134,6 +130,26 @@ impl Answers {
     }
 }
 
+/// The words of a content that comes now.
+struct Piece {
+    kind: &'static str,
+    item_id: Option<String>,
+    content_index: Option<u32>,
+    text: String,
+}
+
+/// A content that has its message.
+struct Told {
+    item_id: Option<String>,
+    /// Nothing for a sound.
+    text: Option<String>,
+}
+
+/// A service can leave an id or a place out. Then it can be any.
+fn can_be<T: PartialEq>(one: Option<&T>, other: Option<&T>) -> bool {
+    one.is_none() || other.is_none() || one == other
+}
+
 /// One answer that is not over.
 struct Answer {
     id: Option<String>,
@@ -141,10 +157,10 @@ struct Answer {
     /// The kinds of what came, each one time, in the order in which they came.
     modalities: Vec<&'static str>,
     messages: Vec<Value>,
-    /// The words of the message that comes now, and its kind.
-    now: Option<(&'static str, String)>,
-    /// The words came already. An item repeats them.
-    is_said: bool,
+    /// The contents that come now. The ones of several items can come at the same time.
+    now: Vec<Piece>,
+    /// What has a message already. The end of an item repeats it.
+    told: Vec<Told>,
     /// Sound comes now, and a message says so.
     is_sounding: bool,
 }
@@ -156,8 +172,8 @@ impl Answer {
             operation,
             modalities: Vec::new(),
             messages: Vec::new(),
-            now: None,
-            is_said: false,
+            now: Vec::new(),
+            told: Vec::new(),
             is_sounding: false,
         }
     }
@@ -197,30 +213,90 @@ impl Answer {
             if !std::mem::replace(&mut self.is_sounding, !is_end) {
                 self.messages
                     .push(words::short("assistant", part, "[audio data]"));
+                self.told.push(Told {
+                    item_id: said.item_id.clone(),
+                    text: None,
+                });
             }
             return;
         }
         let text = said.text.as_deref().unwrap_or_default();
-        if self.now.as_ref().is_some_and(|(now, _)| *now != part) {
-            self.flush();
-        }
-        let (_, now) = self.now.get_or_insert((part, String::new()));
+        let is_same = |piece: &Piece| {
+            piece.kind == part
+                && can_be(piece.item_id.as_ref(), said.item_id.as_ref())
+                && can_be(piece.content_index.as_ref(), said.content_index.as_ref())
+        };
+        let place = self.now.iter().position(is_same);
+        let mut piece = place.map_or_else(
+            || Piece {
+                kind: part,
+                item_id: said.item_id.clone(),
+                content_index: said.content_index,
+                text: String::new(),
+            },
+            |place| self.now.remove(place),
+        );
         if !is_end {
-            now.push_str(text);
+            piece.text.push_str(text);
+            self.now.insert(place.unwrap_or(self.now.len()), piece);
             return;
         }
         // The end of a message repeats all of its words.
         if !text.is_empty() {
-            text.clone_into(now);
+            text.clone_into(&mut piece.text);
         }
-        self.flush();
+        self.tell(piece);
     }
 
-    /// The message that comes now is over, or something else begins.
+    fn tell(&mut self, piece: Piece) {
+        if piece.text.is_empty() {
+            return;
+        }
+        let message = words::short("assistant", piece.kind, &piece.text);
+        self.messages.push(message);
+        self.told.push(Told {
+            item_id: piece.item_id,
+            text: Some(piece.text),
+        });
+    }
+
+    /// An item has all of its contents. The ones without a message get it now.
+    fn item_done(&mut self, item: &RealtimeItem) {
+        let id = item.id.as_ref();
+        let of_item = |piece: &mut Piece| can_be(piece.item_id.as_ref(), id);
+        let pieces: Vec<Piece> = self.now.extract_if(.., of_item).collect();
+        // The item has the words of the pieces, and without an end they can be a part of them.
+        if !item
+            .contents
+            .iter()
+            .any(|content| content.as_text().is_some())
+        {
+            for piece in pieces {
+                self.tell(piece);
+            }
+        }
+        let told = &mut self.told;
+        // The words of a sound stand for it, too.
+        let is_told = told.iter().any(|told| can_be(told.item_id.as_ref(), id));
+        let message = words::item(item, |content| {
+            let text = match &content.kind {
+                ContentKind::Text(text) => Some(&text.text),
+                ContentKind::Data(_) => return !is_told,
+                _ => return true,
+            };
+            let place = told
+                .iter()
+                .position(|told| can_be(told.item_id.as_ref(), id) && told.text.as_ref() == text);
+            // Two contents of an item can have the same words.
+            place.map(|place| told.swap_remove(place)).is_none()
+        });
+        self.messages.extend(message);
+    }
+
+    /// The contents that come now have no end of their own.
     fn flush(&mut self) {
-        if let Some((kind, text)) = self.now.take().filter(|(_, text)| !text.is_empty()) {
-            self.is_said = true;
-            self.messages.push(words::short("assistant", kind, &text));
+        for piece in std::mem::take(&mut self.now) {
+            self.tell(piece);
         }
     }
 

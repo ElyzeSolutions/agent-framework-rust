@@ -1,8 +1,10 @@
 //! Several answers and a reader that leaves, in a live session.
 
 use agent_framework_core::telemetry::names;
+use agent_framework_core::types::Content;
 use agent_framework_media::realtime::{
-    Answered, RealtimeRequest, Said, ServerBody, ServerMessage, ServerMessageKind as Kind,
+    Answered, AnsweredItem, RealtimeItem, RealtimeRequest, Said, ServerBody, ServerMessage,
+    ServerMessageKind as Kind,
 };
 use agent_framework_testkit::{Recorder, Recording};
 use futures_util::StreamExt as _;
@@ -94,4 +96,58 @@ async fn a_reader_that_leaves_ends_the_answer() {
     assert!(span.is_closed && !span.is_error());
     let messages = span.json(names::OUTPUT_MESSAGES).unwrap();
     assert_eq!(messages[0]["parts"][0]["content"], "Hello");
+}
+
+/// A part of an item, with its id.
+fn part(kind: Kind, item: &str, text: &str) -> ServerMessage {
+    let said = Said {
+        response_id: Some("one".to_owned()),
+        item_id: Some(item.to_owned()),
+        text: Some(text.to_owned()),
+        ..Said::default()
+    };
+    ServerMessage::new(kind, ServerBody::Said(said))
+}
+
+fn item(id: &str, text: &str) -> ServerMessage {
+    let item = AnsweredItem {
+        response_id: Some("one".to_owned()),
+        output_index: None,
+        item: Some(RealtimeItem::new(vec![Content::text(text)]).with_id(id)),
+    };
+    ServerMessage::new(Kind::RESPONSE_ITEM_DONE, ServerBody::Item(item))
+}
+
+/// An answer can have several items. Each one has its words one time.
+#[tokio::test]
+async fn each_item_is_in_the_span_one_time() {
+    for messages in [
+        vec![
+            part(Kind::OUTPUT_TEXT_DONE, "a", "First"),
+            item("a", "First"),
+            item("b", "Second"),
+        ],
+        // No end of the text comes before the end of the item.
+        vec![
+            part(Kind::OUTPUT_TEXT_DELTA, "a", "Fir"),
+            item("a", "First"),
+            item("b", "Second"),
+        ],
+        vec![
+            part(Kind::OUTPUT_TEXT_DELTA, "a", "Fir"),
+            part(Kind::OUTPUT_TEXT_DELTA, "b", "Sec"),
+            item("a", "First"),
+            item("b", "Second"),
+        ],
+    ] {
+        let messages = messages.into_iter().chain([done("one")]);
+        let messages: Vec<_> = messages.collect();
+        let count = messages.len();
+        let recording = read(messages, count).await;
+        let span = recording.span("realtime amazingmodel");
+        let messages = span.json(names::OUTPUT_MESSAGES).unwrap();
+        let texts = messages.as_array().unwrap().iter();
+        let texts: Vec<_> = texts.map(|it| it["parts"][0]["content"].clone()).collect();
+        assert_eq!(texts, ["First", "Second"]);
+    }
 }

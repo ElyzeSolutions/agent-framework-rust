@@ -4,7 +4,7 @@ use agent_framework_azure_ai_search::{IndexOptions, SearchConnection};
 use agent_framework_types::{ErrorKind, JsonMap};
 use agent_framework_vectors::store::VectorStore;
 use agent_framework_vectors::testing::{Answer, FakeService};
-use agent_framework_vectors::{Collection, Field, List, Order};
+use agent_framework_vectors::{Collection, Definition, Field, FieldType, List, Order};
 use serde_json::{Value, json};
 
 use crate::support::server::server;
@@ -58,6 +58,36 @@ async fn a_service_that_repeats_a_page_does_not_hold_the_reader() {
     let error = table.list(List::new()).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
     assert_eq!(service.seen().len(), 1);
+}
+
+/// Two pages that name each other would never end.
+#[tokio::test]
+async fn pages_in_a_circle_are_an_error() {
+    let service = FakeService::new(|seen| {
+        let next = if seen.body["skip"] == 1 { 2 } else { 1 };
+        let mut body = seen.body.clone();
+        body["skip"] = next.into();
+        let answer = json!({ "value": [stored("one")], "@search.nextPageParameters": body });
+        Answer::Json(200, answer)
+    });
+    let table = open(&store(&service), definition()).unwrap();
+    let error = table.list(List::new()).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+    assert!(service.seen().len() <= 3);
+}
+
+/// The fields of the example in the README.
+#[test]
+fn the_example_opens() {
+    let readme = include_str!("../../README.md");
+    assert!(readme.contains("Field::key(\"id\", FieldType::Text)"));
+    let definition = Definition::new([
+        Field::key("id", FieldType::Text),
+        Field::data("text", FieldType::Text),
+        Field::vector("vector", 1536),
+    ]);
+    let store = store(&FakeService::unused());
+    Collection::<Value>::open(&store, "notes", definition.unwrap()).unwrap();
 }
 
 #[tokio::test(start_paused = true)]
@@ -133,8 +163,8 @@ fn a_wrong_option_is_an_error() {
         assert_eq!(error.kind(), ErrorKind::InvalidValue, "{name}");
     }
     let flat = Field::vector("vector", 3).provider_option(format!("{OPTIONS}.stored"), true);
-    let key = Field::key("key", agent_framework_vectors::FieldType::Text);
-    let definition = agent_framework_vectors::Definition::new([key, flat]).unwrap();
+    let key = Field::key("key", FieldType::Text);
+    let definition = Definition::new([key, flat]).unwrap();
     let error = open(&store(&service), definition).map(drop).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Unsupported);
 }

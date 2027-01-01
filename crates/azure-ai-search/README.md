@@ -13,7 +13,7 @@ async fn find(near: Vec<f32>) -> Result<Vec<Value>> {
     let settings = AzureSearchSettings::from_environment()?;
     let store = AzureSearchStore::new(SearchConnection::with_key(&settings)?);
     let definition = Definition::new([
-        Field::key("id", FieldType::Uuid),
+        Field::key("id", FieldType::Text),
         Field::data("text", FieldType::Text),
         Field::vector("vector", 1536),
     ])?;

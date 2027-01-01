@@ -7,6 +7,7 @@ use std::time::Duration;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{Clock, Session, SystemClock};
 use agent_framework_transport::Transport;
+use tokio::sync::OnceCell;
 
 use super::CosmosHistory;
 use crate::Environment;
@@ -191,6 +192,7 @@ impl CosmosHistoryBuilder {
             source_id: self.source_id,
             connected,
             is_closed: false.into(),
+            ended: OnceCell::new(),
             owner: self.owner,
             max_messages: self.max_messages,
             ttl,

@@ -12,6 +12,7 @@ use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_workflows::{CheckpointStorage, WorkflowCheckpoint, latest_checkpoint};
 use serde_json::Value;
+use tokio::sync::OnceCell;
 
 pub use builder::CosmosCheckpointStorageBuilder;
 
@@ -44,6 +45,8 @@ pub struct CosmosCheckpointStorage {
 struct Shared {
     connected: Connected,
     is_closed: AtomicBool,
+    /// The client closed to the end.
+    ended: OnceCell<()>,
 }
 
 impl CosmosCheckpointStorage {
@@ -95,11 +98,10 @@ impl CosmosCheckpointStorage {
 
     /// Ends the work, also of all copies. Later operations fail. It closes only a client that the storage made itself.
     pub async fn close(&self) {
-        if self.shared.is_closed.swap(true, Ordering::AcqRel) {
-            return;
-        }
+        self.shared.is_closed.store(true, Ordering::Release);
         if let Some(client) = &self.shared.connected.owned {
-            client.close().await;
+            // A close that the caller drops does not count: the next one closes again.
+            self.shared.ended.get_or_init(|| client.close()).await;
         }
     }
 

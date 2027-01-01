@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::Result;
 use agent_framework_transport::Transport;
+use tokio::sync::OnceCell;
 
 use super::{CosmosCheckpointStorage, Shared};
 use crate::connect::{Connected, Connection};
@@ -130,6 +131,7 @@ impl CosmosCheckpointStorageBuilder {
             shared: Arc::new(Shared {
                 connected,
                 is_closed: false.into(),
+                ended: OnceCell::new(),
             }),
             owner: self.owner,
         })

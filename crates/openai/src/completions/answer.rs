@@ -14,7 +14,7 @@ use super::choice::{contents, finish_reason, properties};
 use super::{CompletionDialect, usage};
 use crate::response::AnswerFacts;
 use crate::response::errors::{error_of, failed, unreadable};
-use crate::response::json::{Fields, RawJson};
+use crate::response::json::{Fields, RawJson, is_said};
 use crate::response::repair::or_absent;
 
 /// The fields of an answer, whole or in pieces. A field of an odd type counts as absent.
@@ -58,17 +58,15 @@ pub(super) fn read(
 ) -> Result<ChatResponse> {
     let read = |json: &RawJson| Ok((json.parse::<Body>()?, json.clone()));
     let (body, json) = RawJson(body).tolerant(read)?;
+    // A gateway can send an error with a status of success, and an empty list of choices next to it.
+    if let Some(error) = body.error.as_ref().filter(|error| is_said(error)) {
+        let mut cause = error_of(error);
+        cause.status = Some(StatusCode::OK);
+        cause.headers = headers;
+        return Err(failed(cause));
+    }
     let Some(choices) = &body.choices else {
-        // A gateway can send an error with a status of success.
-        return Err(match body.error.filter(|error| !error.is_null()) {
-            Some(error) => {
-                let mut cause = error_of(&error);
-                cause.status = Some(StatusCode::OK);
-                cause.headers = headers;
-                failed(cause)
-            }
-            None => unreadable(NotAnAnswer),
-        });
+        return Err(unreadable(NotAnAnswer));
     };
     let mut response = ChatResponse {
         response_id: body.id().map(str::to_owned),

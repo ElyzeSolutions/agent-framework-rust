@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
-use agent_framework_core::types::{Content, ErrorKind, Raw, Result};
+use agent_framework_core::types::{Content, Error, ErrorKind, Raw, Result};
 use agent_framework_media::image::{
     ImageFormat, ImageGenerator, ImageOptions, ImageRequest, ImageResponse,
 };
@@ -16,6 +16,8 @@ use super::form;
 use super::{client, usage};
 use crate::client::Api;
 use crate::response::RawJson;
+use crate::response::errors::{error_of, failed};
+use crate::response::json::is_said;
 
 /// The settings of the Images API.
 static IMAGES: Api = Api {
@@ -146,8 +148,9 @@ fn response_format(options: &ImageOptions) -> Result<Option<&'static str>> {
 
 #[derive(Deserialize)]
 struct Answer {
+    data: Option<Vec<Image>>,
     #[serde(default)]
-    data: Vec<Image>,
+    error: Value,
     output_format: Option<String>,
     #[serde(default)]
     usage: Value,
@@ -162,16 +165,25 @@ struct Image {
 
 fn read(raw: RawJson, options: &ImageOptions) -> Result<ImageResponse> {
     let answer: Answer = raw.parse()?;
+    // A gateway can send an error with a status of success.
+    if is_said(&answer.error) {
+        return Err(failed(error_of(&answer.error)));
+    }
+    let images = answer.data.filter(|images| !images.is_empty());
+    let images = images.ok_or_else(|| {
+        let text = "The service gave no image.";
+        Error::new(ErrorKind::IntegrationInvalidResponse, text)
+    })?;
     let format = answer.output_format.map(|format| format!("image/{format}"));
     let media_type = format.or_else(|| options.media_type.clone());
     let media_type = media_type.unwrap_or_else(|| "image/png".to_owned());
-    let contents = answer.data.into_iter().map(|image| {
+    let contents = images.into_iter().map(|image| {
         let address = image
             .b64_json
             .map(|data| format!("data:{media_type};base64,{data}"));
         let address = address.or(image.url).ok_or_else(|| {
             let text = "The service gave an image without bytes and without an address.";
-            agent_framework_core::types::Error::new(ErrorKind::IntegrationInvalidResponse, text)
+            Error::new(ErrorKind::IntegrationInvalidResponse, text)
         })?;
         let content = Content::uri(address, Some(&media_type))?;
         Ok(match image.revised_prompt {

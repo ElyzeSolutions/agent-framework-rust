@@ -85,14 +85,17 @@ impl ContentUnderstandingProvider {
     ) -> Result<(), Error> {
         let store = &search.vector_store_id;
         let id = if let Some(id) = file_id {
+            // Another provider can have started this upload, before a restart.
+            self.remember(id);
             id
         } else {
             let name = format!("{key}.md");
             let id = search.backend.upload_file(store, &name, text.as_bytes());
-            file_id.insert(id.await?)
+            let id = file_id.insert(id.await?);
+            self.remember(id);
+            search.backend.attach_file(store, id).await?;
+            id
         };
-        // Another provider can have started this upload, before a restart.
-        self.remember(id);
         search.backend.wait_until_indexed(store, id).await
     }
 

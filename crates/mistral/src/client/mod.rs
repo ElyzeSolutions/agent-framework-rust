@@ -7,8 +7,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result, ShownUri};
 use agent_framework_core::{ChatClient, ChatRequest, ChatStream, ClientInfo, Delivery};
-use agent_framework_transport::TransportResponse;
-use http::header::CONTENT_TYPE;
+use agent_framework_transport::{TransportResponse, has_media_type};
 
 pub use builder::MistralChatClientBuilder;
 
@@ -117,8 +116,7 @@ async fn open(client: MistralChatClient, request: ChatRequest) -> Result<ChatStr
 
 /// A gateway can answer without a stream.
 fn is_json(answer: &TransportResponse) -> bool {
-    let kind = answer.headers.get(CONTENT_TYPE);
-    kind.is_some_and(|kind| kind.as_bytes().starts_with(b"application/json"))
+    has_media_type(&answer.headers, "application/json")
 }
 
 impl fmt::Debug for MistralChatClient {

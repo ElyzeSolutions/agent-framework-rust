@@ -40,7 +40,7 @@ pub(crate) async fn read_whole(
     let body = body.read(LONGEST_BODY).await;
     let body = body.map_err(|error| failure.no_answer(error))?;
     let answer = parse(&body, failure)?;
-    let choice = choices(&answer).first();
+    let choice = first_choice(&answer);
     let mut contents = Vec::new();
     if let Some(message) = choice.and_then(|choice| choice.get("message")) {
         contents = texts(message, false);
@@ -88,6 +88,18 @@ fn parse(text: &[u8], failure: Failure) -> Result<Value> {
 fn choices(answer: &Value) -> &[Value] {
     let choices = answer.get("choices").and_then(Value::as_array);
     choices.map_or_default(Vec::as_slice)
+}
+
+/// The choice with the number 0. A service that leaves the numbers out has it at the first place.
+///
+/// With the option `n` a service sends other answers too. Nothing of them must come into this one.
+fn first_choice(answer: &Value) -> Option<&Value> {
+    let is_at = |choice: &Value, place: Option<i64>| match choice.get("index") {
+        None | Some(Value::Null) => place.is_none(),
+        Some(index) => place.is_some() && index.as_i64() == place,
+    };
+    let mut places = [Some(0), None].into_iter();
+    places.find_map(|place| choices(answer).iter().find(|choice| is_at(choice, place)))
 }
 
 /// The texts and the thoughts of a message or of a part of it.

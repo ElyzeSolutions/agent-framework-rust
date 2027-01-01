@@ -224,6 +224,21 @@ impl Number {
         })
     }
 
+    /// The number for a key: equal numbers have equal keys, and two keys that are equal to a third one are equal. A floating point
+    /// number is the decimal with its shortest digits, so `0.1` of JSON is the `0.1` of a formula.
+    pub(super) fn key(self) -> (Option<Decimal>, u64) {
+        let number = match self.plain() {
+            Kind::Float(value) => Self::parse(&value.to_string()).unwrap_or(self),
+            kind => Self(kind),
+        };
+        match number.0 {
+            Kind::Decimal(value) if value.is_zero() => (Some(Decimal::ZERO), 0),
+            Kind::Decimal(value) => (Some(value.normalize()), 0),
+            // Too large or too small for a decimal.
+            _ => (None, number.as_f64().to_bits()),
+        }
+    }
+
     /// Reads a number of JSON.
     #[must_use]
     pub fn from_json(number: &serde_json::Number) -> Self {

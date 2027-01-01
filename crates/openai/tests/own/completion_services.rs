@@ -262,3 +262,13 @@ fn a_reasoning_of_another_service_does_no_harm() {
         [json!({"role": "assistant", "content": "a", "reasoning": "t"})]
     );
 }
+
+/// The status says success, and the body does not.
+#[test]
+fn an_error_with_the_status_of_a_success_is_the_error() {
+    let body = json!({"error": {"message": "The model is busy", "code": "busy"}});
+    for body in [body.clone(), json!({"error": body["error"], "choices": []})] {
+        let error = read_with(agent_framework_openai::request::OpenAi, &body).unwrap_err();
+        assert!(error.message().contains("The model is busy"), "{error}");
+    }
+}

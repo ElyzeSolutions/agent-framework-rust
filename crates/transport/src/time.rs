@@ -47,15 +47,17 @@ pub fn unix_nanos(time: SystemTime) -> i64 {
     i64::try_from(since.as_nanos()).unwrap_or(i64::MAX)
 }
 
-/// `1970-01-01T00:00:00.000000+00:00`, with so many digits of the second, at most 9. Python writes 6 and .NET writes 7.
+/// `1970-01-01T00:00:00.000000+00:00`, with so many digits of the second, at most 9. Python writes 6 and .NET writes 7. With 0 digits
+/// there is no point.
 ///
 /// All texts of one length are in the order of their times.
 #[must_use]
 pub fn iso_time(time: SystemTime, digits: usize) -> String {
     let at = Parts::of(time);
-    let part = format!("{:09}", at.nanos);
+    let part = format!(".{:09}", at.nanos);
+    let length = if digits == 0 { 0 } else { digits.min(9) + 1 };
     format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{part:.digits$}+00:00",
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{part:.length$}+00:00",
         at.year, at.month, at.day, at.hour, at.minute, at.second,
     )
 }
@@ -240,6 +242,8 @@ mod tests {
         let time = at(951_782_400) + Duration::from_nanos(12_345_678);
         assert_eq!(iso_time(time, 6), "2000-02-29T00:00:00.012345+00:00");
         assert_eq!(iso_time(time, 7), "2000-02-29T00:00:00.0123456+00:00");
+        assert_eq!(iso_time(time, 0), "2000-02-29T00:00:00+00:00");
+        assert_eq!(iso_time(time, 12), "2000-02-29T00:00:00.012345678+00:00");
         assert_eq!(unix_nanos(time), 951_782_400_012_345_678);
         assert_eq!(unix_nanos(UNIX_EPOCH - Duration::from_secs(1)), 0);
     }

@@ -89,6 +89,15 @@ fn usage(answer: &Value) -> Option<UsageDetails> {
     (!found.is_empty()).then(|| found.into_iter().collect())
 }
 
+/// An update with only the counts of this event.
+pub(super) fn late_usage(event: &Value) -> Option<ChatResponseUpdate> {
+    let usage = Content::usage(usage(event)?).with_merge_mode(MergeMode::Replace);
+    Some(ChatResponseUpdate {
+        role: Some(Role::ASSISTANT),
+        ..ChatResponseUpdate::new(vec![usage])
+    })
+}
+
 /// Gives the answer back when its end lets its calls run.
 pub(crate) fn confirmed(response: ChatResponse, is_complete: bool) -> Result<ChatResponse> {
     let mut contents = response.messages.iter().flat_map(|it| &it.contents);

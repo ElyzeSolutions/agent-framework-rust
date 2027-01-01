@@ -6,10 +6,29 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use super::Value;
 
 /// A value as a key. Two keys are equal when the values are: `1` and `1.0`, or records with the same entries in another order.
-#[derive(PartialEq)]
 pub(crate) struct Same<'v>(pub(crate) &'v Value);
 
-/// Each value is equal to itself, because a number is always finite.
+/// Numbers are equal when their keys are. The comparison of a formula is not enough: a floating point number can be equal to two
+/// different decimals.
+impl PartialEq for Same<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        match (self.0, other.0) {
+            (Value::Number(one), Value::Number(other)) => one.key() == other.key(),
+            (Value::Record(one), Value::Record(other)) => {
+                one.iter().count() == other.iter().count()
+                    && one.iter().all(|(name, value)| {
+                        let other = other.get(name);
+                        other.is_some_and(|other| Same(value) == Same(other))
+                    })
+            }
+            (Value::Table(one), Value::Table(other)) => {
+                one.iter().map(Same).eq(other.iter().map(Same))
+            }
+            (one, other) => one == other,
+        }
+    }
+}
+
 impl Eq for Same<'_> {}
 
 impl Hash for Same<'_> {
@@ -18,8 +37,7 @@ impl Hash for Same<'_> {
         match self.0 {
             Value::Blank => {}
             Value::Boolean(value) => value.hash(state),
-            // The sum makes one zero of the two.
-            Value::Number(number) => (number.as_f64() + 0.0).to_bits().hash(state),
+            Value::Number(number) => number.key().hash(state),
             Value::Text(text) => text.hash(state),
             Value::Record(record) => {
                 let sum = record.iter().fold(0_u64, |sum, (name, value)| {

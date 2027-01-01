@@ -159,6 +159,10 @@ fn a_score_after_a_tool_is_short() {
         (0.012_345_678, "0.0123457"),
         (123_456.7, "123457"),
         (9.999_999_9, "10"),
+        (0.000_012_345_678, "1.23457e-05"),
+        (0.000_099_999_99, "0.0001"),
+        (1_234_567.0, "1.23457e+06"),
+        (999_999.9, "1e+06"),
     ] {
         let score = json!({
             "type": "score", "score": number, "confidence": 1.0, "legend": {}, "probabilities": {},
@@ -208,4 +212,47 @@ fn no_secret_is_shown() {
         let error = client.build().unwrap_err();
         assert!(!error.message().contains("letmein"));
     }
+}
+
+/// With a tool that must run, the model never had the word for no tool.
+#[test]
+fn no_tool_is_no_answer_when_one_must_run() {
+    let tool = || Tool::declaration("noop", "", json!({}));
+    let answers = body(json!({"__af_tool__.route": choice("none")}));
+    let answers = SystemOneResponse::read(answers.to_string().as_bytes()).unwrap();
+    let two = [tool(), Tool::declaration("other", "", json!({}))];
+    let read = |choice: &ToolChoice| {
+        let plan = ToolCallPlan::new(&two, choice, &Questions::new(), &PreviousCalls::new());
+        let plan = plan.unwrap().unwrap();
+        plan.read(&answers).map(|call| call.is_some())
+    };
+    assert!(!read(&ToolChoice::AUTO).unwrap());
+    read(&ToolChoice::REQUIRED).unwrap_err();
+}
+
+/// A value that breaks the schema would only fail when the tool runs.
+#[test]
+fn values_that_do_not_fit_their_type_are_refused() {
+    let plan_of = |value: Value| {
+        let schema = json!({
+            "type": "object", "properties": {"value": value}, "required": ["value"],
+        });
+        plan(Tool::declaration("x", "", schema), &ToolChoice::REQUIRED)
+    };
+    for wrong in [
+        json!({"type": "string", "const": 1}),
+        json!({"type": "integer", "enum": [1, "two"]}),
+    ] {
+        let error = plan_of(wrong).err().unwrap();
+        assert!(
+            error.message().contains("does not match declared type"),
+            "{error}"
+        );
+    }
+    plan_of(json!({"type": ["string", "null"], "enum": ["a", null]})).unwrap();
+    // `1` fits both parts, so it fits no `oneOf`.
+    let one_of = json!({"oneOf": [{"const": 1}, {"const": 1.0}, {"const": 2}, {"const": 3}]});
+    let plan = plan_of(one_of).unwrap().unwrap();
+    let asked = Value::from(plan.questions().to_json()).to_string();
+    assert!(asked.contains('3') && !asked.contains("1.0"), "{asked}");
 }

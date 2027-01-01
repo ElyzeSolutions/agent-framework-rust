@@ -97,7 +97,7 @@ pub struct Upsert {
 }
 
 impl Upsert {
-    /// A statement, and if it gives the key back.
+    /// A statement with this text. `returns_key` says whether it gives the key back.
     #[must_use]
     pub fn new(text: impl Into<String>, returns_key: bool) -> Self {
         Self {
@@ -120,7 +120,7 @@ pub struct Scored {
 }
 
 impl Scored {
-    /// The text after `FROM`, the distance, and the condition for a distance that is a number.
+    /// A search that reads `from`, with this distance and this condition for a distance that is a number.
     #[must_use]
     pub fn new(
         from: impl Into<String>,

@@ -11,7 +11,7 @@ use futures_util::StreamExt as _;
 use serde_json::Value;
 
 use super::calls::OpenCalls;
-use super::{MistralAnswer, choices, created_at, field, finish_reason, parse, texts, usage};
+use super::{MistralAnswer, created_at, field, finish_reason, first_choice, parse, texts, usage};
 use crate::errors::Failure;
 
 pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
@@ -71,10 +71,7 @@ pub(crate) fn read(mut body: Body, failure: Failure) -> ChatStream {
 fn update(event: Value, calls: &mut OpenCalls) -> ChatResponseUpdate {
     let mut contents = Vec::new();
     let mut reason = None;
-    // With the option `n` a service sends other answers too. Their parts must not come into this one.
-    let is_first =
-        |choice: &&Value| matches!(choice.get("index").and_then(Value::as_i64), None | Some(0));
-    if let Some(choice) = choices(&event).iter().find(is_first) {
+    if let Some(choice) = first_choice(&event) {
         if let Some(delta) = choice.get("delta") {
             contents = texts(delta, true);
             let pieces = delta.get("tool_calls").and_then(Value::as_array);

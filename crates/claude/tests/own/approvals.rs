@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_claude::{ClaudeAgent, ClaudeOptions, PermissionAnswer};
+use agent_framework_claude::{ClaudeAgent, ClaudeOptions, PermissionAnswer, structured_output};
 use agent_framework_core::types::{
     AgentResponse, Content, ErrorKind, JsonMap, Message, Role, SET_BY_THE_PROGRAM,
 };
@@ -243,6 +243,21 @@ async fn a_new_message_ends_the_call_that_waited() {
     assert_eq!(verdict(&answers[1]), "deny");
     assert_eq!(verdict(&answers[2]), "nothing");
     assert!(!scene.session.contains(keys::APPROVALS));
+}
+
+/// The value of the run that waited is no value of the next one.
+#[tokio::test]
+async fn an_old_value_does_not_stay_in_the_next_answer() {
+    let input = file("a.txt");
+    let first = vec![
+        before("q-2", DELETE, &input),
+        result("s-1", &json!({ "structured_output": { "old": true } })),
+    ];
+    let script = Script::new([first, turn("Fine.", "s-1")]).reruns();
+    let (scene, _) = Scene::asked([script]).await;
+    let answer = scene.run("Leave it.").await;
+    assert_eq!(answer.text(), "Fine.");
+    assert_eq!(structured_output(&answer), None);
 }
 
 #[tokio::test]

@@ -14,7 +14,6 @@ use futures_util::StreamExt as _;
 
 use super::call::{self, End};
 use super::calls::{Calls, Ended, Waiting};
-use super::limits::Limits;
 use super::needs_input;
 use super::session::Shared;
 
@@ -29,7 +28,6 @@ pub(super) struct Drive {
     shared: Arc<Shared>,
     messages: RealtimeStream,
     calls: Calls,
-    limits: Limits,
     /// The model has a result that it did not answer.
     owes_answer: bool,
     /// The service can say more.
@@ -43,7 +41,6 @@ impl Drive {
         Self {
             messages: shared.session.receive(),
             calls: Calls::new(shared.rules.is_parallel),
-            limits: Limits::new(&shared.rules),
             owes_answer: false,
             is_open: true,
             leaves: false,
@@ -105,7 +102,7 @@ impl Drive {
             *kind == ServerMessageKind::ITEM_ADDED && role == Some(&Role::USER)
         };
         if *kind == ServerMessageKind::INPUT_SPEECH_STARTED || item.is_some_and(is_person) {
-            self.limits.begin_turn();
+            self.shared.limits().begin_turn();
         }
         if *kind != ServerMessageKind::RESPONSE_ITEM_DONE {
             return Vec::new();
@@ -116,7 +113,7 @@ impl Drive {
         let calls: Vec<_> = calls.cloned().collect();
         if !calls.is_empty() {
             let answer = item.and_then(|item| item.response_id.as_ref());
-            self.limits.begin_round(answer);
+            self.shared.limits().begin_round(answer);
         }
         calls
     }
@@ -132,11 +129,11 @@ impl Drive {
             self.leaves = true;
             return Ok(());
         }
-        let Some(round) = self.limits.place() else {
+        let Some(round) = self.shared.limits().place() else {
             return self.give(call::no_place(&call)).await;
         };
         let Some(tool) = tool else {
-            self.limits.end(round, true);
+            self.shared.limits().end(round, true);
             return self.give(call::unknown(&call)).await;
         };
         self.calls.push(Waiting { call, tool, round });
@@ -150,15 +147,15 @@ impl Drive {
             wants_answer,
         } = ended;
         if wants_answer {
-            self.limits.reach(round);
+            self.shared.limits().reach(round);
         }
         match end {
             End::Result(result) => {
-                self.limits.end(round, false);
+                self.shared.limits().end(round, false);
                 self.give(result).await
             }
             End::Failed(result) => {
-                self.limits.end(round, true);
+                self.shared.limits().end(round, true);
                 self.give(result).await
             }
             End::Question(contents) => {
@@ -196,7 +193,11 @@ impl Drive {
             return Ok(());
         }
         self.owes_answer = false;
-        let tool_choice = self.limits.is_reached().then_some(ToolChoice::NONE);
+        let tool_choice = self
+            .shared
+            .limits()
+            .is_reached()
+            .then_some(ToolChoice::NONE);
         let options = RealtimeResponseOptions {
             tool_choice,
             ..RealtimeResponseOptions::default()

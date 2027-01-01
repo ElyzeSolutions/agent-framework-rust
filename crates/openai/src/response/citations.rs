@@ -8,8 +8,8 @@ use serde_json::Value;
 use super::contents_of;
 use super::json::Fields;
 
-/// The addresses of documents in one output of Azure AI Search.
-pub(super) fn search_addresses(output: &Value) -> Vec<String> {
+/// The addresses of documents in one output of Azure AI Search. A document without an address keeps its place.
+pub(super) fn search_addresses(output: &Value) -> Vec<Option<String>> {
     let parsed: Value;
     let output = if let Value::String(text) = output {
         parsed = serde_json::from_str(text).unwrap_or_default();
@@ -17,18 +17,16 @@ pub(super) fn search_addresses(output: &Value) -> Vec<String> {
     } else {
         output
     };
-    let addresses = output.list("get_urls").iter();
-    let addresses = addresses.filter_map(Value::as_str);
+    let addresses = output.list("get_urls").iter().map(Value::as_str);
     addresses
-        .filter(|address| !address.is_empty())
-        .map(str::to_owned)
+        .map(|address| address.filter(|it| !it.is_empty()).map(str::to_owned))
         .collect()
 }
 
 /// Adds the address of its document to each citation of Azure AI Search.
 ///
 /// Such a citation has only the title `doc_3`. The number counts the documents of all searches of the answer.
-pub(super) fn add_search_addresses(messages: &mut [Message], addresses: &[String]) {
+pub(super) fn add_search_addresses(messages: &mut [Message], addresses: &[Option<String>]) {
     if addresses.is_empty() {
         return;
     }
@@ -39,7 +37,7 @@ pub(super) fn add_search_addresses(messages: &mut [Message], addresses: &[String
             .and_then(|title| title.strip_prefix("doc_"))
             .filter(|number| number.bytes().all(|byte| byte.is_ascii_digit()))
             .and_then(|number| number.parse::<usize>().ok());
-        let address = number.and_then(|number| addresses.get(number));
+        let address = number.and_then(|number| addresses.get(number)?.as_deref());
         if let Some(address) = address.filter(|_| !has_file) {
             add_missing(citation, "get_url", address);
         }

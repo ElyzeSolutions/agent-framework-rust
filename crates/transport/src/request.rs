@@ -3,7 +3,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
-use http::{Extensions, HeaderMap, Method};
+use http::header::CONTENT_TYPE;
+use http::{Extensions, HeaderMap, HeaderValue, Method};
 
 /// One request of a model client.
 #[derive(Clone)]
@@ -73,6 +74,18 @@ impl fmt::Debug for HeaderNames<'_> {
     }
 }
 
+/// True when the header `Content-Type` names this media type, for example `text/event-stream`. Its parameters and the case of its
+/// letters say nothing.
+#[must_use]
+pub fn has_media_type(headers: &HeaderMap, media_type: &str) -> bool {
+    let kind = headers.get(CONTENT_TYPE).map(HeaderValue::as_bytes);
+    let kind = kind.and_then(|kind| kind.split(|byte| *byte == b';').next());
+    kind.is_some_and(|kind| {
+        kind.trim_ascii()
+            .eq_ignore_ascii_case(media_type.as_bytes())
+    })
+}
+
 /// Data about a model call that is not a part of the HTTP request.
 #[derive(Clone, Default)]
 #[non_exhaustive]
@@ -87,7 +100,7 @@ pub struct CallInfo {
     pub call_index: Option<u32>,
     /// The time when the whole run must be finished. Do not start a try after it.
     pub deadline: Option<Instant>,
-    /// The longest silence between two parts of the body.
+    /// The longest wait for the start of the answer, and the longest silence between two parts of its body.
     pub idle_timeout: Option<Duration>,
     /// Values of your program, by type: who asks, which budget pays, and so on. They come from the options of the run and pass
     /// through the framework unchanged.

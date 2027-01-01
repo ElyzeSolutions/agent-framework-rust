@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use agent_framework_transport::{Body, TransportRequest};
+use agent_framework_transport::{Body, TransportRequest, has_media_type};
 use axum::body::Body as WebBody;
 use axum::response::Response;
 use bytes::Bytes;
@@ -144,9 +144,7 @@ pub(super) async fn forward(
         tracing::warn!(backend = backend.name, ?kind, "a server did not answer");
         unreached(backend)
     })?;
-    let kind = answer.headers.get(header::CONTENT_TYPE);
-    let kind = kind.and_then(|kind| kind.to_str().ok()).unwrap_or_default();
-    let is_stream = kind.trim_start().starts_with("text/event-stream");
+    let is_stream = has_media_type(&answer.headers, "text/event-stream");
     if let Some(id) = answer.headers.get("x-response-id") {
         // So the screen can go on with the response after a lost connection.
         let id = id.to_str().unwrap_or_default();

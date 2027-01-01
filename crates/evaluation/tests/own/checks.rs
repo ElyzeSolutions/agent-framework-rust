@@ -5,12 +5,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use agent_framework_core::StopToken;
-use agent_framework_core::types::{Error, ErrorKind, Message, Result};
+use agent_framework_core::types::{Error, ErrorKind, FunctionCall, Message, Result, Role};
 use agent_framework_evaluation::{
-    Check, CheckResult, EvalContext, EvalItem, EvalNotPassed, EvalResults, Evaluator, Evaluators,
-    LocalEvaluator,
+    Check, CheckResult, EvalContext, EvalItem, EvalItemResult, EvalNotPassed, EvalResults,
+    EvalScoreResult, Evaluator, Evaluators, ExpectedToolCall, Gate, ItemStatus, LocalEvaluator,
+    tool_call_args_match,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::sync::Barrier;
 use tokio::time::{sleep, timeout};
 
@@ -42,7 +43,7 @@ async fn an_error_of_a_check_is_no_bad_answer() {
 
 #[tokio::test]
 async fn a_judge_can_write_its_numbers_as_text() {
-    let run = |value: serde_json::Value| async move {
+    let run = |value: Value| async move {
         let check = Check::new("judge", move |_| value.clone());
         check.run(&items(1)[0]).await
     };
@@ -157,4 +158,51 @@ async fn no_evaluator_is_an_error_and_not_an_empty_success() {
         .await
         .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
+}
+
+/// An endless score or limit says that something went wrong in the judge.
+#[tokio::test]
+async fn only_a_finite_score_is_good() {
+    for value in [
+        json!({"score": "inf"}),
+        json!({"score": "inf", "threshold": 0.5}),
+        json!({"score": 1.0, "threshold": "-inf"}),
+    ] {
+        let given = value.clone();
+        let check = Check::new("judge", move |_| given.clone());
+        let result = check.run(&items(1)[0]).await;
+        assert!(result.is_err() || !result.unwrap().passed, "{value}");
+    }
+    let results = |score| {
+        let score = EvalScoreResult::new("judge", score);
+        let item = EvalItemResult::new("item", ItemStatus::PASS).with_scores(vec![score]);
+        EvalResults::from_items("Local", vec![item])
+    };
+    results(1.0).ensure(&Gate::score(0.5)).unwrap();
+    for (score, minimum) in [(f64::INFINITY, 0.5), (1.0, f64::NEG_INFINITY)] {
+        results(score).ensure(&Gate::score(minimum)).unwrap_err();
+    }
+}
+
+/// As a number with a fraction, both large numbers would be the same.
+#[tokio::test]
+async fn large_numbers_are_compared_exactly() {
+    let arguments = |id: &Value| json!({"id": id}).as_object().unwrap().clone();
+    for (one, other, is_good) in [
+        ("9007199254740993", "9007199254740992", false),
+        ("9007199254740993", "9007199254740992.0", false),
+        ("9007199254740992", "9007199254740992.0", true),
+        ("3", "3.0", true),
+        ("18446744073709551615", "18446744073709551616.0", false),
+    ] {
+        let [given, wanted] = [one, other].map(|number| serde_json::from_str(number).unwrap());
+        let mut call = FunctionCall::new("call_1", "pay", "");
+        call.arguments = Some(arguments(&given).into());
+        let answer = Message::new(Role::ASSISTANT, vec![call.into()]);
+        let expected = ExpectedToolCall::new("pay").with_arguments(arguments(&wanted));
+        let item = EvalItem::new(vec![Message::user("Q"), answer]);
+        let item = item.with_expected_tool_calls(vec![expected]);
+        let result = tool_call_args_match().run(&item).await.unwrap();
+        assert_eq!(result.passed, is_good, "{one} {other}");
+    }
 }

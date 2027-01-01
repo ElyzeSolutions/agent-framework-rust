@@ -10,6 +10,7 @@ use agent_framework_core::types::{ChatResponse, FinishReason, Result, UsageDetai
 use agent_framework_core::{ChatRequest, ChatStream, Delivery};
 use agent_framework_transport::{
     CallInfo, CallOptions, ExtraHeaders, TransportRequest, TransportResponse, encoded,
+    has_media_type,
 };
 use http::Method;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderMap, HeaderValue};
@@ -148,9 +149,7 @@ impl Call {
     fn context(&self, answer: &TransportResponse) -> AnswerContext {
         let mut context = self.context.clone();
         context.headers = answer.headers.clone();
-        let kind = answer.headers.get(CONTENT_TYPE);
-        let kind = kind.and_then(|kind| kind.to_str().ok()).unwrap_or_default();
-        if kind.starts_with("text/event-stream") {
+        if has_media_type(&answer.headers, "text/event-stream") {
             context.framing = crate::response::Framing::ServerSentEvents;
         }
         context

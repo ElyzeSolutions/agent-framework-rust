@@ -154,9 +154,18 @@ Without a feature there is no client, no TLS and no database driver.
 `reqwest` and `axum` are on by default and bring nothing alone: they say that the clients and the servers that you choose come with a ready
 way to send requests and with ready routes. Without them (`default-features = false`) a program brings its own.
 
-`openai-realtime` adds live sessions with speech to `openai`.
+Two features bring them in any case: `a2a` has the client and the server, with `reqwest` and `axum`, and `openai-realtime`, which adds live
+sessions with speech to `openai`, needs the connection of `reqwest`. For only one side of A2A, use the crate `agent-framework-rust-a2a` with
+`default-features = false` and its feature `client` or `server`.
 
-Three features compile or load a large library, so they have their own names: `duckdb-driver`, `foundry-local-sdk` and `monty-pool`.
+Three features bring or load a large library, so they have their own names: `duckdb-driver`, `foundry-local-sdk` and `monty-pool`.
+`duckdb-driver` does not compile DuckDB itself. Let the crate `duckdb` do it, or name the folder of a library that is there in
+`DUCKDB_LIB_DIR`:
+
+```toml
+duckdb = { version = "1.20001", features = ["bundled", "json"] }
+```
+
 The real virtual machines of Hyperlight are only in the crate `agent-framework-rust-hyperlight`, feature `wasm`: its build needs more than
 usual, see [docs/hyperlight.md](https://github.com/ElyzeSolutions/agent-framework-rust/blob/main/docs/hyperlight.md).
 

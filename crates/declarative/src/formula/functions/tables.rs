@@ -4,9 +4,11 @@
 use std::borrow::Cow;
 
 use super::call::{Call, cell, column, give, pick};
+use super::columns::Columns;
 use super::{ANY, Form, Function};
 use crate::formula::error::FormulaError;
 use crate::formula::eval::Evaluated;
+use crate::formula::syntax::ExprKind;
 use crate::value::{Number, Operation, Value, without_doubles};
 
 /// The most rows of `Sequence`.
@@ -127,8 +129,17 @@ fn distinct(call: Call<'_>) -> Evaluated<'_> {
 fn search(call: Call<'_>) -> Evaluated<'_> {
     let rows = call.rows(0)?;
     let wanted = call.text(1)?.to_lowercase();
-    let columns = (2..call.count()).map(|index| column(call.argument(index)?));
-    let columns: Vec<&str> = columns.collect::<Result<_, _>>()?;
+    let known = Columns::of(call, &rows)?;
+    let mut columns = Vec::with_capacity(call.count());
+    for index in 2..call.count() {
+        let argument = call.argument(index)?;
+        let column = column(argument)?;
+        // In Python, a text can be the name of a column that no row has.
+        if !matches!(argument.kind, ExprKind::Literal(_)) {
+            known.check(call, column)?;
+        }
+        columns.push(column);
+    }
     let mut found = Vec::new();
     for row in rows.iter() {
         call.spend(1)?;
@@ -169,11 +180,13 @@ fn sequence(call: Call<'_>) -> Evaluated<'_> {
         Number::from(1)
     };
     let mut rows = Vec::with_capacity(count);
-    for _ in 0..count {
+    for place in 0..count {
+        if place > 0 {
+            next = next
+                .calculate(Operation::Add, step)
+                .ok_or_else(|| call.fail("The numbers are too large"))?;
+        }
         rows.push(Value::Number(next));
-        next = next
-            .calculate(Operation::Add, step)
-            .ok_or_else(|| call.fail("The numbers are too large"))?;
     }
     give(Value::Table(rows))
 }

@@ -109,7 +109,7 @@ impl HttpTransport {
         self
     }
 
-    /// Ends a request when the service sends nothing for this time. The default is 10 minutes. A stream can have its own limit, see
+    /// Ends a request when the service sends nothing for this time. The default is 10 minutes. A request can have its own limit, see
     /// [`CallInfo::idle_timeout`](crate::CallInfo::idle_timeout).
     #[must_use]
     pub fn with_silence(mut self, silence: Duration) -> Self {
@@ -154,8 +154,7 @@ impl HttpTransport {
     }
 
     async fn once(&self, request: TransportRequest) -> Result<TransportResponse, TransportError> {
-        let idle = request.call.idle_timeout.filter(|_| request.call.streamed);
-        let idle = idle.unwrap_or(self.silence);
+        let idle = request.call.idle_timeout.unwrap_or(self.silence);
         let out = self.prepare(&self.client, request).await?;
         let answer = timeout(idle, out.send()).await.map_err(|_| silent(idle))?;
         let answer = answer.map_err(broken)?;

@@ -125,8 +125,13 @@ fn vector(index: usize, numbers: Numbers) -> Result<Vec<f32>> {
         );
         return Err(Error::new(ErrorKind::IntegrationInvalidResponse, text));
     }
-    let numbers = numbers.iter();
-    Ok(numbers.map(|bytes| f32::from_le_bytes(*bytes)).collect())
+    let numbers = numbers.iter().map(|bytes| f32::from_le_bytes(*bytes));
+    let numbers: Vec<_> = numbers.collect();
+    if numbers.iter().all(|number| number.is_finite()) {
+        return Ok(numbers);
+    }
+    let text = format!("the vector for input index {index} has a number that is not finite");
+    Err(invalid(text))
 }
 
 /// The counts of the request. A count that the service did not send stays absent.

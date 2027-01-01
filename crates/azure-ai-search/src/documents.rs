@@ -1,5 +1,7 @@
 //! Records as documents, and the batches that write them.
 
+use std::collections::HashSet;
+
 use agent_framework_types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_vectors::store::{StoredRecord, json_length, partly_written};
 use agent_framework_vectors::{Definition, Key, Vector};
@@ -215,6 +217,7 @@ pub(crate) async fn search(
 ) -> Result<Vec<JsonMap>> {
     let mut body = Value::Object(body);
     let mut found = Vec::new();
+    let mut asked = HashSet::new();
     loop {
         let path = format!("{index}/docs/search.post.search");
         let call = Call::new(Method::POST, path).body(body.clone());
@@ -235,11 +238,11 @@ pub(crate) async fn search(
             .map(Value::take);
         match next {
             Some(next @ Value::Object(_)) if found.len() < top => {
-                // The reader would ask for ever.
-                if is_empty || next == body {
+                // The reader would ask for ever, or get a document twice.
+                asked.insert(std::mem::replace(&mut body, next));
+                if is_empty || asked.contains(&body) {
                     return Err(invalid("repeats a page").into());
                 }
-                body = next;
             }
             _ => break,
         }

@@ -1,6 +1,7 @@
 //! Turns the events of the service into messages.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::{Content, ErrorContent, JsonMap, Raw, Result};
 use agent_framework_media::realtime::{
@@ -11,7 +12,7 @@ use agent_framework_media::realtime::{
 use bytes::Bytes;
 use serde_json::Value;
 
-use super::items;
+use super::items::{self, Sounds};
 use crate::media::usage;
 use crate::response::RawJson;
 use crate::response::json::Fields as _;
@@ -19,10 +20,51 @@ use crate::response::json::Fields as _;
 /// The format of the service when nobody chose one.
 const PCM: &str = "audio/pcm";
 
-type Options = Mutex<Option<Arc<RealtimeOptions>>>;
+/// What one session knows. It stays when another reader goes on.
+#[derive(Default)]
+pub(super) struct Known {
+    options: Mutex<Option<Arc<RealtimeOptions>>>,
+    /// The formats of the open responses with one of their own, by the id of the response.
+    formats: Mutex<HashMap<String, String>>,
+}
+
+impl Known {
+    pub(super) fn options(&self) -> Option<Arc<RealtimeOptions>> {
+        let options = self.options.lock();
+        options.unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// Takes over the values that `options` has.
+    pub(super) fn note(&self, options: &RealtimeOptions) {
+        let mut known = self.options.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut all = known.as_deref().cloned().unwrap_or_default();
+        all.update(options);
+        *known = Some(Arc::new(all));
+    }
+
+    fn formats(&self) -> MutexGuard<'_, HashMap<String, String>> {
+        self.formats.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The formats of the sound in an event about this response.
+    fn sounds(&self, response: Option<&str>) -> Sounds {
+        let own = response.and_then(|id| self.formats().get(id).cloned());
+        let options = self.options();
+        let options = options.as_deref();
+        let name = |format: Option<&AudioFormat>| {
+            format.map_or_else(|| PCM.to_owned(), |format| format.media_type.clone())
+        };
+        Sounds {
+            input: name(options.and_then(|options| options.input_format.as_ref())),
+            output: own.unwrap_or_else(|| {
+                name(options.and_then(|options| options.output_format.as_ref()))
+            }),
+        }
+    }
+}
 
 /// Reads one event. The options of the session change when the service says so.
-pub(super) fn message(text: Bytes, options: &Options) -> Result<ServerMessage> {
+pub(super) fn message(text: Bytes, options: &Known) -> Result<ServerMessage> {
     let raw = RawJson(text);
     let event: Value = raw.tolerant(|raw| raw.parse())?;
     let (kind, body) = read(&event, options);
@@ -34,7 +76,7 @@ pub(super) fn message(text: Bytes, options: &Options) -> Result<ServerMessage> {
     })
 }
 
-fn read(event: &Value, options: &Options) -> (Kind, ServerBody) {
+fn read(event: &Value, options: &Known) -> (Kind, ServerBody) {
     // The names with `audio` in the second place are the ones of the first version of the API. Many other services still send them.
     match event.kind() {
         "error" => (Kind::ERROR, ServerBody::Problem(problem(event))),
@@ -44,8 +86,8 @@ fn read(event: &Value, options: &Options) -> (Kind, ServerBody) {
             }
             (Kind::RAW, ServerBody::Raw)
         }
-        "response.created" => (Kind::RESPONSE_CREATED, response(event, options)),
-        "response.done" => (Kind::RESPONSE_DONE, response(event, options)),
+        "response.created" => (Kind::RESPONSE_CREATED, response(event, options, false)),
+        "response.done" => (Kind::RESPONSE_DONE, response(event, options, true)),
         "response.output_item.added" => item(Kind::RESPONSE_ITEM_ADDED, event, options),
         "response.output_item.done" => item(Kind::RESPONSE_ITEM_DONE, event, options),
         "conversation.item.added" | "conversation.item.created" => {
@@ -54,7 +96,8 @@ fn read(event: &Value, options: &Options) -> (Kind, ServerBody) {
         "conversation.item.done" => item(Kind::ITEM_DONE, event, options),
         "response.output_audio.delta" | "response.audio.delta" => {
             let sound = event.filled("delta");
-            let sound = sound.and_then(|sound| items::audio(sound, &media_type(options)));
+            let sounds = options.sounds(event.filled("response_id"));
+            let sound = sound.and_then(|sound| items::audio(sound, &sounds.output));
             let mut said = said(event, None);
             said.audio = sound;
             (Kind::OUTPUT_AUDIO_DELTA, ServerBody::Said(said))
@@ -97,17 +140,6 @@ fn read(event: &Value, options: &Options) -> (Kind, ServerBody) {
         "mcp_list_tools.failed" => work("mcp_list_tools_failed", event),
         _ => (Kind::RAW, ServerBody::Raw),
     }
-}
-
-fn known(options: &Options) -> Option<Arc<RealtimeOptions>> {
-    let options = options.lock().unwrap_or_else(PoisonError::into_inner);
-    options.clone()
-}
-
-/// The format in which the model speaks.
-fn media_type(options: &Options) -> String {
-    let format = known(options).and_then(|options| options.output_format.clone());
-    format.map_or_else(|| PCM.to_owned(), |format| format.media_type)
 }
 
 fn index(event: &Value, name: &str) -> Option<u32> {
@@ -154,9 +186,10 @@ fn heard(kind: Kind, event: &Value, words: &str) -> (Kind, ServerBody) {
     (kind, ServerBody::Heard(heard))
 }
 
-fn item(kind: Kind, event: &Value, options: &Options) -> (Kind, ServerBody) {
+fn item(kind: Kind, event: &Value, options: &Known) -> (Kind, ServerBody) {
     let item = event.field("item");
-    let item = item.and_then(|item| items::read(item, &media_type(options)));
+    let item =
+        item.and_then(|item| items::read(item, &options.sounds(event.filled("response_id"))));
     // An item of the conversation that nobody can read says nothing.
     if item.is_none() && [Kind::ITEM_ADDED, Kind::ITEM_DONE].contains(&kind) {
         return (Kind::RAW, ServerBody::Raw);
@@ -183,25 +216,32 @@ fn work(kind: &'static str, event: &Value) -> (Kind, ServerBody) {
     (kind.into(), ServerBody::Item(body))
 }
 
-fn response(event: &Value, options: &Options) -> ServerBody {
+fn response(event: &Value, options: &Known, is_over: bool) -> ServerBody {
     let Some(response) = event.field("response") else {
         return ServerBody::Response(Box::default());
     };
     let output = part(response, &["audio", "output"]);
     let output_format = output.field("format").and_then(format);
-    let media_type = output_format.as_ref();
-    let media_type = media_type.map(|format| format.media_type.clone());
-    let media_type = media_type.unwrap_or_else(|| self::media_type(options));
+    let id = response.name("id");
+    // Other responses can speak at the same time, in another format.
+    if let (Some(id), Some(format)) = (&id, &output_format) {
+        let media_type = format.media_type.clone();
+        options.formats().insert(id.clone(), media_type);
+    }
+    let sounds = options.sounds(id.as_deref());
+    if let Some(id) = id.as_deref().filter(|_| is_over) {
+        options.formats().remove(id);
+    }
     let items = response.list("output").iter();
     let status = response.name("status").map(ResponseStatus::from);
     let failure = part(response, &["status_details", "error"]);
     let metadata = response.field("metadata").and_then(Value::as_object);
     ServerBody::Response(Box::new(Answered {
-        response_id: response.name("id"),
+        response_id: id,
         status,
         error: (!failure.is_null()).then(|| error(failure)),
         items: items
-            .filter_map(|item| items::read(item, &media_type))
+            .filter_map(|item| items::read(item, &sounds))
             .collect(),
         usage_details: response.field("usage").and_then(usage::read),
         output_format,
@@ -233,7 +273,7 @@ fn format(format: &Value) -> Option<AudioFormat> {
 }
 
 /// Takes over what the service says about a conversation. It does not give the tools back as they were, so they stay.
-fn note(session: &Value, options: &Options) {
+fn note(session: &Value, options: &Known) {
     if session.kind() == "transcription" {
         return;
     }
@@ -256,8 +296,5 @@ fn note(session: &Value, options: &Options) {
         max_output_tokens: index(session, "max_output_tokens"),
         ..RealtimeOptions::default()
     };
-    let mut known = options.lock().unwrap_or_else(PoisonError::into_inner);
-    let mut all = known.as_deref().cloned().unwrap_or_default();
-    all.update(&confirmed);
-    *known = Some(Arc::new(all));
+    options.note(&confirmed);
 }

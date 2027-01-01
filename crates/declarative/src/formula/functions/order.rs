@@ -40,16 +40,21 @@ fn by_columns(call: Call<'_>) -> Evaluated<'_> {
         let name = column(call.argument(index)?)?;
         columns.check(call, name)?;
         let cells = rows.iter().map(|row| cell(row, name).unwrap_or(&BLANK));
-        if call.count() == 3 {
-            let order = call.value(2)?;
-            if let Some(wanted) = order.as_table() {
-                let places = places(call, wanted, cells)?;
-                keys.push(Key::new(call, places, false)?);
-                break;
-            }
+        let order = if index + 1 < call.count() {
+            Some(call.value(index + 1)?)
+        } else {
+            None
+        };
+        if call.count() == 3
+            && let Some(wanted) = order.as_ref().and_then(|order| order.as_table())
+        {
+            let places = places(call, wanted, cells)?;
+            keys.push(Key::new(call, places, false)?);
+            break;
         }
         let values = cells.map(|value| call.keep(Cow::Borrowed(value)));
-        let is_descending = is_descending(call, index + 1)?;
+        let order = order.map(|order| call.option_of(order, index + 1, options::ORDERS));
+        let is_descending = order.transpose()? == Some("Descending");
         let values = values.collect::<Result<_, _>>()?;
         keys.push(Key::new(call, values, is_descending)?);
     }

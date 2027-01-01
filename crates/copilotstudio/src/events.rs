@@ -19,6 +19,8 @@ pub(crate) struct EventReader {
     count: usize,
     /// The last `event:` line was `activity`.
     is_activity: bool,
+    /// No line ended so far.
+    is_first: bool,
     ready: VecDeque<Activity>,
 }
 
@@ -30,6 +32,7 @@ impl EventReader {
             bytes: 0,
             count: 0,
             is_activity: false,
+            is_first: true,
             ready: VecDeque::new(),
         }
     }
@@ -82,6 +85,10 @@ impl EventReader {
 
     fn end_line(&mut self) -> Result<()> {
         let mut line = take(&mut self.line);
+        // A text in UTF-8 can start with this mark.
+        if take(&mut self.is_first) && line.starts_with(b"\xef\xbb\xbf") {
+            line.drain(..3);
+        }
         if let Some(name) = line.strip_prefix(b"event:") {
             self.is_activity = name.trim_ascii() == b"activity";
         } else if let Some(data) = line.strip_prefix(b"data:")

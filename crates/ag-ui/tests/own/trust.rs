@@ -93,13 +93,10 @@ fn a_full_scope_does_not_stop_another_one() {
 }
 
 fn chosen(id: &str, shown: &str, arguments: &str) -> ApprovalDecision {
-    ApprovalDecision {
-        interrupt_id: id.to_owned(),
-        is_yes: true,
-        arguments: Some(arguments.to_owned()),
-        name: Some("pay".to_owned()),
-        original_arguments: Some(shown.to_owned()),
-    }
+    let mut decision = ApprovalDecision::new(id, true, arguments);
+    decision.name = Some("pay".to_owned());
+    decision.original_arguments = Some(shown.to_owned());
+    decision
 }
 
 /// A store with one question, and the permission from a yes with other arguments.

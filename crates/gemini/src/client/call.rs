@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{ChatRequest, ChatStream, Delivery};
-use agent_framework_transport::{Body, TransportRequest, TransportResponse};
+use agent_framework_transport::{Body, TransportRequest, TransportResponse, has_media_type};
 use http::Method;
 use http::header::{ACCEPT, CONTENT_TYPE, HeaderValue};
 use serde_json::Value;
@@ -115,8 +115,7 @@ impl Call {
 
 /// A gateway can answer without a stream.
 fn is_json(answer: &TransportResponse) -> bool {
-    let kind = answer.headers.get(CONTENT_TYPE);
-    kind.is_some_and(|kind| kind.as_bytes().starts_with(b"application/json"))
+    has_media_type(&answer.headers, "application/json")
 }
 
 /// Makes events of an answer that is one object, or a list with the objects of a stream.

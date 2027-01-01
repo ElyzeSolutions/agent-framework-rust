@@ -35,7 +35,7 @@ pub use lines::{Event, EventReader, LineReader};
 pub use login::{BearerToken, Login, fixed_token, secret_header};
 pub use open::open;
 pub use options::{CallOptions, ExtraHeaders, encoded};
-pub use request::{CallInfo, HeaderNames, TransportRequest};
+pub use request::{CallInfo, HeaderNames, TransportRequest, has_media_type};
 pub use response::{Body, TransportResponse};
 pub use service_error::{ServiceError, header_text, request_id};
 pub use socket::{Socket, SocketAnswer, SocketMessage, SocketReader, SocketWriter};

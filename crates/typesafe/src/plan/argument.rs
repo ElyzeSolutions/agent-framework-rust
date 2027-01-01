@@ -3,7 +3,7 @@
 use agent_framework_core::types::{Error, JsonMap};
 use serde_json::{Value, json};
 
-use super::schema::{NOTES, Resolved, fits, refuse_others, resolve, types};
+use super::schema::{NOTES, Resolved, check_types, fits, refuse_others, resolve, types};
 use super::{Budget, MOST_VALUES, Refusal, choice_of, describe_value, is_yes};
 use crate::errors::wrong_answer;
 use crate::{Question, Questions, SystemOneResponse};
@@ -98,10 +98,12 @@ impl Place<'_> {
         let value = format!("{}.value", self.prefix);
         let mut asked = Vec::new();
         let form = if let Some(value) = schema.get("const") {
+            check_types(std::slice::from_ref(value), &schema, "argument")?;
             reserve(0)?;
             Form::Fixed(value.clone())
         } else if let Some(values) = values(&schema) {
             check_count(values, "enum")?;
+            check_types(values, &schema, "argument")?;
             if let [only] = values {
                 reserve(0)?;
                 Form::Fixed(only.clone())

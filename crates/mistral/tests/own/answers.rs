@@ -290,3 +290,57 @@ fn a_cut_stream_never_shows_its_open_call() {
     let (_, end) = stream_of([part]);
     assert!(end.messages[0].contents.iter().any(is_local_call));
 }
+
+/// The order of vectors without numbers is the order of the texts. With numbers, each text has one.
+#[test]
+fn vectors_with_missing_numbers_are_no_answer() {
+    let vectors = |indexes: [Value; 2]| {
+        let [first, second] = indexes;
+        let data = json!([
+            {"index": first, "embedding": [1.0]}, {"index": second, "embedding": [2.0]},
+        ]);
+        let server = Server::whole(json!({"data": data}));
+        let builder = MistralEmbeddingClient::builder().environment(Environment::empty());
+        let client = builder.model("m").transport(server).build().unwrap();
+        run(client.embed(&["a", "b"].into_inputs(), &EmbeddingOptions::new()))
+    };
+    let numbers = |indexes| {
+        let vectors: Embeddings = vectors(indexes).unwrap();
+        vectors
+            .items
+            .iter()
+            .map(|it| it.vector.to_f32().unwrap()[0])
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(numbers([json!(1), json!(0)]), [2.0, 1.0]);
+    assert_eq!(numbers([json!(null), json!(null)]), [1.0, 2.0]);
+    for wrong in [
+        [json!(null), json!(0)],
+        [json!(1), json!(1)],
+        [json!(0), json!(2)],
+    ] {
+        let error = vectors(wrong.clone()).unwrap_err();
+        assert_eq!(
+            error.kind(),
+            ErrorKind::IntegrationInvalidResponse,
+            "{wrong:?}"
+        );
+    }
+}
+
+/// The answers of one request can come in any order.
+#[test]
+fn the_first_answer_is_the_one_with_the_first_number() {
+    let choice = |index: u32, text: &str| {
+        let message = json!({"role": "assistant", "content": text});
+        json!({"index": index, "finish_reason": "stop", "message": message, "delta": message})
+    };
+    let choices = json!([choice(1, "second"), choice(0, "first")]);
+    let whole = ask(
+        &Server::whole(with(say("x"), "choices", choices.clone())),
+        ChatOptions::default(),
+    );
+    assert_eq!(whole.unwrap().text(), "first");
+    let (_, streamed) = stream_of([with(last("x"), "choices", choices)]);
+    assert_eq!(streamed.text(), "first");
+}

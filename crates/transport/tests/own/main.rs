@@ -5,8 +5,8 @@ mod form;
 mod tenants;
 mod tokens;
 
-use agent_framework_transport::{Body, TransportRequest, TransportResponse};
-use http::header::{AUTHORIZATION, SET_COOKIE};
+use agent_framework_transport::{Body, TransportRequest, TransportResponse, has_media_type};
+use http::header::{AUTHORIZATION, CONTENT_TYPE, SET_COOKIE};
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
 
 const SECRET: &str = "private-value";
@@ -39,4 +39,17 @@ fn an_answer_shows_no_value_of_a_header() {
     let text = format!("{response:?}");
     assert!(!text.contains(SECRET), "{text}");
     assert!(text.contains("set-cookie"), "{text}");
+}
+
+#[test]
+fn a_media_type_can_have_large_letters_and_parameters() {
+    let has = |value: &'static str| {
+        let headers = HeaderMap::from_iter([(CONTENT_TYPE, HeaderValue::from_static(value))]);
+        has_media_type(&headers, "application/json")
+    };
+    assert!(has("application/json"));
+    assert!(has("Application/JSON ; charset=utf-8"));
+    assert!(!has("application/json-seq"));
+    assert!(!has("text/plain; x=application/json"));
+    assert!(!has_media_type(&HeaderMap::new(), "application/json"));
 }

@@ -170,6 +170,8 @@ impl Inner {
             model.ok_or_else(|| Error::new(ErrorKind::InvalidValue, "model is required"))?;
         let mut fields = fields(model, options);
         self.dialect.fields(options, &mut fields)?;
+        // A dialect can take another model. The address and the vectors must name the one that works.
+        let model = not_empty(fields.get("model").and_then(Value::as_str)).unwrap_or(model);
         let body = Body {
             fields: &fields,
             input: &texts,

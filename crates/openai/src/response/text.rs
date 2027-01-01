@@ -136,7 +136,7 @@ fn set_part_id(content: &mut Content) {
 }
 
 /// Which text of a reasoning item a part is.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum Thought {
     /// The reasoning itself.
     Full,
@@ -145,6 +145,14 @@ pub(super) enum Thought {
 }
 
 impl Thought {
+    /// The field of an event with the number of the part.
+    pub(super) fn index_name(self) -> &'static str {
+        match self {
+            Self::Full => "content_index",
+            Self::Summary => "summary_index",
+        }
+    }
+
     fn props(self, item_id: Option<&str>, index: Option<i64>) -> Props {
         let props = Props::default().ours("item_id", item_id);
         match self {
@@ -163,10 +171,6 @@ pub(super) fn reasoning_part(
     thought: Thought,
     event: &Value,
 ) -> Content {
-    let index = match thought {
-        Thought::Full => "content_index",
-        Thought::Summary => "summary_index",
-    };
     let mut content = Content::from(ReasoningContent {
         id: event.name("item_id"),
         text: Some(text),
@@ -174,7 +178,7 @@ pub(super) fn reasoning_part(
     })
     .with_merge_mode(mode);
     content.additional_properties = thought
-        .props(event.text("item_id"), event.number(index))
+        .props(event.text("item_id"), event.number(thought.index_name()))
         .build();
     set_part_id(&mut content);
     content
@@ -235,7 +239,8 @@ fn full_reasoning(item: &Arc<Value>) -> Vec<Content> {
     contents
 }
 
-fn thought(item: &Arc<Value>, part: &Value, kind: Thought, index: i64) -> Content {
+/// One part of a reasoning item.
+pub(super) fn thought(item: &Arc<Value>, part: &Value, kind: Thought, index: i64) -> Content {
     let text = part.as_str().or_else(|| part.text("text"));
     let mut content = reasoning(item, text.unwrap_or_default());
     content.additional_properties = kind.props(item.text("id"), Some(index)).build();

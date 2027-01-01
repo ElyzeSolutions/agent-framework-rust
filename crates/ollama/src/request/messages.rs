@@ -1,9 +1,7 @@
 //! Messages of the framework become messages of Ollama.
 
-use std::collections::{HashMap, VecDeque};
-
 use agent_framework_core::types::{
-    Content, ContentKind, FunctionResult, Letters, Message, Result, Role, spaced_json,
+    Content, ContentKind, FunctionResult, Letters, Message, OpenCalls, Result, Role, spaced_json,
 };
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -11,25 +9,20 @@ use serde_json::{Value, json};
 
 use super::wrong;
 
-/// The framework ids and the names of the calls without a result, by the id of the provider. An id can come again later in a
-/// conversation, and also in the same answer.
-type Open<'a> = HashMap<&'a str, VecDeque<(Option<&'a str>, &'a str)>>;
-
 pub(super) fn write<'a>(
     instructions: Option<String>,
     messages: impl Iterator<Item = &'a Message>,
 ) -> Result<Vec<Value>> {
     let system = |text: String| json!({"role": "system", "content": text});
     let mut out: Vec<_> = instructions.map(system).into_iter().collect();
-    let mut open = Open::new();
+    let mut open = OpenCalls::default();
     for message in messages {
         for call in message
             .contents
             .iter()
             .filter_map(Content::as_function_call)
         {
-            let calls = open.entry(&call.call_id).or_default();
-            calls.push_back((call.id.as_deref(), &call.name));
+            open.open(call, call.name.as_str());
         }
         match message.role.as_str() {
             "system" | "developer" => out.push(system(message.text())),
@@ -129,15 +122,9 @@ fn assistant(message: &Message) -> Value {
     out
 }
 
-/// Ollama knows a result by the name of its tool and not by an id. So the result gets the name of its call:
-/// the one with its framework id, else the oldest open one with its id.
-fn tool<'a>(result: &'a FunctionResult, open: &mut Open<'a>) -> Value {
-    let call = open.get_mut(result.call_id.as_str()).and_then(|calls| {
-        let own = result.id.as_deref();
-        let exact = calls.iter().position(|(id, _)| id.is_some() && *id == own);
-        calls.remove(exact.unwrap_or_default())
-    });
-    let name = call.map_or("", |(_, name)| name);
+/// Ollama knows a result by the name of its tool and not by an id. So the result gets the name of its call.
+fn tool(result: &FunctionResult, open: &mut OpenCalls<&str>) -> Value {
+    let name = open.close(result).map_or("", |(_, name)| name);
     json!({"role": Role::TOOL.as_str(), "content": text(result), "tool_name": name})
 }
 

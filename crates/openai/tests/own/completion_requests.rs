@@ -8,7 +8,7 @@ use agent_framework_core::{ChatOptions, ChatRequest, Instructions, ResponseForma
 use agent_framework_testkit::Logs;
 use serde_json::{Value, json};
 
-use crate::completions::{body, body_of, client, part};
+use crate::completions::{body, body_of, client, part, written};
 use crate::requests::{assistant, entries, hello, map, open, whole, with_tools};
 
 fn schema() -> Value {
@@ -217,4 +217,15 @@ fn a_strict_schema_with_an_open_object_is_an_error() {
     let sent = &body_of(with(ResponseFormat::JsonSchema(named)))["response_format"]["json_schema"];
     assert_eq!(sent["strict"], false);
     assert_eq!(sent["schema"], schema);
+}
+
+#[test]
+fn a_result_goes_out_with_the_id_of_its_own_call() {
+    let sent = written(&client(), &crate::input::same_id_twice("call_1"));
+    let calls = &sent[1]["tool_calls"];
+    assert_eq!(calls[0]["id"], "call_1");
+    assert_ne!(calls[1]["id"], "call_1");
+    assert_eq!(sent[2]["content"], "rain");
+    assert_eq!(sent[2]["tool_call_id"], calls[1]["id"]);
+    assert_eq!(sent[3]["tool_call_id"], calls[0]["id"]);
 }

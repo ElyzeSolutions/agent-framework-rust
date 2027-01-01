@@ -43,7 +43,7 @@ impl Collector {
     }
 
     /// Gives the answer. `addresses` are the documents that Azure AI Search found.
-    pub(super) fn finish(self, addresses: &[String]) -> Result<ChatResponse> {
+    pub(super) fn finish(self, addresses: &[Option<String>]) -> Result<ChatResponse> {
         // A message without contents goes away in the next step, and so do its probabilities.
         let messages = self.joiner.response().messages.iter();
         let logprobs: Vec<_> = messages

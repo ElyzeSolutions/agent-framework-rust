@@ -24,6 +24,7 @@ pub(crate) mod tools;
 use std::collections::BTreeMap;
 use std::fmt;
 
+use agent_framework_core::transcript::unique_call_ids;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions};
 use serde::ser::{Serialize, SerializeMap, Serializer};
@@ -154,7 +155,14 @@ impl Writer<'_> {
         options.validate()?;
         let stored = stored_conversation(options).is_some();
         let mut fields = options::fields(options, self.model)?;
-        let mut input = input::write(request.messages.entries(), stored, self.dialect)?;
+        let entries = request.messages.entries();
+        // The service has the calls of a stored conversation, and its ids count.
+        let entries = if stored {
+            entries.into()
+        } else {
+            unique_call_ids(entries)
+        };
+        let mut input = input::write(&entries, stored, self.dialect)?;
         if input.is_empty() {
             let text = "Messages are required for chat completions";
             return Err(Error::new(ErrorKind::ChatClientInvalidRequest, text));

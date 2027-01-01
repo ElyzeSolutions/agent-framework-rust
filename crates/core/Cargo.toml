@@ -20,7 +20,7 @@ name = "agent_framework_core"
 default = ["schema"]
 # Derive the schema of tool arguments and of structured answers from a Rust type.
 schema = ["dep:schemars"]
-# Helps the tests of this workspace. A program does not need it.
+# Only for the tests of this workspace. It is no part of the interface: what it shows can change or go with each version.
 testkit = []
 
 [dependencies]

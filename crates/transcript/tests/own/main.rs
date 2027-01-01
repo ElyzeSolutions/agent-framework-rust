@@ -9,6 +9,7 @@ use agent_framework_transcript::{
 use agent_framework_types::Message;
 use serde_json::{Value, json};
 
+mod call_ids;
 mod kept_marks;
 
 fn run(texts: &[&str]) -> Transcript {

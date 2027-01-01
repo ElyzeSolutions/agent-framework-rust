@@ -247,6 +247,8 @@ impl Turn<'_> {
             }
         }
         approvals.set_can_wait(waits);
+        // The work so far belongs to the message before, and so does its value.
+        self.properties.remove(STRUCTURED_OUTPUT);
         link.prompt(prompt.as_deref().unwrap_or(GO_ON), is_verbatim);
         self.read(link).await?;
         Ok(())

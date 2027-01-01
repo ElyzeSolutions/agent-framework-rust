@@ -160,12 +160,12 @@ fn a_response_schema_gets_the_form_of_gemini() {
     let schema = json!({
         "$defs": {
             "Pet": {"type": "object", "properties": {"name": {"type": ["string", "null"]}}},
-            "Tree": {"type": "object", "properties": {"left": {"$ref": "#/$defs/Tree"}}},
+            "a/b %": {"type": "object", "properties": {"left": {"$ref": "#/properties/size"}}},
         },
         "type": "object",
         "properties": {
             "pet": {"anyOf": [{"$ref": "#/$defs/Pet"}, {"type": "null"}]},
-            "tree": {"$ref": "#/$defs/Tree"},
+            "tree": {"$ref": "#/$defs/a~1b%20%25"},
             "size": {"type": ["integer", "string"], "min_items": 2},
             "kind": {"const": "cat"},
         },
@@ -178,13 +178,35 @@ fn a_response_schema_gets_the_form_of_gemini() {
                 "type": "OBJECT",
                 "properties": {"name": {"type": "STRING", "nullable": true}},
             },
-            "tree": {"type": "OBJECT", "properties": {"left": {}}},
+            "tree": {"type": "OBJECT", "properties": {"left": {
+                "anyOf": [{"type": "INTEGER"}, {"type": "STRING"}], "minItems": 2,
+            }}},
             "size": {"anyOf": [{"type": "INTEGER"}, {"type": "STRING"}], "minItems": 2},
             "kind": {"enum": ["cat"]},
         },
     });
     let config = config(open(json!({"response_schema": schema})));
     assert_eq!(config["responseSchema"], expected);
+}
+
+/// An empty place would let the model write anything, and nobody would know why.
+#[test]
+fn a_reference_that_gemini_cannot_have_is_an_error() {
+    let tree = json!({"type": "object", "properties": {"left": {"$ref": "#/$defs/Tree"}}});
+    for (name, definitions) in [
+        ("#/$defs/Tree", json!({"Tree": tree})),
+        ("#/$defs/Other", json!({"Tree": tree})),
+        ("https://schemas.example/tree", json!({})),
+        ("#", json!({})),
+    ] {
+        let schema = json!({
+            "type": "object", "properties": {"tree": {"$ref": name}}, "$defs": definitions,
+        });
+        let options = open(json!({"response_schema": schema}));
+        let error = client().prepare(&hello(options)).unwrap_err();
+        assert!(error.message().contains("response_schema"), "{error}");
+        assert!(error.message().contains(name), "{error}");
+    }
 }
 
 /// Definitions that use each other twice would double the schema at each step.
@@ -391,4 +413,26 @@ fn a_result_has_the_name_of_its_own_call() {
     let expected = [("weather", "sunny"), ("balance", "100")];
     let expected = expected.map(|(name, text)| (json!(name), json!(text)));
     assert_eq!(results.collect::<Vec<_>>(), expected);
+}
+
+/// Without framework ids the order decides.
+#[test]
+fn two_results_with_one_id_have_the_names_of_their_calls() {
+    let call = |name: &str| Content::function_call("p", name, "{}");
+    let messages = vec![
+        Message::user("Look."),
+        assistant(vec![call("weather"), call("stock")]),
+        Message::tool(vec![
+            Content::function_result("p", "sunny"),
+            Content::function_result("p", "12"),
+        ]),
+    ];
+    let sent = crate::service::body_of(messages, ChatOptions::default());
+    let call = |n: usize| &sent["contents"][1]["parts"][n]["functionCall"];
+    let result = |n: usize| &sent["contents"][2]["parts"][n]["functionResponse"];
+    for (place, name) in ["weather", "stock"].into_iter().enumerate() {
+        assert_eq!(result(place)["name"], name);
+        assert_eq!(result(place)["id"], call(place)["id"]);
+    }
+    assert_ne!(call(0)["id"], call(1)["id"]);
 }

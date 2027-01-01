@@ -13,15 +13,29 @@ pub use openai::OpenAiFiles;
 
 /// Puts files into a store for search and deletes them. The program makes the store itself.
 pub trait FileSearchBackend: Send + Sync {
-    /// Uploads a file and adds it to a store. The answer is the id of the file.
+    /// Uploads a file. The answer is the id of the file, which the provider writes down at once.
     ///
-    /// When this takes too long, the provider drops the future and calls it again in a later run.
+    /// A backend that needs a second request for the store makes it in [`attach_file`](Self::attach_file). Else a stop between the two
+    /// loses the id. When this takes too long, the provider drops the future and calls it again in a later run.
     fn upload_file<'a>(
         &'a self,
         vector_store_id: &'a str,
         filename: &'a str,
         content: &'a [u8],
     ) -> BoxFuture<'a, Result<String>>;
+
+    /// Adds an uploaded file to the store. Without your own one, nothing happens: the upload did it already.
+    ///
+    /// When this takes too long, a later run goes on with [`wait_until_indexed`](Self::wait_until_indexed). Only the store knows
+    /// whether it has the file, so that function must add it when it is not there.
+    fn attach_file<'a>(
+        &'a self,
+        vector_store_id: &'a str,
+        file_id: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        let _ = (vector_store_id, file_id);
+        Box::pin(std::future::ready(Ok(())))
+    }
 
     /// Waits until a search finds the file. When this takes too long, the provider calls it again in a later run, and does not upload
     /// the file again.

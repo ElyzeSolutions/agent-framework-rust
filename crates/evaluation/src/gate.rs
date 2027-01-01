@@ -80,9 +80,9 @@ impl Gate {
         wanted.is_none_or(|wanted| wanted == evaluator)
     }
 
-    /// A score that is not a number is too low, too.
+    /// A score that is not a finite number is never good enough.
     fn accepts(&self, score: f64) -> bool {
-        score >= self.minimum
+        score.is_finite() && self.minimum.is_finite() && score >= self.minimum
     }
 
     fn check_scores(&self, results: &EvalResults) -> Vec<String> {

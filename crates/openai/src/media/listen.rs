@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::Delivery;
-use agent_framework_core::types::{Content, Error, JsonMap, Raw, Result};
+use agent_framework_core::types::{Content, Error, JsonMap, MergeMode, Raw, Result};
 use agent_framework_media::speech::{
     SpeechToTextClient, SpeechToTextOptions, SpeechToTextRequest, SpeechToTextResponse,
     SpeechToTextStream, SpeechToTextUpdate, SpeechUpdateKind,
@@ -231,7 +231,8 @@ struct Parts {
     connection: Arc<Connection>,
     model: String,
     updates: Vec<SpeechToTextUpdate>,
-    has_text: bool,
+    /// The text of all parts so far.
+    text: String,
     end: End,
 }
 
@@ -241,8 +242,17 @@ impl Parts {
             connection,
             model,
             updates: Vec::new(),
-            has_text: false,
+            text: String::new(),
             end: End::Open,
+        }
+    }
+
+    /// What a reader misses of the whole text: nothing, its end, or all of it when the service corrected a part.
+    fn rest(&self, whole: &str) -> Option<Content> {
+        match whole.strip_prefix(self.text.as_str()) {
+            Some("") => None,
+            Some(rest) => Some(Content::text(rest)),
+            None => Some(Content::text(whole).with_merge_mode(MergeMode::Replace)),
         }
     }
 }
@@ -260,7 +270,7 @@ impl ReadEvents for Parts {
         match event.kind() {
             "transcript.text.delta" => {
                 let text = event.text("delta").unwrap_or_default();
-                self.has_text |= !text.is_empty();
+                self.text.push_str(text);
                 update.contents.push(Content::text(text));
             }
             // It repeats a text that came already, and says when it was.
@@ -270,9 +280,10 @@ impl ReadEvents for Parts {
             }
             "transcript.text.done" => {
                 update.kind = SpeechUpdateKind::SESSION_CLOSE;
-                // The event has the whole text. It counts only when no part came before.
-                let text = event.filled("text").filter(|_| !self.has_text);
-                update.contents.extend(text.map(Content::text));
+                let text = event.filled("text");
+                update
+                    .contents
+                    .extend(text.and_then(|text| self.rest(text)));
                 let counts = event.field("usage").and_then(usage::read);
                 update.contents.extend(counts.map(Content::usage));
                 self.end = End::Reached;

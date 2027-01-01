@@ -75,8 +75,11 @@ pub(crate) fn read_stream(mut body: Body, failure: Failure) -> ChatStream {
                 let (update, is_done) = update(line, &mut calls);
                 joiner.push(update.clone())?;
                 out.send(update).await;
-                // What goes wrong after the last line changes nothing.
-                is_open &= !is_done;
+                if is_done {
+                    // What comes after the last line changes nothing, also when it came in the same part.
+                    is_open = false;
+                    break;
+                }
             }
         }
         // The last line says that more must come, so the answer was cut. A line can also say nothing about it.

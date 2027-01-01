@@ -117,7 +117,7 @@ impl Flow {
         let all = last.map_or_default(|last| last.state);
         Ran {
             result,
-            state: all.get(STATE).cloned().unwrap_or_default(),
+            state: all.get(STATE).map_or(Value::Null, plain),
             keys: all.keys().cloned().collect(),
         }
     }
@@ -161,6 +161,21 @@ impl Ran {
     pub fn requests<T: WorkflowData>(&self) -> Vec<T> {
         let requests = self.result.requests();
         requests.iter().filter_map(|one| one.data.get()).collect()
+    }
+}
+
+/// The state with each exact number of the checkpoint as a number of JSON.
+fn plain(saved: &Value) -> Value {
+    match saved {
+        Value::Object(fields) => match fields.get("$number").and_then(Value::as_str) {
+            Some(number) if fields.len() == 1 => number.parse::<f64>().unwrap().into(),
+            _ => {
+                let fields = fields.iter();
+                Value::Object(fields.map(|(name, it)| (name.clone(), plain(it))).collect())
+            }
+        },
+        Value::Array(items) => items.iter().map(plain).collect(),
+        _ => saved.clone(),
     }
 }
 

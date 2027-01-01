@@ -1,8 +1,8 @@
 //! Where the answer of an agent goes.
 
-use std::collections::HashSet;
-
-use agent_framework_core::types::{AgentResponse, Content, ContentKind, Message, Result};
+use agent_framework_core::types::{
+    AgentResponse, Content, ContentKind, Message, OpenCalls, Result,
+};
 
 use crate::action::fields::Fields;
 use crate::action::json_text::json_of;
@@ -113,16 +113,20 @@ pub(super) fn open_calls(answer: &AgentResponse) -> Vec<Content> {
 }
 
 pub(super) fn calls_without_results(messages: &[Message]) -> Vec<&Content> {
-    let contents = || messages.iter().flat_map(|message| &message.contents);
-    let done: HashSet<&str> = contents()
-        .filter_map(|content| match &content.kind {
-            ContentKind::FunctionResult(result) => Some(&*result.call_id),
-            _ => None,
-        })
-        .collect();
-    let is_open = |content: &&Content| match &content.kind {
-        ContentKind::FunctionCall(call) => !done.contains(&*call.call_id),
-        _ => false,
-    };
-    contents().filter(is_open).collect()
+    let mut open = OpenCalls::default();
+    let contents = messages.iter().flat_map(|message| &message.contents);
+    for (place, content) in contents.enumerate() {
+        match &content.kind {
+            ContentKind::FunctionCall(call) => {
+                open.open(call, (place, content));
+            }
+            ContentKind::FunctionResult(result) => {
+                open.close(result);
+            }
+            _ => {}
+        }
+    }
+    let mut open: Vec<_> = open.into_values().collect();
+    open.sort_unstable_by_key(|(place, _)| *place);
+    open.into_iter().map(|(_, content)| content).collect()
 }

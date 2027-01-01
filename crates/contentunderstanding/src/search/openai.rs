@@ -100,21 +100,19 @@ impl OpenAiFiles {
 impl FileSearchBackend for OpenAiFiles {
     fn upload_file<'a>(
         &'a self,
-        vector_store_id: &'a str,
+        _: &'a str,
         filename: &'a str,
         content: &'a [u8],
     ) -> BoxFuture<'a, Result<String>> {
-        Box::pin(async move {
-            let file_id = self.upload(filename, content).await?;
-            if let Err(error) = self.add_to_store(vector_store_id, &file_id).await {
-                // Nobody could find the file again.
-                if self.delete_file(&file_id).await.is_err() {
-                    tracing::warn!(file_id, "a file without a store was not deleted");
-                }
-                return Err(error);
-            }
-            Ok(file_id)
-        })
+        Box::pin(self.upload(filename, content))
+    }
+
+    fn attach_file<'a>(
+        &'a self,
+        vector_store_id: &'a str,
+        file_id: &'a str,
+    ) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.add_to_store(vector_store_id, file_id))
     }
 
     fn wait_until_indexed<'a>(
@@ -125,9 +123,18 @@ impl FileSearchBackend for OpenAiFiles {
         Box::pin(async move {
             let (store, file) = (in_path(vector_store_id)?, in_path(file_id)?);
             let path = format!("vector_stores/{store}/files/{file}");
+            let mut may_add = true;
             loop {
                 let request = store_request(Method::GET, path.clone(), String::new());
-                let (headers, body) = self.send(request).await?;
+                let (headers, body) = match self.send(request).await {
+                    // An earlier run stopped before the store had the file.
+                    Err(error) if may_add && is_missing(&error) => {
+                        may_add = false;
+                        self.add_to_store(vector_store_id, file_id).await?;
+                        continue;
+                    }
+                    answer => answer?,
+                };
                 let file: FileInStore = read(&body)?;
                 match file.status.as_str() {
                     "completed" => return Ok(()),
@@ -148,11 +155,15 @@ impl FileSearchBackend for OpenAiFiles {
             let path = format!("files/{}", in_path(file_id)?);
             let request = TransportRequest::new(Method::DELETE, path, String::new());
             match self.send(request).await {
-                Err(error) if error.detail() == Some(&StatusCode::NOT_FOUND) => Ok(()),
+                Err(error) if is_missing(&error) => Ok(()),
                 answer => answer.map(drop),
             }
         })
     }
+}
+
+fn is_missing(error: &Error) -> bool {
+    error.detail() == Some(&StatusCode::NOT_FOUND)
 }
 
 /// An id in an address. A name of dots alone would lead to another address.

@@ -8,8 +8,8 @@ use agent_framework_core::types::{
     MergeMode, OperationState, Raw, Result, Role,
 };
 use serde::Deserialize;
-use serde_json::Value;
 use serde_json::value::RawValue;
+use serde_json::{Value, json};
 
 use super::AnswerContext;
 use super::calls::{code_part, partial_image};
@@ -22,6 +22,7 @@ use super::repair::or_absent;
 use super::stream::End;
 use super::text::{Thought, reasoning_part};
 use super::texts::Texts;
+use super::thoughts::Thoughts;
 
 /// Reads the events of one answer in their order. It keeps nothing for another answer.
 pub(super) struct Parser {
@@ -32,11 +33,13 @@ pub(super) struct Parser {
     /// The function calls by the place of their item. The events of their arguments do not have the name.
     calls: HashMap<i64, KnownCall>,
     texts: Texts,
-    /// The addresses of all documents that Azure AI Search found.
-    pub(super) addresses: Vec<String>,
+    thoughts: Thoughts,
+    /// The addresses of all documents that Azure AI Search found. A document without an address keeps its place.
+    pub(super) addresses: Vec<Option<String>>,
     /// The searches with their addresses in the list. The service can send one output two times.
     searches: HashSet<String>,
     response_id: Option<String>,
+    items_from: ItemsFrom,
     /// The work goes on without this stream. So each update says where another stream can go on.
     is_background: bool,
     events: usize,
@@ -45,12 +48,23 @@ pub(super) struct Parser {
     pub(super) end_reason: Option<FinishReason>,
 }
 
+/// Which events bring the items of the answer.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ItemsFrom {
+    /// No item came. `true`: another stream can have brought the items before.
+    Nothing(bool),
+    /// Events of their own.
+    Events,
+    /// The event of an answer that was complete already. It has all of them.
+    Answer,
+}
+
 struct KnownCall {
     call_id: String,
     name: String,
     namespace: Option<String>,
-    /// Letters of its arguments are out.
-    has_arguments: bool,
+    /// The letters of its arguments that are out.
+    arguments: String,
 }
 
 /// The fields that decide how an event is read. The rest is skipped.
@@ -73,10 +87,12 @@ impl Parser {
             items,
             calls: HashMap::new(),
             texts: Texts::default(),
+            thoughts: Thoughts::default(),
             addresses: Vec::new(),
             searches: HashSet::new(),
             response_id: context.continues.clone(),
             is_background: context.continues.is_some(),
+            items_from: ItemsFrom::Nothing(context.continues.is_some()),
             events: 0,
             end: End::Open,
             end_reason: None,
@@ -140,6 +156,9 @@ impl Parser {
                 return Err(failed(read_error(&event)));
             }
             "response.created" => {
+                if matches!(self.items_from, ItemsFrom::Nothing(_)) {
+                    self.items_from = ItemsFrom::Nothing(false);
+                }
                 self.lifecycle(head.response, kind, Stage::Created, &mut update)?;
             }
             "response.in_progress" | "response.queued" => {
@@ -151,7 +170,9 @@ impl Parser {
             | "response.cancelled" => {
                 self.lifecycle(head.response, kind, Stage::Ended, &mut update)?;
             }
+            _ if has_contents(kind) && self.items_from == ItemsFrom::Answer => {}
             _ if has_contents(kind) => {
+                self.items_from = ItemsFrom::Events;
                 let mut event: Value = json.parse()?;
                 self.contents(kind, &mut event, &mut update)?;
             }
@@ -187,6 +208,7 @@ impl Parser {
         let event = kind.strip_prefix("response.");
         let reason = reply.end_reason(event.filter(|_| stage == Stage::Ended));
         let (store, headers) = (self.context.store, &self.context.headers);
+        let has_items = reply.output.as_ref().is_some_and(|items| !items.is_empty());
         reply.describe(update, stage, store, headers);
         if update.response_id.is_some() {
             self.response_id.clone_from(&update.response_id);
@@ -198,6 +220,30 @@ impl Parser {
         } else if update.operation_state == Some(OperationState::Terminal) {
             self.end = End::Known;
         }
+        let is_missing = self.items_from == ItemsFrom::Nothing(false);
+        if self.end != End::Open && has_items && is_missing {
+            let reply: Reply<Value> = serde_json::from_str(text).map_err(unreadable)?;
+            self.items_from = ItemsFrom::Answer;
+            self.all_items(reply.output.unwrap_or_default(), update)?;
+        }
+        Ok(())
+    }
+
+    /// The items of an answer that was complete in one event, for example an old one. A reader gets them as if each one had its own
+    /// events.
+    fn all_items(&mut self, items: Vec<Value>, update: &mut ChatResponseUpdate) -> Result<()> {
+        let counts = std::mem::take(&mut update.contents);
+        for (place, item) in items.into_iter().enumerate() {
+            for step in ["response.output_item.added", "response.output_item.done"] {
+                let mut event = json!({"output_index": place, "item": item.clone()});
+                let mut part = ChatResponseUpdate::default();
+                self.contents(step, &mut event, &mut part)?;
+                update.contents.append(&mut part.contents);
+                update.message_id = update.message_id.take().or(part.message_id);
+                update.phase = update.phase.take().or(part.phase);
+            }
+        }
+        update.contents.extend(counts);
         Ok(())
     }
 
@@ -211,16 +257,17 @@ impl Parser {
             "response.output_item.added" => {
                 let item = take_item(event);
                 self.note(event, &item, false);
-                if item.kind() == "message" {
-                    self.texts.started(event, &item);
-                } else {
-                    update.contents = self.items.started(&item, event.number("output_index"));
+                match item.kind() {
+                    "message" => self.texts.started(event, &item),
+                    "reasoning" => update.contents = self.thoughts.started(event, &item),
+                    _ => update.contents = self.items.started(&item, event.number("output_index")),
                 }
             }
             "response.output_item.done" => {
                 let item = take_item(event);
                 match item.kind() {
                     "message" => self.texts.message_ended(event, &item).fill(update),
+                    "reasoning" => update.contents = self.thoughts.ended(event, &item),
                     "function_call" if self.has_call(event, &item) => {}
                     _ => {
                         self.note(event, &item, true);
@@ -266,18 +313,26 @@ impl Parser {
         };
         let text = take_text(event, field);
         Some(match name {
-            "reasoning_text" => reasoning_part(text, mode, Thought::Full, event),
-            "reasoning_summary_text" => reasoning_part(text, mode, Thought::Summary, event),
+            "reasoning_text" => self.thought(text, mode, Thought::Full, event),
+            "reasoning_summary_text" => self.thought(text, mode, Thought::Summary, event),
             "code_interpreter_call_code" => code_part(event, text, mode),
             _ => self.arguments(event, text, mode)?,
         })
+    }
+
+    fn thought(&mut self, text: String, mode: MergeMode, kind: Thought, event: &Value) -> Content {
+        self.thoughts.piece(event, kind, &text, mode);
+        reasoning_part(text, mode, kind, event)
     }
 
     /// Letters of the arguments of a function call.
     fn arguments(&mut self, event: &Value, text: String, mode: MergeMode) -> Option<Content> {
         let place = event.number("output_index")?;
         let known = self.calls.get_mut(&place)?;
-        known.has_arguments |= !text.is_empty();
+        if mode == MergeMode::Replace {
+            known.arguments.clear();
+        }
+        known.arguments.push_str(&text);
         let call = FunctionCall {
             informational_only: self.items.is_local_shell(&known.name),
             ..FunctionCall::new(&*known.call_id, &*known.name, text)
@@ -292,12 +347,14 @@ impl Parser {
         Some(content)
     }
 
-    /// True when a reader has the arguments of this call. Some services send them only at its end.
+    /// True when a reader has all arguments of this call. Some services send the rest of them only at its end.
     fn has_call(&self, event: &Value, item: &Value) -> bool {
         let place = event.number("output_index");
         let known = place.and_then(|place| self.calls.get(&place));
         known.is_some_and(|known| {
-            known.has_arguments && item.text("call_id") == Some(known.call_id.as_str())
+            let whole = item.filled("arguments").unwrap_or(&known.arguments);
+            let is_out = !known.arguments.is_empty() && known.arguments == whole;
+            is_out && item.text("call_id") == Some(known.call_id.as_str())
         })
     }
 
@@ -313,11 +370,13 @@ impl Parser {
                 }
                 if let (Some(place), (Some(call_id), Some(name))) = (place, names) {
                     let namespace = item.name("namespace");
+                    let arguments = item.text("arguments").filter(|_| is_whole);
+                    let arguments = arguments.unwrap_or_default();
                     let call = KnownCall {
                         call_id,
                         name,
                         namespace,
-                        has_arguments: is_whole,
+                        arguments: arguments.to_owned(),
                     };
                     self.calls.insert(place, call);
                 }

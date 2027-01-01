@@ -305,3 +305,25 @@ async fn the_code_of_a_tool_is_not_in_the_key() {
         assert_eq!(ask(&client, request).await.unwrap().text(), "1");
     }
 }
+
+/// The first reader wants the whole answer, and the second one a stream.
+#[tokio::test]
+async fn a_stream_of_a_kept_answer_has_its_text() {
+    for streamed in [false, true] {
+        let model = FakeClient::new([say("the answer")]);
+        let client = CachedClient::new(model.clone(), memory(), CacheScope::everyone());
+        let client = if streamed {
+            client.keep_updates()
+        } else {
+            client
+        };
+        ask(&client, request("hi")).await.unwrap();
+        let mut stream = client.respond(request("hi").with_delivery(Delivery::Streamed));
+        let mut texts = String::new();
+        while let Some(update) = in_time(stream.next()).await {
+            texts.push_str(&update.unwrap().text());
+        }
+        assert_eq!(texts, "the answer");
+        assert_eq!(model.calls(), 1);
+    }
+}

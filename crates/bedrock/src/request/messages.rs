@@ -126,7 +126,7 @@ impl Writer<'_> {
                 }
                 ContentKind::FunctionResult(result) => {
                     // The service refuses a result without its call.
-                    let Some(known) = self.pending.close(&result.call_id) else {
+                    let Some(known) = self.pending.close(result) else {
                         tracing::debug!("a tool result has no open call and is left out");
                         continue;
                     };

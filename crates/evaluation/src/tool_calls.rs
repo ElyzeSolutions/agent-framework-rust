@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 use agent_framework_core::types::{Arguments, FunctionCall, JsonMap};
-use serde_json::Value;
+use serde_json::{Number, Value};
 
 use crate::checks::called_tools;
 use crate::{Check, CheckResult, EvalItem};
@@ -98,11 +98,26 @@ fn shown(call: &FunctionCall) -> String {
     }
 }
 
+/// True when a number with a fraction has the value of a whole number. A conversion the other way would round a large one.
+fn is_same_number(whole: &Number, decimal: &Number) -> bool {
+    let value = whole.as_i64().map(i128::from);
+    let whole = value.or_else(|| whole.as_u64().map(i128::from));
+    let decimal = decimal
+        .as_f64()
+        .filter(|it| decimal.is_f64() && it.fract() == 0.0);
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the number is whole, and one outside of the range becomes the nearest one, which no whole number of JSON has"
+    )]
+    let decimal = decimal.map(|it| it as i128);
+    whole.is_some() && whole == decimal
+}
+
 /// A model writes `3.0` where a person expects `3`, so numbers are compared by value.
 fn is_equal(one: &Value, other: &Value) -> bool {
     match (one, other) {
         (Value::Number(one), Value::Number(other)) => {
-            one == other || (one.is_f64() != other.is_f64() && one.as_f64() == other.as_f64())
+            one == other || is_same_number(one, other) || is_same_number(other, one)
         }
         (Value::Array(one), Value::Array(other)) => {
             one.len() == other.len() && one.iter().zip(other).all(|(a, b)| is_equal(a, b))

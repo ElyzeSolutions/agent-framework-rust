@@ -86,7 +86,12 @@ impl<'v> Call<'v> {
 
     /// The text of an argument. Its characters count as work, because the function reads them.
     pub(super) fn text(&self, index: usize) -> Found<Cow<'v, str>> {
-        let text = eval::to_text(self.value(index)?, self.at(index))?;
+        self.text_of(self.value(index)?, index)
+    }
+
+    /// The same for the value of an argument that the function has already. A second evaluation could give another value.
+    pub(super) fn text_of<'t>(&self, value: Cow<'t, Value>, index: usize) -> Found<Cow<'t, str>> {
+        let text = eval::to_text(value, self.at(index))?;
         self.spend(text.len())?;
         Ok(text)
     }
@@ -162,7 +167,17 @@ impl<'v> Call<'v> {
         if index >= self.count() {
             return Ok(usual);
         }
-        let found = options::find(names, &self.text(index)?);
+        self.option_of(self.value(index)?, index, names)
+    }
+
+    /// The same for the value of an argument that the function has already.
+    pub(super) fn option_of(
+        &self,
+        value: Cow<'_, Value>,
+        index: usize,
+        names: &'static [&'static str],
+    ) -> Found<&'static str> {
+        let found = options::find(names, &self.text_of(value, index)?);
         found.ok_or_else(|| self.fail(format!("The name is one of: {}", names.join(", "))))
     }
 

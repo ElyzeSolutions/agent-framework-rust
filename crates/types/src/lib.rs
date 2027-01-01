@@ -27,7 +27,7 @@ pub use content::{
     ApprovalRequest, ApprovalResponse, Arguments, CodeInterpreterCall, CodeInterpreterResult,
     ComputerCall, ComputerResult, ConsentRequest, Content, ContentKind, ErrorContent, FunctionCall,
     FunctionResult, HostedFile, HostedVectorStore, ImageGenerationCall, ImageGenerationResult,
-    McpCall, McpResult, MediaContent, MergeMode, OtherContent, ReasoningContent,
+    McpCall, McpResult, MediaContent, MergeMode, OpenCalls, OtherContent, ReasoningContent,
     SET_BY_THE_PROGRAM, SafetyCheck, SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult,
     TextContent, ToolOutput, UsageContent, shown_arguments, without_additional_properties,
 };

@@ -1,6 +1,7 @@
 //! Values in a checkpoint, without a loss.
 //!
-//! A number of a formula can have 28 digits, and a number in JSON about 17. A number that JSON would change is `{"$number": "…"}` in a
+//! A number of a formula is a decimal with up to 28 digits, and a number with a fraction in JSON is a floating point number with about
+//! 17. A number that JSON would change is `{"$number": "…"}` in a
 //! checkpoint. A record of an author with such a name gets one more `$`, so it comes back as it was.
 
 use serde_json::Value as Json;
@@ -19,7 +20,9 @@ pub(super) fn save(value: &Value) -> Json {
     match value {
         Value::Number(number) => {
             let json = number.to_json();
-            if Number::from_json(&json).to_string() == number.to_string() {
+            let loaded = Number::from_json(&json);
+            // A decimal that comes back as a floating point number counts in another way: `0.1 + 0.2` is no longer `0.3`.
+            if loaded.is_float() == number.is_float() && loaded == *number {
                 return json.into();
             }
             serde_json::json!({NUMBER: number.to_string()})

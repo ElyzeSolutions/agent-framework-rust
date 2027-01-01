@@ -7,6 +7,7 @@ mod attempt;
 mod failover;
 mod ordered;
 mod owned;
+mod replay;
 mod router;
 mod semantic;
 

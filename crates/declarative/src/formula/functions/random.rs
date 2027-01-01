@@ -28,10 +28,11 @@ fn guid(call: Call<'_>) -> Evaluated<'_> {
         let id = uuid::Builder::from_random_bytes(bytes).into_uuid();
         return give(id.to_string());
     }
-    if call.value(0)?.is_blank() {
+    let value = call.value(0)?;
+    if value.is_blank() {
         return give(Value::Blank);
     }
-    let id = read(call.text(0)?.trim());
+    let id = read(call.text_of(value, 0)?.trim());
     let id = id.ok_or_else(|| call.fail("The text is no GUID"))?;
     give(id.to_string())
 }

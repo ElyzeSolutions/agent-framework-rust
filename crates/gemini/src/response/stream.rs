@@ -2,14 +2,16 @@
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{ChatResponseJoiner, Error, ErrorKind, Result};
+use agent_framework_core::types::{
+    ChatResponseJoiner, Content, ContentKind, Error, ErrorKind, Result,
+};
 use agent_framework_core::{ChatStream, Emitter};
 use agent_framework_transport::{Body, Event, EventReader};
 use futures_util::StreamExt as _;
 use serde_json::{Map, Value};
 
 use super::continuation::{Tokens, add_usage, clear_finish, goes_on, token, usage};
-use super::{CHAT, Reader, confirmed, invalid, unreadable};
+use super::{CHAT, Reader, confirmed, invalid, late_usage, stuck, unreadable};
 use crate::client::Call;
 
 /// How often the client connects again without a new event between.
@@ -28,6 +30,7 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
             joiner: ChatResponseJoiner::new(),
             before: Map::new(),
             piece: Piece::default(),
+            owes_usage: false,
             has_events: false,
         };
         let mut body = first;
@@ -40,6 +43,7 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
             let piece = answer.next_piece();
             if piece.is_finished {
                 // What goes wrong after the last event changes nothing.
+                answer.show_late_usage().await?;
                 return confirmed(answer.joiner.finish()?, false);
             }
             let is_same = piece.token.is_some() && piece.token == start;
@@ -97,6 +101,8 @@ struct Answer<'a> {
     /// The tokens of the pieces before this one.
     before: Map<String, Value>,
     piece: Piece,
+    /// The last counts did not go out.
+    owes_usage: bool,
     /// Something in the form of a stream came.
     has_events: bool,
 }
@@ -153,7 +159,8 @@ impl Answer<'_> {
         }
         self.piece.has_progress = true;
         let counts = usage(&event);
-        if !counts.is_empty() {
+        let has_counts = !counts.is_empty();
+        if has_counts {
             self.piece.usage = counts;
         }
         if may_go_on && goes_on(&event) {
@@ -162,8 +169,26 @@ impl Answer<'_> {
         add_usage(&mut event, &self.before);
         let update = self.reader.update(event);
         self.piece.is_finished |= update.finish_reason.is_some();
+        // Only the event with the reason for the end shows its counts.
+        let is_usage = |content: &Content| matches!(content.kind, ContentKind::Usage(_));
+        let has_usage = update.contents.iter().any(is_usage);
+        self.owes_usage = (has_counts || self.owes_usage) && !has_usage;
         self.joiner.push(update.clone())?;
         self.out.send(update).await;
+        Ok(())
+    }
+
+    /// Shows the counts of an event that came without the reason for the end, when it is the last one with counts.
+    async fn show_late_usage(&mut self) -> Result<()> {
+        if !std::mem::take(&mut self.owes_usage) {
+            return Ok(());
+        }
+        let mut counts = Value::Object(Map::new());
+        add_usage(&mut counts, &self.before);
+        if let Some(update) = late_usage(&counts) {
+            self.joiner.push(update.clone())?;
+            self.out.send(update).await;
+        }
         Ok(())
     }
 

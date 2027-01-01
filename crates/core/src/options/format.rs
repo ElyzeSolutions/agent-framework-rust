@@ -84,7 +84,9 @@ impl JsonSchemaFormat {
             schema.extend(definitions.map(|definitions| (key.to_owned(), definitions)));
         }
         point_to_data(&mut data);
-        schema.values_mut().for_each(point_to_data);
+        for definitions in schema.values_mut().filter_map(Value::as_object_mut) {
+            definitions.values_mut().for_each(point_to_data);
+        }
         schema.insert("type".to_owned(), "object".into());
         schema.insert("properties".to_owned(), json!({DATA: data}));
         schema.insert("required".to_owned(), json!([DATA]));
@@ -94,19 +96,63 @@ impl JsonSchemaFormat {
     }
 }
 
-/// A type that contains itself names the root. The root is one step deeper now.
+/// The schema is at another place now, so a reference to one of its parts goes there too. The definitions stay at the root.
 fn point_to_data(schema: &mut Value) {
-    match schema {
-        Value::Object(fields) => {
-            for (key, value) in fields {
-                if key == "$ref" && value == "#" {
-                    *value = format!("#/properties/{DATA}").into();
-                } else {
-                    point_to_data(value);
-                }
-            }
+    let Some(fields) = schema.as_object_mut() else {
+        return;
+    };
+    if let Some(Value::String(reference)) = fields.get_mut("$ref")
+        && let Some(place) = reference.strip_prefix('#')
+    {
+        let is_definition = |key: &&str| {
+            let rest = place.strip_prefix('/').and_then(|it| it.strip_prefix(*key));
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        };
+        let is_place = place.is_empty() || place.starts_with('/');
+        if is_place && !DEFINITIONS.iter().any(is_definition) {
+            *reference = format!("#/properties/{DATA}{place}");
         }
-        Value::Array(items) => items.iter_mut().for_each(point_to_data),
-        _ => {}
+    }
+    for (key, value) in fields {
+        // Only these keys have schemas. A constant or an example can look like one.
+        match (key.as_str(), value) {
+            (key, Value::Object(all)) if MAPS.contains(&key) => {
+                all.values_mut().for_each(point_to_data);
+            }
+            (key, Value::Array(all)) if LISTS.contains(&key) => {
+                all.iter_mut().for_each(point_to_data);
+            }
+            (key, value) if SCHEMAS.contains(&key) => point_to_data(value),
+            _ => {}
+        }
     }
 }
+
+/// The keys of a schema with schemas by name.
+const MAPS: [&str; 6] = [
+    "$defs",
+    "definitions",
+    "dependencies",
+    "dependentSchemas",
+    "patternProperties",
+    "properties",
+];
+
+/// The keys with a list of schemas.
+const LISTS: [&str; 5] = ["allOf", "anyOf", "items", "oneOf", "prefixItems"];
+
+/// The keys with one schema.
+const SCHEMAS: [&str; 12] = [
+    "additionalItems",
+    "additionalProperties",
+    "contains",
+    "contentSchema",
+    "else",
+    "if",
+    "items",
+    "not",
+    "propertyNames",
+    "then",
+    "unevaluatedItems",
+    "unevaluatedProperties",
+];

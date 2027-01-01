@@ -7,7 +7,9 @@ mod view;
 
 use std::sync::Arc;
 
-use agent_framework_core::types::{ChatResponse, ChatResponseUpdate, Message, Result, Role};
+use agent_framework_core::types::{
+    ChatResponse, ChatResponseUpdate, CumulativeUsageProjector, Message, Result, Role,
+};
 use agent_framework_core::{
     AllowedTools, ChatClient, ChatOptions, ChatRequest, ChatStream, ClientInfo, Delivery, Emitter,
     ModelCallInfo, Tool, ToolChoice, ToolMode, ToolRunner,
@@ -141,14 +143,18 @@ impl Work {
         out: Emitter<ChatResponseUpdate>,
     ) -> Result<ChatResponse> {
         let mut before = ChatResponse::default();
+        // Each answer of the model counts from 0, and the reader sees all of them as one.
+        let mut usage = CumulativeUsageProjector::new();
         loop {
             let mut round = Round::default();
             let mut stream = self.next.respond(request.clone());
             while let Some(update) = stream.next().await {
-                if let Some(update) = round.show(update?) {
+                if let Some(mut update) = round.show(update?) {
+                    usage.project(&mut update.contents);
                     out.send(update).await;
                 }
             }
+            usage.complete_inner_stream();
             let mut response = stream.finish().await?;
             // The service still works on this answer, so its calls are not complete.
             let is_complete = response.continuation_token.is_none();

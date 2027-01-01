@@ -5,12 +5,14 @@
 //!
 //! Nothing here is async, and nothing here knows a model, a tool or a session.
 
+mod call_ids;
 mod entry;
 mod list;
 mod marks;
 mod tokens;
 mod transcript;
 
+pub use call_ids::unique_call_ids;
 pub use entry::{Entry, MessageKey, Origin};
 pub use list::{Change, MessageList};
 pub use marks::{GroupKind, GroupMark, Marks};

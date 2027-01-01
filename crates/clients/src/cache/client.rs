@@ -167,12 +167,13 @@ impl ChatClient for CachedClient {
         let inner = Arc::clone(&self.0);
         let caller = request.call.stop.clone();
         let stop = StopToken::new();
-        let mut stream = ChatStream::generate_with(stop.clone(), |out| async move {
+        let is_streamed = request.delivery == agent_framework_core::Delivery::Streamed;
+        let mut stream = ChatStream::generate_with(stop.clone(), move |out| async move {
             let entry = stop.guard(async { Ok(inner.read(&key).await) }).await?;
             if let Some(entry) = entry {
                 debug!("The answer comes from the cache.");
-                let is_streamed = request.delivery == agent_framework_core::Delivery::Streamed;
                 let (response, updates) = entry.open();
+                let updates = updates.filter(|updates| !updates.is_empty());
                 let updates = is_streamed.then(|| updates.unwrap_or_else(|| response.to_updates()));
                 for update in updates.into_iter().flatten() {
                     out.send(update).await;
@@ -181,7 +182,8 @@ impl ChatClient for CachedClient {
             }
             let mut reply = inner.next.respond(request);
             reply.follow(&stop);
-            let mut updates = inner.keeps_updates.then(Vec::new);
+            // A whole answer has no parts, and a later reader of a stream must get some.
+            let mut updates = (inner.keeps_updates && is_streamed).then(Vec::new);
             while let Some(update) = reply.next().await {
                 let update = update?;
                 if let Some(updates) = &mut updates {

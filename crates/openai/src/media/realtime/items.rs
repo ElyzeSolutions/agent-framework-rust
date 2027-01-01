@@ -96,13 +96,21 @@ pub(super) fn sound(content: &Content) -> Result<String> {
     Ok(BASE64_STANDARD.encode(bytes))
 }
 
+/// The media types of the sound in an item. The service says them only for the session and for a response.
+pub(super) struct Sounds {
+    /// Of the person.
+    pub(super) input: String,
+    /// Of the model.
+    pub(super) output: String,
+}
+
 /// An item of the service. `None` is an item that this version does not know.
-pub(super) fn read(item: &Value, media_type: &str) -> Option<RealtimeItem> {
+pub(super) fn read(item: &Value, sounds: &Sounds) -> Option<RealtimeItem> {
     let shared = Arc::new(item.clone());
     let contents = match item.kind() {
         "message" => {
             let parts = item.list("content").iter();
-            parts.flat_map(|part| read_part(part, media_type)).collect()
+            parts.flat_map(|part| read_part(part, sounds)).collect()
         }
         "function_call" => vec![calls::function_call(&shared, None)],
         "function_call_output" => {
@@ -138,7 +146,12 @@ fn mcp_call(item: &Value, shared: &Arc<Value>) -> Vec<Content> {
         .collect()
 }
 
-fn read_part(part: &Value, media_type: &str) -> Vec<Content> {
+fn read_part(part: &Value, sounds: &Sounds) -> Vec<Content> {
+    let media_type = if part.kind() == "input_audio" {
+        &sounds.input
+    } else {
+        &sounds.output
+    };
     let sound = part.filled("audio");
     let sound = sound.and_then(|sound| audio(sound, media_type));
     match part.kind() {

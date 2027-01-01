@@ -2,6 +2,7 @@
 #![cfg(test)]
 
 mod approval_authority;
+mod broken_calls;
 mod call_parts;
 mod equal_things;
 mod events;

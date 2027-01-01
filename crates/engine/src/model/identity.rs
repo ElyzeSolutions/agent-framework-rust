@@ -174,8 +174,10 @@ impl Known {
             return Part::Next;
         }
         let text = match &call.arguments {
-            // An object is always complete.
-            Some(Arguments::Map(_)) if has_name => return Part::Other,
+            // An object is always complete. So it starts a second call, unless the call before has only its name.
+            Some(Arguments::Map(_)) if has_name && self.arguments.is_started() => {
+                return Part::Other;
+            }
             Some(Arguments::Text(text)) => text.as_str(),
             _ => return Part::Next,
         };
@@ -242,6 +244,10 @@ enum End {
 }
 
 impl Text {
+    fn is_started(&self) -> bool {
+        !self.text.is_empty() || self.is_complete()
+    }
+
     fn is_complete(&self) -> bool {
         self.end != End::Open
     }

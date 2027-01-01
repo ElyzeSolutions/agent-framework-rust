@@ -28,6 +28,11 @@ pub(crate) fn is_result(content: &Content) -> bool {
     )
 }
 
+/// Why the model client could not read a call. Its arguments are not the ones of the model, so no tool may get them.
+pub(crate) fn unreadable(call: &Content) -> Option<&str> {
+    call.as_function_call()?.exception.as_deref()
+}
+
 /// The framework id of a call or a result.
 pub(crate) fn id_of(content: &Content) -> Option<&str> {
     match &content.kind {
@@ -139,12 +144,13 @@ pub fn answer_to(request: &Content, answer: impl Into<String>) -> Option<Content
 
 /// The calls of an answer that have no result yet, in the order of the model.
 ///
-/// A provider can use a `call_id` again. So a result closes the call that its framework id names. A result that names none closes the
-/// earliest call before it that is still open.
+/// A provider can use a `call_id` again. So a result closes the call that its framework id names. A result without such an id closes the
+/// earliest call before it that is still open. A result with an id that no call has closes only a call without an id.
 pub(crate) fn open_calls(messages: &[Message]) -> Vec<Content> {
     let mut calls: Vec<One<'_>> = Vec::new();
     let mut by_id: HashMap<&str, usize> = HashMap::new();
     let mut by_call: HashMap<&str, VecDeque<usize>> = HashMap::new();
+    let mut without_id: HashMap<&str, VecDeque<usize>> = HashMap::new();
     let mut unnamed = Vec::new();
     let contents = messages.iter().flat_map(|message| &message.contents);
     for (place, content) in contents.enumerate() {
@@ -153,7 +159,7 @@ pub(crate) fn open_calls(messages: &[Message]) -> Vec<Content> {
             let named = named.and_then(|index| calls.get_mut(*index));
             match named.filter(|call| call.call_id == result.call_id) {
                 Some(call) => call.is_open = false,
-                None => unnamed.push((place, result.call_id.as_str())),
+                None => unnamed.push((place, result)),
             }
         } else if let Some(call) = content.as_function_call() {
             if let Some(id) = call.id.as_deref() {
@@ -161,6 +167,9 @@ pub(crate) fn open_calls(messages: &[Message]) -> Vec<Content> {
                     continue;
                 }
                 by_id.insert(id, calls.len());
+            } else {
+                let same = without_id.entry(&call.call_id).or_default();
+                same.push_back(calls.len());
             }
             by_call
                 .entry(&call.call_id)
@@ -174,8 +183,13 @@ pub(crate) fn open_calls(messages: &[Message]) -> Vec<Content> {
             });
         }
     }
-    for (place, call_id) in unnamed {
-        let Some(same) = by_call.get_mut(call_id) else {
+    for (place, result) in unnamed {
+        let known = if result.id.is_some() {
+            &mut without_id
+        } else {
+            &mut by_call
+        };
+        let Some(same) = known.get_mut(result.call_id.as_str()) else {
             continue;
         };
         while let Some(call) = same.front().and_then(|index| calls.get_mut(*index)) {

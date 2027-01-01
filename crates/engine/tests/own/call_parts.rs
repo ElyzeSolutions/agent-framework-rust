@@ -112,6 +112,24 @@ async fn a_finished_call_that_comes_again_is_one_call() {
     }
 }
 
+/// A first part that has only the name is no finished call, whatever form the arguments behind it have.
+#[tokio::test]
+async fn a_name_alone_and_then_an_object_are_one_call() {
+    let map = json!({"a": 2}).as_object().cloned().unwrap();
+    let object = || Content::function_call("same", "work", map.clone());
+    let mut without = part("work", "");
+    without.as_function_call_mut().unwrap().arguments = None;
+    for first in [part("work", ""), without] {
+        let (seen, calls) = run(vec![first, object()]).await;
+        assert_eq!(seen, [json!({"a": 2})]);
+        assert_eq!(calls.len(), 1);
+        assert_eq!(Value::Object(calls[0].arguments_map()), json!({"a": 2}));
+    }
+    // An object behind a complete object is another call.
+    let (seen, calls) = run(vec![object(), object()]).await;
+    assert_eq!((seen.len(), calls.len()), (2, 2));
+}
+
 /// A bracket or a quote in a text is no end of the arguments.
 #[tokio::test]
 async fn a_text_with_brackets_does_not_end_the_arguments() {

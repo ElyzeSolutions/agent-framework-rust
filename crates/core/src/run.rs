@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use agent_framework_types::{Message, Result, UsageDetails};
 
-use crate::{BoxFuture, StopToken, Values};
+use crate::{BoxFuture, Session, StopToken, Values};
 
 /// Why a model call is the last one and has no tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -118,6 +118,12 @@ pub trait MessageSource: Send + Sync {
     /// Ends when a message waits, so a part that would wait longer can go on at once. Without its own version it never ends.
     fn arrived(&self) -> BoxFuture<'_, ()> {
         Box::pin(std::future::pending())
+    }
+
+    /// The session that the messages come from. A run without a session of its own keeps there what it took, until an answer has it. So a
+    /// dropped run loses no message. Without its own version, the source has no session.
+    fn session(&self) -> Option<&Session> {
+        None
     }
 
     /// Closes the source, because the run has its answer. The answer `false` means that a message came in between: the run goes on.

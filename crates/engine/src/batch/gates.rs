@@ -8,7 +8,7 @@ use agent_framework_core::{GateAnswer, Tool, ToolCall, ToolGate};
 use super::classify::{approval_request, find, is_for_host, with_forced};
 use super::one_call::prepare;
 use super::{Answered, Step, result};
-use crate::contents::name_of;
+use crate::contents::{name_of, unreadable};
 use crate::run::Run;
 
 /// The model reads it when a gate broke. Without its answer, nobody knows whether the call is allowed.
@@ -39,7 +39,8 @@ impl From<Gated> for Step {
     }
 }
 
-/// The answers of the gates, for each call. `None`: the call goes its normal way. No gate sees a call with an unknown name.
+/// The answers of the gates, for each call. `None`: the call goes its normal way. No gate sees a call with an unknown name. A call that the
+/// model client could not read has its error as the answer.
 pub(super) fn ask(calls: &[Content], run: &Run, look: Look) -> Vec<Option<Gated>> {
     calls
         .iter()
@@ -53,6 +54,11 @@ pub(crate) fn ask_released(call: &Content, run: &Run, approval: Option<String>) 
 }
 
 fn one(call: &Content, run: &Run, look: Look, approval: Option<String>) -> Option<Gated> {
+    if let Some(problem) = unreadable(call) {
+        // No tool, no gate and no person may use its arguments.
+        let result = result::unreadable(call, problem, &run.setup.config);
+        return Some(answered(call, result, true, false));
+    }
     let gates = &run.setup.gates;
     if gates.is_empty() {
         return None;
@@ -75,15 +81,7 @@ fn one(call: &Content, run: &Run, look: Look, approval: Option<String>) -> Optio
         tracing::error!("A gate of tool calls panicked. The call is refused.");
         GateAnswer::Refuse(BROKEN.to_owned())
     });
-    let answered = |result, is_refused, ends| {
-        let call = call.clone();
-        Gated::Answered(Box::new(Answered {
-            call,
-            result,
-            is_refused,
-            ends,
-        }))
-    };
+    let answered = |result, is_refused, ends| answered(call, result, is_refused, ends);
     Some(match answer {
         GateAnswer::Pass => return None,
         GateAnswer::Answer(contents) => answered(result::of(call, contents), false, false),
@@ -96,6 +94,15 @@ fn one(call: &Content, run: &Run, look: Look, approval: Option<String>) -> Optio
         // A new kind of answer that this loop does not know must not let the call pass.
         _ => answered(result::text(call, BROKEN), true, false),
     })
+}
+
+fn answered(call: &Content, result: Content, is_refused: bool, ends: bool) -> Gated {
+    Gated::Answered(Box::new(Answered {
+        call: call.clone(),
+        result,
+        is_refused,
+        ends,
+    }))
 }
 
 /// The first answer that does not let the call pass. The other gates see what it gives the model.

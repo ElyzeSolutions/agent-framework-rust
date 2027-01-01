@@ -232,12 +232,25 @@ impl Core {
             return Ok(());
         }
         self.check_alive(open).await?;
-        let mut catalog = (*old).clone();
+        let mut lists = Vec::with_capacity(kinds.len());
         for kind in kinds {
-            if has(open.link.facts(), kind) {
-                let list = self.list(open, kind.into()).await?;
+            let list = if has(open.link.facts(), kind) {
+                Some(self.list(open, kind.into()).await?)
+            } else {
+                None
+            };
+            lists.push((kind, list));
+        }
+        // A name can go from one list to the other, so what is gone from a list goes away before the first new list comes.
+        let mut catalog = (*old).clone();
+        for (kind, list) in &lists {
+            catalog.forget_missing(*kind, list.as_deref().unwrap_or_default());
+        }
+        for (kind, list) in lists {
+            if let Some(list) = list {
                 catalog = catalog
                     .with_list(
+                        &old,
                         self,
                         kind,
                         list,

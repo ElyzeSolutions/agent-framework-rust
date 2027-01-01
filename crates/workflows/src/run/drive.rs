@@ -10,7 +10,7 @@ use tracing::warn;
 
 use super::{Caller, Runs, SESSION, WorkflowResult, WorkflowRun, WorkflowStream};
 use crate::agent::RUN_VALUES;
-use crate::board::RunFacts;
+use crate::board::{Board, RunFacts};
 use crate::runner::{Progress, RunnerContext, restore_error, show_while};
 use crate::spans::Work;
 use crate::{
@@ -267,11 +267,8 @@ impl Drive {
             self.read_answers()?
         };
         if !self.run.cancelled.is_empty() {
-            let gone = self.cancelled();
             // They close before the reader gets an event. A checkpoint can have brought them back, and nobody may see them now.
-            for request in &gone {
-                self.context.board.close_request(&request.request_id);
-            }
+            let gone = Gone::close(&self.context.board, self.cancelled());
             show_while(self.cancel(gone), &self.context, out).await?;
         }
         if !answers.is_empty() {
@@ -400,20 +397,66 @@ impl Drive {
         requests
     }
 
-    /// Tells the executors which of their requests nobody will answer.
-    async fn cancel(&self, gone: Vec<RequestInfo>) -> Result<()> {
-        for request in gone {
+    /// Tells the executors which of their requests nobody will answer. After an error, the ones that did not hear it are open again.
+    async fn cancel(&self, mut gone: Gone<'_>) -> Result<()> {
+        let mut result = Ok(());
+        let mut has_told = false;
+        while let Some(request) = gone.left.first() {
             let graph = self.workflow().graph();
             if let Some(executor) = graph.executor(&request.source_executor_id) {
                 let context = &self.context;
-                executor
-                    .cancel(request, &context.board, &context.facts)
-                    .await?;
+                let told = executor.cancel(request.clone(), &context.board, &context.facts);
+                result = told.await;
+                if result.is_err() {
+                    break;
+                }
             }
+            gone.told();
+            has_told = true;
         }
-        self.context.state().commit();
-        self.save().await;
-        Ok(())
+        drop(gone);
+        if result.is_ok() || has_told {
+            self.save().await;
+        }
+        result
+    }
+}
+
+/// Requests that are closed, and whose executors do not know it yet. When nobody tells them, because of an error or a dropped run, the
+/// requests open again: else no later run could take them back or answer them.
+struct Gone<'a> {
+    board: &'a Board,
+    /// The open requests before.
+    before: Vec<RequestInfo>,
+    left: Vec<RequestInfo>,
+}
+
+impl<'a> Gone<'a> {
+    fn close(board: &'a Board, requests: Vec<RequestInfo>) -> Self {
+        let before = board.requests();
+        for request in &requests {
+            board.close_request(&request.request_id);
+        }
+        Self {
+            board,
+            before,
+            left: requests,
+        }
+    }
+
+    /// The executor of the first one took it back.
+    fn told(&mut self) {
+        self.board.state.commit();
+        self.left.remove(0);
+    }
+}
+
+impl Drop for Gone<'_> {
+    fn drop(&mut self) {
+        if !self.left.is_empty() {
+            self.board.state.discard();
+            self.board.reopen(&self.before, &self.left);
+        }
     }
 }
 

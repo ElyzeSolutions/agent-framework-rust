@@ -1,7 +1,7 @@
 //! The file of a session: what goes into it, and what a file can say.
 
 use agent_framework_core::Session;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::{Value, json};
@@ -13,14 +13,24 @@ const VERSION: &str = "1.0";
 
 /// The bytes for a session. An error comes before anything is written.
 pub(super) fn write(session: &Session) -> Result<Vec<u8>> {
+    let service_id = session.service_id();
+    if !service_id.as_ref().is_none_or(is_service_id) {
+        let text =
+            "A session snapshot can only have a text or an object as the service session id.";
+        return Err(Error::new(ErrorKind::InvalidValue, text));
+    }
     let file = json!({
         "type": "session",
         "session_id": session.id(),
-        "service_session_id": session.service_id(),
+        "service_session_id": service_id,
         "state": session.state()?,
         "version": VERSION,
     });
     json::write(&file)
+}
+
+fn is_service_id(id: &Value) -> bool {
+    matches!(id, Value::Null | Value::String(_) | Value::Object(_))
 }
 
 /// Why a file is no session.
@@ -55,10 +65,7 @@ pub(super) fn read(bytes: &[u8]) -> Result<Session, Damage> {
         }
         Some(_) => return Err(wrong_schema(None)),
     }
-    let has_service_id = matches!(
-        file.get("service_session_id"),
-        Some(Value::Null | Value::String(_) | Value::Object(_))
-    );
+    let has_service_id = file.get("service_session_id").is_some_and(is_service_id);
     if file.get("type") != Some(&Value::from("session")) || !has_service_id {
         return Err(wrong_schema(None));
     }

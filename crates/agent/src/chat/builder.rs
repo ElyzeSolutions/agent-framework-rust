@@ -1,7 +1,6 @@
 //! Makes an agent.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::{JsonMap, Result};
 use agent_framework_core::{
@@ -9,6 +8,7 @@ use agent_framework_core::{
     MiddlewareSet, ToolChoice, ToolSource, join_tools, share,
 };
 use agent_framework_engine::{LoopConfig, ToolLoop};
+use tokio::sync::Mutex;
 
 use super::source::Sources;
 use super::{ChatAgent, Parts};
@@ -260,7 +260,7 @@ impl ChatAgentBuilder {
             tool_loop: ToolLoop::new(self.client, self.config)?,
             info: self.info,
             settings: self.settings,
-            is_open: AtomicBool::new(false),
+            is_open: Mutex::default(),
         })))
     }
 }

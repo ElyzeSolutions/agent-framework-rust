@@ -11,6 +11,7 @@ use agent_framework_core::{
 use tokio::sync::OnceCell;
 
 use crate::owner::hash_of;
+use crate::restarts::Restarts;
 use crate::sessions::release;
 use crate::{Owner, RecentSessions, TurnGuard, Turns, new_id};
 
@@ -44,6 +45,7 @@ struct Inner {
     source: Arc<Source>,
     store: Arc<dyn SessionStore>,
     turns: Turns<SessionKey>,
+    restarts: Restarts,
 }
 
 enum Source {
@@ -110,6 +112,7 @@ impl AgentState {
             source: Arc::new(source),
             store: Arc::new(RecentSessions::default()),
             turns: Turns::default(),
+            restarts: Restarts::new(),
         }))
     }
 
@@ -122,6 +125,7 @@ impl AgentState {
             source: Arc::clone(&self.0.source),
             store,
             turns: Turns::default(),
+            restarts: Restarts::new(),
         }))
     }
 
@@ -197,7 +201,7 @@ impl AgentState {
         let session = if let Some(session) = self.0.store.load(key).await? {
             session
         } else {
-            let session = new_session(key)?;
+            let session = self.new_session(key)?;
             self.0.store.save(key, &session).await?;
             session
         };
@@ -219,7 +223,8 @@ impl AgentState {
     /// ends first, else it would save the old one again.
     ///
     /// The new session has an id of its own, not the one of the key: a history outside of the agent finds its messages with the id, so
-    /// the id of the key would bring the old conversation back.
+    /// the id of the key would bring the old conversation back. When the store forgets the new session, the next one with this key has the
+    /// same new id. Only a new process does not know it, so a program with a history outside of the agent needs a store that stays.
     ///
     /// # Errors
     ///
@@ -227,9 +232,11 @@ impl AgentState {
     pub async fn start_again(&self, key: &SessionKey, stop: &StopToken) -> Result<()> {
         let work = async {
             let _turn = self.0.turns.wait(key).await;
+            let session = Session::new();
+            self.0.restarts.add(key, &session);
             // A store can refuse a session that takes the place of one that nobody loaded.
             self.0.store.delete(key).await?;
-            self.0.store.save(key, &Session::new()).await
+            self.0.store.save(key, &session).await
         };
         unless_stopped(stop, work).await
     }
@@ -244,7 +251,7 @@ impl AgentState {
         let opened = self.open_existing(key, stop).await?;
         match opened {
             Ok(session) => Ok(session),
-            Err(turn) => Ok(self.opened(key, new_session(key)?, turn)),
+            Err(turn) => Ok(self.opened(key, self.new_session(key)?, turn)),
         }
     }
 
@@ -294,6 +301,14 @@ impl AgentState {
             })
         };
         unless_stopped(stop, work).await
+    }
+
+    /// A session for a key that the store does not know.
+    fn new_session(&self, key: &SessionKey) -> Result<Session> {
+        match self.0.restarts.session(key) {
+            Some(session) => Ok(session),
+            None => new_session(key),
+        }
     }
 
     fn opened(&self, key: &SessionKey, session: Session, turn: TurnGuard) -> OpenSession {

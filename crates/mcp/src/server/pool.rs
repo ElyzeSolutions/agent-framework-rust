@@ -65,14 +65,7 @@ impl Pool {
             place.connection.set_headers(headers);
             return (Arc::clone(&place.connection), Vec::new());
         }
-        let mut old = Vec::new();
-        while places.connections.len() >= limit {
-            let Some(place) = places.take_longest_unused() else {
-                break;
-            };
-            places.leaving.push(Arc::clone(&place.connection));
-            old.push(place.connection);
-        }
+        let old = places.shrink_to(limit.saturating_sub(1));
         let connection = Arc::new(Connection::new(
             identity.clone(),
             principal,
@@ -94,6 +87,18 @@ impl Pool {
         Some(place.connection)
     }
 
+    /// Closes the connections that are too many, when nobody uses them.
+    fn trim(&self, limit: usize) {
+        // Without a runtime nothing can close now. The next use of the server does it.
+        if tokio::runtime::Handle::try_current().is_err() {
+            return;
+        }
+        let old = self.lock().shrink_to(limit);
+        for old in old {
+            drop(self.end(old));
+        }
+    }
+
     /// Closes a connection that lost its place, in a task of its own.
     fn end(&self, connection: Arc<Connection>) -> JoinHandle<()> {
         let pool = self.clone();
@@ -107,7 +112,33 @@ impl Pool {
     }
 }
 
+/// Somebody gives a connection back. Many calls at the same time can need more connections than the limit, and the last ones to end close
+/// what is too much.
+pub(super) struct Trim {
+    pool: Pool,
+    limit: usize,
+}
+
+impl Drop for Trim {
+    fn drop(&mut self) {
+        self.pool.trim(self.limit);
+    }
+}
+
 impl Places {
+    /// Takes out unused connections until there are not more than `most`.
+    fn shrink_to(&mut self, most: usize) -> Vec<Arc<Connection>> {
+        let mut old = Vec::new();
+        while self.connections.len() > most {
+            let Some(place) = self.take_longest_unused() else {
+                break;
+            };
+            self.leaving.push(Arc::clone(&place.connection));
+            old.push(place.connection);
+        }
+        old
+    }
+
     /// Takes out the connection that waits longest. One that somebody uses now stays, also when there are too many then.
     fn take_longest_unused(&mut self) -> Option<Place> {
         let places = self.connections.iter();
@@ -119,6 +150,14 @@ impl Places {
 }
 
 impl Core {
+    /// Keeps the limit of connections when it goes away. It must go away after the connection.
+    pub(super) fn trim(&self) -> Trim {
+        Trim {
+            pool: self.pool.clone(),
+            limit: self.settings.max_people.get(),
+        }
+    }
+
     /// The connection of the person in these values. It can be closed.
     pub(crate) async fn connection(&self, values: &Values) -> Result<Visit> {
         let call = self.call_headers(values).await?;
@@ -130,7 +169,7 @@ impl Core {
         for old in old {
             drop(self.pool.end(old));
         }
-        let visit = Visit::new(connection);
+        let visit = Visit::new(connection, self.trim());
         if self.settings.credentials.is_none() {
             return Ok(visit);
         }

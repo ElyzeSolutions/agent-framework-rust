@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_types::{Error, ErrorKind, Result};
+use tokio::sync::OnceCell;
 
 use crate::database::{Database, Transaction};
 use crate::statement::Statement;
@@ -16,8 +17,8 @@ pub(crate) struct Client {
     /// The program gave the database, so it closes it too.
     borrowed: bool,
     closed: AtomicBool,
-    /// The end of the database is complete.
-    ended: AtomicBool,
+    /// The database closed to the end.
+    ended: OnceCell<()>,
 }
 
 impl Client {
@@ -27,7 +28,7 @@ impl Client {
             database,
             borrowed,
             closed: AtomicBool::new(false),
-            ended: AtomicBool::new(false),
+            ended: OnceCell::new(),
         }
     }
 
@@ -73,10 +74,9 @@ impl Client {
 
     pub(crate) async fn close(&self) {
         self.closed.store(true, Ordering::Release);
-        // A caller can stop waiting before the end. Then the next close goes on with it.
-        if !self.borrowed && !self.ended.load(Ordering::Acquire) {
-            self.database.close().await;
-            self.ended.store(true, Ordering::Release);
+        if !self.borrowed {
+            // A close that the caller drops does not count: the next one closes again.
+            self.ended.get_or_init(|| self.database.close()).await;
         }
     }
 }

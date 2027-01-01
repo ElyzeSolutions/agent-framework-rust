@@ -1,13 +1,15 @@
 //! The tools of several servers for the runs of an agent.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, VecDeque};
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, ContextProvider, Session, Tool, Turn, Values};
 use futures_util::future::join_all;
+use tokio::sync::watch;
+use tokio::task::{AbortHandle, JoinHandle};
 
 use crate::{McpError, McpServer};
 
@@ -31,6 +33,55 @@ pub enum McpReport {
     },
 }
 
+/// So much work can go on for runs that wait no longer. Then the oldest one ends.
+const MOST_LATE: usize = 100;
+
+/// The work that connects servers. It can go on without its run.
+#[derive(Default)]
+struct Preparations(Mutex<Work>);
+
+#[derive(Default)]
+struct Work {
+    /// Each work listens here for the end. A close puts a new one in its place, for the work after it.
+    end: watch::Sender<()>,
+    late: VecDeque<AbortHandle>,
+}
+
+impl Preparations {
+    fn lock(&self) -> MutexGuard<'_, Work> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Ends all work that began, and waits until it is gone.
+    async fn close(&self) {
+        let work = std::mem::take(&mut *self.lock());
+        work.end.send_replace(());
+        work.end.closed().await;
+    }
+}
+
+/// A run that waits for a server. The work goes on without it.
+struct Waiting<'a> {
+    task: JoinHandle<Result<Vec<Tool>>>,
+    all: &'a Preparations,
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        if self.task.is_finished() {
+            return;
+        }
+        let mut work = self.all.lock();
+        work.late.retain(|task| !task.is_finished());
+        work.late.push_back(self.task.abort_handle());
+        if work.late.len() > MOST_LATE
+            && let Some(oldest) = work.late.pop_front()
+        {
+            oldest.abort();
+        }
+    }
+}
+
 type Listen = Arc<dyn Fn(McpReport) + Send + Sync>;
 
 #[derive(Clone)]
@@ -49,6 +100,8 @@ pub struct McpToolset {
     limit: Duration,
     rest: Duration,
     listen: Option<Listen>,
+    /// All copies share it, so a close ends the work of all.
+    preparations: Arc<Preparations>,
 }
 
 impl Default for McpToolset {
@@ -77,6 +130,7 @@ impl McpToolset {
             limit: Duration::from_secs(10),
             rest: Duration::from_secs(30),
             listen: None,
+            preparations: Arc::default(),
         }
     }
 
@@ -128,8 +182,10 @@ impl McpToolset {
         self
     }
 
-    /// Ends the connections of all servers.
+    /// Ends the connections of all servers, and the work of runs that still connect.
     pub async fn close(&self) {
+        // First the work: else it could open a connection after the end.
+        self.preparations.close().await;
         join_all(self.members.iter().map(|member| member.server.close())).await;
     }
 
@@ -188,10 +244,24 @@ impl McpToolset {
         let rest = self.rest;
         let work = {
             let (server, values, session) = (server.clone(), values.clone(), session.cloned());
-            async move { server.tools_or_rest(&values, session.as_ref(), rest).await }
+            let mut end = self.preparations.lock().end.subscribe();
+            async move {
+                tokio::select! {
+                    tools = server.tools_or_rest(&values, session.as_ref(), rest) => tools,
+                    // Without the toolset nobody can end the work, and the server can still be in use.
+                    Ok(()) = end.changed() => {
+                        let text = "The MCP toolset was closed.";
+                        Err(McpError::Closed.into_error(ErrorKind::Tool, text))
+                    }
+                }
+            }
         };
         // The work is a task of its own: a slow server finishes to connect also when this run does not wait for it.
-        match tokio::time::timeout(self.limit, tokio::spawn(work)).await {
+        let mut waiting = Waiting {
+            task: tokio::spawn(work),
+            all: &self.preparations,
+        };
+        match tokio::time::timeout(self.limit, &mut waiting.task).await {
             Ok(Ok(tools)) => tools,
             Ok(Err(crash)) => {
                 let text = "The MCP server could not be prepared.";

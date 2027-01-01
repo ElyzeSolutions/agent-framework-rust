@@ -120,6 +120,8 @@ fn test_local_shell_tool_resets_workdir_with_powershell_paths() {
     let go = "try { Microsoft.PowerShell.Management\\Set-Location -LiteralPath '/it''s here' -ErrorAction Stop; ";
     let (_, rest) = script.split_once(go).unwrap();
     assert!(rest.contains("Invoke-Expression"), "{script}");
+    // In a block of its own the variables of the command would go away.
+    assert!(script.starts_with(". {"), "{script}");
 }
 
 #[test]

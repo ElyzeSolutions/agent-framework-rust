@@ -97,6 +97,26 @@ async fn a_history_in_the_session_is_saved_with_it() {
     assert_eq!(history.load(&again).await.unwrap(), message);
 }
 
+/// The store refuses to read such an id, so a save of it would end the conversation.
+#[tokio::test]
+async fn a_service_id_that_nobody_can_read_again_is_not_saved() {
+    let folder = tempdir().unwrap();
+    let store = FileSessionStore::new(&folder).unwrap();
+    let key = key("chat", &[]);
+    let session = Session::with_id("s");
+    for good in [json!("conv"), json!({"conversation": "conv"})] {
+        session.set_service_id(Some(good.clone()));
+        store.save(&key, &session).await.unwrap();
+        for bad in [json!(5), json!(true), json!(["conv"])] {
+            session.set_service_id(Some(bad));
+            let error = store.save(&key, &session).await.unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidValue);
+            let loaded = store.load(&key).await.unwrap().unwrap();
+            assert_eq!(loaded.service_id(), Some(good.clone()));
+        }
+    }
+}
+
 /// Writes a file for the key "chat", and loads it. Gives the text of the error, and whether the file is still there.
 async fn load_file(text: &str) -> (Result<Session, String>, bool) {
     let folder = tempdir().unwrap();

@@ -1,7 +1,7 @@
 //! Many runs, and sandboxes that end.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 use agent_framework_hyperlight::{
@@ -119,6 +119,29 @@ async fn a_sandbox_that_does_not_stop_keeps_nobody() {
     in_time(sandboxes.close()).await;
     assert_eq!(drops(&fake).len(), 2);
     assert!(start.elapsed() >= Duration::from_secs(6));
+}
+
+/// The time of a run counts from the start of its sandbox, and nobody can stop a start or a way back.
+#[tokio::test]
+async fn a_sandbox_that_does_not_get_ready_keeps_nobody() {
+    for slow in ["start", "save", "restore"] {
+        let is_slow = AtomicBool::new(true);
+        let fake = Fake::new(|stage, code| Ok(said(format!("{code} in {}", stage.number))));
+        let fake = fake.before(move |_, step| {
+            if step == slow && is_slow.swap(false, Ordering::SeqCst) {
+                std::thread::sleep(Duration::from_secs(6));
+            }
+            Ok(())
+        });
+        let sandboxes = fake.sandboxes();
+        let tool = provider(&sandboxes, with_time(200, HyperlightOptions::default())).tool();
+        let start = Instant::now();
+        assert_eq!(details(&execute(&tool, "stuck").await), Some(TOO_LONG));
+        assert_eq!(texts(&execute(&tool, "next").await), ["next in 2"]);
+        assert!(start.elapsed() < Duration::from_secs(4), "{slow}");
+        in_time(sandboxes.close()).await;
+        assert!(start.elapsed() >= Duration::from_secs(6), "{slow}");
+    }
 }
 
 /// The next run sees nothing of the last one, so the state goes back before each run and not after it.

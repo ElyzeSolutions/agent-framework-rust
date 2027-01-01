@@ -90,6 +90,11 @@ async fn test_persistent_preserves_state_powershell() {
     assert_eq!(visible(&result.stdout), "xyz");
     let result = run(&tool, "$x = 42; Write-Output $x").await;
     assert_eq!(visible(&result.stdout), "42");
+    let result = run(&tool, "Write-Output $x").await;
+    assert_eq!(visible(&result.stdout), "42");
+    run(&tool, "function Get-Double { $x * 2 }").await;
+    let result = run(&tool, "Get-Double").await;
+    assert_eq!(visible(&result.stdout), "84");
 }
 
 #[tokio::test]

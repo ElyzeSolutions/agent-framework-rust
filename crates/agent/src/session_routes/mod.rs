@@ -5,13 +5,13 @@ mod facts;
 
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{
     BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Session, Tool,
 };
 use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
 
 pub use builder::SessionRoutesBuilder;
 
@@ -60,7 +60,8 @@ struct Parts {
     default_route: Option<String>,
     key: String,
     owns_clients: bool,
-    is_closed: AtomicBool,
+    /// How many of the routes are closed.
+    closed: Mutex<usize>,
     info: ClientInfo,
     /// Some services keep a conversation by default and others do not.
     is_mixed: bool,
@@ -218,19 +219,21 @@ impl ChatClient for SessionRoutes {
             .map_or(Ok(None), |client| client.shell_tool(tool))
     }
 
-    /// Closes the clients when this one owns them, each one time. A second call does nothing, also on a copy.
+    /// Closes the clients when this one owns them, each one time. A second call does nothing, also on a copy. When somebody stopped to wait
+    /// for the first one, it goes on from there.
     fn close(&self) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
-            if !self.0.owns_clients || self.0.is_closed.swap(true, Ordering::AcqRel) {
+            if !self.0.owns_clients {
                 return Ok(());
             }
-            let mut closed: Vec<&Arc<dyn ChatClient>> = Vec::new();
+            let mut closed = self.0.closed.lock().await;
             let mut end = Ok(());
-            for Route { client, .. } in &self.0.routes {
-                if !closed.iter().any(|known| Arc::ptr_eq(known, client)) {
-                    closed.push(client);
-                    end = end.and(client.close().await);
+            while let Some((earlier, [route, ..])) = self.0.routes.split_at_checked(*closed) {
+                let is_same = |known: &Route| Arc::ptr_eq(&known.client, &route.client);
+                if !earlier.iter().any(is_same) {
+                    end = end.and(route.client.close().await);
                 }
+                *closed += 1;
             }
             end
         })

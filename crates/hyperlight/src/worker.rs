@@ -167,8 +167,12 @@ struct Open {
 }
 
 impl Open {
-    fn restored(mut self) -> Result<Self, SandboxError> {
-        self.sandbox.restore()?;
+    fn restored(
+        mut self,
+        control: &Control,
+        give_up: &(dyn Fn() + Sync),
+    ) -> Result<Self, SandboxError> {
+        control.prepare(give_up, || self.sandbox.restore())?;
         Ok(self)
     }
 }
@@ -215,12 +219,13 @@ impl Place {
     ) -> (Result<Report, HyperlightError>, bool) {
         job.control.begin();
         // A sandbox that cannot go back to its saved state is broken, and that is no fault of this run.
-        let ready = self.open.take().and_then(|open| open.restored().ok());
+        let ready = self.open.take();
+        let ready = ready.and_then(|open| open.restored(&job.control, give_up).ok());
         let open = match ready {
             Some(open) => Ok(open),
             None => self
                 .start(&job.control, give_up)
-                .and_then(|open| open.restored().map_err(failure)),
+                .and_then(|open| open.restored(&job.control, give_up).map_err(failure)),
         };
         let open = match open {
             Ok(open) => self.open.insert(open),
@@ -286,6 +291,15 @@ impl Place {
         domains: Vec<AllowedDomain>,
         give_up: &(dyn Fn() + Sync),
     ) -> Result<Open, SandboxError> {
+        control.check().map_err(|_| SandboxError::Interrupted)?;
+        let mut open = control.prepare(give_up, || self.open(domains))?;
+        control.run(&mut *open.sandbox, &self.runtime.guest().warm_up, give_up)?;
+        control.prepare(give_up, || open.sandbox.save())?;
+        control.check().map_err(|_| SandboxError::Interrupted)?;
+        Ok(open)
+    }
+
+    fn open(&self, domains: Vec<AllowedDomain>) -> Result<Open, SandboxError> {
         let failed = |error: io::Error| SandboxError::Failed(error.to_string());
         let folders = if self.plan.has_files {
             let folders = Folders::new().map_err(failed)?;
@@ -304,15 +318,11 @@ impl Place {
             domains,
             limits: self.plan.limits.clone(),
         };
-        let mut open = Open {
+        Ok(Open {
             sandbox: self.runtime.start(setup)?,
             host,
             folders,
-        };
-        control.run(&mut *open.sandbox, &self.runtime.guest().warm_up, give_up)?;
-        open.sandbox.save()?;
-        control.check().map_err(|_| SandboxError::Interrupted)?;
-        Ok(open)
+        })
     }
 }
 

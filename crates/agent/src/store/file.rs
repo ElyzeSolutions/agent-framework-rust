@@ -180,6 +180,11 @@ fn put_aside(path: &Path, bytes: &[u8], mover: &dyn MoveFile) -> io::Result<Opti
     // The name does not grow with the id: Windows can refuse long paths.
     let new = path.with_file_name(format!(".{}.corrupt", uuid::Uuid::new_v4().simple()));
     mover.move_file(path, &new)?;
+    if fs::read(&new)? != bytes {
+        // Another program saved a good session directly before the move.
+        put_back(path, &new, mover)?;
+        return Ok(None);
+    }
     // Safe in a log: `named` leaves out a name with an owner in it, and the name of `new` is random.
     tracing::warn!(
         "Session snapshot {} was corrupt; moved it aside to {} so the session can be created again.",
@@ -187,6 +192,21 @@ fn put_aside(path: &Path, bytes: &[u8], mover: &dyn MoveFile) -> io::Result<Opti
         new.display()
     );
     Ok(Some(new))
+}
+
+/// Gives a session that is not corrupt its place again. A still newer one stays there.
+fn put_back(path: &Path, aside: &Path, mover: &dyn MoveFile) -> io::Result<()> {
+    match fs::hard_link(aside, path) {
+        Err(error) if error.kind() != IoKind::AlreadyExists => {
+            // Some file systems have no links.
+            if path.try_exists()? {
+                fs::remove_file(aside)
+            } else {
+                mover.move_file(aside, path)
+            }
+        }
+        _ => fs::remove_file(aside),
+    }
 }
 
 /// The path of a snapshot for a log line. The name of a file with owners is Base32, so everybody could read who they are.

@@ -174,6 +174,13 @@ impl Providers {
         Self::new(providers)
     }
 
+    /// These providers with the messages of this run as the only history that the model reads. The input has the earlier turns.
+    pub(crate) fn with_own_messages(mut self, history: History) -> Self {
+        self.list.insert(0, Arc::new(history));
+        self.waiting = Arc::default();
+        self
+    }
+
     /// These providers without the histories that load messages.
     #[must_use]
     pub(crate) fn without_loading(mut self) -> Self {

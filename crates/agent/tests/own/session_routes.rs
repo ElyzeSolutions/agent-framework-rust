@@ -1,6 +1,8 @@
 //! A client that gives each session its own model.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agent_framework_agent::{ChatAgent, CurrentSession, SessionRoutes, child_values};
 use agent_framework_core::types::{Error, ErrorKind, Message, Result};
@@ -10,6 +12,7 @@ use agent_framework_core::{
 };
 use agent_framework_testkit::{FakeClient, in_time, kinds, saved_history, say, tool};
 use serde_json::{Value, json};
+use tokio::time::timeout;
 
 fn info_of(provider: &'static str) -> ClientInfo {
     ClientInfo {
@@ -238,6 +241,56 @@ async fn a_failed_end_does_not_leave_the_others_open() {
     let routes = routes.owns_clients(true).build().unwrap();
     assert!(routes.close().await.is_err());
     assert_eq!(*closed.lock().unwrap(), 2);
+}
+
+/// A client whose first end never comes.
+#[derive(Clone)]
+struct SlowEnd(FakeClient, Arc<AtomicU32>);
+
+impl ChatClient for SlowEnd {
+    fn info(&self) -> &ClientInfo {
+        self.0.info()
+    }
+
+    fn respond(&self, request: ChatRequest) -> ChatStream {
+        self.0.respond(request)
+    }
+
+    fn close(&self) -> BoxFuture<'_, Result<()>> {
+        Box::pin(async move {
+            if self.1.fetch_add(1, Ordering::SeqCst) == 0 {
+                std::future::pending::<()>().await;
+            }
+            Ok(())
+        })
+    }
+}
+
+/// The caller can stop to wait for the end. The next end goes on where the first one was.
+#[tokio::test]
+async fn a_dropped_end_leaves_no_client_open() {
+    let slow = || SlowEnd(client("one"), Arc::default());
+    let ends = |client: &SlowEnd| client.1.load(Ordering::SeqCst);
+    let (first, second) = (slow(), slow());
+    second.1.store(1, Ordering::SeqCst);
+    let routes = SessionRoutes::builder()
+        .route("a", first.clone())
+        .route("b", second.clone());
+    let routes = routes.owns_clients(true).build().unwrap();
+    let wait = Duration::from_millis(20);
+    assert!(timeout(wait, routes.close()).await.is_err());
+    let copy = routes.clone();
+    in_time(copy.close()).await.unwrap();
+    in_time(routes.close()).await.unwrap();
+    assert_eq!((ends(&first), ends(&second)), (2, 2));
+
+    let client = slow();
+    let agent = ChatAgent::builder(client.clone()).build().unwrap();
+    agent.open().await.unwrap();
+    assert!(timeout(wait, agent.close()).await.is_err());
+    in_time(agent.close()).await.unwrap();
+    in_time(agent.close()).await.unwrap();
+    assert_eq!(ends(&client), 2);
 }
 
 /// An agent of the program with its own loop gives the session itself.

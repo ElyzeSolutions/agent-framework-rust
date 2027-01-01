@@ -9,7 +9,7 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{Session, keys};
 use serde::{Deserialize, Serialize};
 
-use crate::run::Run;
+use crate::run::{Run, Setup};
 
 /// The entry in the session.
 #[derive(Default, Serialize, Deserialize)]
@@ -79,10 +79,18 @@ pub(super) fn forget_saved(session: &Session, saved: &[Message]) -> Result<()> {
     })
 }
 
+impl Setup {
+    /// The session that keeps the taken messages: the one of the caller, or else the one that they come from.
+    fn inbox_session(&self) -> Option<&Session> {
+        let source = || self.late_messages.as_ref()?.session();
+        self.caller_session().or_else(source)
+    }
+}
+
 impl Run {
     /// Takes over what earlier runs left. A run that still works keeps its messages.
     pub(crate) fn adopt_left(&self) -> Result<Vec<(String, Message)>> {
-        let Some(session) = self.setup.caller_session() else {
+        let Some(session) = self.setup.inbox_session() else {
             return Ok(Vec::new());
         };
         let has_left = session.read(keys::TAKEN_MESSAGES, |taken: Option<&Taken>| {
@@ -103,7 +111,7 @@ impl Run {
 
     /// Directly after the source gave the messages, and before it hears that the run took them.
     pub(crate) fn keep_taken(&self, messages: &[(String, Message)]) -> Result<()> {
-        let Some(session) = self.setup.caller_session().filter(|_| !messages.is_empty()) else {
+        let Some(session) = self.setup.inbox_session().filter(|_| !messages.is_empty()) else {
             return Ok(());
         };
         let messages = messages.iter().map(|(id, message)| One {
@@ -129,7 +137,7 @@ impl Run {
 
     /// An answer carried the messages of this run, or another record of the session has them now.
     pub(crate) fn forget_taken(&self) -> Result<()> {
-        let Some(session) = self.setup.caller_session() else {
+        let Some(session) = self.setup.inbox_session() else {
             return Ok(());
         };
         forget_of(session, &Arc::downgrade(&self.late.owner))

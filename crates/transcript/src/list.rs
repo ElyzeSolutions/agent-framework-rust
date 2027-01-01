@@ -128,7 +128,8 @@ impl MessageList {
     /// Replaces the messages of a range with other ones, for this call only. Each new message stands for all old ones together.
     ///
     /// So a middleware can cut one message into two, or join two into one, and a summary that compaction makes of the new messages
-    /// still goes back to the run. The new messages are hidden only when all old ones were.
+    /// still goes back to the run. The new messages are hidden only when all old ones were, and they are pinned when one old one
+    /// was.
     pub fn replace_range<M: Into<Arc<Message>>>(
         &mut self,
         range: Range<usize>,
@@ -144,9 +145,16 @@ impl MessageList {
         let hidden = old.first().filter(|_| old.iter().all(Entry::is_excluded));
         let reason = hidden.and_then(|entry| entry.marks.exclude_reason.clone());
         let is_hidden = hidden.is_some();
+        // The program needs the pinned part, and nobody knows which of the new messages has it.
+        let is_pinned = old.iter().any(|entry| entry.marks.pinned);
+        let ids = old
+            .iter()
+            .filter_map(|entry| entry.message.message_id.clone());
+        self.removed_ids.extend(ids);
         let new = messages.into_iter().map(|message| {
             let mut entry = Entry::new(message, Origin::ThisCall);
             entry.stands_for.extend(&keys);
+            entry.marks.pinned = is_pinned;
             if is_hidden {
                 entry.marks.excluded = true;
                 entry.marks.exclude_reason.clone_from(&reason);

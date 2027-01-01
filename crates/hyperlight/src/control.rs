@@ -75,29 +75,47 @@ impl Control {
         give_up: &(dyn Fn() + Sync),
     ) -> Result<RunResult, SandboxError> {
         self.check().map_err(|_| SandboxError::Interrupted)?;
-        self.state().is_done = false;
         let handle = sandbox.interrupt();
-        let result = thread::scope(|scope| {
+        let result = self.watched(Some(&*handle), give_up, || sandbox.run(code));
+        // Code that ended a moment too late is too late.
+        self.check().map_err(|_| SandboxError::Interrupted)?;
+        result
+    }
+
+    /// Does work that nobody can end, for example the start of a sandbox. `give_up` runs once when it goes on too long after the time.
+    pub(super) fn prepare<T>(
+        &self,
+        give_up: &(dyn Fn() + Sync),
+        work: impl FnOnce() -> Result<T, SandboxError>,
+    ) -> Result<T, SandboxError> {
+        self.watched(None, give_up, work)
+    }
+
+    fn watched<T>(
+        &self,
+        handle: Option<&dyn Interrupt>,
+        give_up: &(dyn Fn() + Sync),
+        work: impl FnOnce() -> Result<T, SandboxError>,
+    ) -> Result<T, SandboxError> {
+        self.state().is_done = false;
+        thread::scope(|scope| {
             // It tells the watcher also when the sandbox panics. Else the scope would wait for ever.
             let done = Done(self);
             let name = "hyperlight-watch".to_owned();
             let watcher = thread::Builder::new().name(name);
-            let watcher = watcher.spawn_scoped(scope, || self.watch(&*handle, give_up));
+            let watcher = watcher.spawn_scoped(scope, || self.watch(handle, give_up));
             let watcher = watcher.map_err(|error| SandboxError::Failed(error.to_string()))?;
-            let result = sandbox.run(code);
+            let result = work();
             drop(done);
             // After this, nobody can end the next run by mistake.
             match watcher.join() {
                 Ok(()) => result,
                 Err(panic) => resume_unwind(panic),
             }
-        });
-        // Code that ended a moment too late is too late.
-        self.check().map_err(|_| SandboxError::Interrupted)?;
-        result
+        })
     }
 
-    fn watch(&self, handle: &dyn Interrupt, give_up: &dyn Fn()) {
+    fn watch(&self, handle: Option<&dyn Interrupt>, give_up: &dyn Fn()) {
         let mut asked: Option<Instant> = None;
         let mut has_given_up = false;
         let mut state = self.state();
@@ -107,7 +125,7 @@ impl Control {
                 .map(|deadline| deadline.saturating_duration_since(Instant::now()));
             let pause = if state.is_stopped || left == Some(Duration::ZERO) {
                 drop(state);
-                if handle.kill() {
+                if handle.is_some_and(Interrupt::kill) {
                     return;
                 }
                 let asked = asked.get_or_insert_with(Instant::now);

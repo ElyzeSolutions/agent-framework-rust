@@ -284,3 +284,81 @@ async fn a_workflow_goes_on_in_another_process() {
     let result = result.await.unwrap();
     assert_eq!(result.outputs::<String>()[0], "go-start-end");
 }
+
+fn at(id: &str, timestamp: &str) -> WorkflowCheckpoint {
+    let mut one = checkpoint("wf", id);
+    one.previous_checkpoint_id = Some("root".into());
+    one.timestamp = timestamp.into();
+    one
+}
+
+async fn saved(all: &[WorkflowCheckpoint]) -> CosmosCheckpointStorage {
+    let storage = builder(&Fake::new()).build().unwrap();
+    for one in all {
+        storage.save(one).await.unwrap();
+    }
+    storage
+}
+
+/// The service sorts texts, and the text of a later time can come first.
+#[tokio::test]
+async fn the_time_counts_and_not_its_text() {
+    let storage = saved(&[
+        at("second", "2027-01-01T12:00:00.500Z"),
+        at("first", "2027-01-01T12:00:00Z"),
+        // 10:00 and 13:00 in UTC.
+        at("east", "2027-01-01T20:00:00+10:00"),
+        at("west", "2027-01-01T05:00:00-08:00"),
+    ])
+    .await;
+    let order = ["east", "first", "second", "west"];
+    let latest = storage.latest("wf").await.unwrap().unwrap();
+    assert_eq!(latest.checkpoint_id, "west");
+    assert_eq!(storage.list_ids("wf").await.unwrap(), order);
+    assert_eq!(storage.ids_after("wf", "root").await.unwrap(), order);
+    let all = storage.list("wf").await.unwrap();
+    let ids: Vec<_> = all.iter().map(|one| &*one.checkpoint_id).collect();
+    assert_eq!(ids, order);
+}
+
+#[tokio::test]
+async fn the_newest_time_is_found_behind_many_others() {
+    // All of them are before 04:00 in UTC, and their texts come first.
+    let mut all: Vec<_> = (10..60)
+        .map(|minute| {
+            let time = format!("2027-01-02T13:{minute}:00+10:00");
+            at(&format!("east-{minute}"), &time)
+        })
+        .collect();
+    all.push(at("old", "2026-12-01T00:00:00Z"));
+    all.push(at("newest", "2027-01-02T04:00:00+00:00"));
+    let storage = saved(&all).await;
+    let latest = storage.latest("wf").await.unwrap().unwrap();
+    assert_eq!(latest.checkpoint_id, "newest");
+
+    // A time that does not exist is older than each real one.
+    all.extend((10..30).map(|index| at(&format!("wrong-{index}"), "2027-02-30T00:00:00Z")));
+    let storage = saved(&all).await;
+    let latest = storage.latest("wf").await.unwrap().unwrap();
+    assert_eq!(latest.checkpoint_id, "newest");
+}
+
+/// The times that this framework writes have one form. Then one small question is enough to know that no other form hides a newer one.
+#[tokio::test]
+async fn many_checkpoints_of_one_day_are_not_all_read() {
+    let fake = Fake::new();
+    let storage = builder(&fake).build().unwrap();
+    for minute in 10..60 {
+        let time = format!("2027-01-02T13:{minute}:00.000001+00:00");
+        let one = at(&format!("cp-{minute}"), &time);
+        storage.save(&one).await.unwrap();
+    }
+    fake.forget();
+    let latest = storage.latest("wf").await.unwrap().unwrap();
+    assert_eq!(latest.checkpoint_id, "cp-59");
+    let queries = fake.queries();
+    let queries: Vec<_> = queries.iter().map(Seen::query).collect();
+    assert_eq!(queries.len(), 2, "{queries:?}");
+    assert!(queries[0].starts_with("SELECT TOP 10 * FROM"));
+    assert!(queries[1].starts_with("SELECT TOP 1 c.id FROM"));
+}

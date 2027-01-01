@@ -1670,6 +1670,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A save or a delete whose answer is lost is sent again.
 - When two workflows have a checkpoint with the same id, `delete` is an error. Python deletes one of the two.
 - `ids_after` lists the checkpoints that follow another one, as in .NET.
+- The newest checkpoint is the one with the latest time, also when the times have different zones or forms. Python takes the last text.
 
 ## Agents behind a server
 

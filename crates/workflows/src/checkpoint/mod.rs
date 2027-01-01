@@ -7,6 +7,7 @@ pub(crate) mod time;
 use std::collections::HashSet;
 use std::collections::btree_map::{BTreeMap, Entry};
 use std::fmt;
+use std::time::{Duration, SystemTime};
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
@@ -177,6 +178,28 @@ pub trait CheckpointStorage: Send + Sync {
             let all = self.list(workflow_name).await?;
             Ok(all.into_iter().map(|one| one.checkpoint_id).collect())
         })
+    }
+}
+
+/// The time in the text of a [`timestamp`](WorkflowCheckpoint::timestamp). Without a zone it is UTC. `None`: the text is no time.
+///
+/// A storage that sorts in its database needs it: two texts can have another order than their times, for example with two zones.
+///
+/// ```
+/// use agent_framework_workflows::checkpoint_time;
+///
+/// let east = checkpoint_time("2027-01-01T10:00:00+10:00");
+/// assert!(east < checkpoint_time("2027-01-01T09:00:00Z"));
+/// assert_eq!(checkpoint_time("2027-02-30T00:00:00Z"), None);
+/// ```
+#[must_use]
+pub fn checkpoint_time(timestamp: &str) -> Option<SystemTime> {
+    let micros = time::parse(timestamp)?;
+    let distance = Duration::from_micros(u64::try_from(micros.unsigned_abs()).ok()?);
+    if micros < 0 {
+        SystemTime::UNIX_EPOCH.checked_sub(distance)
+    } else {
+        SystemTime::UNIX_EPOCH.checked_add(distance)
     }
 }
 

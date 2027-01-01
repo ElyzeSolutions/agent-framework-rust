@@ -6,11 +6,15 @@ mod document;
 use std::fmt;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, SystemTime};
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::telemetry::{features, mark_feature_used};
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_workflows::{CheckpointStorage, WorkflowCheckpoint, latest_checkpoint};
+use agent_framework_transport::iso_time;
+use agent_framework_workflows::{
+    CheckpointStorage, WorkflowCheckpoint, checkpoint_time, latest_checkpoint,
+};
 use serde_json::Value;
 
 pub use builder::CosmosCheckpointStorageBuilder;
@@ -22,6 +26,9 @@ use document::failed;
 
 /// So many of the newest checkpoints are read first. Nearly always the newest one is alone at its time.
 const FIRST_LOOK: usize = 10;
+/// Times that do not have the form of Python and of this crate. Only with that form, the order of the texts is the order of the times.
+const OTHER_FORM: &str = " AND c.timestamp >= @floor AND (NOT ENDSWITH(c.timestamp, '+00:00') OR NOT CONTAINS(c.timestamp, 'T'))";
+const ID_AND_TIME: &str = "c.checkpoint_id, c.timestamp";
 /// So often a write starts again when its answer is lost.
 const MOST_TRIES: u32 = 6;
 
@@ -88,9 +95,9 @@ impl CosmosCheckpointStorage {
     /// The service did not answer the query.
     pub async fn ids_after(&self, workflow_name: &str, checkpoint_id: &str) -> Result<Vec<String>> {
         let filter = " AND c.previous_checkpoint_id = @previous_checkpoint_id";
-        let query = self.of_workflow("c.checkpoint_id", workflow_name, filter, "ASC");
+        let query = self.of_workflow(ID_AND_TIME, workflow_name, filter, "ASC");
         let query = query.with("@previous_checkpoint_id", checkpoint_id);
-        Ok(ids(&self.open().await?.query(&query).await?))
+        Ok(ids(in_order(self.open().await?.query(&query).await?)))
     }
 
     /// Ends the work, also of all copies. Later operations fail. It closes only a client that the storage made itself.
@@ -183,7 +190,7 @@ impl CosmosCheckpointStorage {
 
     async fn list_all(&self, workflow_name: &str) -> Result<Vec<WorkflowCheckpoint>> {
         let query = self.of_workflow("*", workflow_name, "", "ASC");
-        let found = self.open().await?.query(&query).await?;
+        let found = in_order(self.open().await?.query(&query).await?);
         let mut checkpoints = Vec::with_capacity(found.len());
         for document in found {
             // The text of an error can repeat a value of the state, so it is not in the log.
@@ -199,7 +206,7 @@ impl CosmosCheckpointStorage {
         Ok(checkpoints)
     }
 
-    /// One query reads the newest checkpoints. So a save or a delete at the same time cannot lead to an old one, or to none.
+    /// Nearly always one query reads the newest checkpoints. So a save or a delete at the same time cannot lead to an old one, or to none.
     async fn newest(&self, workflow_name: &str) -> Result<Option<WorkflowCheckpoint>> {
         let container = self.open().await?;
         let mut count = FIRST_LOOK;
@@ -207,18 +214,57 @@ impl CosmosCheckpointStorage {
             let select = format!("TOP {count} *");
             let query = self.of_workflow(&select, workflow_name, "", "DESC");
             let mut found = container.query(&query).await?;
-            let is_all = found.len() < count;
-            let time = |document: &Value| document.get("timestamp").cloned();
-            let newest = found.first().and_then(time);
-            let same = found.iter().take_while(|one| time(one) == newest).count();
-            if same == found.len() && !is_all {
-                // All of them have the same time, so there can be more.
-                count = count.saturating_mul(4);
-                continue;
+            let newest = found.iter().filter_map(time).max();
+            let last = found.last().filter(|_| found.len() >= count);
+            if let Some(last) = last {
+                let Some(newest) = newest else {
+                    return self.newest_of(&*container, workflow_name, "").await;
+                };
+                if time(last) == Some(newest) {
+                    // Others can have the same time.
+                    count = count.saturating_mul(4);
+                    continue;
+                }
+                let floor = floor(newest);
+                if timestamp(last) >= floor.as_str() {
+                    let query = self.of_workflow("TOP 1 c.id", workflow_name, OTHER_FORM, "DESC");
+                    let query = query.with("@floor", floor.as_str());
+                    if !container.query(&query).await?.is_empty() {
+                        return self.newest_of(&*container, workflow_name, &floor).await;
+                    }
+                }
             }
-            found.truncate(same);
+            found.retain(|one| time(one) == newest);
             let checkpoints: Result<Vec<_>> = found.into_iter().map(document::read).collect();
             return Ok(latest_checkpoint(checkpoints?));
+        }
+    }
+
+    /// Compares the times of all checkpoints from this text on, and reads the newest ones.
+    async fn newest_of(
+        &self,
+        container: &dyn Container,
+        workflow_name: &str,
+        floor: &str,
+    ) -> Result<Option<WorkflowCheckpoint>> {
+        loop {
+            let filter = " AND c.timestamp >= @floor";
+            let query = self.of_workflow("c.id, c.timestamp", workflow_name, filter, "DESC");
+            let all = container.query(&query.with("@floor", floor)).await?;
+            let newest = all.iter().filter_map(time).max();
+            let ids = all.iter().filter(|one| time(one) == newest);
+            let ids: Vec<Value> = ids.filter_map(|one| one.get("id").cloned()).collect();
+            if ids.is_empty() {
+                return Ok(None);
+            }
+            let filter = " AND ARRAY_CONTAINS(@ids, c.id)";
+            let query = self.of_workflow("*", workflow_name, filter, "DESC");
+            let found = container.query(&query.with("@ids", ids)).await?;
+            // Empty: somebody deleted them in the meantime.
+            if !found.is_empty() {
+                let checkpoints: Result<Vec<_>> = found.into_iter().map(document::read).collect();
+                return Ok(latest_checkpoint(checkpoints?));
+            }
         }
     }
 
@@ -252,9 +298,32 @@ fn workflow_name(document: &Value) -> Option<&str> {
     document.get("workflow_name").and_then(Value::as_str)
 }
 
-fn ids(found: &[Value]) -> Vec<String> {
-    let id = |document: &Value| Some(document.get("checkpoint_id")?.as_str()?.to_owned());
-    found.iter().filter_map(id).collect()
+fn timestamp(document: &Value) -> &str {
+    let text = document.get("timestamp").and_then(Value::as_str);
+    text.unwrap_or_default()
+}
+
+fn time(document: &Value) -> Option<SystemTime> {
+    checkpoint_time(timestamp(document))
+}
+
+/// The service sorts the texts of the times. Equal times keep its order.
+fn in_order(mut found: Vec<Value>) -> Vec<Value> {
+    found.sort_by_cached_key(time);
+    found
+}
+
+/// The start of the texts that can have this time or a later one: a zone moves the clock by less than one day.
+fn floor(time: SystemTime) -> String {
+    let before = time.checked_sub(Duration::from_hours(24));
+    let mut day = iso_time(before.unwrap_or(time), 0);
+    day.truncate("2027-01-01".len());
+    day
+}
+
+fn ids(found: Vec<Value>) -> Vec<String> {
+    let id = |document: Value| Some(document.get("checkpoint_id")?.as_str()?.to_owned());
+    found.into_iter().filter_map(id).collect()
 }
 
 impl CheckpointStorage for CosmosCheckpointStorage {
@@ -288,8 +357,8 @@ impl CheckpointStorage for CosmosCheckpointStorage {
     /// In order of time.
     fn list_ids<'a>(&'a self, workflow_name: &'a str) -> BoxFuture<'a, Result<Vec<String>>> {
         Box::pin(async move {
-            let query = self.of_workflow("c.checkpoint_id", workflow_name, "", "ASC");
-            Ok(ids(&self.open().await?.query(&query).await?))
+            let query = self.of_workflow(ID_AND_TIME, workflow_name, "", "ASC");
+            Ok(ids(in_order(self.open().await?.query(&query).await?)))
         })
     }
 }

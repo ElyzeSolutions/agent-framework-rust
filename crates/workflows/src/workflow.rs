@@ -122,7 +122,8 @@ impl Workflow {
         self.try_answer(request, answer)
     }
 
-    /// The same for a request that the caller has. It can also be one of a checkpoint that no run restored yet.
+    /// The same for a request that the caller has. It can also be one of a checkpoint that no run restored yet. When an executor of an
+    /// inner workflow asked, its own rules are only known after the restore, so the run checks them.
     ///
     /// # Errors
     ///
@@ -143,7 +144,10 @@ impl Workflow {
             _ => true,
         };
         if found.can_fit(wanted) && readable {
-            return self.check_answer(request, answer);
+            let open = self.asker(request);
+            // A request of a checkpoint is not open yet. It says itself who asked.
+            let source = open.or_else(|| self.graph().executor(&request.source_executor_id));
+            return source.map_or(Ok(()), |source| source.check_answer(request, answer));
         }
         let id = &request.request_id;
         let text =
@@ -151,13 +155,19 @@ impl Workflow {
         Err(Error::new(ErrorKind::InvalidValue, text))
     }
 
-    /// Asks the executor behind an open request whether the answer is good.
+    /// Asks the executor behind an open request of an outer workflow whether the answer is good.
     pub(crate) fn check_answer(&self, request: &RequestInfo, answer: &DataValue) -> Result<()> {
-        let open = self.open_requests();
-        // The outer workflow shows the request under its own executor. The inner one knows who asked.
-        let own = open.iter().find(|one| one.request_id == request.request_id);
-        let source = own.and_then(|own| self.graph().executor(&own.source_executor_id));
+        let source = self.asker(request);
         source.map_or(Ok(()), |source| source.check_answer(request, answer))
+    }
+
+    /// The executor behind an open request. An outer workflow shows the request under its own executor, and this one knows who asked.
+    fn asker(&self, request: &RequestInfo) -> Option<&Executor> {
+        let open = self.open_requests();
+        let own = open
+            .iter()
+            .find(|one| one.request_id == request.request_id)?;
+        self.graph().executor(&own.source_executor_id)
     }
 
     /// Forgets the messages that a run left between two executors, when somebody dropped the run in the middle. Then the workflow takes

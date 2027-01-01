@@ -187,6 +187,19 @@ fn a_function_for_tables_cannot_go_around_the_limit() {
     }
 }
 
+/// One replacement is little work, also in a text with many places.
+#[test]
+fn a_replacement_of_one_place_counts_one_time() {
+    let names = Record::new()
+        .with("text", "a".repeat(6_000))
+        .with("new", "b".repeat(6_000));
+    let eval = |formula: &str| Formula::parse(formula).unwrap().evaluate(&names);
+    let one = eval("Len(Substitute(text, \"a\", new, 1))").unwrap();
+    assert_eq!(one, Value::from(11_999));
+    let all = eval("Len(Substitute(text, \"a\", new))").unwrap_err();
+    assert_eq!(all.kind(), FormulaErrorKind::Limit);
+}
+
 #[test]
 fn a_long_page_takes_linear_time() {
     let start = Instant::now();

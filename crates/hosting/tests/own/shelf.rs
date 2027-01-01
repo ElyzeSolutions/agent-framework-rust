@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
 
 use agent_framework_hosting::{Owner, Shelf, ShelfLimits};
@@ -221,4 +222,31 @@ fn a_running_value_is_never_too_heavy() {
     shelf.put(("eva", 0), 1);
     assert_eq!(weights(&shelf, "ana"), [60]);
     assert_eq!(weights(&shelf, "eva"), [1]);
+}
+
+#[test]
+fn a_value_that_grows_here_is_weighed_again() {
+    let limits = ShelfLimits {
+        entries: 100,
+        idle: None,
+    };
+    let shelf = Shelf::new(limits).weighing(100, |one: &Arc<AtomicUsize>| one.load(Relaxed));
+    let first = Arc::new(AtomicUsize::new(10));
+    shelf.put("first", Arc::clone(&first));
+    shelf.put("second", Arc::new(AtomicUsize::new(10)));
+    shelf.weigh_again(&"nobody");
+    first.store(90, Relaxed);
+    shelf.weigh_again(&"first");
+    assert_eq!(shelf.len(), 2);
+
+    // It was not used since the other one came, but it is the one that grew.
+    first.store(91, Relaxed);
+    shelf.weigh_again(&"first");
+    assert!(shelf.get(&"second").is_none());
+    assert!(shelf.get(&"first").is_some());
+
+    first.store(1, Relaxed);
+    shelf.weigh_again(&"first");
+    shelf.put("third", Arc::new(AtomicUsize::new(99)));
+    assert_eq!(shelf.len(), 2);
 }

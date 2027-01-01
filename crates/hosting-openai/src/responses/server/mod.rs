@@ -41,6 +41,12 @@ pub struct ResponsesSettings {
     /// How many answers the server keeps for all owners together, and how long after their last use. An owner with many answers loses the
     /// own old ones, and an answer that still runs never makes room. When nobody uses it for too long, it goes away and its run stops.
     pub answers: ShelfLimits,
+    /// The most bytes of all answers together, as JSON with their inputs and events. Above it, the owner with the most bytes loses the
+    /// answer that was not used for the longest time.
+    ///
+    /// An answer that is larger alone still reaches its caller, but the server does not keep it. In the background, an input that is too
+    /// large is an error, and an answer that got too large stays until the next one comes.
+    pub answers_bytes: usize,
     /// How many answers of one owner can run in the background at the same time. One more gets the status 429.
     pub background: usize,
     /// How many answers of all owners together can run in the background. It counts as at least `background`.
@@ -69,11 +75,12 @@ impl ResponsesSettings {
 }
 
 impl Default for ResponsesSettings {
-    /// The options that tune the text, 1000 answers for one hour, 32 in the background for each owner and 128 for all, 1 MiB of events for each, and no steps of a workflow.
+    /// The options that tune the text, 1000 answers for one hour with 1 GiB together, 32 in the background for each owner and 128 for all, 1 MiB of events for each, and no steps of a workflow.
     fn default() -> Self {
         Self {
             allowed: AllowedOptions::default(),
             answers: ShelfLimits::default(),
+            answers_bytes: 1024 * 1024 * 1024,
             background: 32,
             background_all: 128,
             events: 1024 * 1024,
@@ -116,7 +123,9 @@ type Answers = Shelf<(Owner, String), Arc<Kept>>;
 fn answers(settings: &ResponsesSettings) -> Answers {
     let shelf = Answers::new(settings.answers).shared_by(|(owner, _)| Some(owner.clone()));
     // The places in the background limit the answers that run.
-    shelf.keeping(|kept| kept.record.is_running())
+    shelf
+        .keeping(|kept| kept.record.is_running())
+        .weighing(settings.answers_bytes, |kept| kept.bytes())
 }
 
 fn seats(settings: &ResponsesSettings) -> Seats {

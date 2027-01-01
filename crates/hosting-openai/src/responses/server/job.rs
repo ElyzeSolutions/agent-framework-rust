@@ -8,7 +8,9 @@ use agent_framework_core::types::{Error, ErrorKind, Message, Result};
 use agent_framework_core::{
     Agent, AgentStream, ChatOptions, RunRequest, Session, StopToken, Values,
 };
-use agent_framework_hosting::{AgentState, OpenSession, Outlet, Owner, new_id, unless_stopped};
+use agent_framework_hosting::{
+    AgentState, HostError, OpenSession, Outlet, Owner, new_id, unless_stopped,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -31,6 +33,14 @@ struct Known {
     up_to: Option<String>,
     /// The ids of all items that the agent knows.
     ids: BTreeSet<String>,
+    /// The items of the last run had no place in the conversation any more.
+    #[serde(default)]
+    is_full: bool,
+}
+
+fn too_long(error: &Error) -> bool {
+    let own = error.downcast_ref::<HostError>();
+    own.is_some_and(|own| own.code == HostError::too_long().code)
 }
 
 /// Which session the run needs.
@@ -143,6 +153,10 @@ impl Job {
             return Ok((Vec::new(), Known::default()));
         };
         let mut known: Known = session.get(KNOWN)?.unwrap_or_default();
+        if known.is_full {
+            let text = "The conversation has no place for more items.";
+            return Err(Error::new(ErrorKind::Storage, text).with_source(HostError::too_long()));
+        }
         let mut items = Vec::new();
         loop {
             // When somebody deleted this item, the page begins with the oldest one, and the ids say what is new.
@@ -212,9 +226,18 @@ async fn write(
     known
         .ids
         .extend(items.iter().map(|item| id_of(item).to_owned()));
-    if !talk.store.add(&talk.owner, &talk.id, items).await? {
-        let text = "The conversation was deleted while the agent worked.";
-        return Err(Error::new(ErrorKind::Storage, text));
+    match talk.store.add(&talk.owner, &talk.id, items).await {
+        Ok(true) => {}
+        Ok(false) => {
+            let text = "The conversation was deleted while the agent worked.";
+            return Err(Error::new(ErrorKind::Storage, text));
+        }
+        // The work is done, so the caller gets the answer. The next run says that the conversation is too long.
+        Err(error) if too_long(&error) => {
+            tracing::warn!("a conversation is too large and takes no new run");
+            known.is_full = true;
+        }
+        Err(error) => return Err(error),
     }
     session.set(KNOWN, known);
     Ok(())

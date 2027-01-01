@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_hosting::{AgentState, Owner, RecentSessions, ShelfLimits};
+use agent_framework_hosting_openai::Page;
 use agent_framework_hosting_openai::conversations::{ConversationsServer, MemoryConversations};
 use agent_framework_hosting_openai::responses::{
     ResponsesReply, ResponsesServer, ResponsesSettings,
@@ -140,4 +141,127 @@ async fn a_conversation_that_is_too_long_says_so() {
     let end = server.get(&ana, id).unwrap();
     assert_eq!(end["status"], "failed");
     assert_eq!(end["error"]["message"], expected);
+}
+
+/// An answer to an input of this length.
+async fn ask_long(server: &ResponsesServer, owner: &Owner, length: usize) -> String {
+    let body = fields(json!({"input": "x".repeat(length)}));
+    match in_time(server.create(owner, &body)).await.unwrap() {
+        ResponsesReply::Done(answer) => answer["id"].as_str().unwrap().to_owned(),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn with_bytes(agent: &ActingAgent, answers_bytes: usize) -> ResponsesServer {
+    let settings = ResponsesSettings {
+        answers_bytes,
+        ..ResponsesSettings::default()
+    };
+    ResponsesServer::new(AgentState::new(agent.clone())).settings(settings)
+}
+
+#[tokio::test]
+async fn the_answers_have_a_limit_in_bytes() {
+    let server = with_bytes(&ActingAgent::saying("ok"), 100_000);
+    let (ana, ben) = (owner("ana"), owner("ben"));
+    let of_ben = ask_long(&server, &ben, 10).await;
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        ids.push(ask_long(&server, &ana, 40_000).await);
+    }
+    server.get(&ana, &ids[0]).unwrap_err();
+    server.get(&ana, &ids[1]).unwrap();
+    server.get(&ben, &of_ben).unwrap();
+
+    // One that is too large alone reaches its caller, and pushes nobody out.
+    let large = ask_long(&server, &ana, 200_000).await;
+    assert_eq!(server.get(&ana, &large).unwrap_err().status, 404);
+    server.get(&ana, &ids[2]).unwrap();
+    // The session is there, so the conversation goes on.
+    let body = fields(json!({"input": "Hi", "previous_response_id": large}));
+    in_time(server.create(&ana, &body)).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_answer_in_the_background_counts_with_its_size_at_the_end() {
+    let long = "y".repeat(60_000);
+    let server = with_bytes(&ActingAgent::saying(&long), 300_000);
+    let ana = owner("ana");
+    let body = fields(json!({"input": "x".repeat(400_000), "background": true}));
+    let error = in_time(server.create(&ana, &body)).await.unwrap_err();
+    assert_eq!(
+        (error.status.as_u16(), &*error.message),
+        (
+            400,
+            "The input is too large for an answer in the background."
+        )
+    );
+
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        let id = begin(&server, &ana).await.unwrap();
+        let mut events = server.read_again(&ana, &id, None).unwrap();
+        while in_time(events.next()).await.is_some() {}
+        // The task measures the answer right after its last event.
+        tokio::task::yield_now().await;
+        ids.push(id);
+    }
+    server.get(&ana, &ids[0]).unwrap_err();
+    assert_eq!(server.get(&ana, &ids[2]).unwrap()["status"], "completed");
+}
+
+#[tokio::test]
+async fn the_conversations_have_a_limit_in_bytes() {
+    let store = MemoryConversations::default()
+        .conversation_bytes(60_000)
+        .total_bytes(100_000);
+    let store = Arc::new(store);
+    let talks = ConversationsServer::new(Arc::<MemoryConversations>::clone(&store));
+    let (ana, ben) = (owner("ana"), owner("ben"));
+    let item = |length: usize| {
+        let item = json!({"role": "user", "content": "x".repeat(length)});
+        fields(json!({"items": [item]}))
+    };
+    let of_ben = talks.create(&ben, &item(10)).await.unwrap();
+    let mut ids = Vec::new();
+    for _ in 0..3 {
+        // The items come later, so the size changes while the conversation is here.
+        let talk = talks.create(&ana, &fields(json!({}))).await.unwrap();
+        let id = talk["id"].as_str().unwrap().to_owned();
+        talks.add_items(&ana, &id, &item(40_000)).await.unwrap();
+        ids.push(id);
+    }
+    talks.get(&ana, &ids[0]).await.unwrap_err();
+    talks.get(&ana, &ids[1]).await.unwrap();
+    let of_ben = of_ben["id"].as_str().unwrap();
+    talks.get(&ben, of_ben).await.unwrap();
+
+    let error = talks.add_items(&ana, &ids[2], &item(40_000)).await;
+    let error = error.unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("context_length_exceeded"));
+    let items = talks.items(&ana, &ids[2], &Page::default()).await.unwrap();
+    let first = items["data"][0]["id"].as_str().unwrap();
+    // An item that goes makes room again.
+    talks.delete_item(&ana, &ids[2], first).await.unwrap();
+    let again = talks.add_items(&ana, &ids[2], &item(40_000)).await;
+    again.unwrap();
+}
+
+/// The same as for a session: the answer that makes it too large still arrives.
+#[tokio::test]
+async fn a_conversation_without_place_ends_after_the_answer() {
+    let store = Arc::new(MemoryConversations::default().conversation_bytes(1_000));
+    let state = AgentState::new(ActingAgent::saying("ok"));
+    let server =
+        ResponsesServer::new(state).conversations(Arc::<MemoryConversations>::clone(&store));
+    let talks = ConversationsServer::new(store);
+    let ana = owner("ana");
+    let talk = talks.create(&ana, &fields(json!({}))).await.unwrap();
+    let body = fields(json!({"input": "x".repeat(2_000), "conversation": talk["id"]}));
+    let reply = in_time(server.create(&ana, &body)).await.unwrap();
+    assert!(matches!(reply, ResponsesReply::Done(_)));
+
+    let body = fields(json!({"input": "Hi", "conversation": talk["id"]}));
+    let error = in_time(server.create(&ana, &body)).await.unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("context_length_exceeded"));
 }

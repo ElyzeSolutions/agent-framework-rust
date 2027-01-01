@@ -1,5 +1,6 @@
 //! The instances of a workflow, and to whom their open questions belong.
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -14,6 +15,8 @@ use tokio::sync::OwnedMutexGuard;
 const UNUSED: Duration = Duration::from_hours(7 * 24);
 /// The most threads of one scope. The one that was not used for the longest time goes first.
 const MOST_THREADS: usize = 1_000;
+/// The most threads of all scopes together. A workflow in memory has no size that could be measured, so only the number counts.
+const MOST_OF_ALL: usize = 10_000;
 
 /// The thread that got a question. Also an id that the server made counts, because the client got it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -173,7 +176,8 @@ impl Threads {
         self.known.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The instance of a thread. The first request makes it. `None`: the scope is full, and all its instances are at work.
+    /// The instance of a thread. The first request makes it. `None`: there is no place, and all instances that could
+    /// go are at work.
     pub(super) fn get(&self, thread: &Thread) -> Result<Option<Arc<Served>>> {
         let now = self.clock.now();
         let is_old =
@@ -184,7 +188,8 @@ impl Threads {
             return Ok(Some(Arc::clone(&entry.served)));
         }
         known.retain(|_, entry| !is_old(entry));
-        let Some(surplus) = surplus(&known, thread.scope.as_deref()) else {
+        let Some(surplus) = surplus(&known, thread.scope.as_deref(), MOST_THREADS, MOST_OF_ALL)
+        else {
             return Ok(None);
         };
         // First the new one: when it cannot be built, nobody loses a workflow for it.
@@ -214,13 +219,32 @@ impl Threads {
 }
 
 /// The threads that must go before one more has a place in this scope, the oldest first. `None`: too many of them are at work.
-fn surplus(known: &HashMap<Thread, Entry>, scope: Option<&str>) -> Option<Vec<Thread>> {
+///
+/// When only the place for all scopes is full, the scope with the most threads loses its oldest one that is free.
+fn surplus(
+    known: &HashMap<Thread, Entry>,
+    scope: Option<&str>,
+    most: usize,
+    most_of_all: usize,
+) -> Option<Vec<Thread>> {
     let in_scope = known
         .iter()
         .filter(|(one, _)| one.scope.as_deref() == scope);
-    let too_many = (in_scope.clone().count() + 1).saturating_sub(MOST_THREADS);
+    let too_many = (in_scope.clone().count() + 1).saturating_sub(most);
     if too_many == 0 {
-        return Some(Vec::new());
+        if known.len() < most_of_all {
+            return Some(Vec::new());
+        }
+        let mut counts: HashMap<Option<&str>, usize> = HashMap::new();
+        for thread in known.keys() {
+            *counts.entry(thread.scope.as_deref()).or_default() += 1;
+        }
+        let free = known.iter().filter(|(_, entry)| entry.is_free());
+        let (thread, _) = free.max_by_key(|(thread, entry)| {
+            let count = counts.get(&thread.scope.as_deref()).copied();
+            (count, Reverse(entry.used))
+        })?;
+        return Some(vec![thread.clone()]);
     }
     let mut free: Vec<_> = in_scope.filter(|(_, entry)| entry.is_free()).collect();
     if free.len() < too_many {
@@ -229,4 +253,50 @@ fn surplus(known: &HashMap<Thread, Entry>, scope: Option<&str>) -> Option<Vec<Th
     free.sort_unstable_by_key(|(_, entry)| entry.used);
     let oldest = free.into_iter().take(too_many);
     Some(oldest.map(|(thread, _)| thread.clone()).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use agent_framework_workflows::{Context, Executor, WorkflowBuilder};
+
+    use super::*;
+
+    fn workflow() -> Result<Workflow> {
+        let quiet = Executor::function("quiet", |_: String, _: Context| async { Ok(()) })?;
+        WorkflowBuilder::new(&quiet).build()
+    }
+
+    fn thread(scope: &str, id: &str) -> Thread {
+        Thread {
+            scope: Some(scope.to_owned()),
+            id: id.to_owned(),
+        }
+    }
+
+    #[test]
+    fn many_scopes_together_have_a_limit() {
+        let start = Instant::now();
+        let mut known = HashMap::new();
+        for (age, (scope, id)) in [("ben", "1"), ("ana", "1"), ("ana", "2"), ("eva", "1")]
+            .into_iter()
+            .enumerate()
+        {
+            let entry = Entry {
+                served: Arc::new(Served::new(workflow().unwrap())),
+                used: start + Duration::from_secs(age as u64),
+            };
+            known.insert(thread(scope, id), entry);
+        }
+        let gone = |known: &HashMap<_, _>, most| surplus(known, Some("leo"), 3, most);
+
+        assert_eq!(gone(&known, 5), Some(Vec::new()));
+        // Ana has the most, so her oldest one goes, and not the older one of ben.
+        assert_eq!(gone(&known, 4), Some(vec![thread("ana", "1")]));
+
+        let works = Arc::clone(&known[&thread("ana", "1")].served);
+        assert_eq!(gone(&known, 4), Some(vec![thread("ana", "2")]));
+        let others: Vec<_> = known.values().map(|one| Arc::clone(&one.served)).collect();
+        assert_eq!(gone(&known, 4), None);
+        drop((works, others));
+    }
 }

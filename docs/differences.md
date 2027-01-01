@@ -96,6 +96,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A detached run whose reader takes nothing for 60 seconds goes on without the reader. Python waits.
 - One scope can have a quarter of the detached runs (`max_detached_per_scope`). One more is a 429. In Python one person can take all places.
 - `MemorySnapshots` is full: the scope with the most threads loses its oldest one. Python drops the oldest one of all people.
+  All snapshots together have at most 1 GiB (`total_bytes`), and there the scope with the most bytes loses one. Python counts no bytes.
+  A snapshot that is larger alone is not saved, and the one before stays.
 - The last event of a run comes when the thread is free again, so the next request gets no 409.
 - When a person stops one call and allows another one of the same answer, the model reads "rejected by user" for the first one.
 - Arguments of a client for a call that never started are dropped, with a warning in the log.
@@ -123,7 +125,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   another person could go on with the state of the first one.
 - An executor cannot send `RUN_STARTED` or `RUN_FINISHED`.
 - The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. When
-  all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. Python keeps all.
+  all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. All scopes together have at most 10,000. A live workflow has no size
+  that can be measured, so this limit is a number of threads. Python keeps all.
+- The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
   `WORKFLOW_RESUME_NOT_FOUND`.
@@ -1372,6 +1376,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - What waits for one reader has a limit, 8 MiB without a setting. A reader that is further behind holds the agent for up to 5 seconds. When
   it still reads nothing, its stream ends with an error. The task goes on, and the reader can get it or subscribe to it again.
 - An agent can give its answer only at its end, also after updates that have only metadata or counts. The answer is not lost.
+- The ready store keeps at most 1000 tasks that ended. They and the tasks that wait for the caller have at most 1 GiB together
+  (`MemoryTaskStore::with_byte_limit`). Tasks that ended go first, then the ones that wait for the longest time. A task that works has no
+  limit, because it ends or waits soon. Python keeps all.
 
 **Conversions for a server of your own**
 
@@ -1700,6 +1707,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - All sessions in memory have at most 1 GiB together, and a program can change it. Above it, the owner with the most bytes loses the session
   that was not used for the longest time. A session with a run stays. In Python they grow without end.
 - All that a server keeps in memory has one limit for all owners. A busy owner loses the own old values, and not the ones of others.
+- The answers of the Responses server, the conversations in memory and the checkpoints of workflows in memory have a limit in bytes too:
+  1 GiB for each of these stores. Above it, the owner with the most bytes loses the value that was not used for the longest time. A program
+  can change it for the answers (`answers_bytes`) and the conversations (`total_bytes`). Python and .NET count no bytes.
+- An answer that is larger than its store alone still reaches its caller, and the server does not keep it. A conversation in memory has at
+  most 32 MiB. The run that makes it larger ends well, and the next one gets the error that the conversation is too long. Checkpoints
+  that are larger than their store alone go away after the turn, with a warning in the log.
 
 **Connections and errors**
 

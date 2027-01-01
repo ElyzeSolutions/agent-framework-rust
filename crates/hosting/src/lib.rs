@@ -36,7 +36,7 @@ pub use ids::{IdGenerator, new_id};
 pub use journal::{Journal, JournalReader, Missed};
 pub use owner::{Owner, scoped_session_key};
 pub use seats::{Seat, Seats};
-pub use sessions::RecentSessions;
+pub use sessions::{RecentSessions, json_bytes};
 pub use shelf::{Shelf, ShelfLimits};
 pub use state::{AgentState, OpenSession, unless_stopped};
 pub use turns::{TurnGuard, Turns};

@@ -1,10 +1,11 @@
 //! An answer that the server keeps for its owner.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::StopToken;
 use agent_framework_core::types::JsonMap;
-use agent_framework_hosting::{Journal, StopAtDrop};
+use agent_framework_hosting::{Journal, StopAtDrop, json_bytes};
 use serde_json::Value;
 
 use crate::responses::ResponseEvent;
@@ -17,6 +18,8 @@ pub(super) struct Kept {
     pub(super) record: Arc<Record>,
     /// The input, as items.
     pub(super) input: Vec<Value>,
+    /// The bytes of the input.
+    input_bytes: usize,
     pub(super) stop: StopToken,
     _stop: StopAtDrop,
 }
@@ -26,6 +29,7 @@ impl Kept {
         agent: String,
         record: Arc<Record>,
         input: Vec<Value>,
+        input_bytes: usize,
         stop: StopToken,
     ) -> Self {
         let at_drop = StopAtDrop(stop.clone());
@@ -33,9 +37,15 @@ impl Kept {
             agent,
             record,
             input,
+            input_bytes,
             stop,
             _stop: at_drop,
         }
+    }
+
+    /// The bytes of the input, the answer and its events.
+    pub(super) fn bytes(&self) -> usize {
+        self.input_bytes.saturating_add(self.record.bytes())
     }
 }
 
@@ -45,6 +55,13 @@ pub(super) struct Record {
     answer: Mutex<JsonMap>,
     /// Only an answer in the background has one.
     pub(super) journal: Option<Journal<ResponseEvent>>,
+    /// The bytes of the answer and its events when they were measured.
+    bytes: AtomicUsize,
+}
+
+/// The size of a value of the API. One without a JSON form would be too large for each store, and a [`Value`] always has one.
+pub(super) fn size_of(value: &(impl serde::Serialize + ?Sized)) -> usize {
+    json_bytes(value).unwrap_or(usize::MAX)
 }
 
 impl Record {
@@ -52,7 +69,19 @@ impl Record {
         Self {
             answer: Mutex::new(answer),
             journal,
+            bytes: AtomicUsize::new(0),
         }
+    }
+
+    /// Measures the answer. An answer that runs never makes room, so it needs this only at its end.
+    pub(super) fn measure(&self) {
+        let events = self.journal.as_ref().map_or(0, Journal::size);
+        let bytes = size_of(&*self.lock()).saturating_add(events);
+        self.bytes.store(bytes, Ordering::Relaxed);
+    }
+
+    pub(super) fn bytes(&self) -> usize {
+        self.bytes.load(Ordering::Relaxed)
     }
 
     fn lock(&self) -> MutexGuard<'_, JsonMap> {

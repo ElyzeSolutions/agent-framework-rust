@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_agent::{SessionKey, SessionStore};
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{BoxFuture, Session};
-use serde::Deserialize as _;
+use serde::{Deserialize as _, Serialize};
 use serde_json::Value;
 
 use crate::shelf::owner_of;
@@ -124,13 +124,9 @@ impl RecentSessions {
     }
 
     fn write(&self, key: &SessionKey, session: &Session) -> Result<()> {
-        let mut size = Size(0);
-        serde_json::to_writer(&mut size, session)?;
-        let row = if size.0 > self.bytes.min(self.total) {
-            tracing::warn!(
-                bytes = size.0,
-                "a session is too large and takes no new run"
-            );
+        let bytes = json_bytes(session)?;
+        let row = if bytes > self.bytes.min(self.total) {
+            tracing::warn!(bytes, "a session is too large and takes no new run");
             Row::TooLarge
         } else {
             let json = Arc::new(serde_json::to_value(session)?);
@@ -139,13 +135,24 @@ impl RecentSessions {
             session.set_store_note(IN_USE, Arc::clone(&in_use));
             Row::Kept {
                 json,
-                bytes: size.0,
+                bytes,
                 in_use,
             }
         };
         self.rows.put(key.clone(), row);
         Ok(())
     }
+}
+
+/// The size of a value as JSON, without a copy of it. It is the weight of the values that a server keeps in memory.
+///
+/// # Errors
+///
+/// The value has no JSON form.
+pub fn json_bytes(value: &(impl Serialize + ?Sized)) -> Result<usize> {
+    let mut size = Size(0);
+    serde_json::to_writer(&mut size, value)?;
+    Ok(size.0)
 }
 
 /// Counts bytes and keeps none.

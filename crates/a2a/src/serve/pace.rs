@@ -162,8 +162,13 @@ pub(super) fn read_ahead<T: Send + 'static>(
     .boxed()
 }
 
-/// The size of an event as JSON. That is about its size in the memory.
+/// The size of an event as JSON.
 fn size_of(event: &Result<StreamResponse, A2AError>) -> u32 {
+    u32::try_from(event.as_ref().map_or(0, json_bytes)).unwrap_or(u32::MAX)
+}
+
+/// The size of a value as JSON. That is about its size in the memory.
+pub(super) fn json_bytes<T: serde::Serialize>(value: &T) -> usize {
     struct Count(usize);
 
     impl io::Write for Count {
@@ -178,9 +183,7 @@ fn size_of(event: &Result<StreamResponse, A2AError>) -> u32 {
     }
 
     let mut count = Count(0);
-    if let Ok(event) = event {
-        // An event that has no JSON form cannot go out either.
-        let _ = serde_json::to_writer(&mut count, event);
-    }
-    u32::try_from(count.0).unwrap_or(u32::MAX)
+    // A value that has no JSON form cannot go out either.
+    let _ = serde_json::to_writer(&mut count, value);
+    count.0
 }

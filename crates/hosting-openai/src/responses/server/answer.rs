@@ -12,7 +12,7 @@ use tracing::Instrument as _;
 
 use super::approvals::{self, Origins};
 use super::job::{Job, Place, Reader};
-use super::kept::{EndAtDrop, Kept, Record};
+use super::kept::{EndAtDrop, Kept, Record, size_of};
 use super::{ResponseReader, ResponsesReply, ResponsesServer, failed};
 use crate::responses::{ResponseEvent, ResponseEvents};
 
@@ -90,10 +90,21 @@ impl Answer {
         Ok(())
     }
 
+    /// Keeps the answer. One that is larger than all answers together can be stays out, and its caller gets it all the same.
     fn keep(&self, agent: &str, record: Arc<Record>, input: Vec<Value>) {
-        let kept = Kept::new(agent.to_owned(), record, input, self.stop.clone());
-        let key = (self.owner.clone(), self.id.clone());
-        self.server.answers.put(key, Arc::new(kept));
+        let input_bytes = size_of(&input);
+        let bytes = input_bytes.saturating_add(record.bytes());
+        if bytes > self.server.settings.answers_bytes {
+            tracing::warn!(bytes, "an answer is too large and is not kept");
+            return;
+        }
+        let stop = self.stop.clone();
+        let kept = Kept::new(agent.to_owned(), record, input, input_bytes, stop);
+        self.server.answers.put(self.key(), Arc::new(kept));
+    }
+
+    fn key(&self) -> (Owner, String) {
+        (self.owner.clone(), self.id.clone())
     }
 
     /// The caller waits. The run has a task of its own, so it can save its session when the caller goes away.
@@ -125,6 +136,7 @@ impl Answer {
             };
             if keeps && error.is_none() {
                 let record = Record::new(events.answer().clone(), None);
+                record.measure();
                 self.keep(&agent, Arc::new(record), input);
             }
             let answer = error.map_or_else(|| Ok(events.answer().clone()), Err);
@@ -150,6 +162,11 @@ impl Answer {
         streams: bool,
         seat: Seat,
     ) -> HostResult<ResponsesReply> {
+        if size_of(&self.input) > self.server.settings.answers_bytes {
+            // The caller could never read the answer.
+            let text = "The input is too large for an answer in the background.";
+            return Err(HostError::invalid(text).with_param("input"));
+        }
         // A conversation can be busy, and the caller of an answer in the background does not wait.
         let early = match job.place {
             Place::Conversation => None,
@@ -166,7 +183,7 @@ impl Answer {
         self.keep(job.agent.name(), Arc::clone(&record), input);
         let task = async move {
             let end = EndAtDrop(Arc::clone(&record));
-            let reader = Reader::Record(record);
+            let reader = Reader::Record(Arc::clone(&record));
             let run = async {
                 let session = match early {
                     Some(session) => Ok(session),
@@ -190,6 +207,8 @@ impl Answer {
             drop(seat);
             reader.tell(last).await;
             drop(end);
+            record.measure();
+            self.server.answers.weigh_again(&self.key());
         };
         tokio::spawn(task.in_current_span());
         Ok(if streams {

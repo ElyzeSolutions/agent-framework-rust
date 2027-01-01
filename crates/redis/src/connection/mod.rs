@@ -141,7 +141,10 @@ impl RedisConnection {
         let config = AsyncConnectionConfig::new()
             .set_connection_timeout(Some(OPEN))
             .set_response_timeout(Some(self.0.limit));
-        let client = Client::open(address)?;
+        // The driver does not set it. Without it, the system can hold a small request back for 40 ms, until the server confirms the one
+        // before.
+        let tcp = address.tcp_settings().clone().set_nodelay(true);
+        let client = Client::open(address.set_tcp_settings(tcp))?;
         let connection = client.get_multiplexed_async_connection_with_config(&config);
         connection.await.map_err(not_opened)
     }

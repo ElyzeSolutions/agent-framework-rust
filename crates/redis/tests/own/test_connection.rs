@@ -2,7 +2,7 @@
 
 use std::error::Error as StdError;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use agent_framework_core::{BoxFuture, HistoryStore};
 use agent_framework_redis::{RedisConnection, RedisHistory, RedisSettings};
@@ -141,4 +141,42 @@ async fn a_server_that_is_not_there_is_an_error() {
     let connection = RedisConnection::new(&RedisSettings::new().url(url)).unwrap();
     let error = history_of(connection).load(&s1()).await.unwrap_err();
     assert_eq!(error.kind(), ErrorKind::Integration);
+}
+
+/// Without `TCP_NODELAY`, Linux holds a small request back until the server confirms the one before. That takes 40 ms when the server has
+/// no answer yet.
+#[tokio::test]
+async fn a_request_leaves_while_another_one_waits_for_its_answer() {
+    let session = s1();
+    let mut fastest = Duration::MAX;
+    // A busy computer can be slow too, but not each time.
+    for _ in 0..5 {
+        let fake = Fake::new().await;
+        let store = history(&fake);
+        // Linux confirms the first packets of a connection at once.
+        for _ in 0..30 {
+            load(&store).await;
+        }
+        fake.forget_commands();
+        fake.plan(|_| Trouble::Silence);
+        let arrive = async |count: usize| {
+            while fake.commands("LRANGE").len() < count {
+                tokio::task::yield_now().await;
+            }
+            Instant::now()
+        };
+        let second = async {
+            let start = arrive(1).await;
+            tokio::select! {
+                _ = store.load(&session) => panic!("the server says nothing"),
+                end = arrive(2) => end - start,
+            }
+        };
+        let time = tokio::select! {
+            _ = store.load(&session) => panic!("the server says nothing"),
+            time = second => time,
+        };
+        fastest = fastest.min(time);
+    }
+    assert!(fastest < Duration::from_millis(20), "{fastest:?}");
 }

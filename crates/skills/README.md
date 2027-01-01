@@ -15,6 +15,9 @@ fn skills() -> Result<SkillsProvider> {
 }
 ```
 
+`CachingSkillsSource` keeps one list for all callers. When a filter or a source depends on the person, set `with_key`. Without it, one
+person can get the skills of another one.
+
 ## Features
 
 - `files`: skills in folders. On by default.

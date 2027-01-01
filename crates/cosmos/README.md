@@ -13,6 +13,9 @@ fn history() -> Result<CosmosHistory> {
 }
 ```
 
+The memory uses the id of the session when its state has no `user_id`. Set `user_id` from the sign-in, and never from a message. Also use
+only ids of sessions that nobody else can choose.
+
 ## Features
 
 - `reqwest`: the ready way to send requests. On by default.

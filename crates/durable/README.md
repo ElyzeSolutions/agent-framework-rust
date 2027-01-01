@@ -17,6 +17,9 @@ fn tasks(agent: Arc<dyn Agent>) -> Result<Tasks> {
 }
 ```
 
+A run needs only its id: who knows the id can read, answer and end the run. This crate does not ask who it is, so the program must check
+it.
+
 ## Crates of others
 
 Types of these crates are in the interface. Use them from here, then your program needs no second version. A new major version of one of

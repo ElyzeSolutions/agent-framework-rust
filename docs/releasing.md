@@ -56,11 +56,14 @@ For all crates, use a token with only the scope `trusted-publishing`:
 .github/publish.sh list | while read -r _ name _; do
   body='{"github_config": {"crate": "'$name'", "repository_owner": "ElyzeSolutions", "repository_name": "agent-framework-rust",
     "workflow_filename": "release.yml", "environment": "crates-io"}}'
-  curl --fail --silent --show-error --output /dev/null --user-agent "release script" --header "Authorization: $TOKEN" --json "$body" \
-    https://crates.io/api/v1/trusted_publishing/github_configs || echo "$name failed"
+  printf 'Authorization: %s' "$TOKEN" |
+    curl --fail --silent --show-error --output /dev/null --user-agent "release script" --header @- --json "$body" \
+      https://crates.io/api/v1/trusted_publishing/github_configs || echo "$name failed"
   sleep 1
 done
 ```
+
+`curl` reads the token from its standard input. An argument of a program can be seen by the other users of the machine.
 
 After that:
 

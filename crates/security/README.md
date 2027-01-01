@@ -1,7 +1,11 @@
 # agent-framework-rust-security
 
 Security labels: they say whether somebody outside can have written a text, and who may read it. A tool call that does not fit them is
-refused. So a strange text cannot give orders, and private data does not leave.
+refused.
+
+Labels are about calls of tools. They do not stop a strange text from changing what the model answers, and they do not check the answer
+itself. Results of tools that nobody trusts are hidden from the model only while the conversation is still trusted, and the program can
+switch this off. So decide also who gets the answers of an agent that reads private data.
 
 ```rust
 use agent_framework_security::{Confidentiality, Integrity, Label, combine};

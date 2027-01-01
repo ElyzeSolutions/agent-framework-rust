@@ -2535,7 +2535,9 @@ framework, so a .NET program cannot read it.
   `CancelWorkflow`, messages with typed parts, `conversationId` of a function.
 - `agent.version` has no effect and gives a warning.
 - An answer with an error content fails the action. Python goes on with an empty text.
-- When a tool of an agent waits for a person, the workflow asks the outside. Python drops the question.
+- When a tool of an agent waits for a person, the workflow asks the outside. Python drops the question. Each `InvokeAzureAgent` runs its
+  agent in a new session. While the question is open, the saved run has this session with the record of the question, so the approved tool
+  runs one time, also after a restart.
 - A tool that the host runs, for example a browser, asks the outside for the result.
 - Function results and messages of an external answer reach the agent, without messages that have the role `system` or `developer`. Python
   passes on only the text.

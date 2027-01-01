@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use agent_framework_core::Session;
 use agent_framework_core::types::{Content, Message, Role};
 use agent_framework_workflows::{DataType, DataValue, WorkflowData};
 use serde::{Deserialize, Serialize};
@@ -102,9 +103,10 @@ pub(super) struct Rounds {
     pub(super) iteration: u64,
     #[serde(default)]
     pub(super) conversation: Option<String>,
-    /// True when the agent waits for a decision about a tool. Then it goes on also without `externalLoop`.
+    /// The session of an agent that waits for a decision about a tool. Then it goes on also without `externalLoop`. The session has the
+    /// record of the question, and only a tool with this record runs.
     #[serde(default)]
-    pub(super) is_waiting: bool,
+    pub(super) waiting: Option<Session>,
 }
 
 impl Rounds {

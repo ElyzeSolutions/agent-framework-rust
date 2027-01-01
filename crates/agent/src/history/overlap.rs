@@ -14,7 +14,7 @@ enum Identity<'a> {
 }
 
 /// The id. An empty one says nothing.
-fn id_of(message: &Message) -> Option<&str> {
+pub(super) fn id_of(message: &Message) -> Option<&str> {
     message.message_id.as_deref().filter(|id| !id.is_empty())
 }
 
@@ -39,7 +39,7 @@ impl<'a> Identity<'a> {
 /// A person can say "yes" two times. So one single message of a person without an id is no proof, and it is saved again.
 ///
 /// The answer of a store can get lost: then it has the messages of a run, and the next run brings the first ones of them again. The
-/// framework id of a call shows it.
+/// framework id of a call shows it, when the messages before the call are the stored ones too.
 ///
 /// It looks only at the end of the stored messages: a long history does not make a save slower.
 #[must_use]

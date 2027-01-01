@@ -5,6 +5,7 @@ mod messages;
 mod options;
 mod tools;
 
+use agent_framework_core::transcript::unique_call_ids;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions};
 use serde_json::Value;
@@ -34,7 +35,9 @@ pub(crate) fn write(request: &ChatRequest, model: Option<&str>) -> Result<JsonMa
     fields.insert("model".to_owned(), model.into());
     let streamed = request.delivery == Delivery::Streamed;
     fields.insert("stream".to_owned(), streamed.into());
-    let messages = messages::write(instructions(chosen)?, request.messages.visible());
+    let entries = unique_call_ids(request.messages.entries());
+    let visible = entries.iter().filter(|entry| !entry.is_excluded());
+    let messages = messages::write(instructions(chosen)?, visible.map(|entry| &*entry.message));
     fields.insert("messages".to_owned(), messages.into());
     tools::add(chosen, &mut fields)?;
     if let Some(format) = chosen.response_format.as_ref().and_then(format::write) {

@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use agent_framework_core::types::{Content, ErrorKind, Message};
+use agent_framework_core::types::{Content, ErrorKind, Message, Role};
 use agent_framework_core::{ChatOptions, ChatRequest, Environment, ResponseFormat, ToolChoice};
 use agent_framework_mistral::MistralChatClientBuilder;
 use http::StatusCode;
@@ -230,5 +230,41 @@ fn calls_in_several_messages_go_out_as_one() {
         let called: Vec<_> = calls.iter().map(|call| &call["id"]).collect();
         assert_eq!(called, ids);
         assert_eq!([&sent[2], &sent[3]].map(|it| &it["tool_call_id"]), ids);
+    }
+}
+
+/// Two open calls with one id of the provider. Only the framework id says which result is which.
+fn same_id_twice(call_id: &str) -> Vec<Message> {
+    let call = |own: &str, city: &str| {
+        let arguments = json!({"city": city}).to_string();
+        let mut call = Content::function_call(call_id, "weather", arguments);
+        call.as_function_call_mut().unwrap().id = Some(own.to_owned());
+        call
+    };
+    let result = |own: &str, text: &str| {
+        let mut result = Content::function_result(call_id, text);
+        result.as_function_result_mut().unwrap().id = Some(own.to_owned());
+        Message::tool(vec![result])
+    };
+    let calls = Message::new(Role::ASSISTANT, vec![call("A", "Rome"), call("B", "Bern")]);
+    vec![
+        Message::user("?"),
+        calls,
+        result("B", "rain"),
+        result("A", "sun"),
+    ]
+}
+
+#[test]
+fn a_result_goes_out_with_the_id_of_its_own_call() {
+    for id in ["aaaaaaaa1", "call_of_another_service"] {
+        let sent = messages(same_id_twice(id));
+        let calls = &sent[1]["tool_calls"];
+        assert_ne!(calls[0]["id"], calls[1]["id"]);
+        assert_eq!(calls[1]["id"].as_str().unwrap().len(), 9);
+        assert_eq!(sent[2]["content"], "rain");
+        assert_eq!(sent[2]["tool_call_id"], calls[1]["id"]);
+        assert_eq!(sent[3]["tool_call_id"], calls[0]["id"]);
+        assert_eq!(messages(same_id_twice(id)), sent);
     }
 }

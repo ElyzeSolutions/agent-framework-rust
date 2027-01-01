@@ -6,6 +6,7 @@ mod computer;
 mod copy;
 mod hosted;
 mod media;
+mod pairs;
 mod read;
 mod shown;
 mod text;
@@ -23,6 +24,7 @@ pub use hosted::{
     McpCall, McpResult, SearchCall, SearchResult, ShellCall, ShellOutput, ShellResult, ToolOutput,
 };
 pub use media::{HostedFile, HostedVectorStore, MediaContent};
+pub use pairs::OpenCalls;
 pub(crate) use read::read_contents;
 pub use shown::{SET_BY_THE_PROGRAM, shown_arguments};
 pub use text::{ConsentRequest, ErrorContent, ReasoningContent, TextContent};

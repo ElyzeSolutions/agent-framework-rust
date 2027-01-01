@@ -295,3 +295,45 @@ fn a_shell_output_of_null_is_empty() {
         expected
     );
 }
+
+/// Two open calls with one id of the provider. Only the framework id says which result is which.
+pub fn same_id_twice(call_id: &str) -> Vec<Message> {
+    let call = |own: &str, city: &str| {
+        let arguments = json!({"city": city}).to_string();
+        let mut call = Content::function_call(call_id, "weather", arguments);
+        call.as_function_call_mut().unwrap().id = Some(own.to_owned());
+        call
+    };
+    let result = |own: &str, text: &str| {
+        let mut result = Content::function_result(call_id, text);
+        result.as_function_result_mut().unwrap().id = Some(own.to_owned());
+        Message::tool(vec![result])
+    };
+    let calls = Message::new(Role::ASSISTANT, vec![call("A", "Rome"), call("B", "Bern")]);
+    vec![
+        Message::user("?"),
+        calls,
+        result("B", "rain"),
+        result("A", "sun"),
+    ]
+}
+
+#[test]
+fn a_result_goes_out_with_the_id_of_its_own_call() {
+    let sent = stateless(&same_id_twice("call_1"));
+    let of = |place: usize, field: &str| sent[place][field].clone();
+    assert_eq!(of(1, "call_id"), "call_1");
+    assert_ne!(of(2, "call_id"), "call_1");
+    assert_ne!(of(1, "id"), of(2, "id"));
+    assert_eq!(of(3, "output"), "rain");
+    assert_eq!(of(3, "call_id"), of(2, "call_id"));
+    assert_eq!(of(4, "call_id"), of(1, "call_id"));
+}
+
+/// The service has the calls, and it knows only its own ids.
+#[test]
+fn a_result_for_a_stored_conversation_keeps_the_id_of_the_service() {
+    let sent = continued(&same_id_twice("call_1"));
+    let ids = sent.iter().filter_map(|item| item.get("call_id"));
+    assert_eq!(ids.collect::<Vec<_>>(), ["call_1", "call_1"]);
+}

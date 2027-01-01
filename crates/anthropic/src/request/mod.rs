@@ -22,6 +22,7 @@ mod tools;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
+use agent_framework_core::transcript::unique_call_ids;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result};
 use agent_framework_core::{ChatOptions, ChatRequest, Instructions};
 use serde::ser::{Serialize, SerializeMap, Serializer};
@@ -131,7 +132,7 @@ impl Writer<'_> {
         let options = &request.options;
         options.validate()?;
         let mut fields = options::fields(options, self.model);
-        let written = messages::write(request.messages.entries())?;
+        let written = messages::write(&unique_call_ids(request.messages.entries()))?;
         add_system(options, written.system, &mut fields)?;
         if !fields.contains_key("model") {
             let text = "model must be a non-empty string";

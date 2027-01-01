@@ -4,7 +4,7 @@ use std::collections::{HashMap, VecDeque};
 
 use agent_framework_core::types::{
     Content, ContentKind, Error, ErrorKind, FunctionCall, FunctionResult, JsonMap, Letters,
-    Message, Result, Role, spaced_json,
+    Message, OpenCalls, Result, Role, spaced_json,
 };
 use serde_json::{Value, json};
 
@@ -31,8 +31,8 @@ pub(super) fn write<'a>(
     let mut system = Vec::new();
     let mut writer = Writer {
         signatures,
+        open: OpenCalls::default(),
         names: HashMap::new(),
-        own_names: HashMap::new(),
         nameless: VecDeque::new(),
     };
     let mut contents = Vec::new();
@@ -87,10 +87,10 @@ fn open_calls(content: &mut Value) -> Option<&mut Vec<Value>> {
 
 struct Writer<'a> {
     signatures: &'a Signatures,
-    /// The name of the function of each call. A result needs it.
+    /// The calls that wait for their result, with the name of the function. A result needs it.
+    open: OpenCalls<&'a str>,
+    /// The last name for each id, for a second result of the same call.
     names: HashMap<&'a str, &'a str>,
-    /// The same for the framework id with the id of the call. Two calls can have the same id of the provider.
-    own_names: HashMap<(&'a str, &'a str), &'a str>,
     /// The calls that came without an id, with the one that they got. Their results come in the same order.
     nameless: VecDeque<(String, &'a str)>,
 }
@@ -148,7 +148,7 @@ impl<'a> Writer<'a> {
         part: Option<&JsonMap>,
         signature: Option<String>,
     ) -> Result<Value> {
-        let id = if call.call_id.is_empty() {
+        let mut id = if call.call_id.is_empty() {
             generated_id()
         } else {
             call.call_id.clone()
@@ -162,9 +162,7 @@ impl<'a> Writer<'a> {
             self.nameless.push_back((id.clone(), &call.name));
         } else if !call.name.is_empty() {
             self.names.insert(&call.call_id, &call.name);
-            if let Some(own) = call.id.as_deref() {
-                self.own_names.insert((own, &call.call_id), &call.name);
-            }
+            id = self.open.open(call, &call.name);
         }
         let mut part = part
             .filter(|part| part.contains_key("functionCall"))
@@ -187,10 +185,11 @@ impl<'a> Writer<'a> {
             return Some(part);
         }
         let call_id = result.call_id.as_str();
-        let own = result.id.as_deref();
-        let own = own.and_then(|own| self.own_names.get(&(own, call_id)));
-        let known = own.or_else(|| self.names.get(call_id));
-        let known = known.map(|name| (result.call_id.clone(), *name));
+        let known = self.open.close(result);
+        let known = known.or_else(|| {
+            let name = self.names.get(call_id)?;
+            Some((result.call_id.clone(), *name))
+        });
         let known = known.or_else(|| {
             let is_nameless = result.call_id.is_empty();
             is_nameless.then(|| self.nameless.pop_front()).flatten()

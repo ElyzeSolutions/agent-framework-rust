@@ -25,6 +25,8 @@ pub(super) struct Pending {
 pub(super) struct Known {
     /// The id in the conversation.
     id: String,
+    /// The id of the framework.
+    own_id: Option<String>,
     /// The id for the service.
     sent: String,
     name: String,
@@ -46,6 +48,7 @@ impl Pending {
         self.taken.insert(sent.clone());
         self.calls.push_back(Known {
             id: call.call_id.clone(),
+            own_id: call.id.clone(),
             sent: sent.clone(),
             name: call.name.clone(),
         });
@@ -61,14 +64,16 @@ impl Pending {
         all.find(|id| !self.taken.contains(id)).unwrap_or(first)
     }
 
-    /// Takes the call of a result. A result without an id belongs to the oldest call.
-    pub(super) fn close(&mut self, id: &str) -> Option<Known> {
-        let known = if id.is_empty() {
-            self.calls.pop_front()
-        } else {
-            let place = self.calls.iter().position(|call| call.id == id)?;
-            self.calls.remove(place)
-        }?;
+    /// Takes the call of a result: the one with its framework id, else the oldest one with its id. A result without any id belongs to
+    /// the oldest call.
+    pub(super) fn close(&mut self, result: &FunctionResult) -> Option<Known> {
+        let id = result.call_id.as_str();
+        let is_same = |call: &Known| id.is_empty() || call.id == id;
+        let is_own = |call: &Known| call.own_id.is_some() && call.own_id == result.id;
+        let mut calls = self.calls.iter();
+        let own = calls.position(|call| call.id == id && is_own(call));
+        let place = own.or_else(|| self.calls.iter().position(is_same))?;
+        let known = self.calls.remove(place)?;
         self.taken.remove(&known.sent);
         Some(known)
     }

@@ -257,3 +257,42 @@ fn a_new_id_misses_all_open_calls_and_stays() {
     messages.extend(ids.iter().map(|id| tool_result(id, id)));
     assert_eq!(conversation(messages)[..3], sent[..3]);
 }
+
+/// The framework id of a result says to which call it belongs, also when the results come in another order.
+#[test]
+fn a_result_finds_the_call_with_its_framework_id() {
+    let named = |id: &str, mut content: Content| {
+        if let Some(call) = content.as_function_call_mut() {
+            call.id = Some(id.to_owned());
+        } else if let Some(result) = content.as_function_result_mut() {
+            result.id = Some(id.to_owned());
+        }
+        content
+    };
+    let messages = || {
+        vec![
+            Message::user("go"),
+            assistant(vec![named("A", call("p", "a")), named("B", call("p", "b"))]),
+            Message::new(
+                Role::TOOL,
+                vec![
+                    named("B", Content::function_result("p", "of b")),
+                    named("A", Content::function_result("p", "of a")),
+                ],
+            ),
+        ]
+    };
+    let sent = conversation(messages());
+    let ids = [0, 1].map(|n| sent[1]["content"][n]["toolUse"]["toolUseId"].clone());
+    let results = [0, 1].map(|n| sent[2]["content"][n]["toolResult"].clone());
+    assert_eq!(results[0]["content"], json!([{"text": "of b"}]));
+    assert_eq!(results[0]["toolUseId"], ids[1]);
+    assert_eq!(results[1]["toolUseId"], ids[0]);
+    let options = ChatOptions {
+        tool_choice: Some(ToolChoice::NONE),
+        ..ChatOptions::default()
+    };
+    let as_text = &fields(&ChatRequest::new(messages(), options))["messages"][2]["content"];
+    assert_eq!(as_text[0]["text"], "[Result of the tool b: of b]");
+    assert_eq!(as_text[1]["text"], "[Result of the tool a: of a]");
+}

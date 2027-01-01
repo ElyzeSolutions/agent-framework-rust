@@ -54,6 +54,16 @@ fn differences() -> Vec<(&'static str, Value)> {
                 "strict": false,
             }}}),
         ),
+        // The service finds the call of a result only by this id. Python sends the same one two times.
+        (
+            "two calls with the same id",
+            json!({"input": [
+                {"type": "function_call", "id": "fc_call_1", "call_id": "call_1", "name": "f", "arguments": "{}"},
+                {"type": "function_call", "id": "fc_call_1-2", "call_id": "call_1-2", "name": "f", "arguments": "{}"},
+                {"type": "function_call_output", "call_id": "call_1", "output": "ok"},
+                {"type": "function_call_output", "call_id": "call_1-2", "output": "ok"},
+            ]}),
+        ),
     ]
 }
 

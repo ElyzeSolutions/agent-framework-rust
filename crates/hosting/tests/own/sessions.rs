@@ -135,6 +135,43 @@ async fn the_sessions_in_memory_have_a_limit() {
     assert_eq!(run(&state, "ana", "chat-0").await.unwrap(), 1);
 }
 
+/// The id of the key belongs to the conversation that the person left. A store in memory can forget the new session, and a history
+/// outside of the agent still has the old messages under that id.
+#[tokio::test]
+async fn a_forgotten_session_does_not_bring_the_old_conversation_back() {
+    let limits = ShelfLimits {
+        entries: 2,
+        idle: None,
+    };
+    let agent = ActingAgent::saying("ok");
+    let state = AgentState::new(agent.clone()).sessions(Arc::new(RecentSessions::new(limits)));
+    let ids = || {
+        let requests = agent.requests().into_iter();
+        let ids = requests.map(|run| run.session.unwrap().id().to_owned());
+        ids.collect::<Vec<_>>()
+    };
+    let key = state.key(&owner("ana"), "chat").unwrap();
+    let stop = StopToken::new();
+    run(&state, "ana", "chat").await.unwrap();
+    state.start_again(&key, &stop).await.unwrap();
+    run(&state, "ana", "chat").await.unwrap();
+    for at in 0..3 {
+        run(&state, "ana", &format!("other-{at}")).await.unwrap();
+    }
+    assert!(state.open_known(&key, &stop).await.unwrap().is_none());
+    assert_eq!(run(&state, "ana", "chat").await.unwrap(), 1);
+    let ids = ids();
+    let (old, new, last) = (&ids[0], &ids[1], ids.last().unwrap());
+    assert_ne!(old, new);
+    assert_eq!(new, last);
+    assert_eq!(state.session(&key).await.unwrap().id(), new);
+
+    // Another new conversation is another one again.
+    state.start_again(&key, &stop).await.unwrap();
+    let again = state.session(&key).await.unwrap();
+    assert!(again.id() != old && again.id() != new);
+}
+
 #[tokio::test]
 async fn a_factory_that_failed_is_asked_again() {
     let calls = std::sync::atomic::AtomicUsize::new(0);

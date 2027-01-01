@@ -18,6 +18,7 @@ mod ids;
 mod journal;
 pub mod options;
 mod owner;
+mod restarts;
 mod seats;
 mod sessions;
 mod shelf;

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use agent_framework_core::types::{Error, JsonMap};
 use agent_framework_core::{StopToken, Tool, ToolContext, ToolError};
 use agent_framework_tools::code_act::{
-    CodeActError, CodeActLimits, CodeActOptions, FileMount, ValidationOptions,
+    CodeActApproval, CodeActError, CodeActLimits, CodeActOptions, FileMount, ValidationOptions,
 };
 use serde_json::{Value, json};
 use tempfile::tempdir;
@@ -32,6 +32,18 @@ fn limited(change: impl FnOnce(&mut CodeActLimits)) -> CodeActOptions {
 
 async fn ended(id: u32) {
     until("end of the job", || !is_alive(id)).await;
+}
+
+/// This is no sandbox, so a person decides unless the program says otherwise.
+#[test]
+fn each_run_of_local_code_needs_an_approval() {
+    let usual = function(CodeActOptions::default());
+    assert!(usual.spec().needs_approval);
+    let chosen = CodeActOptions {
+        approval: CodeActApproval::FromTools,
+        ..CodeActOptions::default()
+    };
+    assert!(!function(chosen).spec().needs_approval);
 }
 
 #[tokio::test]

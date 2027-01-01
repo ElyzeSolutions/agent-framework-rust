@@ -5,7 +5,8 @@
 //!
 //! **This is no sandbox.** The code runs in its own Python process, without the variables of this one, with limits, and after a check of what
 //! it uses. All that finds mistakes. It does not hold somebody who wants to get out. So the program must run where the code can do no harm:
-//! in a container, in a virtual machine, or as a hosted agent.
+//! in a container, in a virtual machine, or as a hosted agent. A person approves each run, unless the program chooses
+//! [`CodeActApproval::FromTools`].
 
 mod bridge;
 mod error;

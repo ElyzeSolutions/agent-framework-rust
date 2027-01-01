@@ -1490,6 +1490,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 ## Local shell and shell in a container
 
+- Local Python code of the model needs an approval for each run. In .NET only the approvals of its tools count, and a program gets this rule
+  with `CodeActApproval::FromTools`.
 - A persistent shell counts as a memory of its agent, because its folder and its variables stay. So a server for several people refuses
   the agent.
 - The log does not show a folder that the model chose.

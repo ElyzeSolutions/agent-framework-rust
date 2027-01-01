@@ -343,7 +343,7 @@ names = [
   "call_ids/same_in_one_batch",
 ]
 group = "wanted"
-reason = "Two streamed calls under one `call_id` both run, as without a stream. In a stream Python loses the first one."
+reason = "Two streamed calls under one `call_id` both run, as without a stream. In a stream Python loses the first one. The next request gives the second call an id of its own, and Python sends the same id two times."
 
 [[scenario]]
 names = [

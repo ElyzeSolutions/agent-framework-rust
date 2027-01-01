@@ -1,11 +1,14 @@
+whole.turns[0].requests[1].body.input[2].call_id: expected "call_x", got "call_x-2"
+whole.turns[0].requests[1].body.input[4].call_id: expected "call_x", got "call_x-2"
 stream.turns[0].requests[1].body.input[1].arguments: expected "{\"city\":\"Basel\"}", got "{\"city\":\"Bern\"}"
 stream.turns[0].requests[1].body.input[2].arguments: expected nothing, got "{\"city\":\"Basel\"}"
+stream.turns[0].requests[1].body.input[2].call_id: expected "call_x", got "call_x-2"
 stream.turns[0].requests[1].body.input[2].id: expected nothing, got "fc_1_1"
 stream.turns[0].requests[1].body.input[2].name: expected nothing, got "get_weather"
 stream.turns[0].requests[1].body.input[2].output: expected "Rain", got nothing
 stream.turns[0].requests[1].body.input[2].type: expected "function_call_output", got "function_call"
 stream.turns[0].requests[1].body.input[3]: expected nothing, got {"call_id":"call_x","output":"Rain","type":"function_call_output"}
-stream.turns[0].requests[1].body.input[4]: expected nothing, got {"call_id":"call_x","output":"Sun","type":"function_call_output"}
+stream.turns[0].requests[1].body.input[4]: expected nothing, got {"call_id":"call_x-2","output":"Sun","type":"function_call_output"}
 stream.turns[0].response.messages[0].contents[0].arguments: expected "{\"city\":\"Basel\"}", got "{\"city\":\"Bern\"}"
 stream.turns[0].response.messages[0].contents[1]: expected nothing, got {"additional_properties":{"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1","output_index":1},"output_index":1},"arguments":"{\"city\":\"Basel\"}","call_id":"call_x... (243 characters) #78ba21e42511654c
 stream.turns[0].response.messages[1].contents[1]: expected nothing, got {"additional_properties":{"fc_id":"fc_1_1","openai":{"item_id":"fc_1_1","output_index":1},"output_index":1},"call_id":"call_x","id":"af-call-<id-2>","items":[{"... (255 characters) #0e3a60347f4d7993

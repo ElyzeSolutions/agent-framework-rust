@@ -1,6 +1,5 @@
 //! A real child process. It is a small script, never GitHub Copilot.
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
@@ -24,8 +23,15 @@ done
 /// An agent whose program is this script. It works in the folder.
 fn agent(folder: &TempDir, script: &str, options: ProgramOptions) -> GitHubCopilotAgent {
     let file = folder.path().join("copilot");
-    std::fs::write(&file, format!("#!/bin/sh\n{script}")).unwrap();
-    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // A child writes it. Linux starts no file that is open for writing, and a program that another test starts in the same moment would
+    // inherit an open file of this process.
+    let mut writer = Command::new("sh");
+    writer.args([
+        "-c",
+        r#"printf '#!/bin/sh\n%s' "$1" > "$0" && chmod 755 "$0""#,
+    ]);
+    let status = writer.arg(&file).arg(script).status().unwrap();
+    assert!(status.success());
     let options = ProgramOptions {
         cli_path: Some(file),
         folder: Some(folder.path().into()),

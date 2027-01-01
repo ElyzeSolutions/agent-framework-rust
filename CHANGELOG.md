@@ -4,7 +4,7 @@
 
 ## 0.1.0
 
-Released on 2026-12-31.
+Released on 2027-01-01.
 
 - First version.
 - The package `agent-framework-rust` has all parts behind features, so a program needs one dependency. Without a feature it has agents, tools and sessions, and no HTTP client.

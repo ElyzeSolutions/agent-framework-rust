@@ -1,12 +1,11 @@
 //! The last state of each conversation.
 
-use std::cmp::Reverse;
-use std::collections::{BTreeMap, HashMap};
 use std::fmt;
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
+use agent_framework_hosting::{Owner, Shelf, ShelfLimits, json_bytes};
 use serde::{Deserialize, Serialize};
 
 use super::ThreadKey;
@@ -59,7 +58,7 @@ pub trait SnapshotStore: Send + Sync {
 }
 
 #[deny(clippy::missing_trait_methods)]
-impl<S: SnapshotStore + ?Sized> SnapshotStore for std::sync::Arc<S> {
+impl<S: SnapshotStore + ?Sized> SnapshotStore for Arc<S> {
     fn save<'a>(
         &'a self,
         key: &'a ThreadKey,
@@ -83,19 +82,19 @@ impl<S: SnapshotStore + ?Sized> SnapshotStore for std::sync::Arc<S> {
 
 /// Keeps snapshots in the memory of this process. It is for a test and for one machine: a restart loses all.
 ///
-/// When it is full, the scope with the most threads loses the one that was saved the longest time ago. So a person with many threads
-/// pushes out own ones, and not the one of another person.
+/// When it is full, the scope with the most threads loses the one that was not used for the longest time. So a person with many threads
+/// pushes out own ones, and not the one of another person. The bytes of all snapshots together have a limit too, and there the scope
+/// with the most bytes loses a thread.
 pub struct MemorySnapshots {
     max: usize,
-    kept: Mutex<Kept>,
+    total: usize,
+    kept: Shelf<ThreadKey, Arc<Kept>>,
 }
 
-#[derive(Default)]
 struct Kept {
-    snapshots: HashMap<ThreadKey, (u64, ThreadSnapshot)>,
-    /// The keys of each scope in the order of the last save. No scope is empty.
-    scopes: HashMap<String, BTreeMap<u64, ThreadKey>>,
-    next: u64,
+    key: ThreadKey,
+    snapshot: ThreadSnapshot,
+    bytes: usize,
 }
 
 impl MemorySnapshots {
@@ -105,10 +104,7 @@ impl MemorySnapshots {
     /// A store for [`DEFAULT_MAX`](Self::DEFAULT_MAX) threads.
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            max: Self::DEFAULT_MAX,
-            kept: Mutex::default(),
-        }
+        Self::of(Self::DEFAULT_MAX)
     }
 
     /// A store for this number of threads of all scopes together.
@@ -121,11 +117,48 @@ impl MemorySnapshots {
             let text = "max_snapshots must be greater than 0.";
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
-        Ok(Self { max, ..Self::new() })
+        Ok(Self::of(max))
     }
 
-    fn lock(&self) -> MutexGuard<'_, Kept> {
-        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
+    fn of(max: usize) -> Self {
+        let limits = ShelfLimits {
+            entries: max,
+            idle: None,
+        };
+        let kept = Shelf::new(limits).shared_by(|key: &ThreadKey| Owner::new(key.scope()).ok());
+        Self {
+            max,
+            total: usize::MAX,
+            kept,
+        }
+        .total_bytes(1024 * 1024 * 1024)
+    }
+
+    /// The most bytes of the JSON of all snapshots together. Without this setting: 1 GiB. To save a snapshot that is larger alone is an
+    /// error, and the last one of its thread stays.
+    ///
+    /// Call it before the first snapshot.
+    #[must_use]
+    pub fn total_bytes(mut self, most: usize) -> Self {
+        self.total = most;
+        self.kept = self.kept.weighing(most, |kept| kept.bytes);
+        self
+    }
+
+    fn keep(&self, key: &ThreadKey, snapshot: ThreadSnapshot) -> Result<()> {
+        let bytes = json_bytes(&snapshot)?;
+        if bytes > self.total {
+            let text = "The snapshot is larger than the store of the snapshots allows.";
+            return Err(Error::new(ErrorKind::Storage, text));
+        }
+        let key = key.clone();
+        let kept = Kept {
+            key: key.clone(),
+            snapshot,
+            bytes,
+        };
+        self.kept.put(key, Arc::new(kept));
+        Ok(())
     }
 }
 
@@ -139,33 +172,9 @@ impl fmt::Debug for MemorySnapshots {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MemorySnapshots")
             .field("max", &self.max)
-            .field("threads", &self.lock().snapshots.len())
+            .field("total_bytes", &self.total)
+            .field("threads", &self.kept.len())
             .finish_non_exhaustive()
-    }
-}
-
-impl Kept {
-    fn remove(&mut self, key: &ThreadKey) -> bool {
-        let old = self.snapshots.remove(key);
-        if let Some((place, _)) = &old
-            && let Some(own) = self.scopes.get_mut(key.scope())
-        {
-            own.remove(place);
-            if own.is_empty() {
-                self.scopes.remove(key.scope());
-            }
-        }
-        old.is_some()
-    }
-
-    /// The thread that goes when the store is full: the oldest one of the scope with the most threads.
-    fn oldest_of_the_largest(&self) -> Option<ThreadKey> {
-        let first = |own: &BTreeMap<u64, ThreadKey>| Some(*own.first_key_value()?.0);
-        let largest = self
-            .scopes
-            .values()
-            .max_by_key(|own| (own.len(), Reverse(first(own))))?;
-        largest.first_key_value().map(|(_, key)| key.clone())
     }
 }
 
@@ -175,35 +184,15 @@ impl SnapshotStore for MemorySnapshots {
         key: &'a ThreadKey,
         snapshot: ThreadSnapshot,
     ) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            let mut kept = self.lock();
-            kept.remove(key);
-            let place = kept.next;
-            kept.next += 1;
-            let own = kept.scopes.entry(key.scope().to_owned()).or_default();
-            own.insert(place, key.clone());
-            kept.snapshots.insert(key.clone(), (place, snapshot));
-            while kept.snapshots.len() > self.max
-                && let Some(oldest) = kept.oldest_of_the_largest()
-            {
-                kept.remove(&oldest);
-            }
-            Ok(())
-        })
+        Box::pin(async move { self.keep(key, snapshot) })
     }
 
     fn load<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<Option<ThreadSnapshot>>> {
-        Box::pin(async move {
-            let kept = self.lock();
-            Ok(kept
-                .snapshots
-                .get(key)
-                .map(|(_, snapshot)| snapshot.clone()))
-        })
+        Box::pin(async move { Ok(self.kept.get(key).map(|kept| kept.snapshot.clone())) })
     }
 
     fn delete<'a>(&'a self, key: &'a ThreadKey) -> BoxFuture<'a, Result<bool>> {
-        Box::pin(async move { Ok(self.lock().remove(key)) })
+        Box::pin(async move { Ok(self.kept.remove(key).is_some()) })
     }
 
     fn clear<'a>(&'a self, scope: Option<&'a str>) -> BoxFuture<'a, Result<()>> {
@@ -212,14 +201,9 @@ impl SnapshotStore for MemorySnapshots {
                 let text = "scope must be a non-empty string.";
                 return Err(Error::new(ErrorKind::InvalidValue, text));
             }
-            let mut kept = self.lock();
-            let Some(scope) = scope else {
-                kept.snapshots.clear();
-                kept.scopes.clear();
-                return Ok(());
-            };
-            for key in kept.scopes.remove(scope).unwrap_or_default().values() {
-                kept.snapshots.remove(key);
+            let is_wanted = |key: &ThreadKey| scope.is_none_or(|scope| key.scope() == scope);
+            for kept in self.kept.find(is_wanted) {
+                self.kept.remove(&kept.key);
             }
             Ok(())
         })

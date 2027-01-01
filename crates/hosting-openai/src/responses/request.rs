@@ -33,16 +33,26 @@ impl From<ResponsesRun> for RunRequest {
 /// Turns the body of a request into a run.
 ///
 /// The options come from the caller, so only the ones that `allowed` lets through reach the run. What the request goes on with is
-/// not a part of the run: see [`responses_session_id`](super::responses_session_id).
+/// not a part of the run: see [`responses_session_id`](super::responses_session_id). Messages with the role `system` or `developer` are
+/// left out without [`AllowedOptions::trust_client_instructions`].
 ///
 /// # Errors
 ///
 /// The input, an option or the id of an older answer has a wrong form.
 pub fn responses_to_run(body: &JsonMap, allowed: &AllowedOptions) -> HostResult<ResponsesRun> {
+    read(body, &allowed.messages_in(body, "input"), allowed)
+}
+
+/// The same, for an input that somebody cleaned already.
+pub(super) fn read(
+    body: &JsonMap,
+    input: &Value,
+    allowed: &AllowedOptions,
+) -> HostResult<ResponsesRun> {
     mark_feature_used(features::HOSTING_RESPONSES);
     session::read(body)?;
     Ok(ResponsesRun {
-        messages: messages_from_responses_input(body.get("input").unwrap_or(&Value::Null))?,
+        messages: messages_from_responses_input(input)?,
         options: allowed.read(body, option_name)?,
         stream: body.get("stream").and_then(Value::as_bool) == Some(true),
     })

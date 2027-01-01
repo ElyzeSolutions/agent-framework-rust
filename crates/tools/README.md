@@ -11,6 +11,22 @@ fn shell() -> Result<LocalShellTool, ShellError> {
 }
 ```
 
+## Python code
+
+**This is no sandbox.** The Python code of the model runs on this computer and can do whatever the program itself can do. The check before
+the run and the limits find mistakes, and they do not hold somebody who wants to get out. So a person approves each run. Choose
+`CodeActApproval::FromTools` only when the whole program runs in a container or in a virtual machine: then only the tools that need an
+approval ask for one.
+
+```rust,no_run
+use agent_framework_tools::code_act::{CodeActError, CodeActOptions, CodeActProvider};
+
+/// `ChatAgent::builder(client).provider(python()?)`
+fn python() -> Result<CodeActProvider, CodeActError> {
+    CodeActProvider::new("/usr/bin/python3", CodeActOptions::default())
+}
+```
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

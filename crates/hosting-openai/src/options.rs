@@ -3,6 +3,7 @@
 //! The options come from the caller. An agent behind a server has its own model, tools and instructions, so only what tunes the text
 //! goes through unless the program says more.
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -73,6 +74,9 @@ const KNOWN: [&str; 45] = [
 /// The name `function_tools` allows only the functions in `tools`. The caller runs them, and not the server. The name `tools` allows
 /// also the tools that the service of the model runs.
 ///
+/// Messages with the role `system` or `developer` are instructions too. They are left out, also with [`all`](Self::all): see
+/// [`trust_client_instructions`](Self::trust_client_instructions).
+///
 /// ```
 /// use agent_framework_hosting_openai::AllowedOptions;
 ///
@@ -84,6 +88,7 @@ const KNOWN: [&str; 45] = [
 pub struct AllowedOptions {
     rule: Rule,
     refuses: bool,
+    trusts_instructions: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -105,6 +110,7 @@ impl From<Rule> for AllowedOptions {
         Self {
             rule,
             refuses: false,
+            trusts_instructions: false,
         }
     }
 }
@@ -145,6 +151,25 @@ impl AllowedOptions {
     pub fn refuse_others(mut self) -> Self {
         self.refuses = true;
         self
+    }
+
+    /// Keeps the messages of a caller with the role `system` or `developer`. The default is no: a person who writes to your agent must
+    /// not give it instructions, so these messages are left out, with a warning in the log. Say yes only when your own program makes the
+    /// requests.
+    #[must_use]
+    pub fn trust_client_instructions(mut self, is_on: bool) -> Self {
+        self.trusts_instructions = is_on;
+        self
+    }
+
+    /// The messages or the items of a request without the ones that the caller cannot send.
+    pub(crate) fn messages_in<'a>(&self, body: &'a JsonMap, field: &str) -> Cow<'a, Value> {
+        let list = body.get(field).unwrap_or(&Value::Null);
+        if self.trusts_instructions {
+            Cow::Borrowed(list)
+        } else {
+            without_instructions(list)
+        }
     }
 
     /// Whether this option reaches the run.
@@ -240,4 +265,25 @@ impl AllowedOptions {
             tracing::debug!("dropped {others} other request option(s)");
         }
     }
+}
+
+/// Leaves out the messages that would give instructions to the model.
+pub(crate) fn without_instructions(list: &Value) -> Cow<'_, Value> {
+    let is_instruction = |item: &Value| {
+        let text = |key: &str| item.get(key).and_then(Value::as_str);
+        // The other items of a list have no role.
+        matches!(text("role"), Some("system" | "developer"))
+            && matches!(text("type"), None | Some("message"))
+    };
+    let items = list.as_array().map_or(&[][..], Vec::as_slice);
+    let count = items.iter().filter(|item| is_instruction(item)).count();
+    if count == 0 {
+        return Cow::Borrowed(list);
+    }
+    tracing::warn!(
+        count,
+        "instructions in the messages of a client were left out; the program can trust them with `trust_client_instructions`"
+    );
+    let kept = items.iter().filter(|item| !is_instruction(item));
+    Cow::Owned(kept.cloned().collect())
 }

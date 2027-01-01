@@ -156,11 +156,16 @@ fn system_prompt(prompt: Option<&SystemPrompt>) -> Option<String> {
     })
 }
 
-/// The allowed tools and the places of settings. Skills need both.
+/// The allowed tools and the places of settings. Skills need both. The settings of the folder can start programs, so without a word of
+/// the program only the ones of the user count.
 fn with_skills(options: &ClaudeOptions) -> Result<(Vec<String>, Option<Vec<String>>)> {
     let mut allowed = options.allowed_tools.clone();
+    let sources = |usual: &[&str]| {
+        let usual = || usual.iter().map(|&name| name.to_owned()).collect();
+        Some(options.setting_sources.clone().unwrap_or_else(usual))
+    };
     let rules = match &options.skills {
-        None => return Ok((allowed, options.setting_sources.clone())),
+        None => return Ok((allowed, sources(&["user"]))),
         Some(Skills::All) => vec!["Skill".to_owned()],
         Some(Skills::Named(names)) => {
             let rules = names.iter().map(|name| skill_rule(name));
@@ -172,11 +177,7 @@ fn with_skills(options: &ClaudeOptions) -> Result<(Vec<String>, Option<Vec<Strin
             allowed.push(rule);
         }
     }
-    let usual = || vec!["user".to_owned(), "project".to_owned()];
-    Ok((
-        allowed,
-        Some(options.setting_sources.clone().unwrap_or_else(usual)),
-    ))
+    Ok((allowed, sources(&["user", "project"])))
 }
 
 /// Claude Code cuts the list of rules at commas, and it knows no way to write one in a name.

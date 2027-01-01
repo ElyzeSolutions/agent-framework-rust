@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use crate::AllowedOptions;
 use crate::items::input_items;
 use crate::page::metadata;
-use crate::responses::{Continuation, ResponsesRun, responses_session_id, responses_to_run};
+use crate::responses::{Continuation, ResponsesRun, request, responses_session_id};
 
 /// Who answers.
 #[derive(Debug, Clone)]
@@ -39,7 +39,9 @@ impl Request {
         allowed: &AllowedOptions,
     ) -> HostResult<Self> {
         let after = responses_session_id(body)?;
-        let run = responses_to_run(body, allowed)?;
+        // The kept input and the conversation must not have more than the run.
+        let input = allowed.messages_in(body, "input");
+        let run = request::read(body, &input, allowed)?;
         let notes = metadata(body)?;
         let in_background = flag(body, "background")?.unwrap_or(false);
         let keeps = flag(body, "store")?.unwrap_or(true);
@@ -71,7 +73,7 @@ impl Request {
             in_background,
             keeps,
             model,
-            input: input_items(body.get("input").unwrap_or(&Value::Null)),
+            input: input_items(&input),
             echo,
         })
     }

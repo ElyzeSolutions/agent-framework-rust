@@ -47,7 +47,7 @@ pub fn shell(tool: Tool) -> Result<Tool> {
 pub struct HostedMcpServer {
     name: String,
     url: String,
-    allowed_tools: Vec<String>,
+    allowed_tools: Option<Vec<String>>,
     authorization_token: Option<String>,
 }
 
@@ -57,15 +57,15 @@ impl HostedMcpServer {
         Self {
             name: name.into().replace(' ', "_"),
             url: url.into(),
-            allowed_tools: Vec::new(),
+            allowed_tools: None,
             authorization_token: None,
         }
     }
 
-    /// The model can use only these tools. Without this, it can use all.
+    /// The model can use only these tools, and none with an empty list. Without this, it can use all.
     #[must_use]
     pub fn allowed_tools<N: Into<String>>(mut self, names: impl IntoIterator<Item = N>) -> Self {
-        self.allowed_tools = names.into_iter().map(Into::into).collect();
+        self.allowed_tools = Some(names.into_iter().map(Into::into).collect());
         self
     }
 
@@ -79,13 +79,12 @@ impl HostedMcpServer {
 
 impl From<HostedMcpServer> for Tool {
     fn from(server: HostedMcpServer) -> Self {
-        let allowed = Some(server.allowed_tools).filter(|names| !names.is_empty());
         let token = server.authorization_token;
         let headers = token.map(|token| serde_json::json!({"authorization": token}));
         let item = Item::new("mcp")
             .with("server_label", server.name)
             .with("server_url", server.url)
-            .maybe("allowed_tools", allowed)
+            .maybe("allowed_tools", server.allowed_tools)
             .maybe("headers", headers);
         Self::service(item.into_map())
     }

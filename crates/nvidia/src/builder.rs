@@ -91,7 +91,8 @@ impl Builder {
         self
     }
 
-    /// A file with lines like `NVIDIA_API_KEY=...`. It wins over the environment.
+    /// A file with lines like `NVIDIA_API_KEY=...`. It wins over the environment. A program must trust
+    /// this file, because it can name the address that gets the key.
     #[must_use]
     pub fn env_file(mut self, path: impl Into<PathBuf>) -> Self {
         self.env_file = Some(path.into());

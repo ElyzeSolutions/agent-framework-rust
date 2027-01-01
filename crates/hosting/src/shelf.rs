@@ -180,7 +180,7 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
     ///
     /// When they are too heavy, the owner with the most weight loses the value that was not used for the longest time. The new value
     /// stays, and also each one of [`keeping`](Self::keeping): the shelf can be heavier for so long. A value without weight makes no
-    /// room, so it stays too.
+    /// room, so it stays too. The weight is taken when the value comes: see [`weigh_again`](Self::weigh_again) for one that changes here.
     ///
     /// The function must not use this shelf.
     #[must_use]
@@ -225,15 +225,32 @@ impl<K: Clone + Eq + Hash, V: Clone> Shelf<K, V> {
             };
             old.extend(rows.take(used));
         }
+        self.lighten(&mut rows, new, &mut old);
+        drop(rows);
+        drop(old);
+        before
+    }
+
+    /// Weighs a value again that changed while it was here, and makes room when all are too heavy now. It does not count as a use.
+    pub fn weigh_again(&self, key: &K) {
+        let mut old = Vec::new();
+        let mut rows = self.rows();
+        let weight = rows.values.get(key).map(|row| (self.weight_of)(&row.value));
+        if let Some(used) = weight.and_then(|weight| rows.weigh(key, weight)) {
+            self.lighten(&mut rows, used, &mut old);
+        }
+        drop(rows);
+        drop(old);
+    }
+
+    /// Takes values away until the others are light enough. The one with this number stays.
+    fn lighten(&self, rows: &mut Rows<K, V>, new: u64, old: &mut Vec<V>) {
         while rows.weight > self.most_weight {
             let Some(used) = rows.heavy(new, &self.stays) else {
                 break;
             };
             old.extend(rows.take(used));
         }
-        drop(rows);
-        drop(old);
-        before
     }
 
     /// All values whose key is wanted, in no order. It does not count as a use.
@@ -330,6 +347,18 @@ impl<K: Clone + Eq + Hash, V: Clone> Rows<K, V> {
     fn remove(&mut self, key: &K) -> Option<V> {
         let used = self.values.get(key)?.used;
         self.take(used)
+    }
+
+    /// Writes down the new weight of a value, and gives the number of its last use.
+    fn weigh(&mut self, key: &K, weight: usize) -> Option<u64> {
+        let row = self.values.get_mut(key)?;
+        let before = std::mem::replace(&mut row.weight, weight);
+        let (used, owner) = (row.used, Arc::clone(&row.owner));
+        self.weight = self.weight.saturating_sub(before).saturating_add(weight);
+        self.count(&owner, |held| {
+            held.weight = held.weight.saturating_sub(before).saturating_add(weight);
+        });
+        Some(used)
     }
 
     /// Takes the value with this number of its last use.

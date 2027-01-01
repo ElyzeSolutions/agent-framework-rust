@@ -46,6 +46,9 @@ pub use cutter::Cutter;
 pub use op::{End, Kind, Op, Rules};
 pub use pace::{Pace, Timing};
 
+/// The highest number of a block or a change in a stored state. A damaged state can have a higher one, which cannot grow.
+const HIGHEST: u64 = u64::MAX / 2;
+
 /// The example of the README compiles.
 #[cfg(doctest)]
 #[doc = include_str!("../README.md")]

@@ -84,6 +84,12 @@ impl<T: Clone> Journal<T> {
         self.0.changes.send_replace(());
     }
 
+    /// The size of the events that are still here.
+    #[must_use]
+    pub fn size(&self) -> usize {
+        self.lines().size
+    }
+
     /// True after the end.
     #[must_use]
     pub fn has_ended(&self) -> bool {

@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::BoxFuture;
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
-use agent_framework_hosting::{Owner, Shelf, ShelfLimits};
+use agent_framework_hosting::{HostError, Owner, Shelf, ShelfLimits, json_bytes};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -107,11 +107,17 @@ pub trait ConversationStore: Send + Sync {
 
 /// Keeps the conversations that were used last in memory. They are gone with the process. A person with many conversations loses the own
 /// old ones, and not the ones of others.
+///
+/// A conversation that is too large takes no more items, and the error says so to the caller. People can still read it. A run that makes
+/// it too large ends well, and the next one gets the error.
 #[derive(Debug)]
 pub struct MemoryConversations {
     rows: Shelf<(Owner, String), Arc<Mutex<Row>>>,
     /// How many conversations began. A new one and an old one with the same id must not cross, so only one begins at a time.
     begun: Mutex<u64>,
+    /// The most bytes of one conversation, and of all together.
+    bytes: usize,
+    total: usize,
 }
 
 #[derive(Debug)]
@@ -121,6 +127,20 @@ struct Row {
     place: u64,
     items: Vec<Arc<Value>>,
     ids: HashSet<String>,
+    /// The JSON of the items.
+    bytes: usize,
+}
+
+impl Row {
+    fn bytes(&self) -> usize {
+        // The notes are short, and only a program can change them without the limits of the API.
+        self.bytes.saturating_add(size_of(&self.head.metadata))
+    }
+}
+
+/// A [`Value`] always has a JSON form.
+fn size_of(value: &(impl Serialize + ?Sized)) -> usize {
+    json_bytes(value).unwrap_or(usize::MAX)
 }
 
 fn lock<T>(value: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -134,13 +154,42 @@ impl MemoryConversations {
         Self {
             rows: Shelf::new(limits).shared_by(|(owner, _): &(Owner, String)| Some(owner.clone())),
             begun: Mutex::default(),
+            bytes: 32 * 1024 * 1024,
+            total: usize::MAX,
         }
+        .total_bytes(1024 * 1024 * 1024)
+    }
+
+    /// The most bytes of the JSON of one conversation. Without this setting: 32 MiB, as for a session.
+    #[must_use]
+    pub fn conversation_bytes(mut self, most: usize) -> Self {
+        self.bytes = most;
+        self
+    }
+
+    /// The most bytes of the JSON of all conversations together. Without this setting: 1 GiB. One can never have more than this. Above it,
+    /// the owner with the most bytes loses the conversation that was not used for the longest time.
+    ///
+    /// Call it before the first conversation.
+    #[must_use]
+    pub fn total_bytes(mut self, most: usize) -> Self {
+        self.total = most;
+        self.rows = self.rows.weighing(most, |row| lock(row).bytes());
+        self
     }
 
     fn row<T>(&self, owner: &Owner, id: &str, read: impl FnOnce(&mut Row) -> T) -> Option<T> {
         let row = self.rows.get(&(owner.clone(), id.to_owned()))?;
         let mut row = lock(&row);
         Some(read(&mut row))
+    }
+
+    /// The same for a call that changes the size of the conversation.
+    fn change<T>(&self, owner: &Owner, id: &str, change: impl FnOnce(&mut Row) -> T) -> Option<T> {
+        let changed = self.row(owner, id, change);
+        // The row is free again: the shelf locks it to weigh it.
+        self.rows.weigh_again(&(owner.clone(), id.to_owned()));
+        changed
     }
 
     fn insert(&self, owner: &Owner, new: &Conversation) -> bool {
@@ -155,6 +204,7 @@ impl MemoryConversations {
             place: *begun,
             items: Vec::new(),
             ids: HashSet::new(),
+            bytes: 0,
         };
         self.rows.put(key, Arc::new(Mutex::new(row)));
         true
@@ -177,13 +227,13 @@ impl MemoryConversations {
 }
 
 impl Default for MemoryConversations {
-    /// 1000 conversations, each for one hour after its last use.
+    /// 1000 conversations with 1 GiB together, each with at most 32 MiB and for one hour after its last use.
     fn default() -> Self {
         Self::new(ShelfLimits::default())
     }
 }
 
-fn add(row: &mut Row, items: Vec<Value>) -> Result<()> {
+fn add(row: &mut Row, items: Vec<Value>, most: usize) -> Result<()> {
     let mut fresh = HashSet::new();
     for item in &items {
         let id = id_of(item);
@@ -196,6 +246,12 @@ fn add(row: &mut Row, items: Vec<Value>) -> Result<()> {
             return Err(Error::new(ErrorKind::InvalidValue, text));
         }
     }
+    let bytes = items.iter().map(size_of).fold(0, usize::saturating_add);
+    if row.bytes().saturating_add(bytes) > most {
+        let text = "The conversation is larger than the store of the conversations allows.";
+        return Err(Error::new(ErrorKind::Storage, text).with_source(HostError::too_long()));
+    }
+    row.bytes += bytes;
     row.ids.extend(fresh);
     row.items.extend(items.into_iter().map(Arc::new));
     Ok(())
@@ -228,7 +284,7 @@ impl ConversationStore for MemoryConversations {
         changed: &'a Conversation,
     ) -> BoxFuture<'a, Result<bool>> {
         let change = |row: &mut Row| row.head.metadata.clone_from(&changed.metadata);
-        ready(Ok(self.row(owner, &changed.id, change).is_some()))
+        ready(Ok(self.change(owner, &changed.id, change).is_some()))
     }
 
     fn delete<'a>(&'a self, owner: &'a Owner, id: &'a str) -> BoxFuture<'a, Result<bool>> {
@@ -250,7 +306,9 @@ impl ConversationStore for MemoryConversations {
         id: &'a str,
         items: Vec<Value>,
     ) -> BoxFuture<'a, Result<bool>> {
-        let added = self.row(owner, id, |row| add(row, items)).transpose();
+        let most = self.bytes.min(self.total);
+        let added = self.change(owner, id, |row| add(row, items, most));
+        let added = added.transpose();
         ready(added.map(|added| added.is_some()))
     }
 
@@ -292,9 +350,10 @@ impl ConversationStore for MemoryConversations {
         item_id: &'a str,
     ) -> BoxFuture<'a, Result<bool>> {
         let delete = |row: &mut Row| {
-            row.items.retain(|item| id_of(item) != item_id);
+            let gone = row.items.extract_if(.., |item| id_of(item) == item_id);
+            row.bytes -= gone.map(|item| size_of(&*item)).sum::<usize>();
             row.ids.remove(item_id)
         };
-        ready(Ok(self.row(owner, id, delete) == Some(true)))
+        ready(Ok(self.change(owner, id, delete) == Some(true)))
     }
 }

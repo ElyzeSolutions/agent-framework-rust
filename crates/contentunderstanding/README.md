@@ -17,6 +17,9 @@ fn files(credential: impl TokenCredential + 'static) -> Result<ContentUnderstand
 }
 ```
 
+With a file search, the texts of the files go into one vector store. All who search the same store can find them, so give each person or
+each tenant a store of its own.
+
 ## Features
 
 - `reqwest`: the ready way to send requests. On by default.

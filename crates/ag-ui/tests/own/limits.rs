@@ -1,6 +1,8 @@
 //! One person cannot use up what all people share.
 
-use agent_framework_ag_ui::{Endpoint, EndpointBuilder, MemorySnapshots};
+use agent_framework_ag_ui::{
+    Endpoint, EndpointBuilder, MemorySnapshots, SnapshotStore as _, ThreadKey,
+};
 use agent_framework_core::types::ErrorKind;
 use agent_framework_testkit::in_time;
 use http::StatusCode;
@@ -120,4 +122,27 @@ async fn a_full_store_takes_a_new_person() {
     assert!(!kept(&store, "ana", "thread").await.is_null());
     assert!(kept(&store, "ben", "thread").await.is_null());
     assert!(!kept(&store, "eva", "thread").await.is_null());
+}
+
+#[tokio::test]
+async fn the_snapshots_have_a_limit_in_bytes() {
+    let store = MemorySnapshots::new().total_bytes(100_000);
+    let note = |length: usize| json!({"messages": [{"content": "x".repeat(length)}]});
+    keep(&store, "ben", "thread", &note(10)).await;
+    for thread in ["1", "2", "3"] {
+        keep(&store, "ana", thread, &note(40_000)).await;
+    }
+    assert!(!kept(&store, "ben", "thread").await.is_null());
+    for (thread, is_kept) in [("1", false), ("2", true), ("3", true)] {
+        let found = kept(&store, "ana", thread).await;
+        assert_eq!(!found.is_null(), is_kept, "{thread}");
+    }
+
+    // One that is too large alone is an error. It pushes nobody out, and the last one stays.
+    let large = serde_json::from_value(note(200_000)).unwrap();
+    let key = ThreadKey::new("ben", "thread").unwrap();
+    let error = store.save(&key, large).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Storage);
+    assert!(!kept(&store, "ben", "thread").await.is_null());
+    assert!(!kept(&store, "ana", "3").await.is_null());
 }

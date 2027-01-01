@@ -52,6 +52,15 @@ type IsGood<'a> = &'a dyn Fn(&DataValue) -> bool;
 fn read(wanted: &DataType, answer: &Value, is_good: IsGood) -> Option<DataValue> {
     let parsed = parsed(answer);
     let typed = |value: Value| DataValue::typed_json(wanted.clone(), value);
+    // A single message is no record of the program: `read_message` looks at it.
+    let is_record = match wanted {
+        DataType::Map(_) => true,
+        DataType::List(item) => **item != Message::data_type(),
+        _ => false,
+    };
+    if is_record && has_foreign_message(&parsed) {
+        return None;
+    }
     match wanted {
         DataType::Any => Some(DataValue::json(parsed)),
         DataType::Map(_) => parsed.is_object().then(|| typed(parsed)),
@@ -90,6 +99,41 @@ fn read(wanted: &DataType, answer: &Value, is_good: IsGood) -> Option<DataValue>
     }
 }
 
+/// Is there a message in this record that the person cannot have written: an instruction, words of the model, or a call or a result of a
+/// tool? A record of the program can give its messages to an agent, so it is refused as a whole.
+///
+/// A record can have a field `role` of its own. Only together with the content of a message it counts.
+fn has_foreign_message(value: &Value) -> bool {
+    let fields = match value {
+        Value::Object(fields) => fields,
+        Value::Array(items) => return items.iter().any(has_foreign_message),
+        _ => return false,
+    };
+    let mut parts = ["contents", "content"]
+        .iter()
+        .filter_map(|name| fields.get(*name))
+        .peekable();
+    let role = fields.get("role").and_then(Value::as_str);
+    let has_role = parts.peek().is_some()
+        && matches!(role, Some("system" | "developer" | "assistant" | "tool"));
+    let is_call = |part: &Value| {
+        let kind = part.get("type").and_then(Value::as_str);
+        matches!(kind, Some("function_call" | "function_result"))
+    };
+    let has_call = parts.any(|parts| {
+        parts
+            .as_array()
+            .is_some_and(|parts| parts.iter().any(is_call))
+    });
+    if has_role || has_call {
+        tracing::warn!(
+            "an answer of a client with a message that is not from a person was refused"
+        );
+        return true;
+    }
+    fields.values().any(has_foreign_message)
+}
+
 /// A text that is JSON becomes this JSON. All others stay.
 fn parsed(value: &Value) -> Value {
     let text = value
@@ -106,6 +150,9 @@ fn parsed(value: &Value) -> Value {
 /// A message in the form of the protocol can also be read as it is, but then its text is lost. So a field that takes only
 /// messages gets the form of the framework too.
 fn read_named(wanted: &DataType, answer: Value, is_good: IsGood) -> Option<DataValue> {
+    if has_foreign_message(&answer) {
+        return None;
+    }
     let typed = |value: Value| DataValue::typed_json(wanted.clone(), value);
     let Value::Object(fields) = answer else {
         return Some(typed(answer)).filter(is_good);

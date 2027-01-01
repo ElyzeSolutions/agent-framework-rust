@@ -21,6 +21,8 @@ use super::{A2AExecutor, IsolatedTaskStore, MemoryTaskStore, OwnedTaskStore};
 
 /// How many tasks that ended the ready store keeps.
 const KEPT_TASKS: usize = 1000;
+/// The most bytes of the tasks that ended or wait for an answer in the ready store.
+const KEPT_BYTES: usize = 1024 * 1024 * 1024;
 /// How long the tasks of a caller stay ready after its last call. A run can begin a moment after the call.
 const GRACE: Duration = Duration::from_secs(60);
 
@@ -334,7 +336,8 @@ impl A2AServerBuilder {
         self
     }
 
-    /// Where the tasks live. Without this setting they live in memory, and only the last 1000 tasks that ended stay.
+    /// Where the tasks live. Without this setting they live in memory, and only the last 1000 tasks that ended stay. With
+    /// the tasks that wait for an answer they have at most 1 GiB, see [`MemoryTaskStore::with_byte_limit`].
     ///
     /// With [`isolate_by`](Self::isolate_by), a list without a conversation reads all pages of this store. For a store with many tasks use
     /// [`owned_task_store`](Self::owned_task_store).
@@ -405,7 +408,10 @@ impl A2AServerBuilder {
     #[must_use]
     pub fn build(self) -> A2AServer {
         let stores = self.stores.unwrap_or_else(|| {
-            let store = MemoryTaskStore::new().with_ended_limit(KEPT_TASKS);
+            let store = MemoryTaskStore::new();
+            let store = store
+                .with_ended_limit(KEPT_TASKS)
+                .with_byte_limit(KEPT_BYTES);
             Stores::Shared(SharedTaskStore::Owned(Arc::new(store)))
         });
         let of_card = self.card.as_ref().map(|card| card.capabilities.clone());

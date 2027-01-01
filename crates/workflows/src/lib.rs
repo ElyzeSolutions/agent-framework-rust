@@ -61,7 +61,7 @@ pub use workflow::Workflow;
 
 /// For a host of this repository that runs the steps of a workflow itself, as `durable` does. They have no promise: each release can change or remove them.
 #[doc(hidden)]
-pub use agent::{AgentView, agent_answer_messages, agent_question_id};
+pub use agent::{AgentView, agent_answer_messages, agent_question_id, speak_for_itself};
 #[doc(hidden)]
 pub use executor::Delivery;
 #[doc(hidden)]

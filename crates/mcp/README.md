@@ -14,6 +14,8 @@ fn docs() -> Result<McpServer> {
 }
 ```
 
+Without `approval`, no tool of a server needs an approval, as in Python. So name a rule for each server whose tools change something.
+
 ## Features
 
 - `http`: servers behind an address, with an HTTP client and TLS. On by default. Without it there are servers that run as a child process,

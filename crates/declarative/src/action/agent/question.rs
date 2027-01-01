@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use agent_framework_core::Session;
 use agent_framework_core::types::{Content, Message, Role};
 use agent_framework_workflows::{DataType, DataValue, WorkflowData};
 use serde::{Deserialize, Serialize};
@@ -40,7 +41,8 @@ impl WorkflowData for AgentExternalInputRequest {
 pub struct AgentExternalInputResponse {
     /// What the user wrote.
     pub user_input: String,
-    /// More messages for the conversation. They come before the text.
+    /// More messages for the conversation. They come before the text. Messages with the role `system` or `developer` are left out: an
+    /// answer gives no instructions to the agent.
     #[serde(default)]
     pub messages: Vec<Message>,
     /// The results of open calls of tools, by the id of the call. They come first.
@@ -57,14 +59,22 @@ impl AgentExternalInputResponse {
         }
     }
 
-    /// The results of the tools as one message, and the messages.
+    /// The results of the tools as one message, and the messages without instructions. An answer can come from outside of the program.
     pub(super) fn all_messages(&self) -> Vec<Message> {
+        let is_allowed =
+            |message: &&Message| ![Role::SYSTEM, Role::DEVELOPER].contains(&message.role);
+        let messages = self.messages.iter().filter(is_allowed);
+        let left_out = self.messages.len() - messages.clone().count();
+        if left_out > 0 {
+            // Safe in a log: `left_out` is a number.
+            tracing::warn!(
+                left_out,
+                "instructions in an answer from outside were left out"
+            );
+        }
         let results: Vec<Content> = self.function_results.values().cloned().collect();
         let results = (!results.is_empty()).then(|| Message::new(Role::TOOL, results));
-        results
-            .into_iter()
-            .chain(self.messages.iter().cloned())
-            .collect()
+        results.into_iter().chain(messages.cloned()).collect()
     }
 }
 
@@ -93,9 +103,10 @@ pub(super) struct Rounds {
     pub(super) iteration: u64,
     #[serde(default)]
     pub(super) conversation: Option<String>,
-    /// True when the agent waits for a decision about a tool. Then it goes on also without `externalLoop`.
+    /// The session of an agent that waits for a decision about a tool. Then it goes on also without `externalLoop`. The session has the
+    /// record of the question, and only a tool with this record runs.
     #[serde(default)]
-    pub(super) is_waiting: bool,
+    pub(super) waiting: Option<Session>,
 }
 
 impl Rounds {

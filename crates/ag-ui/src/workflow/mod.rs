@@ -105,8 +105,8 @@ impl AgUiWorkflow {
     ///
     /// It must build all new: the workflow, its agent executors and their sessions. The id comes from the client, and two people can send
     /// the same one. So do not use it alone as a key for stored data. A thread that nobody used for 7 days is forgotten, and a scope has at
-    /// most 1,000 threads: the oldest one goes for a new one. When all of them work at that moment, the new one gets the error
-    /// `WORKFLOW_BUSY`. Use checkpoints when a question can wait longer.
+    /// most 1,000 threads: the oldest one goes for a new one. All scopes together have at most 10,000, and there the scope with the most
+    /// threads loses its oldest one. When all of them work at that moment, the new one gets the error `WORKFLOW_BUSY`. Use checkpoints when a question can wait longer.
     pub fn per_thread(build: impl Fn(&str) -> Result<Workflow> + Send + Sync + 'static) -> Self {
         Self::of(Source::PerThread(Arc::new(Threads::new(build))))
     }

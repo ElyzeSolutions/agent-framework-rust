@@ -6,7 +6,9 @@ use std::sync::OnceLock;
 
 use agent_framework_core::types::{Content, JsonMap};
 use agent_framework_core::{Tool, ToolContext, ToolError};
-use agent_framework_tools::code_act::{CodeActError, CodeActOptions, code_function};
+use agent_framework_tools::code_act::{
+    CodeActApproval, CodeActError, CodeActOptions, code_function,
+};
 
 /// A real Python of this computer. `LOCAL_CODEACT_PYTHON` chooses another one.
 pub fn python() -> &'static Path {
@@ -39,6 +41,7 @@ fn works(python: &Path) -> bool {
 pub fn unchecked() -> CodeActOptions {
     CodeActOptions {
         validation: None,
+        approval: CodeActApproval::FromTools,
         ..CodeActOptions::default()
     }
 }

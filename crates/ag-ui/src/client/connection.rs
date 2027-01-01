@@ -119,7 +119,8 @@ impl fmt::Debug for AgUiConnection {
 }
 
 async fn read(mut body: Body, max: usize, out: &Emitter<JsonMap>) -> Result<()> {
-    let mut reader = EventReader::default();
+    // One event can be the whole answer.
+    let mut reader = EventReader::default().with_limit(max);
     let mut events = Vec::new();
     let mut length = 0_usize;
     loop {
@@ -132,7 +133,7 @@ async fn read(mut body: Body, max: usize, out: &Emitter<JsonMap>) -> Result<()> 
             return Err(Error::new(ErrorKind::ChatClientInvalidResponse, text));
         }
         match &part {
-            Some(part) => reader.read(part, &mut events),
+            Some(part) => reader.read(part, &mut events).map_err(no_answer)?,
             None => events.extend(reader.finish()),
         }
         for event in events.drain(..) {

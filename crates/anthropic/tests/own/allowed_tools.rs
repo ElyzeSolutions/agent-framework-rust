@@ -1,5 +1,6 @@
 //! The model gets only the tools that the program allows, because the service has no field for a list of them.
 
+use agent_framework_anthropic::request::HostedMcpServer;
 use agent_framework_core::types::{ErrorKind, Message};
 use agent_framework_core::{ChatOptions, Tool, ToolChoice};
 use serde_json::{Value, json};
@@ -76,6 +77,18 @@ fn an_empty_list_closes_all_tools() {
         };
         assert_eq!(body_of(nothing).get("tool_choice"), None);
     }
+}
+
+/// Nobody writes an empty list to allow all tools.
+#[test]
+fn an_empty_list_closes_the_tools_of_a_server() {
+    let server = HostedMcpServer::new("docs", "https://docs.test");
+    let body = body_of(ChatOptions {
+        tools: vec![server.allowed_tools([""; 0]).into()],
+        ..ChatOptions::default()
+    });
+    let sent = &body["mcp_servers"][0]["tool_configuration"];
+    assert_eq!(*sent, json!({"allowed_tools": []}));
 }
 
 /// The search of the service is there for a hidden tool that the model may use, and for no other one.

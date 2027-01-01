@@ -16,6 +16,8 @@ fn server(agent: impl Agent + 'static) -> Result<AgentMcpServer> {
 }
 ```
 
+The additional properties of a content go to the caller in `_meta`. So an agent must not write internal values there.
+
 ## Features
 
 - `axum`: a router for HTTP. On by default.

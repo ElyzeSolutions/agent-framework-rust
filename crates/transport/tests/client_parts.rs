@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 fn events(parts: &[&[u8]]) -> Vec<(String, String)> {
     let (mut reader, mut events) = (EventReader::default(), Vec::new());
     for part in parts {
-        reader.read(part, &mut events);
+        reader.read(part, &mut events).unwrap();
     }
     events.extend(reader.finish());
     let text = |event: Event| (event.name, String::from_utf8(event.data.to_vec()).unwrap());
@@ -27,7 +27,7 @@ fn lines(parts: &[&[u8]]) -> Vec<String> {
     let (mut reader, mut lines) = (LineReader::default(), Vec::new());
     let mut add = |line: &[u8]| lines.push(String::from_utf8(line.to_vec()).unwrap());
     for part in parts {
-        reader.read(part, &mut add);
+        reader.read(part, &mut add).unwrap();
     }
     reader.finish(&mut add);
     lines
@@ -62,13 +62,44 @@ fn a_body_gives_the_same_lines_wherever_the_network_cuts_it() {
 fn an_event_of_many_parts_takes_linear_time() {
     let start = std::time::Instant::now();
     let (mut reader, mut events) = (EventReader::default(), Vec::new());
-    reader.read(b"data: ", &mut events);
+    reader.read(b"data: ", &mut events).unwrap();
     for _ in 0..200_000 {
-        reader.read(&[b'x'; 64], &mut events);
+        reader.read(&[b'x'; 64], &mut events).unwrap();
     }
-    reader.read(b"\n\n", &mut events);
+    reader.read(b"\n\n", &mut events).unwrap();
     assert_eq!(events[0].data.len(), 200_000 * 64);
     assert!(start.elapsed() < Duration::from_secs(20));
+}
+
+/// A service can send without an end, and the process must not fill its memory with that.
+#[test]
+fn an_open_line_and_an_open_event_have_a_limit() {
+    let mut reader = LineReader::default().with_limit(4);
+    let mut lines = Vec::new();
+    let mut add = |line: &[u8]| lines.push(line.to_vec());
+    reader.read(b"1234\n12", &mut add).unwrap();
+    reader.read(b"34", &mut add).unwrap();
+    let error = reader.read(b"5", &mut add).unwrap_err();
+    assert_eq!(error.kind(), TransportErrorKind::TooLong);
+    assert_eq!(lines, [b"1234"]);
+
+    // One long line, many lines, and a long name.
+    for open in [
+        "data: 12345",
+        "data: 1\ndata: 2\ndata: 3\ndata: 4\n",
+        "event: 123\ndata: 12\n",
+    ] {
+        let mut reader = EventReader::default().with_limit(10);
+        let mut events = Vec::new();
+        // Each event counts alone.
+        reader
+            .read(b"data: 1234\n\ndata: 1234\n\n", &mut events)
+            .unwrap();
+        let body = format!("data: last\n\n{open}");
+        let error = reader.read(body.as_bytes(), &mut events).unwrap_err();
+        assert_eq!(error.kind(), TransportErrorKind::TooLong, "{open}");
+        assert_eq!(events.len(), 3, "{open}");
+    }
 }
 
 #[derive(Clone, Default)]
@@ -292,12 +323,10 @@ fn the_id_of_a_request_can_be_in_each_usual_header() {
 #[test]
 fn a_reader_and_an_event_show_no_text() {
     let (mut reader, mut events) = (EventReader::default(), Vec::new());
-    reader.read(
-        b"data: private one\n\ndata: private two\ndata: private",
-        &mut events,
-    );
+    let body = b"data: private one\n\ndata: private two\ndata: private";
+    reader.read(body, &mut events).unwrap();
     let mut lines = LineReader::default();
-    lines.read(b"private", |_| {});
+    lines.read(b"private", |_| {}).unwrap();
     let shown = format!("{reader:?} {events:?} {lines:?}");
     assert_eq!(events.len(), 1);
     assert!(!shown.contains("private"), "{shown}");

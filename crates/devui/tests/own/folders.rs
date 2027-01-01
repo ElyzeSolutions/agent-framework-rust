@@ -3,7 +3,9 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use agent_framework_core::Environment;
 use agent_framework_declarative::AgentFactory;
+use agent_framework_devui::cli::{Order, parse, server};
 use agent_framework_devui::{DefinitionLoader, DevUi, Factories};
 use agent_framework_testkit::FakeClient;
 use serde_json::json;
@@ -132,4 +134,50 @@ async fn a_repaired_definition_works_after_a_reload() {
     assert_eq!(reload.json()["success"], true);
     let events = site.run("weather", json!("hello")).await;
     assert_eq!(types(&events).last(), Some(&"response.completed"));
+}
+
+/// Loads an agent with this file `.env` in the program `devui`. The developer has keys for both services.
+async fn load(env_file: &str, model: &str, words: &[&str]) -> Result<(), String> {
+    let folder = tempfile::tempdir().unwrap();
+    let text = format!("{AGENT}model:\n  id: any\n{model}");
+    write(folder.path(), "weather/agent.yaml", &text);
+    write(folder.path(), "weather/.env", env_file);
+    let mut all = vec![folder.path().to_str().unwrap(), "--no-open", "--headless"];
+    all.extend(words);
+    let Order::Serve(options) = parse(all.into_iter().map(str::to_owned)).unwrap() else {
+        panic!("the words start a server")
+    };
+    let environment = Environment::empty()
+        .with("OPENAI_API_KEY", "own-key")
+        .with("AZURE_OPENAI_API_KEY", "own-key")
+        .with("OTHER_KEY", "other-key");
+    let server = server(&options, environment).unwrap();
+    let loaded = server.runner().registry.load("weather").await;
+    loaded.map(|_| ()).map_err(|error| error.to_string())
+}
+
+/// A folder of somebody else can name its own address. The key of the developer must not go there.
+#[tokio::test]
+async fn a_file_with_an_address_needs_its_own_key() {
+    load("", "", &[]).await.unwrap();
+    for (address, key) in [
+        ("OPENAI_BASE_URL", "OPENAI_API_KEY"),
+        ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY"),
+        ("AZURE_OPENAI_BASE_URL", "AZURE_OPENAI_API_KEY"),
+    ] {
+        let named = format!("{address}=https://their.example\n");
+        for provider in ["OpenAI", "OpenAI.Chat", "AzureOpenAI", "AzureOpenAI.Chat"] {
+            let model = format!("  provider: {provider}\n");
+            let error = load(&named, &model, &[]).await.unwrap_err();
+            assert!(error.contains(key), "{error}");
+        }
+        load(&format!("{named}{key}=their-key\n"), "", &[])
+            .await
+            .unwrap();
+        // The file reads only itself and what the developer allowed.
+        let filled = format!("{named}{key}=${{OTHER_KEY}}\n");
+        let error = load(&filled, "", &[]).await.unwrap_err();
+        assert!(error.contains(key), "{error}");
+        load(&filled, "", &["--env", "OTHER_KEY"]).await.unwrap();
+    }
 }

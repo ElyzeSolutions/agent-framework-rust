@@ -80,7 +80,8 @@ impl ClientInfo {
     /// The facts about several clients that work as one, for example behind a router.
     ///
     /// The provider, the model and the host are there when all clients have the same one. When one client keeps conversations by
-    /// default, all are treated so. When one client has no streams, all count as clients without them.
+    /// default, all are treated so. When one client has no streams, all count as clients without them. The memories of all clients count,
+    /// because each request can reach each of them.
     ///
     /// # Errors
     ///
@@ -92,21 +93,21 @@ impl ClientInfo {
             return Ok(Self::default());
         };
         let is_same = |has: fn(&Self, &Self) -> bool| others.iter().all(|it| has(first, it));
-        let mut info = (*first).clone();
-        if !is_same(|one, two| one.provider == two.provider) {
-            info.provider = "".into();
-        }
-        if !is_same(|one, two| one.model == two.model) {
-            info.model = None;
-        }
-        if !is_same(|one, two| one.server_address == two.server_address) {
-            info.server_address = None;
-        }
-        info.stores_by_default = infos.iter().any(|info| info.stores_by_default);
-        info.has_no_streams = infos.iter().any(|info| info.has_no_streams);
-        info.session_keys = widest(infos.iter().map(|info| info.session_keys))?;
-        info.continuation_options = widest(infos.iter().map(|info| info.continuation_options))?;
-        Ok(info)
+        let provider = is_same(|one, two| one.provider == two.provider);
+        let model = is_same(|one, two| one.model == two.model);
+        let server_address = is_same(|one, two| one.server_address == two.server_address);
+        let state_ids = infos.iter().flat_map(|info| &info.state_ids);
+        // Each field has its line here, without a copy of the first client: so nobody can forget a new one.
+        Ok(Self {
+            provider: provider.then(|| first.provider.clone()).unwrap_or_default(),
+            model: first.model.clone().filter(|_| model),
+            server_address: first.server_address.clone().filter(|_| server_address),
+            stores_by_default: infos.iter().any(|info| info.stores_by_default),
+            continuation_options: widest(infos.iter().map(|info| info.continuation_options))?,
+            session_keys: widest(infos.iter().map(|info| info.session_keys))?,
+            has_no_streams: infos.iter().any(|info| info.has_no_streams),
+            state_ids: state_ids.cloned().collect(),
+        })
     }
 }
 

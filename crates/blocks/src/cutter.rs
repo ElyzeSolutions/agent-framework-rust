@@ -8,6 +8,7 @@ mod front;
 mod line;
 mod list;
 mod safe;
+mod stored;
 mod table;
 
 use self::block::{Content, Reading, Scene, Start};
@@ -35,7 +36,7 @@ use crate::{End, Kind, Op, Rules};
 /// let ops = cutter.finish(End::Complete);
 /// assert_eq!(ops[0], Op::Text { block: 0, text: "- tw".to_owned() });
 /// ```
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Cutter {
     rules: Rules,
     /// The number of the next block.

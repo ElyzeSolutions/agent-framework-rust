@@ -1,5 +1,6 @@
 //! Creates, reads and deletes conversations for a caller.
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use agent_framework_core::types::JsonMap;
@@ -8,6 +9,7 @@ use serde_json::{Value, json};
 
 use super::{Conversation, ConversationStore};
 use crate::items::input_items;
+use crate::options::without_instructions;
 use crate::page::{Page, deleted, list, metadata};
 use crate::responses::{ResponseHead, messages_from_responses_input};
 
@@ -21,6 +23,7 @@ const MOST_ITEMS: usize = 20;
 pub struct ConversationsServer {
     store: Arc<dyn ConversationStore>,
     agents: Agents,
+    trusts_instructions: bool,
 }
 
 impl std::fmt::Debug for ConversationsServer {
@@ -41,6 +44,24 @@ impl ConversationsServer {
         Self {
             store,
             agents: Agents::new(),
+            trusts_instructions: false,
+        }
+    }
+
+    /// Keeps the items of a caller with the role `system` or `developer`. The default is no: a person who writes to your agent must not
+    /// give it instructions, so these items are left out, with a warning in the log. Say yes only when your own program makes the
+    /// requests.
+    #[must_use]
+    pub fn trust_client_instructions(mut self, is_on: bool) -> Self {
+        self.trusts_instructions = is_on;
+        self
+    }
+
+    fn cleaned<'a>(&self, items: &'a Value) -> Cow<'a, Value> {
+        if self.trusts_instructions {
+            Cow::Borrowed(items)
+        } else {
+            without_instructions(items)
         }
     }
 
@@ -63,10 +84,11 @@ impl ConversationsServer {
     ///
     /// The body has a mistake, or the store failed.
     pub async fn create(&self, owner: &Owner, body: &JsonMap) -> HostResult<Value> {
-        let items = match body.get("items") {
-            None | Some(Value::Null) => Vec::new(),
-            Some(Value::Array(items)) if items.is_empty() => Vec::new(),
-            Some(items) => read_items(items)?,
+        let items = self.cleaned(body.get("items").unwrap_or(&Value::Null));
+        let items = match &*items {
+            Value::Null => Vec::new(),
+            Value::Array(items) if items.is_empty() => Vec::new(),
+            items => read_items(items)?,
         };
         let new = Conversation {
             id: new_id("conv"),
@@ -172,7 +194,7 @@ impl ConversationsServer {
     /// The owner has no such conversation, an item has a mistake, or the store failed.
     pub async fn add_items(&self, owner: &Owner, id: &str, body: &JsonMap) -> HostResult<Value> {
         self.get_known(owner, id).await?;
-        let items = read_items(body.get("items").unwrap_or(&Value::Null))?;
+        let items = read_items(&self.cleaned(body.get("items").unwrap_or(&Value::Null)))?;
         self.keep(owner, id, items.clone()).await?;
         Ok(list(&items, false))
     }

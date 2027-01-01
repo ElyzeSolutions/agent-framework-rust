@@ -22,6 +22,7 @@ struct Shelf {
     places: HashMap<String, usize>,
     saved: BTreeMap<usize, Saved>,
     next: usize,
+    bytes: usize,
 }
 
 struct Saved {
@@ -34,6 +35,12 @@ impl InMemoryCheckpointStorage {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The bytes of the JSON texts of all checkpoints together.
+    #[must_use]
+    pub fn bytes(&self) -> usize {
+        self.lock().bytes
     }
 
     fn lock(&self) -> MutexGuard<'_, Shelf> {
@@ -103,7 +110,10 @@ impl CheckpointStorage for InMemoryCheckpointStorage {
             let next = shelf.next;
             let place = *shelf.places.entry(id.clone()).or_insert(next);
             shelf.next += 1;
-            shelf.saved.insert(place, saved);
+            shelf.bytes += saved.json.len();
+            if let Some(before) = shelf.saved.insert(place, saved) {
+                shelf.bytes -= before.json.len();
+            }
             drop(shelf);
             Ok(id)
         })
@@ -138,7 +148,9 @@ impl CheckpointStorage for InMemoryCheckpointStorage {
         Box::pin(async move {
             let mut shelf = self.lock();
             let place = shelf.places.remove(checkpoint_id);
-            Ok(place.is_some_and(|place| shelf.saved.remove(&place).is_some()))
+            let saved = place.and_then(|place| shelf.saved.remove(&place));
+            shelf.bytes -= saved.as_ref().map_or(0, |saved| saved.json.len());
+            Ok(saved.is_some())
         })
     }
 }

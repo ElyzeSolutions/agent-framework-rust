@@ -8,6 +8,8 @@ exclude = ["agent-framework-rust-hyperlight"]
 
 [advisories]
 unmaintained = "workspace"
+# Also the crates that only other crates bring.
+unsound = "all"
 yanked = "deny"
 ignore = [
   { id = "RUSTSEC-2026-0543", reason = "chrono has no maintainer, and no known fault. `durable` has it in its public times, as durabletask-rust does. The A2A crates bring it too." },

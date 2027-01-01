@@ -12,6 +12,12 @@ async fn serve(protocol: impl Protocol) -> Result<()> {
 }
 ```
 
+## Who can call it
+
+The server has no sign-in, because in the service only the service reaches the container. So `run` listens on all addresses only when
+Foundry hosts the agent. Everywhere else only the same machine can call it. For a test in a container of your own, or behind a proxy that
+checks the callers, name the address: `server.with_address([0, 0, 0, 0])`.
+
 ## Features
 
 - `reqwest`: the ready way to reach the state store of the service. On by default.

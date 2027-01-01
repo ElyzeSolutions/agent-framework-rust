@@ -57,10 +57,13 @@ pub(crate) fn read<P: ReadEvents>(
         let mut reader = EventReader::default();
         let mut events = Vec::new();
         while parser.end() != End::Reached {
-            let mut is_last = false;
+            let mut is_last;
             let mut cause = None;
             match body.next().await {
-                Some(Ok(part)) => reader.read(&part, &mut events),
+                Some(Ok(part)) => {
+                    cause = reader.read(&part, &mut events).err();
+                    is_last = cause.is_some();
+                }
                 Some(Err(error)) => {
                     is_last = true;
                     cause = Some(error);

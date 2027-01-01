@@ -45,6 +45,8 @@ impl Default for CodeActLimits {
 }
 
 /// When a person must say yes before the code runs.
+///
+/// The default of this type is for the crates with a real sandbox. [`CodeActOptions`] has [`Always`](Self::Always).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[non_exhaustive]
 pub enum CodeActApproval {
@@ -79,7 +81,8 @@ pub struct CodeActOptions {
     pub limits: CodeActLimits,
     /// The tools that the code can call with `await call_tool("name", ...)`.
     pub tools: Vec<Tool>,
-    /// When a person must say yes.
+    /// When a person must say yes. The default is always: this code can do whatever the program can do. Choose
+    /// [`CodeActApproval::FromTools`] only when the program runs where the code can do no harm.
     pub approval: CodeActApproval,
     /// Whether the code sees why a tool failed. The text can hold data of the program, so the usual answer is only that it failed.
     pub detailed_errors: bool,
@@ -96,12 +99,12 @@ pub struct CodeActOptions {
 }
 
 impl Default for CodeActOptions {
-    /// The usual limits and the usual check, without tools, mounts and variables.
+    /// The usual limits and the usual check, an approval for each run, and no tools, mounts and variables.
     fn default() -> Self {
         Self {
             limits: CodeActLimits::default(),
             tools: Vec::new(),
-            approval: CodeActApproval::default(),
+            approval: CodeActApproval::Always,
             detailed_errors: false,
             file_mounts: Vec::new(),
             environment: Variables::new(),

@@ -85,6 +85,27 @@ impl Safe {
             .find(|place| *place > from)
     }
 
+    /// Whether a stored search fits to its text. `waiting` is the text from `start` to `end`, which is not out.
+    pub(super) fn fits(&self, start: usize, end: usize, waiting: &str) -> bool {
+        // Each sign that is counted stands in the text before `at`.
+        let counts = match self.mode {
+            Mode::Ticks(count) | Mode::Signs(_, count, _) => [count, 0],
+            Mode::Code { length, run } => [length, run],
+            Mode::Target { depth: 0, .. } => return false,
+            Mode::Target { depth, .. } => [depth, 0],
+            Mode::Plain | Mode::Escape | Mode::Bracket | Mode::Angle | Mode::Address => [0, 0],
+        };
+        let open = self.open.iter().map(|open| match open {
+            Open::Bracket => 0,
+            Open::Emphasis(_, count) => *count,
+        });
+        self.at <= end
+            && open.chain(counts).all(|count| count <= self.at)
+            && [self.sentence, self.word]
+                .iter()
+                .all(|place| waiting.is_char_boundary(place.saturating_sub(start)))
+    }
+
     /// A new paragraph starts at `at`, or a line that is no paragraph. The places before stay.
     pub(super) fn restart(&mut self, at: usize) {
         let Self { sentence, word, .. } = *self;

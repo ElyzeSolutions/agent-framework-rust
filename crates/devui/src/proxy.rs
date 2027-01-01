@@ -145,23 +145,26 @@ impl Events {
             if let Some(frame) = self.waiting.pop_front() {
                 return Some(frame);
             }
-            match self.body.as_mut()?.next().await {
+            let error = match self.body.as_mut()?.next().await {
                 Some(Ok(part)) => {
                     let mut events = Vec::new();
-                    self.reader.read(&part, &mut events);
+                    let read = self.reader.read(&part, &mut events);
                     self.waiting.extend(events.iter().filter_map(frame));
+                    read.err()
                 }
-                Some(Err(error)) => {
-                    self.body = None;
-                    let failure = ServiceFailure::unreached(&error);
-                    self.waiting.push_back(failure.event());
-                }
+                Some(Err(error)) => Some(error),
                 None => {
                     self.body = None;
                     // An event that is cut is not JSON, so it does not go to the screen.
                     let last = self.reader.finish();
                     self.waiting.extend(last.as_ref().and_then(frame));
+                    None
                 }
+            };
+            if let Some(error) = error {
+                self.body = None;
+                let failure = ServiceFailure::unreached(&error);
+                self.waiting.push_back(failure.event());
             }
         }
     }

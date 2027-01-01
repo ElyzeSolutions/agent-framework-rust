@@ -14,6 +14,9 @@ fn history() -> Result<RedisHistory> {
 }
 ```
 
+An address with `redis://` has no TLS, so the password and the messages go over the network in the clear. Use `rediss://` for each server
+on another machine.
+
 ## Features
 
 - `vectors`: the vector store. On by default.

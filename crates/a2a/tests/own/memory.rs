@@ -188,3 +188,49 @@ async fn a_page_costs_one_question_for_one_owner() {
     let asked = store.asked.lock().unwrap().clone();
     assert_eq!(asked, [("bob::".to_owned(), Some("2".to_owned()))]);
 }
+
+/// A task whose history has this many letters.
+fn long(id: &str, state: TaskState, length: usize) -> Task {
+    let mut task = task(id, "c1", state);
+    let text = Part::text("x".repeat(length));
+    task.history = Some(vec![Message::new(Role::User, vec![text])]);
+    task
+}
+
+#[tokio::test]
+async fn the_tasks_that_rest_have_a_limit_in_bytes() {
+    let store = MemoryTaskStore::new().with_byte_limit(100_000);
+    let is_here = async |id: &str| store.get(id).await.unwrap().is_some();
+    let create = async |id: &str, state, length| {
+        store.create(long(id, state, length)).await.unwrap();
+    };
+    create("works", TaskState::Working, 200_000).await;
+    create("asks", TaskState::InputRequired, 30_000).await;
+    create("login", TaskState::AuthRequired, 30_000).await;
+    create("old", TaskState::Completed, 30_000).await;
+    create("new", TaskState::Completed, 30_000).await;
+    // What ended goes before a question that waits.
+    assert!(!is_here("old").await);
+    assert!(is_here("new").await && is_here("asks").await);
+
+    create("third", TaskState::InputRequired, 30_000).await;
+    assert!(!is_here("new").await);
+    create("fourth", TaskState::InputRequired, 30_000).await;
+    assert!(!is_here("asks").await);
+
+    // Somebody answers, so the task works again and does not count.
+    let again = long("login", TaskState::Working, 30_000);
+    store.update(again).await.unwrap();
+    create("fifth", TaskState::InputRequired, 30_000).await;
+    for id in ["works", "login", "third", "fourth", "fifth"] {
+        assert!(is_here(id).await, "{id}");
+    }
+
+    // Its caller can read one that is too large, until the next one comes.
+    let large = long("login", TaskState::Completed, 200_000);
+    store.update(large).await.unwrap();
+    assert!(is_here("login").await && !is_here("fifth").await);
+    create("next", TaskState::Completed, 10).await;
+    assert!(!is_here("login").await);
+    assert!(is_here("next").await && is_here("works").await);
+}

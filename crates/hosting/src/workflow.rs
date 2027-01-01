@@ -18,7 +18,13 @@ use crate::shelf::owner_of;
 use crate::state::{id_of, unless_stopped};
 use crate::{Owner, Shelf, ShelfLimits, TurnGuard, Turns};
 
+#[cfg(test)]
+mod tests;
+
 type Factory = Box<dyn Fn() -> BoxFuture<'static, Result<Workflow>> + Send + Sync>;
+
+/// The most bytes of the checkpoints in memory, for all conversations together.
+const MOST_BYTES: usize = 1024 * 1024 * 1024;
 
 /// Gives the storage with this id.
 type Place = dyn Fn(&str) -> Arc<dyn CheckpointStorage> + Send + Sync;
@@ -54,8 +60,14 @@ struct Inner {
 
 /// Where the checkpoints of a conversation are.
 enum Places {
-    Memory(Box<Shelf<SessionKey, Arc<InMemoryCheckpointStorage>>>),
+    Memory(Box<Memory>),
     Own(Box<Place>),
+}
+
+struct Memory {
+    shelf: Shelf<SessionKey, Arc<InMemoryCheckpointStorage>>,
+    /// The most bytes of the checkpoints of all conversations together.
+    most: usize,
 }
 
 impl fmt::Debug for WorkflowState {
@@ -75,7 +87,9 @@ impl WorkflowState {
     /// workflow needs a name, else nobody finds its checkpoints again.
     ///
     /// The checkpoints stay in memory, for the 1000 conversations that were used last. A person with
-    /// many of them loses the own old ones, and not the ones of others. See [`checkpoints`](Self::checkpoints).
+    /// many of them loses the own old ones, and not the ones of others. All checkpoints together have at most 1 GiB, and above it the
+    /// person with the most bytes loses the oldest conversation. One that is larger than this alone is forgotten at the end of its turn,
+    /// with a warning in the log. See [`checkpoints`](Self::checkpoints).
     ///
     /// A conversation is never forgotten while its turn is open. So there can be more than 1000, at most one more for each open turn.
     /// The next new conversation after these turns removes the ones too many. The server must limit how many turns are open.
@@ -83,19 +97,27 @@ impl WorkflowState {
     where
         F: Future<Output = Result<Workflow>> + Send + 'static,
     {
+        Self::within(MOST_BYTES, name.into(), Box::new(move || Box::pin(make())))
+    }
+
+    fn within(most: usize, name: Arc<str>, make: Factory) -> Self {
         let limits = ShelfLimits {
             idle: None,
             ..ShelfLimits::default()
         };
         Self(Arc::new(Inner {
-            name: name.into(),
-            make: Arc::new(Box::new(move || Box::pin(make()))),
+            name,
+            make: Arc::new(make),
             first: OnceCell::new(),
-            places: Places::Memory(Box::new(
-                Shelf::new(limits)
+            places: Places::Memory(Box::new(Memory {
+                shelf: Shelf::new(limits)
                     .shared_by(owner_of)
-                    .keeping(|storage| Arc::strong_count(storage) > 1),
-            )),
+                    .keeping(|storage: &Arc<InMemoryCheckpointStorage>| {
+                        Arc::strong_count(storage) > 1
+                    })
+                    .weighing(most, |storage| storage.bytes()),
+                most,
+            })),
             turns: Turns::default(),
         }))
     }
@@ -161,7 +183,7 @@ impl WorkflowState {
     fn place(&self, key: &SessionKey) -> Result<Arc<dyn CheckpointStorage>> {
         let shelf = match &self.0.places {
             Places::Own(place) => return Ok(place(&id_of(key)?)),
-            Places::Memory(shelf) => shelf,
+            Places::Memory(memory) => &memory.shelf,
         };
         // The turn of the conversation is here already, so nobody else makes the same storage.
         let storage = shelf.get(key).unwrap_or_else(|| {
@@ -250,8 +272,8 @@ impl WorkflowState {
         for id in storage.list_ids(self.workflow().await?.name()).await? {
             storage.delete(&id).await?;
         }
-        if let Places::Memory(shelf) = &self.0.places {
-            shelf.remove(key);
+        if let Places::Memory(memory) = &self.0.places {
+            memory.shelf.remove(key);
         }
         Ok(())
     }
@@ -299,8 +321,18 @@ pub struct OpenWorkflow {
 impl Drop for OpenWorkflow {
     /// The end is a use too. Else the conversation with the longest turn is the first one that the next new conversation pushes out.
     fn drop(&mut self) {
-        if let Places::Memory(shelf) = &self.state.0.places {
-            shelf.get(&self.key);
+        let Places::Memory(memory) = &self.state.0.places else {
+            return;
+        };
+        let bytes = memory.shelf.get(&self.key).map_or(0, |one| one.bytes());
+        if bytes > memory.most {
+            tracing::warn!(
+                bytes,
+                "the checkpoints of a conversation are too large and are not kept"
+            );
+            memory.shelf.remove(&self.key);
+        } else {
+            memory.shelf.weigh_again(&self.key);
         }
     }
 }

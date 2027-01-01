@@ -96,6 +96,8 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A detached run whose reader takes nothing for 60 seconds goes on without the reader. Python waits.
 - One scope can have a quarter of the detached runs (`max_detached_per_scope`). One more is a 429. In Python one person can take all places.
 - `MemorySnapshots` is full: the scope with the most threads loses its oldest one. Python drops the oldest one of all people.
+  All snapshots together have at most 1 GiB (`total_bytes`), and there the scope with the most bytes loses one. Python counts no bytes.
+  A snapshot that is larger alone is not saved, and the one before stays.
 - The last event of a run comes when the thread is free again, so the next request gets no 409.
 - When a person stops one call and allows another one of the same answer, the model reads "rejected by user" for the first one.
 - Arguments of a client for a call that never started are dropped, with a warning in the log.
@@ -123,11 +125,14 @@ A model writes a call of a tool before its provider knows how the answer ends. S
   another person could go on with the state of the first one.
 - An executor cannot send `RUN_STARTED` or `RUN_FINISHED`.
 - The workflow of a thread is forgotten after 7 days without use, and the oldest goes when a scope has more than 1,000. When
-  all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. Python keeps all.
+  all 1,000 work at the same time, a new thread gets `WORKFLOW_BUSY`. All scopes together have at most 10,000. A live workflow has no size
+  that can be measured, so this limit is a number of threads. Python keeps all.
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
   `WORKFLOW_RESUME_NOT_FOUND`.
-- An instruction (`system`) in an answer to a question is refused.
+- An instruction (`system`) in an answer to a question is refused. In a record with messages, a message of the model and a call or a
+  result of a tool are refused too, because the person cannot have written them. The field `function_results` of an answer to an agent of
+  a definition is allowed: the workflow asked for these results.
 
 ### Surfaces (A2UI)
 
@@ -339,6 +344,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
 - A name of a host that is not a normal part of a header is refused with a warning. Python writes it.
 - The mark of the memory in files is missing, because the list of Python has no number for it.
+
+## Streams of a service
+
+- A line or an event of more than 256 MiB ends the stream with an error, for each client that reads with `LineReader` or `EventReader`. A
+  service that sends one without an end could fill the memory. Python leaves this to the library of each service.
 
 ## Amazon Bedrock
 
@@ -814,6 +824,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - When a program allows only some tools, the service gets only these. When it allows none, all tools go out with the choice `none`, because
   the service refuses calls in the history of a request without tools.
+- An empty list of allowed tools for an MCP server means no tool, and the service gets it. Python leaves the list out, and then the model
+  can use all tools of the server.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
 - At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
@@ -834,6 +846,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A schema in `response_schema` that repeats itself without end, that has more than 10,000 parts, or that names a place outside of it, is an
   error.
 - Counts that come after the reason for the end are shown one time, in a last update.
+- A region of Vertex AI has only letters, digits and `-`. It is a part of the address, so another sign could send the token to another
+  server.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
 - `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
@@ -1125,6 +1139,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
 - Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
   all variables, also the secrets of the program. `inherit_environment` does the same.
+- Without `setting_sources`, Claude Code reads only the settings of the user. The ones of the folder can start programs, and a folder can
+  come from another party. Python leaves the choice to its library. With `skills`, the folder counts too.
 - A stop, a dropped stream and an error end the program and the commands in its group. In Python the program can live on for a time.
 - After a run that stopped in the middle, a program of the caller starts again with the same conversation. In Python the next run reads
   the rest of the old answer.
@@ -1379,7 +1395,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all callers would share it. In
   Python they do.
-- An agent that has such an agent as a tool, in a wrapper or behind a context provider is an error too.
+- An agent that has such an agent as a tool, in a wrapper, behind a context provider or as one of its model clients is an error too.
 - A cancel stops only the runs of the caller, also when two callers have a task with the same id.
 - Each message of the agent is an artifact of the task, also when the agent does not stream. Python writes status messages, and a server
   that does not keep the history of states loses them.
@@ -1399,6 +1415,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - What waits for one reader has a limit, 8 MiB without a setting. A reader that is further behind holds the agent for up to 5 seconds. When
   it still reads nothing, its stream ends with an error. The task goes on, and the reader can get it or subscribe to it again.
 - An agent can give its answer only at its end, also after updates that have only metadata or counts. The answer is not lost.
+- The ready store keeps at most 1000 tasks that ended. They and the tasks that wait for the caller have at most 1 GiB together
+  (`MemoryTaskStore::with_byte_limit`). Tasks that ended go first, then the ones that wait for the longest time. A task that works has no
+  limit, because it ends or waits soon. Python keeps all.
 
 **Conversions for a server of your own**
 
@@ -1509,6 +1528,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 ## Local shell and shell in a container
 
+- Local Python code of the model needs an approval for each run. In .NET only the approvals of its tools count, and a program gets this rule
+  with `CodeActApproval::FromTools`.
 - A persistent shell counts as a memory of its agent, because its folder and its variables stay. So a server for several people refuses
   the agent.
 - The log does not show a folder that the model chose.
@@ -1647,7 +1668,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A new message without values clears the values of the run before.
 - The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
 - An answer is always the word of the agent. An agent on another machine can write a message with the role of the system or of a user. In
-  Python the other agents get it with this role.
+  Python the other agents get it with this role. This is the same in a durable workflow and for `InvokeAzureAgent`.
 
 **A workflow as an agent**
 
@@ -1731,6 +1752,12 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - All sessions in memory have at most 1 GiB together, and a program can change it. Above it, the owner with the most bytes loses the session
   that was not used for the longest time. A session with a run stays. In Python they grow without end.
 - All that a server keeps in memory has one limit for all owners. A busy owner loses the own old values, and not the ones of others.
+- The answers of the Responses server, the conversations in memory and the checkpoints of workflows in memory have a limit in bytes too:
+  1 GiB for each of these stores. Above it, the owner with the most bytes loses the value that was not used for the longest time. A program
+  can change it for the answers (`answers_bytes`) and the conversations (`total_bytes`). Python and .NET count no bytes.
+- An answer that is larger than its store alone still reaches its caller, and the server does not keep it. A conversation in memory has at
+  most 32 MiB. The run that makes it larger ends well, and the next one gets the error that the conversation is too long. Checkpoints
+  that are larger than their store alone go away after the turn, with a warning in the log.
 
 **Connections and errors**
 
@@ -1744,6 +1771,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - `ResponsesServer` keeps answers, runs them in the background and gives them again, as the server of .NET. Python has only the functions.
 - A new answer never takes an id from the request. An id of another owner is not there, also for `cancel`: status 404. .NET says 400 there.
+- Messages with the role `system` or `developer` are left out, with a warning in the log, also in Chat Completions and in the items of a
+  conversation. A person who writes to the agent must not give it instructions. When nothing else is in the request, it is the same as a
+  request without input. `AllowedOptions::trust_client_instructions(true)` keeps them, and `ConversationsServer` has a setting with the same
+  name. Python and .NET always give them to the model.
 - An unknown `previous_response_id` is an error. Python starts a new session, and the agent has forgotten the conversation without a word.
 - `previous_response_id` together with `conversation` is an error, as in Python. .NET takes the older answer.
 - `function_call`, `function_call_output`, `mcp_approval_response`, `input_audio` and a picture by its `file_id` are read. Python refuses them,
@@ -1863,6 +1894,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   never leaves the folder, also not through a link.
 - A definition that names the address of a service must bring its own key. The key of the environment stays with its own service. A
   definition reads only the variables that its `.env` file has or that `--env` allows.
+- When the `.env` file names the address of a service, the key comes from the same file or from the definition. Without one, the
+  definition does not load. `${NAME}` in the file reads only the file and what `--env` allows. So a folder of somebody else cannot send a
+  key of the developer away.
 - The page of an agent names its context providers, but no middleware, which has no name in Rust.
 - There is no `--reload`. The button of the screen reads a changed definition again.
 
@@ -2117,6 +2151,8 @@ framework, so a .NET program cannot read it.
 - The reason of an internal error is only in the log. Python can send it to the caller in a header.
 - A doubled header for the identity is an error with the status 400. The id of a request has at most 256 letters. An id of an answer has
   plain letters only.
+- Outside of the service, `FoundryServer::run` takes connections only from its own machine, because the server has no sign-in. Python
+  listens on all addresses. `with_address` names another address.
 - A panic in a request gives the status 500. A step of the shutdown that fails or hangs does not stop the next steps.
 - The routes for snapshots are only there in the service. The state store takes its address and its login one time, when it connects.
 - The server sets up no export of telemetry. The program does it with the crate `opentelemetry`.
@@ -2272,7 +2308,7 @@ framework, so a .NET program cannot read it.
 ## Durable agents
 
 - An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all conversations would share it.
-- An agent that has such an agent as a tool, in a wrapper or behind a context provider is an error too.
+- An agent that has such an agent as a tool, in a wrapper, behind a context provider or as one of its model clients is an error too.
 
 **The end of a conversation**
 
@@ -2544,9 +2580,12 @@ framework, so a .NET program cannot read it.
   `CancelWorkflow`, messages with typed parts, `conversationId` of a function.
 - `agent.version` has no effect and gives a warning.
 - An answer with an error content fails the action. Python goes on with an empty text.
-- When a tool of an agent waits for a person, the workflow asks the outside. Python drops the question.
+- When a tool of an agent waits for a person, the workflow asks the outside. Python drops the question. Each `InvokeAzureAgent` runs its
+  agent in a new session. While the question is open, the saved run has this session with the record of the question, so the approved tool
+  runs one time, also after a restart.
 - A tool that the host runs, for example a browser, asks the outside for the result.
-- Function results and messages of an external answer reach the agent. Python passes on only the text.
+- Function results and messages of an external answer reach the agent, without messages that have the role `system` or `developer`. Python
+  passes on only the text.
 - The state does not get the field `Agent.error`: the run fails with the error.
 - A message that an action cannot read is an error. .NET leaves it out.
 - The order of the fields of a record in the state is sorted after a restart.

@@ -11,6 +11,8 @@ use crate::media::{type_of_name, type_of_sound};
 ///
 /// The calls of an earlier answer and what the caller's tools gave belong to the conversation, so they come along.
 ///
+/// Each role stays as it is, also `system` and `developer`. [`chat_completions_to_run`](super::chat_completions_to_run) leaves these two out.
+///
 /// # Errors
 ///
 /// The list is empty or a message has a form that the API does not have. The error is for the caller.

@@ -1,6 +1,6 @@
 //! Tasks in memory, in the order of their owners.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::ops::Bound;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
@@ -9,6 +9,8 @@ use a2a::{A2AError, ListTasksRequest, ListTasksResponse, Task, TaskState};
 use a2a_server::TaskStore;
 use a2a_server::pagination::{resolve_page_offset, resolve_page_size};
 use a2a_server::task_store::TaskVersion;
+
+use super::pace::json_bytes;
 
 /// A store that finds the tasks of one owner without reading the ones of the others.
 ///
@@ -45,18 +47,39 @@ pub trait OwnedTaskStore: TaskStore {
 pub struct MemoryTaskStore {
     tasks: Mutex<Tasks>,
     ended_limit: Option<usize>,
+    byte_limit: Option<usize>,
 }
 
 #[derive(Default)]
 struct Tasks {
     by_id: BTreeMap<String, Entry>,
-    /// The tasks that ended, the oldest one first. Without a limit it is empty.
-    ended: VecDeque<String>,
+    /// The tasks that nobody works on, in the order in which they go: first the ones that ended, the oldest one first.
+    resting: BTreeMap<Place, String>,
+    /// How many of them ended.
+    ended: usize,
+    /// The bytes of the resting tasks.
+    bytes: usize,
+    last_place: u64,
 }
+
+/// Whether the task waits for an answer, and its number in the order of the coming.
+type Place = (bool, u64);
 
 struct Entry {
     task: Task,
     version: TaskVersion,
+    /// The place and the bytes of a resting task.
+    rest: Option<(Place, usize)>,
+}
+
+impl Entry {
+    /// Whether the task waits for an answer. `None`: somebody works on it.
+    fn waits(&self) -> Option<bool> {
+        match &self.task.status.state {
+            TaskState::InputRequired | TaskState::AuthRequired => Some(true),
+            state => state.is_terminal().then_some(false),
+        }
+    }
 }
 
 impl MemoryTaskStore {
@@ -72,6 +95,30 @@ impl MemoryTaskStore {
     pub fn with_ended_limit(mut self, limit: usize) -> Self {
         self.ended_limit = Some(limit);
         self
+    }
+
+    /// Limits the bytes of the JSON of all tasks that ended or that wait for an answer or a login, of all owners together. Above it, the
+    /// one that ended first goes first. When none of these is left, the one goes that waits for the longest time: its caller then gets
+    /// the error for an unknown task.
+    ///
+    /// A task that still works always stays and does not count. The last task that came to rest stays too, also when it is larger than
+    /// the limit, so its caller can read it. It goes with the next one.
+    #[must_use]
+    pub fn with_byte_limit(mut self, limit: usize) -> Self {
+        self.byte_limit = Some(limit);
+        self
+    }
+
+    fn settle(&self, tasks: &mut Tasks, id: &str) {
+        tasks.settle(id, self.byte_limit.is_some());
+        while self.ended_limit.is_some_and(|limit| tasks.ended > limit) {
+            tasks.forget_first(None);
+        }
+        while self.byte_limit.is_some_and(|limit| tasks.bytes > limit) {
+            if !tasks.forget_first(Some(id)) {
+                break;
+            }
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Tasks> {
@@ -116,17 +163,52 @@ impl MemoryTaskStore {
 }
 
 impl Tasks {
-    /// Notes that a task ended, and forgets the oldest ones above the limit.
-    fn retire(&mut self, id: String, limit: Option<usize>) {
-        let Some(limit) = limit else {
+    /// Notes whether a task rests now, after each change of it. A task that rested already in the same way keeps its place.
+    fn settle(&mut self, id: &str, measures: bool) {
+        let Some(entry) = self.by_id.get_mut(id) else {
             return;
         };
-        self.ended.push_back(id);
-        while self.ended.len() > limit {
-            if let Some(oldest) = self.ended.pop_front() {
-                self.by_id.remove(&oldest);
-            }
+        let (waits, before) = (entry.waits(), entry.rest.take());
+        if let Some((place, bytes)) = before {
+            self.leave(place, bytes);
         }
+        let Some(waits) = waits else {
+            return;
+        };
+        let place = match before {
+            Some((place, _)) if place.0 == waits => place,
+            _ => {
+                self.last_place += 1;
+                (waits, self.last_place)
+            }
+        };
+        let Some(entry) = self.by_id.get_mut(id) else {
+            return;
+        };
+        let bytes = if measures { json_bytes(&entry.task) } else { 0 };
+        entry.rest = Some((place, bytes));
+        self.resting.insert(place, id.to_owned());
+        self.ended += usize::from(!waits);
+        self.bytes = self.bytes.saturating_add(bytes);
+    }
+
+    fn leave(&mut self, place: Place, bytes: usize) {
+        self.resting.remove(&place);
+        self.ended -= usize::from(!place.0);
+        self.bytes = self.bytes.saturating_sub(bytes);
+    }
+
+    /// Forgets the resting task that goes first, but not the one with the id `but`. `false`: there is none.
+    fn forget_first(&mut self, but: Option<&str>) -> bool {
+        let mut ids = self.resting.values();
+        let Some(id) = ids.find(|id| Some(id.as_str()) != but).cloned() else {
+            return false;
+        };
+        let gone = self.by_id.remove(&id);
+        if let Some((place, bytes)) = gone.and_then(|entry| entry.rest) {
+            self.leave(place, bytes);
+        }
+        true
     }
 }
 
@@ -138,11 +220,13 @@ impl TaskStore for MemoryTaskStore {
             return Err(A2AError::internal("The task exists already."));
         }
         let id = task.id.clone();
-        let has_ended = task.status.state.is_terminal();
-        tasks.by_id.insert(id.clone(), Entry { task, version: 1 });
-        if has_ended {
-            tasks.retire(id, self.ended_limit);
-        }
+        let entry = Entry {
+            task,
+            version: 1,
+            rest: None,
+        };
+        tasks.by_id.insert(id.clone(), entry);
+        self.settle(&mut tasks, &id);
         Ok(1)
     }
 
@@ -153,19 +237,15 @@ impl TaskStore for MemoryTaskStore {
             return Err(A2AError::task_not_found(&task.id));
         };
         let (old, new) = (&entry.task.status.state, &task.status.state);
-        let had_ended = old.is_terminal();
-        if had_ended && old != new {
+        if old.is_terminal() && old != new {
             let text = format!("The task {} ended already as {old:?}.", task.id);
             return Err(A2AError::invalid_request(text));
         }
-        let ends_now = !had_ended && new.is_terminal();
         let id = task.id.clone();
         entry.version += 1;
         entry.task = task;
         let version = entry.version;
-        if ends_now {
-            tasks.retire(id, self.ended_limit);
-        }
+        self.settle(&mut tasks, &id);
         Ok(version)
     }
 
@@ -191,7 +271,7 @@ impl TaskStore for MemoryTaskStore {
         entry.task.status.state = TaskState::Canceled;
         entry.task.status.timestamp = Some(SystemTime::now().into());
         let task = entry.task.clone();
-        tasks.retire(task_id.to_owned(), self.ended_limit);
+        self.settle(&mut tasks, task_id);
         Ok(task)
     }
 }

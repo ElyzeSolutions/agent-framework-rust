@@ -37,7 +37,8 @@ impl From<ChatCompletionsRun> for RunRequest {
 
 /// Turns the body of a request into a run.
 ///
-/// The options come from the caller, so only the ones that `allowed` lets through reach the run.
+/// The options come from the caller, so only the ones that `allowed` lets through reach the run. Messages with the role `system` or
+/// `developer` are left out without [`AllowedOptions::trust_client_instructions`].
 ///
 /// # Errors
 ///
@@ -46,7 +47,7 @@ pub fn chat_completions_to_run(
     body: &JsonMap,
     allowed: &AllowedOptions,
 ) -> HostResult<ChatCompletionsRun> {
-    let messages = messages_from_chat_completions(body.get("messages").unwrap_or(&Value::Null));
+    let messages = messages_from_chat_completions(&allowed.messages_in(body, "messages"));
     let given = |field: &str| body.get(field).filter(|value| !value.is_null());
     check(&given)?;
     let has_new_limit = given("max_completion_tokens").is_some();

@@ -20,6 +20,8 @@ async fn talk(client: impl ChatClient + 'static) -> Result<String> {
 }
 ```
 
+Files of sessions and histories get the default rights of the process. On a machine with several users, the folder must be private.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

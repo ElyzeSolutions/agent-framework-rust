@@ -10,7 +10,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
 use agent_framework_core::types::{AgentResponse, Message, Result};
-use agent_framework_workflows::{AgentExecutorResponse, AgentView, DataValue, WorkflowData as _};
+use agent_framework_workflows::{
+    AgentExecutorResponse, AgentView, DataValue, WorkflowData as _, speak_for_itself,
+};
 use serde_json::Value;
 use sha2::{Digest as _, Sha256};
 
@@ -254,8 +256,11 @@ impl Ledger {
         agent: &str,
         input: u64,
         seen: Vec<Placed>,
-        response: AgentResponse,
+        mut response: AgentResponse,
     ) -> Result<DataValue> {
+        for message in &mut response.messages {
+            speak_for_itself(&mut message.role);
+        }
         let latest = response.messages.iter().enumerate();
         let latest: Vec<Placed> = latest
             .map(|(index, message)| {

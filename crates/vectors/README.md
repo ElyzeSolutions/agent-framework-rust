@@ -23,6 +23,9 @@ async fn find(near: Vec<f32>) -> Result<Vec<Value>> {
 }
 ```
 
+A filter of the tool `upsert` checks only the new record, and not the one that it replaces. A model that knows the key of another record
+can write over it. So the filter is no wall between tenants: give each one its own collection, or begin each key with the tenant.
+
 ## Features
 
 - `http`: the parts for the author of a store over HTTP.

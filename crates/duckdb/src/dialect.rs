@@ -254,16 +254,14 @@ impl Dialect for DuckDb {
         } else {
             format!("UPDATE SET {}", set.join(", "))
         };
-        Upsert {
-            text: format!(
-                "INSERT INTO {} ({}) VALUES ({}) ON CONFLICT ({}) DO {change}",
-                table.text,
-                names.join(", "),
-                places.join(", "),
-                table.key.text
-            ),
-            returns_key: false,
-        }
+        let text = format!(
+            "INSERT INTO {} ({}) VALUES ({}) ON CONFLICT ({}) DO {change}",
+            table.text,
+            names.join(", "),
+            places.join(", "),
+            table.key.text
+        );
+        Upsert::new(text, false)
     }
 
     fn make_key(&self, ty: &FieldType) -> Option<Key> {
@@ -293,14 +291,11 @@ impl Dialect for DuckDb {
                  ELSE array_cosine_distance({column}, {parameter}) END"
             ),
         };
-        Scored {
-            from: format!(
-                "{} AS t CROSS JOIN LATERAL (SELECT {distance} AS value) AS scores",
-                table.text
-            ),
-            distance: "scores.value".to_owned(),
-            is_number: "isfinite(scores.value)".to_owned(),
-        }
+        let from = format!(
+            "{} AS t CROSS JOIN LATERAL (SELECT {distance} AS value) AS scores",
+            table.text
+        );
+        Scored::new(from, "scores.value", "isfinite(scores.value)")
     }
 }
 

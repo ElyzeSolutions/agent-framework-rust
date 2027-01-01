@@ -258,6 +258,7 @@ impl Approval {
 
 /// The answer of a person to one question.
 #[derive(Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ApprovalDecision {
     /// The id of the question.
     pub interrupt_id: String,
@@ -272,13 +273,17 @@ pub struct ApprovalDecision {
 }
 
 impl ApprovalDecision {
-    /// An answer to a question with these arguments.
+    /// An answer to a question with these arguments. An answer can also have none (`None`).
     #[must_use]
-    pub fn new(interrupt_id: &str, is_yes: bool, arguments: &str) -> Self {
+    pub fn new<'a>(
+        interrupt_id: &str,
+        is_yes: bool,
+        arguments: impl Into<Option<&'a str>>,
+    ) -> Self {
         Self {
             interrupt_id: interrupt_id.to_owned(),
             is_yes,
-            arguments: Some(arguments.to_owned()),
+            arguments: arguments.into().map(str::to_owned),
             name: None,
             original_arguments: None,
         }

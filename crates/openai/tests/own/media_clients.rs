@@ -129,7 +129,7 @@ fn an_original_needs_its_bytes() {
 
 #[test]
 fn azure_names_the_deployment_in_the_path() {
-    let service = FakeTransport::new().otherwise(json(json!({"data": []})));
+    let service = FakeTransport::new().reply(json(json!({"data": [{"b64_json": "AQID"}]})));
     let transport = service.clone();
     let builder = OpenAiImageGenerator::builder().environment(Environment::empty());
     let builder = builder.azure_endpoint("https://my.example").api_key("key");
@@ -312,10 +312,21 @@ fn a_reader_that_stops_asks_for_no_more_pages() {
 }
 
 #[test]
-fn a_service_that_repeats_a_page_does_not_hold_the_reader() {
-    let service = FakeTransport::new().otherwise(page(&["a"], true));
-    assert_eq!(ids(&service, FileOptions::default()), ["a", "a"]);
-    assert_eq!(service.sent().len(), 2);
+fn a_service_that_repeats_a_page_is_an_error() {
+    let circle = FakeTransport::new()
+        .reply(page(&["a"], true))
+        .reply(page(&["b"], true))
+        .otherwise(page(&["a"], true));
+    let same = FakeTransport::new().otherwise(page(&["a"], true));
+    for (service, good, sent) in [(same, vec!["a"], 2), (circle, vec!["a", "b"], 3)] {
+        let list = files(&service).list(FileOptions::default());
+        let mut found: Vec<_> = run(list.collect());
+        let error = found.pop().unwrap().unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+        let found = found.into_iter().map(|file| file.unwrap().id);
+        assert_eq!(found.collect::<Vec<_>>(), good);
+        assert_eq!(service.sent().len(), sent);
+    }
 }
 
 /// An id can come from a model. It must not lead to another address.
@@ -363,4 +374,44 @@ fn the_file_client_needs_no_model() {
         client.service().url.as_deref(),
         Some("https://my.example/openai/v1/")
     );
+}
+
+/// Some services say what went wrong with the status of a success.
+#[test]
+fn an_answer_without_an_image_is_an_error() {
+    let failed = json!({"error": {"message": "The prompt is not allowed", "code": "blocked"}});
+    for (answer, text) in [
+        (failed, "The prompt is not allowed"),
+        (json!({"data": []}), "no image"),
+        (json!({"created": 1}), "no image"),
+    ] {
+        let service = FakeTransport::new().reply(json(answer));
+        let request = ImageRequest::new("A lighthouse");
+        let error = run(images(&service).generate(request)).unwrap_err();
+        assert!(error.message().contains(text), "{error}");
+    }
+}
+
+/// The last event has the whole text. A reader needs what it does not have yet, or the better one.
+#[test]
+fn the_end_of_a_text_completes_it() {
+    let done = json!({"type": "transcript.text.done", "text": "Hello world."});
+    let done = format!("data: {done}\n\n");
+    for first in ["Hello ", "Hallo"] {
+        let body = format!("{}{done}", delta(first));
+        let service = FakeTransport::new().reply(HttpReply::status(StatusCode::OK, body));
+        let stream = listener(&service, "gpt-4o-transcribe").listen(speech(None));
+        assert_eq!(run(stream.finish()).unwrap().text(), "Hello world.");
+    }
+}
+
+/// A service can write a mark before its text that says how the letters are written.
+#[test]
+fn a_stream_can_begin_with_a_mark() {
+    let done = json!({"type": "transcript.text.done", "text": "Hello"});
+    let body = format!("\u{feff}{}data: {done}\n\n", delta("Hello"));
+    let service = FakeTransport::new().reply(HttpReply::status(StatusCode::OK, body));
+    let stream = listener(&service, "gpt-4o-transcribe").listen(speech(None));
+    let mut updates: Vec<SpeechToTextUpdate> = run(stream.try_collect()).unwrap();
+    assert_eq!(updates.remove(0).text(), "Hello");
 }

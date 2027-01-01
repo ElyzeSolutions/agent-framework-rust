@@ -13,14 +13,18 @@ use super::connection::Connection;
 /// The names of the fields of an event, and the mark of a comment.
 const STARTS: [&[u8]; 5] = [b"data:", b"event:", b"id:", b"retry:", b":"];
 
+/// A text in UTF-8 can start with this mark. The reader of the events takes it away.
+const MARK: &[u8] = b"\xef\xbb\xbf";
+
 /// True when the body has events. The body that comes back is complete.
 pub(super) async fn has_events(connection: &Connection, mut body: Body) -> Result<(bool, Body)> {
     let mut head = BytesMut::new();
     let is_events = loop {
-        let start = head.trim_ascii_start();
+        let start = head.strip_prefix(MARK).unwrap_or(&head).trim_ascii_start();
         let may_be = |name: &&[u8]| name.starts_with(start) || start.starts_with(name);
         // Enough letters came when no name fits, or when one fits completely.
-        if !start.is_empty() && !STARTS.iter().any(may_be) {
+        let is_mark = MARK.starts_with(&head);
+        if !start.is_empty() && !is_mark && !STARTS.iter().any(may_be) {
             break false;
         }
         if STARTS.iter().any(|name| start.starts_with(name)) {

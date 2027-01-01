@@ -1,9 +1,10 @@
 //! A list that the service gives in pages.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_core::ModelCallInfo;
-use agent_framework_core::types::{Error, JsonMap, Result};
+use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
 use futures_util::stream::{self, BoxStream, StreamExt as _, TryStreamExt as _};
 use http::Method;
 use serde_json::Value;
@@ -40,14 +41,22 @@ impl Pages {
     ) -> BoxStream<'static, Result<T>> {
         let limit = self.limit.unwrap_or(usize::MAX);
         let pages = stream::try_unfold(
-            (self, Place::Start, limit),
-            |(pages, place, left)| async move {
+            (self, Place::Start, limit, HashSet::new()),
+            |(pages, place, left, mut known)| async move {
                 if left == 0 || matches!(place, Place::End) {
                     return Ok::<_, Error>(None);
                 }
                 let (items, place) = pages.page(&place, left).await?;
                 let left = left.saturating_sub(items.len());
-                Ok(Some((items, (pages, place, left))))
+                // A service that gives the same pages again would never end, and the items would come twice.
+                if left > 0
+                    && let Place::After(id) = &place
+                    && !known.insert(id.clone())
+                {
+                    let text = format!("The service gave the page after '{id}' two times.");
+                    return Err(Error::new(ErrorKind::IntegrationInvalidResponse, text));
+                }
+                Ok(Some((items, (pages, place, left, known))))
             },
         );
         let items = pages.map_ok(move |items: Vec<Value>| {
@@ -75,9 +84,7 @@ impl Pages {
         let last = page.name("last_id");
         let last = last.or_else(|| items.last()?.name("id"));
         let more = page.field("has_more").and_then(Value::as_bool) == Some(true);
-        // A service that gives the same page again would never end.
-        let is_new = |id: &String| !matches!(place, Place::After(old) if old == id);
-        let next = last.filter(|id| more && !items.is_empty() && is_new(id));
+        let next = last.filter(|_| more && !items.is_empty());
         Ok((items, next.map_or(Place::End, Place::After)))
     }
 }

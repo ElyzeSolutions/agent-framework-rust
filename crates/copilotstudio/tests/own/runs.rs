@@ -368,3 +368,18 @@ async fn middleware_that_has_no_place_gives_one_warning() {
     let service = service.then(&[activity("message", "two", "2")]);
     agent_framework_testkit::check_left_out(&service.agent(), &conversation("c")).await;
 }
+
+/// A service can write a mark before its text that says how the letters are written.
+#[tokio::test]
+async fn a_stream_can_begin_with_a_mark() {
+    let text = format!("\u{feff}data: {}\n\n", activity("message", "Hello", "1"));
+    let text = text.replace("data: ", "event: activity\ndata: ");
+    for size in [1, 2, 1000] {
+        let parts = text.as_bytes().chunks(size);
+        let parts = parts.map(|part| Ok(Bytes::copy_from_slice(part))).collect();
+        let service = Service::default().then_parts(StatusCode::OK, parts);
+        let session = conversation("c");
+        let answer = service.agent().run("hello").session(&session).await;
+        assert_eq!(answer.unwrap().text(), "Hello", "{size}");
+    }
+}

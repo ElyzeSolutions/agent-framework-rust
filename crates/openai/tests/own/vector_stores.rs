@@ -173,3 +173,21 @@ fn a_hostile_id_leaves_no_folder() {
     assert_eq!(error.kind(), ErrorKind::InvalidValue);
     assert!(service.sent().is_empty());
 }
+
+/// The service counts whole days. A store must not go earlier than asked for.
+#[test]
+fn a_part_of_a_day_is_a_day() {
+    for (time, days) in [
+        (Duration::from_millis(1), 1),
+        (DAY, 1),
+        (DAY + Duration::from_nanos(1), 2),
+    ] {
+        let service = answers(&store("completed"));
+        let new = NewVectorStore {
+            expires_after: Some(time),
+            ..NewVectorStore::default()
+        };
+        run(stores(&service).create(new, StoreOptions::default())).unwrap();
+        assert_eq!(service.bodies()[0]["expires_after"]["days"], days);
+    }
+}

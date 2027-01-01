@@ -29,7 +29,7 @@ static STORES: Api = Api {
     by_deployment: false,
 };
 
-const DAY: u64 = 24 * 60 * 60;
+const DAY: Duration = Duration::from_hours(24);
 
 /// Makes files ready for the file search of the service. A clone is the same client.
 ///
@@ -116,11 +116,11 @@ impl Connection {
 }
 
 fn days(time: Duration) -> Result<u64> {
-    let days = time.as_secs().div_ceil(DAY);
+    let days = time.as_nanos().div_ceil(DAY.as_nanos());
     if days == 0 {
         return Err(wrong("A vector store must stay for at least one day."));
     }
-    Ok(days)
+    Ok(u64::try_from(days).unwrap_or(u64::MAX))
 }
 
 impl VectorStoreClient for OpenAiVectorStoreClient {

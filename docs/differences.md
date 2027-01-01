@@ -130,7 +130,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The reason of an error is in the log only when the workflow has `sensitive_data(true)`. The client gets the code and a general text.
 - A client that brings an own checkpoint cannot throw away an open question of another thread in a shared workflow. It gets
   `WORKFLOW_RESUME_NOT_FOUND`.
-- An instruction (`system`) in an answer to a question is refused.
+- An instruction (`system`) in an answer to a question is refused. In a record with messages, a message of the model and a call or a
+  result of a tool are refused too, because the person cannot have written them. The field `function_results` of an answer to an agent of
+  a definition is allowed: the workflow asked for these results.
 
 ### Surfaces (A2UI)
 
@@ -2533,7 +2535,8 @@ framework, so a .NET program cannot read it.
 - An answer with an error content fails the action. Python goes on with an empty text.
 - When a tool of an agent waits for a person, the workflow asks the outside. Python drops the question.
 - A tool that the host runs, for example a browser, asks the outside for the result.
-- Function results and messages of an external answer reach the agent. Python passes on only the text.
+- Function results and messages of an external answer reach the agent, without messages that have the role `system` or `developer`. Python
+  passes on only the text.
 - The state does not get the field `Agent.error`: the run fails with the error.
 - A message that an action cannot read is an error. .NET leaves it out.
 - The order of the fields of a record in the state is sorted after a restart.

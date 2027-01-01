@@ -1,6 +1,7 @@
 //! Tests that do not come from Microsoft.
 #![cfg(test)]
 
+mod agents;
 mod formula;
 mod functions;
 mod holders;

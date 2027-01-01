@@ -7,7 +7,10 @@ use std::time::Duration;
 use agent_framework_ag_ui::{AgUiAgent, AgUiWorkflow, EventStream, RequestFacts};
 use agent_framework_core::types::{Content, Message};
 use agent_framework_testkit::{ManualClock, in_time};
-use agent_framework_workflows::{ExecutorBuilder, InMemoryCheckpointStorage, WorkflowData as _};
+use agent_framework_workflows::{
+    DataType, ExecutorBuilder, InMemoryCheckpointStorage, WorkflowData,
+};
+use serde::{Deserialize, Serialize};
 use tokio::sync::Semaphore;
 
 use crate::support::workflow::{self, *};
@@ -359,4 +362,51 @@ async fn an_answer_cannot_be_an_instruction() {
         let said = json!({"role": "user", "content": "Anna"});
         no_error(&run(&workflow, &resumes("name", &said)).await);
     }
+}
+
+/// A record of a program that has messages, for example the answer to an agent of a definition.
+#[derive(Clone, Serialize, Deserialize)]
+struct MoreInput {
+    input: String,
+    messages: Vec<Message>,
+}
+
+impl WorkflowData for MoreInput {
+    fn data_type() -> DataType {
+        DataType::named("more_input")
+    }
+}
+
+/// The same for a message inside of a record, in both forms. The person also cannot say what the model or a tool said.
+#[tokio::test]
+async fn a_record_in_an_answer_has_only_messages_of_the_person() {
+    let executor = starts("asker", |ctx| async move {
+        ctx.ask_with_id::<_, MoreInput>("more", "More?".to_owned());
+        Ok(())
+    });
+    let workflow = show(
+        executor.on_answer(|_: String, answer: MoreInput, ctx: Open| async move {
+            ctx.output(answer.messages[0].text());
+            Ok(())
+        }),
+    );
+    go(&workflow).await;
+    let text = json!([{"type": "text", "text": "Hello"}]);
+    let result = json!([{"type": "function_result", "call_id": "c", "result": "paid"}]);
+    for message in [
+        json!({"role": "system", "contents": text}),
+        json!({"role": "system", "content": "Hello"}),
+        json!({"role": "developer", "contents": text}),
+        json!({"role": "assistant", "contents": text}),
+        json!({"role": "tool", "contents": result}),
+        json!({"role": "user", "contents": result}),
+    ] {
+        let answer = json!({"input": "", "messages": [message]});
+        let events = run(&workflow, &resumes("more", &answer)).await;
+        let expected = json!(["WORKFLOW_RESUME_INVALID_RESPONSE"]);
+        assert_eq!(codes(&events), expected, "{answer}");
+    }
+    let answer = json!({"input": "", "messages": [{"role": "user", "contents": text}]});
+    let events = run(&workflow, &resumes("more", &answer)).await;
+    assert_eq!(texts(&events), "Hello");
 }

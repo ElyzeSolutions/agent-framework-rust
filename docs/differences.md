@@ -722,7 +722,7 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - The records of a call are written in the order of their keys. So two calls with the same records do not wait for each other forever.
 - Records with the same distance or the same place in an order come in the order of their keys.
 - An error has the number of the server, and its text only when it cannot quote a record.
-- A caller that stops closes its connection, and the server takes the open changes back.
+- A caller that stops closes its connection, and the server takes the open changes back. A delete has a transaction for this, too.
 
 **PostgreSQL**
 
@@ -744,7 +744,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 - The library of DuckDB is a feature that is off. The program chooses if it compiles the library or links one that is there. It can also
   give its own driver.
-- When a caller stops in the middle of a write, nothing of the write stays. Python finishes it.
+- When a caller stops in the middle of a write or a delete, nothing of it stays. Python finishes it. A `COMMIT` that is on its way comes to
+  its end.
+- When a rollback fails, the connection closes, and the next call opens a new one. A database in memory is gone then, and each call says so.
 - A vector has numbers of 32 bits without another choice. Python takes 64 bits.
 - The database that a program gives has its own transactions. Python writes into an open transaction of the program.
 

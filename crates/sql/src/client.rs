@@ -16,6 +16,8 @@ pub(crate) struct Client {
     /// The program gave the database, so it closes it too.
     borrowed: bool,
     closed: AtomicBool,
+    /// The end of the database is complete.
+    ended: AtomicBool,
 }
 
 impl Client {
@@ -25,6 +27,7 @@ impl Client {
             database,
             borrowed,
             closed: AtomicBool::new(false),
+            ended: AtomicBool::new(false),
         }
     }
 
@@ -69,9 +72,11 @@ impl Client {
     }
 
     pub(crate) async fn close(&self) {
-        let was_closed = self.closed.swap(true, Ordering::AcqRel);
-        if !was_closed && !self.borrowed {
+        self.closed.store(true, Ordering::Release);
+        // A caller can stop waiting before the end. Then the next close goes on with it.
+        if !self.borrowed && !self.ended.load(Ordering::Acquire) {
             self.database.close().await;
+            self.ended.store(true, Ordering::Release);
         }
     }
 }

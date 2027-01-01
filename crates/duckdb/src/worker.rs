@@ -20,11 +20,19 @@ struct Source {
 struct Session {
     source: Source,
     connection: Option<Box<dyn Connection>>,
+    /// The database was in the memory of a connection that is closed now.
+    is_lost: bool,
 }
 
 impl Session {
     /// The connection. The first statement opens it.
     fn connect(&mut self) -> Result<&mut Box<dyn Connection>> {
+        if self.is_lost {
+            return Err(Error::new(
+                ErrorKind::Integration,
+                "The DuckDB database in memory is gone: its connection could not take a transaction back.",
+            ));
+        }
         if self.connection.is_none() {
             // The error of the driver can quote the address and the options, so it does not go on.
             let Source {
@@ -57,9 +65,25 @@ impl Session {
     /// Takes back what a transaction has changed.
     fn rollback(&mut self) -> Result<()> {
         // Without a connection nothing has changed, and this is no time to open one.
-        self.connection.as_mut().map_or(Ok(()), |connection| {
-            connection.run(&Statement::new("ROLLBACK")).map(drop)
-        })
+        let Some(connection) = self.connection.as_mut() else {
+            return Ok(());
+        };
+        let mut run = |text| connection.run(&Statement::new(text)).map(drop);
+        let Err(error) = run("ROLLBACK") else {
+            return Ok(());
+        };
+        // After a `COMMIT` or a `BEGIN` that failed there is perhaps nothing to take back. Then a new transaction can start.
+        if run("BEGIN TRANSACTION")
+            .and_then(|()| run("ROLLBACK"))
+            .is_ok()
+        {
+            return Ok(());
+        }
+        // The next statement would become a part of the old transaction.
+        self.connection = None;
+        let address = self.source.address.expose();
+        self.is_lost = address.is_empty() || address.starts_with(":memory:");
+        Err(error)
     }
 }
 
@@ -84,6 +108,7 @@ fn send<A: Send + 'static>(
         Thread::Idle(source) => Thread::Running(Blocking::start("DuckDB", move || Session {
             source,
             connection: None,
+            is_lost: false,
         })?),
         other => other,
     };
@@ -103,9 +128,8 @@ async fn ask(
     answer.wait().await?
 }
 
-async fn ask_one(thread: &Mutex<Thread>, statement: &Statement) -> Result<Vec<Row>> {
-    let answers = ask(thread, &statement.text, vec![statement.values.clone()]).await?;
-    Ok(answers.into_iter().flatten().collect())
+fn rows(answers: Vec<Vec<Row>>) -> Vec<Row> {
+    answers.into_iter().flatten().collect()
 }
 
 /// One connection that does one thing after the other.
@@ -114,7 +138,8 @@ async fn ask_one(thread: &Mutex<Thread>, statement: &Statement) -> Result<Vec<Ro
 /// still comes to its end.
 pub(crate) struct Worker {
     thread: Arc<Mutex<Thread>>,
-    /// All statements of one transaction must come without another one between them.
+    /// All statements of one transaction must come without another one between them. The turn of a caller that stops ends only with its
+    /// work on the thread. So the others wait here, where they can stop too, and not in the queue of the thread.
     turn: Arc<Turn<()>>,
 }
 
@@ -135,8 +160,14 @@ impl Worker {
 impl Database for Worker {
     fn query<'a>(&'a self, statement: &'a Statement) -> BoxFuture<'a, Result<Vec<Row>>> {
         Box::pin(async move {
-            let _turn = self.turn.lock().await;
-            ask_one(&self.thread, statement).await
+            let turn = Arc::clone(&self.turn).lock_owned().await;
+            let Statement { text, values } = statement.clone();
+            let answer = send(&self.thread, move |session| {
+                let answers = session.run(text, vec![values]);
+                drop(turn);
+                answers
+            })?;
+            answer.wait().await?.map(rows)
         })
     }
 
@@ -145,7 +176,7 @@ impl Database for Worker {
             let mut transaction = OpenTransaction {
                 thread: Arc::clone(&self.thread),
                 is_open: true,
-                _turn: Arc::clone(&self.turn).lock_owned().await,
+                turn: Some(Arc::clone(&self.turn).lock_owned().await),
             };
             let begin = Statement::new("BEGIN TRANSACTION");
             transaction.query(&begin).await?;
@@ -156,32 +187,41 @@ impl Database for Worker {
     fn close(&self) -> BoxFuture<'_, ()> {
         Box::pin(async move {
             // A transaction of another caller comes to its end first.
-            let _turn = self.turn.lock().await;
+            let turn = Arc::clone(&self.turn).lock_owned().await;
             let thread = {
                 let mut thread = self.thread.lock().unwrap_or_else(PoisonError::into_inner);
                 std::mem::replace(&mut *thread, Thread::Closed)
             };
             if let Thread::Running(running) = thread {
                 // The file is free for others after this. An error is a thread that has stopped, and then the connection is closed too.
-                let _ = running.run(|session| session.connection = None).await;
+                let end = running.run(move |session| {
+                    session.connection = None;
+                    drop(turn);
+                });
+                let _ = end.await;
             }
         })
     }
 }
 
-/// The transaction of one caller. The others wait until it is dropped.
+/// The transaction of one caller. The others wait until its end.
 struct OpenTransaction {
     thread: Arc<Mutex<Thread>>,
     /// The connection may still have changes that nobody has kept or taken back.
     is_open: bool,
-    _turn: OwnedMutexGuard<()>,
+    turn: Option<OwnedMutexGuard<()>>,
 }
 
 impl OpenTransaction {
     /// Puts the end behind the work that is still in the queue. The next caller comes after it.
     fn send_rollback(&mut self) -> Result<Answer<Result<()>>> {
         self.is_open = false;
-        send(&self.thread, Session::rollback)
+        let turn = self.turn.take();
+        send(&self.thread, move |session| {
+            let result = session.rollback();
+            drop(turn);
+            result
+        })
     }
 }
 
@@ -196,7 +236,10 @@ impl Drop for OpenTransaction {
 
 impl Transaction for OpenTransaction {
     fn query<'a>(&'a mut self, statement: &'a Statement) -> BoxFuture<'a, Result<Vec<Row>>> {
-        Box::pin(ask_one(&self.thread, statement))
+        Box::pin(async move {
+            let values = vec![statement.values.clone()];
+            ask(&self.thread, &statement.text, values).await.map(rows)
+        })
     }
 
     fn query_many<'a>(

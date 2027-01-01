@@ -170,12 +170,10 @@ impl SqlCollection {
             let key = &table.key.text;
             format!("DELETE FROM {} WHERE {key} IN ({places})", table.text)
         })?;
-        match statements.as_slice() {
-            [] => return self.client.check_open(),
-            [only] => return self.client.query(only).await.map(drop),
-            _ => {}
+        if statements.is_empty() {
+            return self.client.check_open();
         }
-        // A transaction, so that a failure deletes nothing.
+        // A transaction, so that a failure or a caller that stops deletes nothing.
         let mut transaction = self.client.begin().await?;
         let mut result = Ok(());
         for statement in &statements {

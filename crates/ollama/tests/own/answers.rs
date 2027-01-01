@@ -248,3 +248,13 @@ fn a_stream_without_its_last_line_does_not_confirm_a_call() {
     let error = run(check_no_local_call(answer)).unwrap_err();
     assert_eq!(error.kind(), ErrorKind::ResponseInvalidated);
 }
+
+/// Both lines can come in one part of the body.
+#[test]
+fn nothing_after_the_last_line_counts() {
+    let text = format!("{}\n{}\n{}\n", line("one "), last("two"), line(" three"));
+    let server = Server::new([Answer::Parts(vec![text], None)]);
+    let (seen, end) = updates(&client_of(&server), hello(ChatOptions::default()));
+    assert_eq!(seen.len(), 2);
+    assert_eq!(end.unwrap().text(), "one two");
+}

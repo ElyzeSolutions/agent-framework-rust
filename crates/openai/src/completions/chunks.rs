@@ -134,9 +134,17 @@ impl Chunks {
             if let Some(reason) = finish_reason(choice) {
                 self.ends.entry(number).or_default().reason = Some(reason.clone());
                 update.finish_reason = Some(reason);
-                self.end = End::Known;
                 update.contents.append(&mut self.unknown.take(number));
             }
+        }
+        // The body may end when each choice that started has its end.
+        let mut ends = self.ends.values();
+        if self.end != End::Reached && !self.ends.is_empty() {
+            self.end = if ends.all(|end| end.reason.is_some()) {
+                End::Known
+            } else {
+                End::Open
+            };
         }
         let properties = properties(body.system_fingerprint.as_deref(), logprobs);
         update.additional_properties = Some(properties).filter(|all| !all.is_empty());

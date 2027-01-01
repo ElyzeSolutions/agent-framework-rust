@@ -2,7 +2,7 @@
 
 use agent_framework_core::types::{ChatResponse, ErrorKind, FinishReason, Result};
 use agent_framework_core::{ChatClient as _, ChatOptions, ChatStream, is_local_call};
-use agent_framework_openai::response::{AnswerFacts, read_events};
+use agent_framework_openai::response::{AnswerFacts, Interrupted, read_events};
 use agent_framework_testkit::check_no_local_call;
 use agent_framework_transport::Body;
 use http::StatusCode;
@@ -84,7 +84,14 @@ fn each_choice_of_a_completion_has_its_own_end() {
             ]),
         ];
         let chunks = chunks.map(|choices| chunk(json!({"choices": choices})));
-        run(check_no_local_call(streamed(&chunks, false))).unwrap_err();
+        let answer = streamed(&chunks, false);
+        if first.is_some() {
+            run(check_no_local_call(answer)).unwrap_err();
+        } else {
+            // The body ended too early for this choice.
+            let error = run(answer.finish()).unwrap_err();
+            assert!(error.detail::<Interrupted>().is_some(), "{error}");
+        }
     }
     let choices = json!([
         {"index": 0, "message": call, "finish_reason": "length"},

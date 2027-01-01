@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use agent_framework_core::transcript::Entry;
+use agent_framework_core::transcript::{Entry, unique_call_ids};
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Message, Result, Role};
 use agent_framework_core::{ChatOptions, ChatRequest, Delivery, Instructions, Tool};
 use serde::{Serialize, Serializer};
@@ -106,8 +106,16 @@ impl Writer<'_> {
             messages,
         };
         add_extra_body(options, &mut body)?;
-        ask_for_stream(&mut body.fields, request.delivery == Delivery::Streamed);
+        let streamed = request.delivery == Delivery::Streamed;
+        ask_for_stream(&mut body.fields, streamed);
         self.dialect.finish(&mut body, request)?;
+        let choices = body.fields.get("n").and_then(Value::as_u64);
+        if streamed && choices.is_some_and(|choices| choices > 1) {
+            // The pieces of all choices would become one text.
+            return Err(wrong(
+                "A stream has one answer, so `n` must be 1. Ask for a whole answer to get several choices.",
+            ));
+        }
         Ok(body)
     }
 
@@ -155,8 +163,11 @@ impl Writer<'_> {
 
     /// The instructions and the messages that the model sees.
     fn messages(&self, request: &ChatRequest) -> Result<Vec<Value>> {
-        let entries = request.messages.entries().iter();
-        let seen: Vec<&Entry> = entries.filter(|entry| !entry.is_excluded()).collect();
+        let entries = unique_call_ids(request.messages.entries());
+        let seen: Vec<&Entry> = entries
+            .iter()
+            .filter(|entry| !entry.is_excluded())
+            .collect();
         let mut out = Vec::with_capacity(seen.len() + 1);
         let mut write = |message: &Message, is_cached| {
             let written = messages::write(message, is_cached, self.dialect)?;

@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use agent_framework_core::types::{Content, ContentKind, Message, Result};
+use agent_framework_core::{ChatOptions, Delivery};
 use agent_framework_openai::completions::OpenAiChatCompletionClient;
 use agent_framework_openai::request::OpenAi;
 use agent_framework_openai::response::{AnswerFacts, Interrupted};
@@ -283,4 +284,33 @@ fn an_incomplete_call_of_a_function_is_not_unknown() {
                 .all(|it| it.contents.is_empty())
         );
     }
+}
+
+/// The pieces of a second answer would end or mix into the first one.
+#[test]
+fn a_stream_has_one_answer() {
+    let request = |delivery| {
+        let options = ChatOptions {
+            extra: crate::requests::map(json!({"n": 2})),
+            ..ChatOptions::default()
+        };
+        crate::requests::hello(options).with_delivery(delivery)
+    };
+    let client = crate::completions::client();
+    let error = client.prepare(&request(Delivery::Streamed)).unwrap_err();
+    assert!(error.message().contains("`n` must be 1"), "{error}");
+    client.prepare(&request(Delivery::Whole)).unwrap();
+}
+
+/// A service can send more answers than asked for. The end of one of them is not the end of the other one.
+#[test]
+fn the_end_of_one_answer_does_not_complete_the_other() {
+    let other = |index: u32, reason: Value| {
+        choice(json!({"index": index, "delta": {"content": "x"}, "finish_reason": reason}))
+    };
+    let open = [other(0, json!(null)), other(1, json!("stop"))];
+    let read = stream_with(OpenAi, without_mark(&open));
+    assert!(read.error().detail::<Interrupted>().is_some());
+    let both = [other(0, json!("stop")), other(1, json!("stop"))];
+    stream_with(OpenAi, without_mark(&both)).answer();
 }

@@ -1570,7 +1570,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
   saved. The checkpoint before it stays the last good one.
 - A saved checkpoint file is on the disk when the save is done, so a power failure does not take it away. Python leaves the time to the
-  system.
+  system. When the disk does not confirm the name of the file, the save is an error, and the same checkpoint can be saved again. A file
+  system that cannot confirm the names in a folder gives no error, and the newest files can be missing there after a power failure.
+- A time that does not exist, such as 30 February, is older than each real time.
 - `Debug` shows the types of values, not the values. Python writes the data of an event into its text.
 
 **Requests and answers**

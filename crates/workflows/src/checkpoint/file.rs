@@ -18,7 +18,9 @@ use super::{CheckpointStorage, WorkflowCheckpoint, checkpoint_error};
 ///
 /// A reader never sees a half file: a new file gets its name only when it is complete. Two saves with the same id happen in the
 /// order of their calls, also from two storages of one process. When a save is done, the checkpoint is on the disk: a power failure
-/// does not take it away, and it never leaves an empty or half file under the name of a checkpoint.
+/// does not take it away, and it never leaves an empty or half file under the name of a checkpoint. When the disk refuses the last step,
+/// the save fails, and the same checkpoint can be saved again. Some file systems do not have this step for a folder. There, the newest
+/// checkpoints can be missing after a power failure.
 #[derive(Debug, Clone)]
 pub struct FileCheckpointStorage {
     folder: PathBuf,
@@ -163,18 +165,33 @@ fn write(path: &Path, json: &[u8]) -> std::io::Result<()> {
         );
     }
     result?;
-    keep_name(folder);
-    Ok(())
+    keep_name(folder)
 }
 
-/// Brings the new name to the disk too. The checkpoint is complete already, and some file systems cannot do this for a folder, so a
-/// failure does not make the save fail.
-fn keep_name(folder: &Path) {
+/// Brings the new name to the disk too.
+fn keep_name(folder: &Path) -> std::io::Result<()> {
+    use std::io::{Error, ErrorKind};
+
     // Windows opens no folder as a file, and it writes the name itself.
-    if cfg!(unix)
-        && let Err(error) = std::fs::File::open(folder).and_then(|folder| folder.sync_all())
-    {
-        debug!(kind = ?error.kind(), "The name of a checkpoint file is perhaps not on the disk yet.");
+    if !cfg!(unix) {
+        return Ok(());
+    }
+    match std::fs::File::open(folder).and_then(|folder| folder.sync_all()) {
+        // Some file systems cannot do this for a folder.
+        Err(error)
+            if matches!(
+                error.kind(),
+                ErrorKind::InvalidInput | ErrorKind::Unsupported
+            ) =>
+        {
+            debug!(kind = ?error.kind(), "The name of a checkpoint file is perhaps not on the disk yet.");
+            Ok(())
+        }
+        Err(error) => {
+            let text = format!("the name of its file is perhaps not on the disk: {error}");
+            Err(Error::new(error.kind(), text))
+        }
+        Ok(()) => Ok(()),
     }
 }
 

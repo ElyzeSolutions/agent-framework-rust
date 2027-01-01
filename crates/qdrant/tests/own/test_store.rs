@@ -129,6 +129,18 @@ async fn a_page_that_comes_again_is_an_error() {
     assert_eq!(service.seen().len(), 2);
 }
 
+#[tokio::test]
+async fn pages_in_a_circle_are_an_error() {
+    let page = |next: u8| {
+        let point = json!({"id": 1, "payload": {}});
+        result(json!({"points": [point], "next_page_offset": next}))
+    };
+    let (service, table) = prepared([1, 2, 1, 2, 1, 2].map(page).to_vec());
+    let error = table.list(List::new().skip(50)).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+    assert_eq!(service.seen().len(), 3);
+}
+
 /// Records of another program can have an empty payload field. The good ones come back.
 #[tokio::test]
 async fn a_record_without_a_vector_is_not_a_match() {

@@ -6,10 +6,11 @@ use std::time::Duration;
 
 use agent_framework_core::types::JsonMap;
 use agent_framework_foundry_hosting::{
-    CallId, HttpStateStores, LocalStateStores, MemoryStateStores, StateStore, StateStores,
-    StoreErrorKind, WriteRule,
+    CallId, FoundryCheckpointStore, HttpStateStores, LocalStateStores, MemoryStateStores,
+    StateStore, StateStores, StoreErrorKind, WriteRule,
 };
 use agent_framework_testkit::{FakeTransport, HttpReply, ManualClock};
+use agent_framework_workflows::CheckpointStorage as _;
 use http::{Method, StatusCode};
 use serde_json::{Value, json};
 
@@ -187,6 +188,22 @@ async fn the_requests_have_the_form_of_the_service() {
     let made: Value = serde_json::from_slice(&sent[1].body).unwrap();
     let expected = json!({"name": "a/b", "user_isolation": true, "item_ttl_seconds": 2_592_000});
     assert_eq!(made, expected);
+}
+
+/// Pages that lead back to each other would keep the reader busy forever.
+#[tokio::test]
+async fn a_list_of_checkpoints_ends_when_its_pages_come_again() {
+    let store = FakeTransport::new().reply(HttpReply::json(&json!({"id": "x"})));
+    let service = ["a", "b", "a", "b"].into_iter().fold(store, |store, next| {
+        store.reply(HttpReply::json(
+            &json!({"data": [], "has_more": true, "last_id": next}),
+        ))
+    });
+    let service = service.otherwise(HttpReply::json(&json!({"data": []})));
+    let stores = HttpStateStores::new(Arc::new(service.clone()));
+    let store = FoundryCheckpointStore::new(Arc::new(stores), None, "context", None).unwrap();
+    assert_eq!(store.list("workflow").await.unwrap().len(), 0);
+    assert_eq!(service.sent().len(), 4);
 }
 
 /// The body of a refusal can repeat what the user wrote.

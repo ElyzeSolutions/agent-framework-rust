@@ -1,6 +1,6 @@
 //! The operations of one collection.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
@@ -116,6 +116,7 @@ impl QdrantCollection {
         add_filter(&mut request_body, request.filter.as_ref())?;
         let mut records = Vec::new();
         let mut to_skip = request.skip;
+        let mut followed = HashSet::new();
         while records.len() < request.top {
             let wanted = to_skip.saturating_add(request.top - records.len());
             request_body.insert("limit".to_owned(), json!(wanted.min(BATCH)));
@@ -133,8 +134,8 @@ impl QdrantCollection {
             }
             match next {
                 Value::Null => break,
-                // The server would give the same page forever.
-                next if request_body.get("offset") == Some(&next) => {
+                // The server would give the same pages forever.
+                next if !followed.insert(next.to_string()) => {
                     return Err(invalid("repeats a page").into());
                 }
                 next => request_body.insert("offset".to_owned(), next),

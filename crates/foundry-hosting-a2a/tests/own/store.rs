@@ -1,11 +1,12 @@
 //! Tasks in the state store of the service.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_framework_core::types::JsonMap;
-use agent_framework_foundry_hosting::MemoryStateStores;
-use agent_framework_testkit::{Act, ActingAgent, Logs, text_updates};
+use agent_framework_foundry_hosting::{HttpStateStores, MemoryStateStores};
+use agent_framework_testkit::{Act, ActingAgent, FakeTransport, HttpReply, Logs, text_updates};
 use serde_json::{Value, json};
 
 use super::container;
@@ -16,6 +17,27 @@ fn has_state(value: &JsonMap, state: &str) -> bool {
     value
         .get("task")
         .is_some_and(|task| task["status"]["state"] == state)
+}
+
+/// A service whose pages lead back to each other would keep the server busy forever.
+#[tokio::test]
+async fn a_list_ends_when_its_pages_come_again() {
+    let store = FakeTransport::new().reply(HttpReply::json(&json!({"id": "x"})));
+    let service = ["a", "b", "a", "b"].into_iter().fold(store, |store, next| {
+        store.reply(HttpReply::json(
+            &json!({"data": [], "has_more": true, "last_id": next}),
+        ))
+    });
+    let service = service.otherwise(HttpReply::json(&json!({"data": []})));
+    let stores = HttpStateStores::new(Arc::new(service.clone()));
+    let caller = container(ActingAgent::saying("ok"), &stores);
+    let page = caller.result("ListTasks", json!({})).await;
+    assert_eq!(page["nextPageToken"].as_str().unwrap_or_default(), "");
+    let sent = service.sent();
+    let pages = sent
+        .iter()
+        .filter(|request| request.path.contains("items:keys"));
+    assert_eq!(pages.count(), 3);
 }
 
 #[tokio::test]

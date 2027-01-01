@@ -18,6 +18,10 @@ async fn ask() -> Result<String> {
 }
 ```
 
+The settings of the folder in which Claude Code works can start programs, for example with a hook, and no approval asks for them. So only the
+settings of the user count. When you trust the folder, add `project` in `ClaudeOptions::setting_sources`. `ClaudeOptions::skills` adds it
+too, when you do not set the sources.
+
 ## More
 
 This is a part of [Agent Framework for Rust](https://github.com/ElyzeSolutions/agent-framework-rust). Most programs need only the package

@@ -811,6 +811,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - When a program allows only some tools, the service gets only these. When it allows none, all tools go out with the choice `none`, because
   the service refuses calls in the history of a request without tools.
+- An empty list of allowed tools for an MCP server means no tool, and the service gets it. Python leaves the list out, and then the model
+  can use all tools of the server.
 - Options that the service does not have give a warning.
 - Without credentials for Amazon or Google, the first request fails. The client does not start the login of another program.
 - At Bedrock, the signature, the files of a profile and the correction of a wrong clock are the ones of the Bedrock client.
@@ -829,6 +831,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Calls in several messages of the model in a row go out as one turn, because Gemini wants the results of a turn directly behind it. Python
   sends the messages as they are.
 - A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
+- A region of Vertex AI has only letters, digits and `-`. It is a part of the address, so another sign could send the token to another
+  server.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
 - `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
@@ -1114,6 +1118,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - When the caller sends a new message and no answer, the call that waited is over. Claude Code cannot go on before it.
 - Claude Code gets the usual variables, the ones for a proxy, and the ones that start with `ANTHROPIC_` or `CLAUDE_`. Python gives it
   all variables, also the secrets of the program. `inherit_environment` does the same.
+- Without `setting_sources`, Claude Code reads only the settings of the user. The ones of the folder can start programs, and a folder can
+  come from another party. Python leaves the choice to its library. With `skills`, the folder counts too.
 - A stop, a dropped stream and an error end the program and the commands in its group. In Python the program can live on for a time.
 - After a run that stopped in the middle, a program of the caller starts again with the same conversation. In Python the next run reads
   the rest of the old answer.

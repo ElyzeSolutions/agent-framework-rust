@@ -26,6 +26,16 @@ pub(super) fn find(options: &mut ConnectionOptions, settings: &Settings) -> Resu
     let vertexai = settings.get("genai_use_vertexai", options.vertexai)?;
     let project = named(settings, "cloud_project", options.project.take());
     let location = named(settings, "cloud_location", options.location.take());
+    // It becomes a part of the host, and the token goes there.
+    let is_region = |text: &str| {
+        text.chars()
+            .all(|it| it.is_ascii_alphanumeric() || it == '-')
+    };
+    if location.as_deref().is_some_and(|text| !is_region(text)) {
+        return Err(wrong(
+            "GOOGLE_CLOUD_LOCATION must have only letters, digits and `-`.",
+        ));
+    }
     if key
         .as_ref()
         .is_some_and(|key| key.expose().trim().is_empty())

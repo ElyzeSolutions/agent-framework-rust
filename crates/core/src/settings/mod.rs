@@ -69,6 +69,8 @@ impl Settings {
     /// the environment, so call [`with_environment`](Self::with_environment) before this method. The file is UTF-8, or UTF-16 when it
     /// starts with a byte order mark.
     ///
+    /// A program must trust this file, because it can name the address that gets the key.
+    ///
     /// # Errors
     ///
     /// The file cannot be read.

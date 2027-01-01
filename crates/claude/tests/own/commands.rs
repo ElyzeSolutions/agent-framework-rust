@@ -61,6 +61,28 @@ async fn each_setting_has_its_place() {
     }
 }
 
+/// The settings of a folder can start programs, and the folder can come from another party.
+#[tokio::test]
+async fn the_settings_of_the_folder_count_only_when_the_program_says_so() {
+    let list = |names: &[&str]| Some(names.iter().map(|&name| name.to_owned()).collect());
+    for (given, expected) in [
+        (None, "--setting-sources=user"),
+        (list(&[]), "--setting-sources="),
+        (list(&["user", "project"]), "--setting-sources=user,project"),
+    ] {
+        let options = ClaudeOptions {
+            setting_sources: given,
+            ..options()
+        };
+        let arguments = arguments(options).await.unwrap();
+        let mut sent = arguments
+            .iter()
+            .filter(|one| one.starts_with("--setting-sources"));
+        assert_eq!(sent.next().map(String::as_str), Some(expected));
+        assert_eq!(sent.next(), None);
+    }
+}
+
 #[tokio::test]
 async fn a_setting_that_can_mean_more_is_an_error() {
     let named = |name: &str| Some(Skills::Named(vec![name.to_owned()]));

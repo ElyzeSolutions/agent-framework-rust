@@ -58,6 +58,18 @@ fn each_region_of_vertex_has_its_address() {
     }
 }
 
+/// The region is a part of the host, and the token goes there.
+#[test]
+fn a_region_with_another_sign_is_an_error() {
+    for region in ["example.org/x", "example.org#", "a@b", "a:1", "a b"] {
+        let error = cloud(region)
+            .connect_with(|_| Ok(hi()))
+            .build()
+            .unwrap_err();
+        assert!(error.message().contains("GOOGLE_CLOUD_LOCATION"), "{error}");
+    }
+}
+
 #[test]
 fn credentials_without_a_place_go_to_the_global_one() {
     let token: std::sync::Arc<str> = "token".into();

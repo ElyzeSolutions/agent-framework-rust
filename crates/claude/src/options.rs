@@ -70,7 +70,8 @@ pub enum Skills {
 pub struct ClaudeOptions {
     /// The program. Without it, `claude` is searched in `PATH` and in the usual folders.
     pub cli_path: Option<PathBuf>,
-    /// The folder where Claude Code works.
+    /// The folder where Claude Code works. The settings of a folder can start programs, so they count only when
+    /// [`setting_sources`](Self::setting_sources) or [`skills`](Self::skills) say so.
     pub cwd: Option<PathBuf>,
     /// The model, for example `sonnet`.
     pub model: Option<String>,
@@ -98,7 +99,8 @@ pub struct ClaudeOptions {
     pub settings: Option<String>,
     /// How Claude Code locks up the commands that it runs. It does not go together with a file in [`settings`](Self::settings).
     pub sandbox: Option<JsonMap>,
-    /// Where Claude Code reads settings: `user`, `project` or `local`.
+    /// Where Claude Code reads settings: `user`, `project` or `local`. Without it, only `user` counts, and an empty list is none. `project`
+    /// and `local` are files of the folder: their hooks start programs without a question, so add them only for a folder that you trust.
     pub setting_sources: Option<Vec<String>>,
     /// More folders that Claude Code can use.
     pub add_dirs: Vec<PathBuf>,
@@ -106,7 +108,8 @@ pub struct ClaudeOptions {
     pub agents: JsonMap,
     /// Folders of plugins.
     pub plugins: Vec<PathBuf>,
-    /// Skills that Claude Code can use without a question.
+    /// Skills that Claude Code can use without a question. Without [`setting_sources`](Self::setting_sources), this also turns on the
+    /// settings of the folder (`project`), which can start programs.
     pub skills: Option<Skills>,
     /// Functions of the service that are in a test phase.
     pub betas: Vec<String>,

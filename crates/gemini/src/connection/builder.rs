@@ -198,7 +198,8 @@ macro_rules! connection_methods {
             self
         }
 
-        /// A file with lines like `GOOGLE_API_KEY=...`. It wins over the environment.
+        /// A file with lines like `GOOGLE_API_KEY=...`. It wins over the environment. A program must trust
+        /// this file, because it can name the address that gets the key.
         #[must_use]
         pub fn env_file(mut self, path: impl Into<std::path::PathBuf>) -> Self {
             self.connection.env_file = Some(path.into());

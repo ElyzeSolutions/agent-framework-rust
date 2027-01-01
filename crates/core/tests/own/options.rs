@@ -3,7 +3,7 @@
 use agent_framework_core::embedding::{EmbeddingClientInfo, EmbeddingOptions};
 use agent_framework_core::types::{ErrorKind, JsonMap};
 use agent_framework_core::{
-    ArgumentError, ChatOptions, Instructions, Tool, ToolChoice, ToolError, Values,
+    ArgumentError, ChatOptions, Instructions, JsonSchemaFormat, Tool, ToolChoice, ToolError, Values,
 };
 use serde_json::json;
 
@@ -190,4 +190,47 @@ fn debug_shows_the_names_of_open_values_and_not_the_values() {
         assert!(text.contains(name), "{text}");
         assert!(!text.contains(secret), "{text}");
     }
+}
+
+/// The schema goes one step down, and all that names a part of it must follow. A value that looks like a reference is none.
+#[test]
+fn references_follow_a_schema_into_its_object() {
+    let strange = json!({"$ref": "#/items"});
+    let schema = json!({
+        "type": "array",
+        "items": {"anyOf": [{"type": "string"}, {"$ref": "#"}, {"$ref": "#/$defs/part"}]},
+        "minItems": 1,
+        "contains": {"$ref": "#/items/anyOf/0"},
+        "default": [strange],
+        "$defs": {
+            "part": {"type": "object", "properties": {
+                "$ref": {"type": "string"},
+                "kind": {"const": strange},
+                "list": {"$ref": "#/items"},
+                "other": {"$ref": "https://schemas.example/other"},
+            }},
+        },
+    });
+    let (format, is_packed) = JsonSchemaFormat::new("list", schema).in_object();
+    assert!(is_packed);
+    let schema = &format.schema;
+    let at = |place: &str| schema.pointer(place).unwrap().clone();
+    assert_eq!(
+        at("/properties/data/items/anyOf/1/$ref"),
+        "#/properties/data"
+    );
+    assert_eq!(at("/properties/data/items/anyOf/2/$ref"), "#/$defs/part");
+    assert_eq!(
+        at("/properties/data/contains/$ref"),
+        "#/properties/data/items/anyOf/0"
+    );
+    assert_eq!(at("/properties/data/default/0"), strange);
+    let part = "/$defs/part/properties";
+    assert_eq!(at(&format!("{part}/$ref")), json!({"type": "string"}));
+    assert_eq!(at(&format!("{part}/kind/const")), strange);
+    assert_eq!(at(&format!("{part}/list/$ref")), "#/properties/data/items");
+    assert_eq!(
+        at(&format!("{part}/other/$ref")),
+        "https://schemas.example/other"
+    );
 }

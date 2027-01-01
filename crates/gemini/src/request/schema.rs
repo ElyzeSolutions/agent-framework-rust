@@ -3,6 +3,7 @@
 //! This form has no references, writes the types in capital letters, and has the field `nullable` in place of the type `null`.
 
 use agent_framework_core::types::{JsonMap, Result};
+use percent_encoding::percent_decode_str;
 use serde_json::{Value, json};
 
 use super::{camel, wrong};
@@ -14,15 +15,12 @@ const DEEPEST: usize = 64;
 const MOST: usize = 10_000;
 
 pub(super) fn own_form(schema: &Value) -> Result<Value> {
-    let definitions = ["$defs", "definitions", "defs"];
     let mut writer = Writer {
-        definitions: definitions
-            .into_iter()
-            .find_map(|name| schema.get(name)?.as_object()),
+        root: schema,
         open: Vec::new(),
         count: 0,
     };
-    let schema = writer.write(schema, 0);
+    let schema = writer.write(schema, 0)?;
     if writer.count > MOST {
         return Err(wrong(
             "The option response_schema becomes too long without its references. Use response_format, which can have references.",
@@ -32,22 +30,22 @@ pub(super) fn own_form(schema: &Value) -> Result<Value> {
 }
 
 struct Writer<'a> {
-    definitions: Option<&'a JsonMap>,
-    /// The definitions around the place where the writer is.
+    root: &'a Value,
+    /// The references around the place where the writer is.
     open: Vec<&'a str>,
     /// How many schemas were written.
     count: usize,
 }
 
 impl<'a> Writer<'a> {
-    fn write(&mut self, schema: &'a Value, depth: usize) -> Value {
+    fn write(&mut self, schema: &'a Value, depth: usize) -> Result<Value> {
         self.count += 1;
         let may_write = depth < DEEPEST && self.count <= MOST;
         let Some(fields) = schema.as_object().filter(|_| may_write) else {
-            return json!({});
+            return Ok(json!({}));
         };
         if let Some(name) = fields.get("$ref").and_then(Value::as_str) {
-            return self.definition(name, depth);
+            return self.target(name, depth);
         }
         let mut out = JsonMap::new();
         for (name, value) in fields {
@@ -63,46 +61,55 @@ impl<'a> Writer<'a> {
                     }
                 }
                 ("anyOf" | "oneOf", Value::Array(choices)) => {
-                    self.add_choices(&mut out, choices, depth);
+                    self.add_choices(&mut out, choices, depth)?;
                 }
                 ("properties", Value::Object(properties)) => {
                     let properties = properties
                         .iter()
-                        .map(|(name, inner)| (name.clone(), self.write(inner, depth + 1)));
-                    let properties: JsonMap = properties.collect();
+                        .map(|(name, inner)| Ok((name.clone(), self.write(inner, depth + 1)?)));
+                    let properties = properties.collect::<Result<JsonMap>>()?;
                     out.insert("properties".to_owned(), properties.into());
                 }
                 (name @ "items", inner) => {
-                    out.insert(name.to_owned(), self.write(inner, depth + 1));
+                    out.insert(name.to_owned(), self.write(inner, depth + 1)?);
                 }
                 (name, value) => {
                     out.insert(name.to_owned(), value.clone());
                 }
             }
         }
-        out.into()
+        Ok(out.into())
     }
 
-    fn definition(&mut self, name: &'a str, depth: usize) -> Value {
-        let name = name.rsplit('/').next().unwrap_or(name);
-        let found = self.definitions.and_then(|all| all.get(name));
-        let Some(schema) = found.filter(|_| !self.open.contains(&name)) else {
-            // A schema that holds itself has no end in this form.
-            return json!({});
+    /// The schema that a reference names, at its place in the whole schema.
+    fn target(&mut self, reference: &'a str, depth: usize) -> Result<Value> {
+        let place = reference.strip_prefix('#');
+        let place = place.and_then(|place| percent_decode_str(place).decode_utf8().ok());
+        let found = place.and_then(|place| self.root.pointer(&place));
+        let Some(schema) = found else {
+            return Err(wrong(&format!(
+                "The option response_schema has the reference '{reference}', and there is no such place in it."
+            )));
         };
-        self.open.push(name);
+        if self.open.contains(&reference) {
+            return Err(wrong(&format!(
+                "The option response_schema repeats itself at '{reference}'. Use response_format, which can have references."
+            )));
+        }
+        self.open.push(reference);
         let schema = self.write(schema, depth + 1);
         self.open.pop();
         schema
     }
 
-    fn add_choices(&mut self, out: &mut JsonMap, choices: &'a [Value], depth: usize) {
+    fn add_choices(&mut self, out: &mut JsonMap, choices: &'a [Value], depth: usize) -> Result<()> {
         let is_null = |choice: &&Value| choice.get("type").is_some_and(|kind| kind == "null");
         if choices.iter().any(|choice| is_null(&choice)) {
             out.insert("nullable".to_owned(), true.into());
         }
         let choices = choices.iter().filter(|choice| !is_null(choice));
-        let mut choices: Vec<_> = choices.map(|it| self.write(it, depth + 1)).collect();
+        let choices = choices.map(|it| self.write(it, depth + 1));
+        let mut choices = choices.collect::<Result<Vec<_>>>()?;
         match (choices.pop(), choices.is_empty()) {
             (Some(Value::Object(only)), true) => out.extend(only),
             (Some(last), _) => {
@@ -111,6 +118,7 @@ impl<'a> Writer<'a> {
             }
             (None, _) => {}
         }
+        Ok(())
     }
 }
 

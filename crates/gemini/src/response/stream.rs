@@ -8,8 +8,8 @@ use agent_framework_transport::{Body, Event, EventReader};
 use futures_util::StreamExt as _;
 use serde_json::{Map, Value};
 
-use super::continuation::{add_usage, clear_finish, goes_on, token, usage};
-use super::{CHAT, Reader, confirmed, invalid, stuck, unreadable};
+use super::continuation::{Tokens, add_usage, clear_finish, goes_on, token, usage};
+use super::{CHAT, Reader, confirmed, invalid, unreadable};
 use crate::client::Call;
 
 /// How often the client connects again without a new event between.
@@ -34,6 +34,7 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
         let mut failures = 0;
         // The token that this body began with.
         let mut start: Option<String> = None;
+        let mut followed = Tokens::default();
         loop {
             let end = answer.read(&mut body, call.may_go_on).await;
             let piece = answer.next_piece();
@@ -49,8 +50,12 @@ pub(crate) fn read(first: Body, call: Call) -> ChatStream {
                 return Err(invalid("the stream has no event"));
             }
             let token = match (&end, piece.token) {
-                (Ok(()), Some(_)) if call.may_go_on && is_same => return Err(stuck()),
-                (_, Some(token)) if call.may_go_on => token,
+                // The body broke before a newer token came, so the same piece can come again.
+                (Err(_), Some(token)) if call.may_go_on && is_same => token,
+                (_, Some(token)) if call.may_go_on => {
+                    followed.follow(&token)?;
+                    token
+                }
                 // Nothing came, so the same piece can come again.
                 (Err(_), _) if !piece.has_progress && start.is_some() => {
                     start.clone().unwrap_or_default()

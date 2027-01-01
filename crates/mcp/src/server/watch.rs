@@ -32,6 +32,8 @@ impl Core {
         // The pool must see that nobody uses the connection.
         let place = Arc::downgrade(connection);
         let load = async move {
+            // Before the connection, so it goes away after it.
+            let _trim = core.trim();
             let Some(connection) = place.upgrade() else {
                 return;
             };

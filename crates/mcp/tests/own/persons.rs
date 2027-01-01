@@ -104,6 +104,8 @@ async fn an_open_call_keeps_its_connection_and_the_limit_holds_again_later() {
     for call in calls {
         call.await.unwrap();
     }
+    settle().await;
+    assert_eq!(open(&fake), 2, "nobody new has to come for it");
     call(&server, &run_of("fay-1")).await;
     settle().await;
     assert_eq!(open(&fake), 2);

@@ -286,3 +286,28 @@ fn a_shell_that_goes_on_is_a_memory_of_its_agent() {
     });
     assert_eq!(ids(&each_time), []);
 }
+
+#[tokio::test]
+async fn the_model_knows_where_the_next_command_starts() {
+    let folder = tempdir().unwrap();
+    for (workdir, keep_directory, stays) in [
+        (Some(folder.path()), false, false),
+        (Some(folder.path()), true, true),
+        (None, false, true),
+    ] {
+        let tool = tool(LocalShellOptions {
+            workdir: workdir.map(Into::into),
+            keep_directory,
+            ..options(folder.path())
+        });
+        let description = tool.as_function(ShellFunction::default());
+        let description = &description.spec().description;
+        assert_eq!(
+            description.contains("`cd` does not persist"),
+            !stays,
+            "{description}"
+        );
+        assert!(description.contains("persistent session"));
+        assert!(description.contains("environment variables from previous calls are preserved"));
+    }
+}

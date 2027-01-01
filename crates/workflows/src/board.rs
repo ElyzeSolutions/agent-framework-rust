@@ -173,6 +173,24 @@ impl Board {
         Some(place.requests.remove(index))
     }
 
+    /// Opens closed requests again, without an event, each at its place in the order of `before`.
+    pub(crate) fn reopen(&self, before: &[RequestInfo], closed: &[RequestInfo]) {
+        let mut place = self.lock();
+        let is_in = |list: &[RequestInfo], id: &str| list.iter().any(|one| one.request_id == id);
+        let open = std::mem::take(&mut place.requests);
+        // An executor can have asked again with the same id.
+        let is_back =
+            |one: &&RequestInfo| is_in(closed, &one.request_id) && !is_in(&open, &one.request_id);
+        let is_old = |one: &RequestInfo| is_in(before, &one.request_id);
+        let mut requests = Vec::with_capacity(open.len() + closed.len());
+        for one in before {
+            let now = open.iter().find(|now| now.request_id == one.request_id);
+            requests.extend(now.or(Some(one).filter(is_back)).cloned());
+        }
+        requests.extend(open.iter().filter(|one| !is_old(one)).cloned());
+        place.requests = requests;
+    }
+
     /// Ends the run after this round.
     pub(crate) fn halt(&self, executor_id: Arc<str>) {
         self.lock().halted = true;

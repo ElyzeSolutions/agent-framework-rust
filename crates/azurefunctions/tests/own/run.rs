@@ -52,6 +52,37 @@ async fn a_caller_whose_time_is_over_gets_no_error() {
     assert_eq!(body.get("agentResponse"), None);
 }
 
+/// A text has no fields, so the headers say with which ids the caller can ask again.
+#[tokio::test]
+async fn a_text_without_the_answer_has_both_ids() {
+    let text = || {
+        HttpRequest::new(Method::POST, "https://example.test/api/agents/writer/run")
+            .with_header("Content-Type", "text/plain")
+            .with_body("Hello")
+    };
+    for is_waiting in [true, false] {
+        let host = Host::of(Echo::named("writer"));
+        let host = if is_waiting { host.asleep() } else { host };
+        let wait = if is_waiting { "true" } else { "false" };
+        let request = text().with_query("waitForResponse", wait);
+        let first = host.run("writer", &request).await;
+        assert_eq!(first.status, 202, "{}", first.body);
+        let (id, session) = (
+            first.header("x-ms-correlation-id").unwrap(),
+            first.header("x-ms-session-id").unwrap(),
+        );
+        assert_eq!(host.signal().input.unwrap()["correlationId"], id);
+
+        let again = text()
+            .with_query("correlationId", id)
+            .with_query("sessionId", session)
+            .with_query("waitForResponse", "false");
+        let second = host.run("writer", &again).await;
+        assert_eq!(second.header("x-ms-correlation-id"), Some(id));
+        assert_eq!(second.header("x-ms-session-id"), Some(session));
+    }
+}
+
 #[tokio::test]
 async fn a_large_body_is_refused() {
     let settings = AppSettings {

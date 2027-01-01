@@ -18,7 +18,8 @@ impl AppHandler {
     ///
     /// The caller waits for the answer of the agent, or gets the status 202 at once. When the time of
     /// [`AppSettings::polling`](crate::AppSettings::polling) is over the status is 202, too: the turn goes on. The caller gets its answer
-    /// with the same `correlationId` in the same conversation, and the agent does not run again.
+    /// with the same `correlationId` in the same conversation, and the agent does not run again. An answer in JSON has both ids. An
+    /// answer that is a text has them in the headers `x-ms-correlation-id` and `x-ms-session-id`.
     ///
     /// Without [`AppSettings::owner`](crate::AppSettings::owner) the app does not check who the caller is: each caller with the key of the
     /// function can go on with each conversation whose id it knows. Ids that the app makes are random.

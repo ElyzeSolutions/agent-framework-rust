@@ -198,6 +198,9 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - A history refuses a message that nobody could read again, for example one with more than 120 lists inside each other. Then it saves no
   message of this save. Python saves it, and later the complete conversation is unreadable.
+- When the model reads none of the histories and each model call is saved, the run keeps its own calls in memory until its end, also without
+  a session. Python adds a history in memory to the agent, and only for a run with a session.
+- A session whose service id is not a text or an object is not saved as a file, because nobody could read the file again.
 - A history that hides the messages of a compaction also knows its visible part when a caller sends it back. Python saves it again.
 - A save can work although the run hears of an error, for example when the answer of the database gets lost. The next run then finds the
   calls of this run in the history by their framework ids, and does not save or send them a second time. Python has them two times, and a
@@ -439,6 +442,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 
 - Each person has a connection and lists of their own, so persons do not wait for each other. Python has one connection and makes it new
   when the person changes.
+- `McpToolset::close` also ends the work of runs that still connect, so nothing connects after it.
 - A call whose connection ended while it was open is not repeated: the server can have done the work already, for example a payment.
   Python repeats it. A request that never went out is repeated one time, as in Python.
 - A redirect to another origin is an error. Python follows it without the headers of the person.
@@ -577,6 +581,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - A call that was hidden from the caller and needs an approval asks again.
 - An id that the caller wrote is short and without line ends in the log.
 - A call that waits for the caller a second time, because its tool changed, is once in the request. Python sends it two times.
+- A call whose arguments the client could not read does not run, and nobody is asked about it: it gets an error result, and the model can
+  call again. Python runs the tool with the raw text as an argument.
 - A call to one of the `host_tools` meets its gates and its approval also when the request has no tools, as in .NET. Python gives such a call
   back without a question, and with one other tool in the request it asks. Only a call that no list knows goes back as it is.
 
@@ -1035,8 +1041,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - The feature `wasm` brings `WasmRuntime`, which starts real virtual machines. It is off by default: [hyperlight.md](hyperlight.md) says what
   the build needs. The program gives the path of the guest, and Python finds it in an installed package. JavaScript in the sandbox does not
   exist here.
-- A sandbox that does not stop keeps nobody: 2 seconds after the end of the time the caller gets its answer, and the runs in the queue go to
-  a new sandbox. Python waits until the sandbox ends.
+- A sandbox that does not stop, or does not get ready, keeps nobody: 2 seconds after the end of the time the caller gets its answer, and
+  the runs in the queue go to a new sandbox. Python waits until the sandbox ends.
 - A sandbox that cannot go back to its saved state is replaced, and the run does not fail. Python gives an error for that run.
 - The virtual machine is behind the trait `SandboxRuntime`, and the program gives it. Python loads its own library. Without a runtime there is
   no provider, and when the machine does not start, the answer is an error. The code never runs in another way.
@@ -1485,6 +1491,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A persistent shell counts as a memory of its agent, because its folder and its variables stay. So a server for several people refuses
   the agent.
 - The log does not show a folder that the model chose.
+- Variables and functions of PowerShell stay for the next command of a persistent shell, as in other shells. In Python only the environment
+  and the folder stay.
+- The description of a persistent shell with a `workdir` says that each command starts there, unless `keep_directory` is set. Python says
+  that a `cd` stays, also when it does not.
 - A pattern of a policy is a text. `Pattern::exact` keeps large and small letters apart, as a compiled pattern does in Python. Settings such as
   `(?i)` stand in the text.
 - When the working directory of a persistent shell is gone, a command does not run and has the exit code 1. Python runs it in the
@@ -1991,7 +2001,8 @@ framework, so a .NET program cannot read it.
 - When Telegram refuses the marks of a complete answer, the answer stays as plain text. When a photo does not arrive, the person reads
   that something failed.
 - After a text was cut at the longest length, no later letter is added to it.
-- A conversation that starts from new gets a new session id, so a history outside of the agent does not bring the old messages back.
+- A conversation that starts from new gets a new session id, so a history outside of the agent does not bring the old messages back. That
+  also holds when the session store forgets the new session.
 
 ## ChatKit
 
@@ -2563,6 +2574,8 @@ framework, so a .NET program cannot read it.
 - When the scheduler cannot be reached the status is 503, without the text of the error.
 - A blank message in JSON is refused, as a blank text is.
 - `agentResponse` is also there for answers of older states.
+- An answer as plain text has the header `x-ms-correlation-id`. When the agent is still at work, the caller needs this id to ask for the
+  answer. Python gives it only in JSON.
 - An entity without a saved text has no answer yet. In Python this is an error.
 
 **Whose conversation**

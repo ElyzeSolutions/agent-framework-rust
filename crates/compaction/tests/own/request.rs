@@ -76,6 +76,29 @@ fn a_request_has_more_than_its_messages() {
     assert_eq!(more.total(), full.total() + 9);
 }
 
+/// So many tokens for each text.
+struct Each(u64);
+
+impl Tokenizer for Each {
+    fn count(&self, _: &str) -> u64 {
+        self.0
+    }
+}
+
+/// An agent can count with one tokenizer and its layer before the client with another one. Only the own numbers fit to the limit.
+#[tokio::test]
+async fn a_count_of_another_tokenizer_does_not_count() {
+    let mut request = request(vec![Message::user("hello")]);
+    let small = RequestCounter::new(Arc::new(Each(5)));
+    let large = RequestCounter::new(Arc::new(Each(20)));
+    assert_eq!(small.count(&mut request).messages, 5);
+    assert_eq!(large.count(&mut request).messages, 20);
+    assert_eq!(small.fit(&mut request, 10, &[]).await.unwrap().total(), 5);
+    let error = large.fit(&mut request, 10, &[]).await.unwrap_err();
+    let detail = error.detail::<OverBudget>().unwrap();
+    assert_eq!((detail.tokens.total(), detail.limit), (20, 10));
+}
+
 fn long_request() -> ChatRequest {
     request(vec![
         Message::user("old question"),

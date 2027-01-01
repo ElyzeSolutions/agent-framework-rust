@@ -80,6 +80,10 @@ impl MessageSource for SessionInbox {
         Box::pin(std::future::ready(Ok(())))
     }
 
+    fn session(&self) -> Option<&Session> {
+        Some(&self.0)
+    }
+
     /// The session stays open: a message that comes after the end of the run waits for the next one.
     fn close(&self) -> BoxFuture<'_, Result<bool>> {
         Box::pin(std::future::ready(self.is_empty()))

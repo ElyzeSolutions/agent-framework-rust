@@ -7,7 +7,8 @@ use agent_framework_compaction::{CompactionProvider, SlidingWindowStrategy};
 use agent_framework_core::types::{Content, Error, ErrorKind, FunctionCall, Message, Result};
 use agent_framework_core::{
     AgentContext, AgentExt, BoxFuture, ChatOptions, Compaction, History, HistoryStore, Middleware,
-    MiddlewareSet, RunEvent, RunObserver, Session, Tool, ToolContext, Verdict, from_fn,
+    MiddlewareSet, RunEvent, RunObserver, Session, SkipHistories, Tool, ToolContext, Verdict,
+    from_fn,
 };
 use agent_framework_engine::{SaveGate, enqueue_messages, pending_messages};
 use agent_framework_testkit::{
@@ -322,5 +323,62 @@ async fn a_made_up_id_hides_no_question() {
             "assistant:text:the answer",
         ];
         assert_eq!(saved, expected, "each call: {saves_each_call}");
+    }
+}
+
+/// A store for an audit: it is written, and the model never reads it.
+struct Audit(Arc<Mutex<Vec<Message>>>);
+
+impl HistoryStore for Audit {
+    fn id(&self) -> &'static str {
+        "audit"
+    }
+
+    fn load<'a>(&'a self, _: &'a Session) -> BoxFuture<'a, Result<Vec<Message>>> {
+        Box::pin(async { Err(Error::new(ErrorKind::Storage, "nobody reads the audit")) })
+    }
+
+    fn save<'a>(&'a self, _: &'a Session, messages: &'a [Message]) -> BoxFuture<'a, Result<()>> {
+        self.0.lock().unwrap().extend_from_slice(messages);
+        Box::pin(std::future::ready(Ok(())))
+    }
+}
+
+/// When no history gives the earlier calls back, the run itself must know them: with an audit alone and no session, and when the caller
+/// has the conversation.
+#[tokio::test]
+async fn a_run_with_only_an_audit_knows_its_own_calls() {
+    for skips in [false, true] {
+        let client = FakeClient::new([answer(vec![call()]), say("done"), say("next")]);
+        let saved = Arc::new(Mutex::new(Vec::new()));
+        let mut agent = ChatAgent::builder(client.clone())
+            .tools(work(&Log::default()))
+            .provider(History::new(Audit(Arc::clone(&saved))).write_only())
+            .save_each_call(true);
+        let session = Session::new();
+        if skips {
+            agent = agent.provider(History::new(SessionHistory::new()));
+            session.set("in_memory", json!({"messages": [Message::user("old")]}));
+        }
+        let agent = agent.build().unwrap();
+        let mut run = agent.run("a");
+        if skips {
+            run = run.session(&session).value(SkipHistories);
+        }
+        assert_eq!(in_time(run).await.unwrap().text(), "done");
+        let expected = [
+            "user:text:a",
+            "assistant:function_call:c1",
+            "tool:function_result:c1",
+        ];
+        assert_eq!(texts(&client, 0), expected[..1]);
+        assert_eq!(texts(&client, 1), expected, "{skips}");
+        let mut all = expected.to_vec();
+        all.push("assistant:text:done");
+        assert_eq!(describe(&*saved.lock().unwrap()), all);
+        // The next run knows nothing of this one.
+        in_time(agent.run("b")).await.unwrap();
+        assert_eq!(texts(&client, 2).last().unwrap(), "user:text:b");
+        assert!(!texts(&client, 2).contains(&"user:text:a".to_owned()));
     }
 }

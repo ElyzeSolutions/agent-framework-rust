@@ -192,5 +192,5 @@ pub(super) fn collect_agents(workflow: &Workflow, found: &mut InnerAgents) {
 }
 
 pub(super) fn register(forms: &[DurableWorkflow], tasks: &mut Tasks) -> Result<()> {
-    forms.iter().try_for_each(|one| one.clone().register(tasks))
+    DurableWorkflow::register_all(forms, tasks)
 }

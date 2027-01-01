@@ -44,6 +44,29 @@ fn a_change_for_one_call_never_changes_the_run() {
     assert_eq!(texts_of(run.entries()), ["a", "b", "c"]);
 }
 
+/// The new messages stand for the old ones, so they have their pin. And nobody can get the id of an old one.
+#[test]
+fn messages_in_the_place_of_others_keep_the_pin_and_free_no_id() {
+    let mut call = Transcript::new();
+    for id in ["a", "b", "c"] {
+        let mut message = Message::user(id);
+        message.message_id = Some(id.to_owned());
+        call.push(message, Origin::Input);
+    }
+    let mut call = call.for_call();
+    call.entries_mut()[1].marks.pinned = true;
+    call.replace_range(0..2, [Message::user("one"), Message::user("two")]);
+    let pins: Vec<_> = call
+        .entries()
+        .iter()
+        .map(|entry| entry.marks.pinned)
+        .collect();
+    assert_eq!(pins, [true, true, false]);
+    assert_eq!(call.removed_ids().collect::<Vec<_>>(), ["a", "b"]);
+    call.replace_range(2..3, [Message::user("three")]);
+    assert!(!call.entries()[2].marks.pinned);
+}
+
 /// The ids of the messages that are gone stay known: a message that comes later must not get one of them.
 #[test]
 fn entries_that_a_call_does_not_keep_are_gone_from_it() {

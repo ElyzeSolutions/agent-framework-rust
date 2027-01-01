@@ -203,28 +203,30 @@ impl Log {
         }
     }
 
-    /// Goes to the state of another process. The entries of `other` are the way there. When they do not fit into the
-    /// free numbers, the way is forgotten, and readers get the state.
+    /// Goes to the state of another process. The entries of `other` are the way there. They are one change, because the
+    /// other process can have other states behind the numbers between. When they do not fit into one, the way is
+    /// forgotten, and readers get the state.
     pub(super) fn jump(&mut self, other: Self, last: u64) {
-        let skip = self.last;
-        if skip + other.last > last {
+        if other.last > 1 || self.last + other.last > last {
             *self = Self {
                 limit: self.limit,
                 ..Self::new(last)
             };
             return;
         }
-        let end = other.last;
         self.steps.extend(other.steps.into_iter().map(|mut step| {
-            step.change = if step.change == end {
-                last
-            } else {
-                step.change + skip
-            };
+            step.change = last;
             step
         }));
         self.last = last;
         self.room = 0;
+    }
+
+    /// Whether the state at this number is known here. A reader of another process can have a number that this one jumped over.
+    fn knows(&self, seen: u64) -> bool {
+        let place = self.steps.partition_point(|step| step.change < seen);
+        let step = self.steps.get(place);
+        seen == self.before || step.is_some_and(|step| step.change == seen)
     }
 
     /// The entries after a change, as many as fit into one [`Changes`], and the number of the last one.
@@ -256,7 +258,7 @@ impl Answer {
         if seen == self.log.last {
             return Since::Nothing;
         }
-        if seen > self.log.last || seen < self.log.before {
+        if !self.log.knows(seen) {
             return Since::Everything;
         }
         let (steps, last) = self.log.after(seen);

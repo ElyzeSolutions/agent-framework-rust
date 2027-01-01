@@ -9,6 +9,7 @@ use super::{End, HttpReply, old_names};
 use crate::{AnswerFormat, RequestError};
 
 const SESSION: &str = "x-ms-session-id";
+const CORRELATION: &str = "x-ms-correlation-id";
 const OUTCOME: &str = "x-ms-durable-outcome";
 
 /// Makes the answers to one request.
@@ -24,7 +25,9 @@ impl AgentReply<'_> {
     pub(crate) fn accepted(&self, message: &str, correlation_id: &str) -> HttpReply {
         let mut payload = self.payload("accepted", message, correlation_id);
         payload.insert("response".to_owned(), "Agent request accepted".into());
-        self.reply(StatusCode::ACCEPTED, &payload)
+        let mut reply = self.reply(StatusCode::ACCEPTED, &payload);
+        self.add_correlation(&mut reply, correlation_id);
+        reply
     }
 
     /// The agent ended, or the caller waited long enough.
@@ -53,6 +56,7 @@ impl AgentReply<'_> {
             both(&mut payload, "errorCode", "error_code", &end.code.into());
         }
         let mut reply = self.reply(end.http, &payload);
+        self.add_correlation(&mut reply, correlation_id);
         if let Some(outcome) = end.outcome {
             if self.format == AnswerFormat::Text {
                 reply.headers.push((OUTCOME, outcome.clone()));
@@ -62,6 +66,14 @@ impl AgentReply<'_> {
             }
         }
         reply
+    }
+
+    /// A text has no place for the id, and a caller without the answer needs it to ask again.
+    fn add_correlation(&self, reply: &mut HttpReply, correlation_id: &str) {
+        if self.format == AnswerFormat::Text && HeaderValue::from_str(correlation_id).is_ok() {
+            let id = correlation_id.to_owned();
+            reply.headers.push((CORRELATION, id));
+        }
     }
 
     /// The app refuses the request.

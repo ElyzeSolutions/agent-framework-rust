@@ -54,9 +54,9 @@ impl SharedState {
         }
         let end = self.inner.state()?;
         for (key, before) in &self.start {
-            // Another tool can have changed the value at the same time. Then its value stays.
-            if !end.contains_key(key) && self.outer.get::<Value>(key)?.as_ref() == Some(before) {
-                self.outer.remove(key);
+            if !end.contains_key(key) {
+                // Another tool can change the value at the same time. Then its value stays.
+                self.outer.remove_if(key, |now: &Value| now == before)?;
             }
         }
         for (key, value) in end {
@@ -77,6 +77,46 @@ impl Drop for SharedState {
     fn drop(&mut self) {
         if let Err(error) = self.merge() {
             tracing::warn!(error = %log_text(&error), "the changes of an inner agent did not go back to its session");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Barrier;
+    use std::thread;
+
+    use super::*;
+
+    /// Whoever comes first: a value that another tool sets stays.
+    #[test]
+    fn a_new_value_of_another_tool_is_never_removed() {
+        // Large values, so that there is time between a look at the value and its end.
+        let long = "x".repeat(2_000);
+        let names: Vec<_> = (0..300).map(|number| format!("k{number}")).collect();
+        for _ in 0..30 {
+            let outer = Session::new();
+            for name in &names {
+                outer.set(name, long.clone());
+            }
+            let shared = SharedState::new(&outer, BTreeSet::new()).unwrap();
+            for name in &names {
+                shared.session().remove(name);
+            }
+            let start = Barrier::new(2);
+            thread::scope(|scope| {
+                scope.spawn(|| {
+                    start.wait();
+                    for name in &names {
+                        outer.set(name, 2);
+                    }
+                });
+                start.wait();
+                shared.give_back().unwrap();
+            });
+            for name in &names {
+                assert_eq!(outer.get(name).unwrap(), Some(2), "{name}");
+            }
         }
     }
 }

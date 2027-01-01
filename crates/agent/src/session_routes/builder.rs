@@ -1,10 +1,10 @@
 //! Makes the client of several routes.
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{ChatClient, ClientInfo, share};
+use tokio::sync::Mutex;
 
 use super::{KEY, Parts, Route, SessionRoutes, facts};
 
@@ -83,7 +83,7 @@ impl SessionRoutesBuilder {
             default_route: self.default_route.or(first),
             key: self.key.unwrap_or_else(|| KEY.to_owned()),
             owns_clients: self.owns_clients,
-            is_closed: AtomicBool::new(false),
+            closed: Mutex::default(),
         })))
     }
 }

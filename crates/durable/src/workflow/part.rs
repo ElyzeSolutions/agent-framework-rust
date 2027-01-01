@@ -1,6 +1,6 @@
 //! The names of a workflow on a worker, looked at before the first one is added.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use agent_framework_core::types::Result;
 use agent_framework_workflows::Workflow;
@@ -33,7 +33,8 @@ impl Part {
 /// The names that have an owner. The scheduler does not look at their case.
 pub(super) struct Taken {
     entities: BTreeSet<String>,
-    activities: BTreeSet<(String, String)>,
+    /// The steps, with the workflow of a step that comes now.
+    activities: BTreeMap<(String, String), Option<Workflow>>,
     orchestrations: BTreeSet<(String, String)>,
 }
 
@@ -42,15 +43,14 @@ impl Taken {
         let names = tasks.names();
         let of = |tasks: Vec<TaskName>| {
             let tasks = tasks.into_iter();
-            let tasks = tasks.map(|task| (task.name.to_lowercase(), task.version));
-            tasks.collect()
+            tasks.map(|task| (task.name.to_lowercase(), task.version))
         };
         Self {
             entities: (names.entities.iter())
                 .map(|name| name.to_lowercase())
                 .collect(),
-            activities: of(names.activities),
-            orchestrations: of(names.orchestrations),
+            activities: of(names.activities).map(|task| (task, None)).collect(),
+            orchestrations: of(names.orchestrations).collect(),
         }
     }
 
@@ -76,17 +76,18 @@ impl Taken {
         // The name of a step has no generation, so both generations of a workflow use the same ones.
         let mut steps = std::mem::take(&mut part.steps);
         steps.retain(|(name, _)| {
-            let known = tasks.owner_of_step(name, &part.version);
+            let new = || self.activities.get(&key_of(name, &part.version))?.as_ref();
+            let known = tasks.owner_of_step(name, &part.version).or_else(new);
             !known.is_some_and(|known| part.is_of(known))
         });
         part.steps = steps;
         for (name, _) in &part.steps {
-            let key = (name.to_lowercase(), part.version.clone());
-            if !self.activities.insert(key) {
+            let (key, owner) = (key_of(name, &part.version), part.workflow.clone());
+            if self.activities.insert(key, Some(owner)).is_some() {
                 return Err(taken("step", name, &part));
             }
         }
-        let key = (part.orchestration.to_lowercase(), part.version.clone());
+        let key = key_of(&part.orchestration, &part.version);
         if !self.orchestrations.insert(key) {
             return Err(taken("orchestration", &part.orchestration, &part));
         }
@@ -117,6 +118,10 @@ impl Taken {
         }
         Ok(true)
     }
+}
+
+fn key_of(name: &str, version: &str) -> (String, String) {
+    (name.to_lowercase(), version.to_owned())
 }
 
 fn taken(kind: &str, name: &str, part: &Part) -> agent_framework_core::types::Error {

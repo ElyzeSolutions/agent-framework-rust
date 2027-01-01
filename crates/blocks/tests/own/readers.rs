@@ -98,3 +98,36 @@ fn readers_agree_for_random_answers() {
         far.check(&answer);
     }
 }
+
+/// A reader can go from one process to another one. The second one did not see each version that the reader has.
+#[test]
+fn readers_that_change_their_process_agree_for_random_answers() {
+    for seed in 0..2_000 {
+        let mut random = Random::new(seed);
+        let mut processes = [Answer::new(), Answer::new(), Answer::new()];
+        let mut readers = vec![Reader::default(); 3];
+        let text = random.wild().repeat(1 + random.below(3));
+        let mut cutter = Cutter::new(rules());
+        for part in random.cut(&text) {
+            let [writer, first, second] = &mut processes;
+            writer.apply(cutter.push(part));
+            writer.apply(cutter.flush());
+            if random.below(10) == 0 {
+                writer.withdraw(writer.next_block().saturating_sub(1), Reason::Refused);
+            }
+            for replica in [first, second] {
+                if random.below(3) == 0 {
+                    replica.follow(writer.clone());
+                }
+            }
+            for reader in &mut readers {
+                let process = &processes[random.below(3)];
+                // A process that is behind has nothing for this reader.
+                if process.last() >= reader.last {
+                    reader.read(process);
+                    reader.check(process);
+                }
+            }
+        }
+    }
+}

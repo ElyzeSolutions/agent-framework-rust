@@ -15,7 +15,6 @@ mod stopped;
 use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{JsonMap, Result};
@@ -24,6 +23,7 @@ use agent_framework_core::{
     RunRequest, SaveContext, Session, StateId, Tool, ToolSource, share,
 };
 use agent_framework_engine::ToolLoop;
+use tokio::sync::Mutex;
 
 pub use builder::ChatAgentBuilder;
 pub use finish::run_end;
@@ -64,7 +64,8 @@ struct Parts {
     info: AgentInfo,
     providers: Providers,
     tool_loop: ToolLoop,
-    is_open: AtomicBool,
+    /// The client is open. The lock is held while it closes.
+    is_open: Mutex<bool>,
 }
 
 impl ChatAgent {
@@ -135,7 +136,7 @@ impl ChatAgent {
     ///
     /// A source failed. The client and the sources that were open are closed again.
     pub async fn open(&self) -> Result<()> {
-        self.0.is_open.store(true, Ordering::Release);
+        *self.0.is_open.lock().await = true;
         let opened = source::open_all(&self.0.settings.sources).await;
         if opened.is_err()
             && let Err(second) = self.close_client().await
@@ -156,11 +157,14 @@ impl ChatAgent {
     }
 
     async fn close_client(&self) -> Result<()> {
-        if self.0.is_open.swap(false, Ordering::AcqRel) {
-            self.client().close().await
-        } else {
-            Ok(())
+        let mut is_open = self.0.is_open.lock().await;
+        if !*is_open {
+            return Ok(());
         }
+        let closed = self.client().close().await;
+        // A caller that stopped to wait leaves it open, so the next call closes it.
+        *is_open = false;
+        closed
     }
 }
 

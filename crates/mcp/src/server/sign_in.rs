@@ -10,6 +10,7 @@ use tokio::sync::watch;
 
 use super::Core;
 use super::connection::Connection;
+use super::pool::Trim;
 use crate::Refusal;
 use crate::credentials::{CallHeaders, Identity};
 
@@ -33,13 +34,16 @@ impl Visits {
 pub(crate) struct Visit {
     connection: Arc<Connection>,
     number: Option<u64>,
+    /// The last field: the connection is free when it goes away.
+    _trim: Trim,
 }
 
 impl Visit {
-    pub(super) const fn new(connection: Arc<Connection>) -> Self {
+    pub(super) const fn new(connection: Arc<Connection>, trim: Trim) -> Self {
         Self {
             connection,
             number: None,
+            _trim: trim,
         }
     }
 

@@ -131,6 +131,12 @@ pub(crate) fn bad_arguments(
     error(call, text, problem.detail.as_str())
 }
 
+/// The result of a call that the model client could not read.
+pub(crate) fn unreadable(call: &Content, problem: &str, config: &LoopConfig) -> Content {
+    warn(call, "InvalidArguments", problem, config);
+    error(call, with_detail(BAD_ARGUMENTS, problem, config), problem)
+}
+
 /// The parts that a tool gives when it needs a person. A consent always comes with one result, so that the service has an answer.
 pub(crate) fn needs_input(
     call: &Content,

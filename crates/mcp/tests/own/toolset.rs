@@ -3,8 +3,11 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use agent_framework_core::{Session, Values};
-use agent_framework_mcp::{McpConnector, McpError, McpReport, McpServer, McpToolset};
+use agent_framework_core::types::Result;
+use agent_framework_core::{BoxFuture, Session, Values};
+use agent_framework_mcp::{
+    CallHeaders, Credentials, McpConnector, McpError, McpReport, McpServer, McpToolset,
+};
 use agent_framework_testkit::{FakeClient, TestAgent, say, tool as own_tool};
 
 use crate::support::fake::{FakeServer, tool};
@@ -227,4 +230,48 @@ async fn a_rest_that_no_clock_can_show_does_not_end() {
         assert_eq!(fake.log().len(), 1);
         tokio::time::advance(Duration::from_hours(24)).await;
     }
+}
+
+/// The program has to ask somebody for the headers, and that can take a long time.
+struct Slow(Gate);
+
+impl Credentials for Slow {
+    fn headers<'a>(&'a self, _values: &'a Values) -> BoxFuture<'a, Result<CallHeaders>> {
+        Box::pin(async {
+            self.0.pass().await;
+            Ok(CallHeaders::default())
+        })
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn nothing_connects_after_the_close() {
+    let fake = with(&["a"]);
+    let gate = Gate::new();
+    let server = fake.builder().credentials(Arc::new(Slow(gate.clone())));
+    let toolset = McpToolset::new().server(server.build().unwrap());
+    assert!(tool_names(&toolset, &Values::new()).await.is_empty());
+    toolset.close().await;
+    gate.open();
+    settle().await;
+    assert_eq!(fake.connects(), 0);
+    // A new run can still connect.
+    assert_eq!(tool_names(&toolset, &Values::new()).await, ["a"]);
+}
+
+/// Each run holds its values and its session as long as its work goes on.
+#[tokio::test(start_paused = true)]
+async fn headers_that_never_come_keep_only_some_runs() {
+    let kept = Arc::new(());
+    let fake = with(&["a"]);
+    let server = fake.builder().credentials(Arc::new(Slow(Gate::new())));
+    let toolset = McpToolset::new().server(server.build().unwrap());
+    for _ in 0..150 {
+        let values = Values::new().with(Arc::clone(&kept));
+        assert!(tool_names(&toolset, &values).await.is_empty());
+    }
+    settle().await;
+    assert_eq!(Arc::strong_count(&kept), 101);
+    toolset.close().await;
+    assert_eq!(Arc::strong_count(&kept), 1);
 }

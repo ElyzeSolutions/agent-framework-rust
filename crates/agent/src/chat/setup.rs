@@ -153,7 +153,7 @@ pub(super) async fn prepare(
     middleware.extend(std::mem::take(&mut request.middleware));
     let calls = settings
         .saves_each_call
-        .then(|| Arc::new(Histories::new(providers.clone())));
+        .then(|| Arc::new(Histories::new(&providers, conversation)));
     if let Some(calls) = calls.clone() {
         middleware = middleware.with_chat(each_call(calls, &turn, conversation, gate.as_ref()));
     }

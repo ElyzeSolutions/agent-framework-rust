@@ -1,6 +1,6 @@
 //! The tools and prompts of a server that this program knows.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use agent_framework_core::types::{Error, ErrorKind, JsonMap, Result};
@@ -113,6 +113,20 @@ impl Catalog {
         list.generation = generation;
     }
 
+    /// Takes out what the server does not list any more. Its names are free for the other list.
+    pub(crate) fn forget_missing(&mut self, kind: RemoteKind, definitions: &[JsonMap]) {
+        let list = match kind {
+            RemoteKind::Tool => &mut self.tools,
+            RemoteKind::Prompt => &mut self.prompts,
+        };
+        let names = definitions
+            .iter()
+            .filter_map(|one| one.get("name")?.as_str());
+        let names: BTreeSet<_> = names.collect();
+        let is_listed = |entry: &Entry| names.contains(entry.remote().remote_name());
+        list.entries.retain(is_listed);
+    }
+
     /// Gives the new definitions to the tools that runs use already.
     pub(crate) fn publish(&mut self) {
         for entry in self
@@ -127,9 +141,11 @@ impl Catalog {
         }
     }
 
-    /// Makes the next catalog from a complete list of the server. An error changes nothing.
+    /// Makes the next catalog from a complete list of the server. An error changes nothing. What did not change stays the same tool as in
+    /// the `old` catalog.
     pub(crate) fn with_list(
         &self,
+        old: &Self,
         core: &Arc<Core>,
         kind: RemoteKind,
         definitions: Vec<JsonMap>,
@@ -149,7 +165,7 @@ impl Catalog {
             &core.settings.configured_names(),
             names.map(|remote| &remote.names),
         )?;
-        let old = &self.list(kind).entries;
+        let old = &old.list(kind).entries;
         let old: BTreeMap<String, &Entry> = old
             .iter()
             .map(|entry| (entry.remote().remote_name().to_owned(), entry))

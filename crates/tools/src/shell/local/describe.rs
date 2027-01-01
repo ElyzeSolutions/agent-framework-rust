@@ -13,11 +13,18 @@ pub(super) fn describe(
     is_windows: bool,
     timeout: Option<Duration>,
     limits: OutputLimits,
+    keeps_directory: bool,
 ) -> String {
     let intro = match mode {
-        ShellMode::Persistent => {
+        ShellMode::Persistent if keeps_directory => {
             "Execute a single shell command on the local machine and return its stdout, stderr, and exit code. \
              Commands run in a persistent session so `cd` and environment variables from previous calls are preserved. \
+             Approval is required by default."
+        }
+        ShellMode::Persistent => {
+            "Execute a single shell command on the local machine and return its stdout, stderr, and exit code. \
+             Commands run in a persistent session so environment variables from previous calls are preserved, but each command \
+             starts in the configured working directory: `cd` does not persist between calls. \
              Approval is required by default."
         }
         ShellMode::Stateless => {

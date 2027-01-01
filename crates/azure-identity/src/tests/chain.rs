@@ -7,7 +7,7 @@ use agent_framework_core::Environment;
 use agent_framework_transport::TokenCredential as _;
 use azure_core::http::StatusCode;
 
-use super::fakes::{FakeProgram, FakeService, SCOPE, TENANT, TOKEN};
+use super::fakes::{FakeProgram, FakeService, OTHER_TENANT, SCOPE, TENANT, TOKEN};
 use crate::AzureCredential;
 
 const HOUR: Duration = Duration::from_hours(1);
@@ -31,6 +31,55 @@ async fn the_first_one_that_works_does_all_later_work() {
     assert_eq!(chain.token("https://other/.default").await.unwrap(), TOKEN);
     let runs = [&signed_out, &signed_in, &last].map(|program| program.runs());
     assert_eq!(runs, [1, 2, 0]);
+}
+
+/// A managed identity has no token for a chosen tenant, so this first call finds the person. All others must be the same person.
+#[tokio::test]
+async fn first_calls_at_the_same_time_use_one_identity() {
+    let (service, az) = (FakeService::good(), FakeProgram::signed_in(HOUR));
+    let managed = AzureCredential::managed(None, None, service.http());
+    let chain = AzureCredential::chain([managed, cli(&az)]);
+    let (of_tenant, usual) = tokio::join!(chain.token_of_tenant(SCOPE, TENANT), chain.token(SCOPE));
+    of_tenant.unwrap();
+    usual.unwrap();
+    assert_eq!(az.runs(), 2);
+    assert_eq!(service.requests.lock().unwrap().len(), 0);
+    chain.token_of_tenant(SCOPE, OTHER_TENANT).await.unwrap();
+    assert_eq!(az.runs(), 3);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_first_call_that_fails_or_goes_away_stops_nobody() {
+    let signed_out = FakeProgram::failing("Please run 'az login' to setup account.");
+    let chain = AzureCredential::chain([cli(&signed_out)]);
+    let (one, other) = tokio::join!(chain.token(SCOPE), chain.token(SCOPE));
+    one.unwrap_err();
+    other.unwrap_err();
+    assert_eq!(signed_out.runs(), 2);
+
+    let az = FakeProgram::signed_in(HOUR);
+    let chain = AzureCredential::chain([cli(&az)]);
+    // The program needs five milliseconds.
+    let dropped = tokio::time::timeout(Duration::from_millis(1), chain.token(SCOPE));
+    let (dropped, waiting) = tokio::join!(dropped, chain.token(SCOPE));
+    dropped.unwrap_err();
+    assert_eq!(waiting.unwrap(), TOKEN);
+}
+
+#[tokio::test(start_paused = true)]
+async fn calls_after_the_choice_do_not_wait_for_each_other() {
+    let az = FakeProgram::signed_in(HOUR);
+    let chain = AzureCredential::chain([cli(&az)]);
+    chain.token(SCOPE).await.unwrap();
+    let start = tokio::time::Instant::now();
+    let calls = tokio::join!(
+        chain.token("https://one/.default"),
+        chain.token("https://two/.default"),
+        chain.token_of_tenant(SCOPE, TENANT),
+    );
+    let calls = [calls.0, calls.1, calls.2];
+    assert!(calls.iter().all(Result::is_ok), "{calls:?}");
+    assert_eq!(start.elapsed(), Duration::from_millis(5));
 }
 
 /// An app with an old secret must not become the person who signed in on this computer.

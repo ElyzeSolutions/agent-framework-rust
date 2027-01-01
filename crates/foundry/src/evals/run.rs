@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use agent_framework_core::telemetry::log_text;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use agent_framework_core::{StopReason, StopToken};
 use agent_framework_evaluation::{EvalItemResult, EvalResults, RunStatus};
@@ -58,9 +59,9 @@ impl Inner {
     async fn follow(&self, path: &str, results: &mut EvalResults) -> Result<()> {
         let start = Instant::now();
         loop {
+            // A service that does not answer must not hold the program longer than the limit.
             let left = self.limit.saturating_sub(start.elapsed());
-            // A service that does not answer must not hold the program longer than the limit. The last question gets a little time.
-            let Ok(run) = timeout(left.max(self.interval), self.get(path)).await else {
+            let Ok(run) = timeout(left, self.get(path)).await else {
                 results.status = RunStatus::TIMEOUT;
                 return Ok(());
             };
@@ -80,25 +81,25 @@ impl Inner {
                 results.error = read::error(&run);
                 break;
             }
-            let left = self.limit.saturating_sub(start.elapsed());
-            if left.is_zero() {
-                results.status = RunStatus::TIMEOUT;
-                return Ok(());
-            }
             tracing::debug!(
                 run = results.run_id,
                 status,
                 "the evaluation is not complete"
             );
+            let left = self.limit.saturating_sub(start.elapsed());
             sleep(self.interval.min(left)).await;
+            // No time is left for another question.
+            if start.elapsed() >= self.limit {
+                results.status = RunStatus::TIMEOUT;
+                return Ok(());
+            }
         }
         if results.status == RunStatus::COMPLETED {
-            let (items, problem) = self.items(path).await?;
+            let (items, problem) = self.items(path).await;
             if let Some(problem) = problem {
-                // Safe in a log: `problem` is a text of this crate.
                 tracing::warn!(
                     run = results.run_id,
-                    problem,
+                    problem = %log_text(&problem),
                     "could not read the results of all items"
                 );
                 results.error = Some(format!(
@@ -110,8 +111,8 @@ impl Inner {
         Ok(())
     }
 
-    /// The results of all items. The text says why some are missing.
-    async fn items(&self, run: &str) -> Result<(Vec<EvalItemResult>, Option<&'static str>)> {
+    /// The results of all items. The error says why some are missing. The run is complete and was paid for, so it never gets lost.
+    async fn items(&self, run: &str) -> (Vec<EvalItemResult>, Option<Error>) {
         let mut items = Vec::new();
         let mut after: Option<String> = None;
         let mut seen = HashSet::new();
@@ -120,27 +121,28 @@ impl Inner {
                 None => format!("{run}/output_items"),
                 Some(id) => format!("{run}/output_items?after={}", encoded(id)),
             };
-            let page = self.get(&path).await?;
+            let page = match self.get(&path).await {
+                Ok(page) => page,
+                Err(error) => return (items, Some(error)),
+            };
             let Some(Value::Array(found)) = page.get("data") else {
-                return Ok((items, Some("the service gave no list")));
+                return (items, Some(missing("the service gave no list")));
             };
             items.extend(found.iter().map(read::item));
             if page.get("has_more").and_then(Value::as_bool) != Some(true) {
-                return Ok((items, None));
+                return (items, None);
             }
             let last = || read::owned(found.last()?, "id");
             let next = read::owned(&page, "last_id").or_else(last);
             // Else the same pages would come again without an end.
             let is_new = next.as_ref().is_some_and(|next| seen.insert(next.clone()));
             if !is_new {
-                return Ok((
-                    items,
-                    Some("the service does not say where the next ones are"),
-                ));
+                let text = "the service does not say where the next ones are";
+                return (items, Some(missing(text)));
             }
             after = next;
         }
-        Ok((items, Some("there are more pages than the limit")))
+        (items, Some(missing("there are more pages than the limit")))
     }
 
     async fn create(&self, path: &str, body: &Value) -> Result<String> {
@@ -159,6 +161,10 @@ impl Inner {
             .ask(&path, &[], self.interval, self.limit)
             .await
     }
+}
+
+fn missing(text: &str) -> Error {
+    Error::new(ErrorKind::IntegrationInvalidResponse, text)
 }
 
 fn stopped(reason: StopReason) -> Error {

@@ -11,11 +11,11 @@ use agent_framework_evaluation::{EvalContext, EvalItem, Evaluator as _, Gate, Ru
 use agent_framework_foundry::{FoundryEvals, FoundryProject};
 use agent_framework_testkit::{FakeClient, Logs, say};
 use agent_framework_transport::{
-    BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
+    Body, BoxFuture, Transport, TransportError, TransportRequest, TransportResponse,
 };
 use agent_framework_workflows::evaluation::WorkflowEvaluation;
 use agent_framework_workflows::{AgentExecutor, WorkflowBuilder};
-use http::StatusCode;
+use http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 use tokio::time::timeout;
 
@@ -210,8 +210,8 @@ fn a_definition_without_an_id_is_an_error() {
             &self,
             _request: TransportRequest,
         ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
-            let body = agent_framework_transport::Body::full("{}");
-            let answer = TransportResponse::new(StatusCode::OK, http::HeaderMap::new(), body);
+            let body = Body::full("{}");
+            let answer = TransportResponse::new(StatusCode::OK, HeaderMap::new(), body);
             Box::pin(async move { Ok(answer) })
         }
     }
@@ -333,4 +333,69 @@ fn a_score_that_is_too_large_is_none() {
     let found = results.items.remove(0).scores.remove(0).dimensions;
     assert_eq!(found.len(), 1);
     assert_eq!((found[0].score, found[0].weight), (None, 2));
+}
+
+/// Gives the run and its first page, and then refuses each request.
+#[derive(Clone)]
+struct NoMorePages(Runs, &'static str);
+
+impl Transport for NoMorePages {
+    fn send(
+        &self,
+        request: TransportRequest,
+    ) -> BoxFuture<'_, Result<TransportResponse, TransportError>> {
+        if !request.path.contains("after=") {
+            return self.0.send(request);
+        }
+        let status = StatusCode::FORBIDDEN;
+        let status = if self.1.is_empty() {
+            status
+        } else {
+            StatusCode::OK
+        };
+        let body = Body::full(self.1);
+        Box::pin(async move { Ok(TransportResponse::new(status, HeaderMap::new(), body)) })
+    }
+}
+
+/// The run is complete and paid. A page that does not come must not lose the others.
+#[test]
+fn a_page_that_fails_keeps_the_results_so_far() {
+    for answer in ["", "<html>"] {
+        let page =
+            json!({"has_more": true, "last_id": "a", "data": [{"id": "a", "status": "pass"}]});
+        let runs = NoMorePages(Runs::new([completed(1)], [page]), answer);
+        let evals = FoundryEvals::builder().project(FoundryProject::from_transport(runs));
+        let evals = evals
+            .model("gpt-4o")
+            .poll_interval(Duration::from_millis(1));
+        let results = evaluate(&evals.build().unwrap(), &[item()]).unwrap();
+        assert_eq!(results.status, RunStatus::COMPLETED);
+        assert_eq!(results.items.len(), 1);
+        assert_eq!(results.passed(), 1);
+        let error = results.error.unwrap();
+        assert!(error.contains("results of all items"), "{error}");
+    }
+}
+
+/// A long pause between two questions does not make the limit longer.
+#[test]
+fn the_limit_counts_also_for_a_question_that_waits() {
+    let project = FoundryProject::from_transport(Silent(Runs::good()));
+    let evals = FoundryEvals::builder().project(project).model("gpt-4o");
+    let evals = evals.poll_interval(Duration::from_secs(600));
+    let evals = evals.timeout(Duration::from_millis(40)).build().unwrap();
+    let results = evaluate(&evals, &[item()]).unwrap();
+    assert_eq!(results.status, RunStatus::TIMEOUT);
+}
+
+/// The pause takes all of the time. No question follows it.
+#[test]
+fn no_question_comes_after_the_limit() {
+    let runs = Runs::new([running(), completed(1)], []);
+    let evals = runs.evals().poll_interval(Duration::from_secs(600));
+    let evals = evals.timeout(Duration::from_millis(40)).build().unwrap();
+    let results = evaluate(&evals, &[item()]).unwrap();
+    assert_eq!(results.status, RunStatus::TIMEOUT);
+    assert_eq!(runs.requests().len(), 3);
 }

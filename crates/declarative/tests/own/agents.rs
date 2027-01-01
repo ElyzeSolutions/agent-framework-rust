@@ -99,7 +99,7 @@ async fn an_approved_tool_of_an_agent_runs_one_time() {
         assert_eq!(paid.load(Ordering::SeqCst), usize::from(is_yes));
         // The model gets each message one time.
         let requests = client.requests();
-        let texts = requests[0].messages.visible().map(|one| one.text());
+        let texts = requests[0].messages.visible().map(Message::text);
         assert_eq!(texts.filter(|text| text == "Pay it").count(), 1);
         assert_eq!(ran.outputs(), ["Done.", "Read."]);
         assert!(reader.input(0).contains(&"Done.".to_owned()));

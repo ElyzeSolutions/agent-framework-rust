@@ -11,7 +11,7 @@ use futures_util::StreamExt as _;
 use serde_json::{Map, Value};
 
 use super::continuation::{Tokens, add_usage, clear_finish, goes_on, token, usage};
-use super::{CHAT, Reader, confirmed, invalid, late_usage, stuck, unreadable};
+use super::{CHAT, Reader, confirmed, invalid, late_usage, unreadable};
 use crate::client::Call;
 
 /// How often the client connects again without a new event between.

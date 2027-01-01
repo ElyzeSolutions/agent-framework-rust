@@ -59,11 +59,11 @@ fn the_memories_of_all_clients_count() {
     let remembers = with_info(|info| info.state_ids = vec![id.clone()]);
     let plain = with_info(|_| {});
     for clients in [
-        [plain.clone(), remembers.clone()],
-        [remembers.clone(), plain],
+        [Arc::clone(&plain), Arc::clone(&remembers)],
+        [remembers, plain],
     ] {
         let client = FailoverClient::ordered(clients).unwrap();
-        assert_eq!(client.info().state_ids, [id.clone()]);
+        assert_eq!(client.info().state_ids, std::slice::from_ref(&id));
     }
 }
 

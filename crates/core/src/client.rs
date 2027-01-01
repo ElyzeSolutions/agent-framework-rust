@@ -99,7 +99,11 @@ impl ClientInfo {
         let state_ids = infos.iter().flat_map(|info| &info.state_ids);
         // Each field has its line here, without a copy of the first client: so nobody can forget a new one.
         Ok(Self {
-            provider: provider.then(|| first.provider.clone()).unwrap_or_default(),
+            provider: if provider {
+                first.provider.clone()
+            } else {
+                Cow::default()
+            },
             model: first.model.clone().filter(|_| model),
             server_address: first.server_address.clone().filter(|_| server_address),
             stores_by_default: infos.iter().any(|info| info.stores_by_default),

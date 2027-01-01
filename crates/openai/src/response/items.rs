@@ -14,7 +14,7 @@ use super::hook::AnswerHook;
 use super::json::{Fields, raw};
 use super::results::function_result;
 use super::shell::shell;
-use super::text::{ended_reasoning, started_reasoning, whole_message, whole_reasoning};
+use super::text::{whole_message, whole_reasoning};
 use super::{AnswerContext, calls};
 
 /// Reads the items of one answer.
@@ -64,10 +64,9 @@ impl Items {
         })
     }
 
-    /// An item of a stream when it starts. The parser itself keeps the start of a function call. `place` is the number of the item.
+    /// An item of a stream when it starts. The parser itself reads a message and a reasoning, and it keeps the start of a function call. `place` is the number of the item.
     pub(super) fn started(&mut self, item: &Arc<Value>, place: Option<i64>) -> Vec<Content> {
         match item.kind() {
-            "reasoning" => started_reasoning(item),
             "function_call_output" => self.new_result(item, place),
             "code_interpreter_call" => calls::code_interpreter(item, Some(MergeMode::Append)),
             "web_search_call" | "file_search_call" => vec![calls::search_call(item)],
@@ -77,10 +76,9 @@ impl Items {
         }
     }
 
-    /// An item of a stream when it ends. The parser itself reads a message, and it leaves out a call whose arguments came before.
+    /// An item of a stream when it ends. The parser itself reads a message and a reasoning, and it leaves out a call whose arguments came before.
     pub(super) fn ended(&mut self, item: &Arc<Value>, place: Option<i64>) -> Result<Vec<Content>> {
         Ok(match item.kind() {
-            "reasoning" => ended_reasoning(item).into_iter().collect(),
             "function_call_output" => self.new_result(item, place),
             "code_interpreter_call" => calls::code_interpreter(item, Some(MergeMode::Replace)),
             "web_search_call" | "file_search_call" => vec![calls::search_result(item)],

@@ -27,6 +27,7 @@ mod shell;
 pub(crate) mod stream;
 pub(crate) mod text;
 mod texts;
+mod thoughts;
 mod whole;
 
 use std::fmt;

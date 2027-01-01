@@ -10,7 +10,8 @@ use http::StatusCode;
 use serde_json::{Value, json};
 
 use crate::service::{
-    Answer, Service, answer, ask, client_of, hello, middle, open, run, send, updates, whole,
+    Answer, Service, answer, ask, client_of, hello, middle, open, run, send, stream_of, updates,
+    whole, with,
 };
 
 /// A piece of an answer. Another one follows, when there is a token.
@@ -302,4 +303,25 @@ fn only_a_reason_that_fits_confirms_a_call() {
         let answer = run(answer.finish()).unwrap();
         assert!(answer.messages[0].contents.iter().any(is_local_call));
     }
+}
+
+/// The service can send the counts in an event of their own, after the reason for the end.
+#[test]
+fn counts_after_the_end_reach_the_reader() {
+    let usage = json!({"promptTokenCount": 3, "candidatesTokenCount": 4, "totalTokenCount": 7});
+    let events = [
+        middle(json!([{"text": "Hello "}])),
+        with(
+            answer(json!([{"text": "world!"}])),
+            "usageMetadata",
+            Value::Null,
+        ),
+        json!({"usageMetadata": usage}),
+    ];
+    let (updates, answer) = stream_of(events);
+    let shown = updates.iter().flat_map(|update| &update.contents);
+    let shown = shown.filter(|content| content.type_name() == "usage");
+    assert_eq!(shown.count(), 1);
+    let usage = answer.usage_details.unwrap();
+    assert_eq!(usage.get(UsageDetails::TOTAL), Some(7));
 }

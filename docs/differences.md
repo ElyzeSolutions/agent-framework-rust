@@ -1448,7 +1448,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A session always has an id. The list `<prefix>:default` of old Python versions has no use.
 - An entry that is no message is left out with a warning, as in .NET. In Python it stops the load.
-- After a lost answer the save first looks if the messages are there. So no message is there two times.
+- After a lost answer the save first looks if the messages are there. So no message is there two times. When others changed the list in the
+  meantime and the list does not show it, the save is an error that says so.
+- A `clear` is sent one time. When its answer is lost and there are messages, it is an error: they can be new ones.
 - `max_loaded` and `count` come from .NET.
 
 **Vector store**
@@ -1459,6 +1461,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Dates, times, durations, decimals and UUIDs can be stored, but not indexed.
 - A field without a type is JSON. In Python it is a text.
 - To delete a collection that is not there is no error.
+- A write or a delete is sent one time. When its answer is lost, it is an error that says so, because a second time could take away what
+  somebody else wrote. A delete is no error when nothing is there any more.
+- A search finds the records first and reads them after that, as in Python. A record that changes between the two steps comes with its new
+  values and its old distance.
 
 **Memory**
 

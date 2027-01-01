@@ -92,7 +92,10 @@ impl Data {
                 let count = rest.iter().filter(|key| self.remove(key)).count();
                 Reply::Number(count as i64)
             }
-            "EXISTS" => Reply::Number(i64::from(self.keys.contains_key(&rest[0]))),
+            "EXISTS" => {
+                let count = rest.iter().filter(|key| self.keys.contains_key(*key));
+                Reply::Number(count.count() as i64)
+            }
             "GET" => match self.keys.get(&rest[0]) {
                 None => Reply::Nil,
                 Some(Entry::Text(value)) => Reply::text(value),

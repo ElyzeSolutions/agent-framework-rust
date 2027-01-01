@@ -3,6 +3,7 @@
 //! All commands share one connection, and the driver sends them side by side. A transaction that reads before it writes needs a
 //! connection for itself, because `WATCH` belongs to the connection. [`Own`] is one.
 
+mod change;
 mod own;
 
 use std::fmt;
@@ -167,7 +168,8 @@ impl RedisConnection {
         }
     }
 
-    /// Sends something that can be sent again: it reads, or it writes the same again.
+    /// Sends something that can be sent again: it reads, or nobody else writes the same keys. For other changes there is
+    /// [`change`](Self::change).
     ///
     /// A server closes a connection that is not in use for a while. That shows only with the next command, so this command goes over a
     /// new connection then.

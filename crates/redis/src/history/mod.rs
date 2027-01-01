@@ -24,6 +24,8 @@ use key::Keys;
 /// the same server.
 ///
 /// - `save` writes all messages or none, and skips messages that are stored already.
+/// - When an answer gets lost, the save looks if the messages are there. When others changed the list in the same moment so that nobody can
+///   see it, the save fails and says so.
 /// - Two savers of one session do not mix or lose messages: the second one sees that the list has changed, and reads it again.
 /// - With a [limit](RedisHistoryBuilder::max_messages) the oldest messages go away. A call always goes together with its result.
 ///
@@ -78,11 +80,12 @@ impl RedisHistory {
     ///
     /// # Errors
     ///
-    /// The server gave no answer.
+    /// The server gave no answer. When the connection broke in the middle and there are messages, it is not known if they are old or new
+    /// ones. They stay then.
     pub async fn clear(&self, session: &Session) -> Result<()> {
         let key = self.key_of(session);
-        let _: u64 = self.connection.ask(cmd("DEL").arg(key)).await?;
-        Ok(())
+        let _: u64 = self.connection.ask(cmd("EXISTS").arg(&key)).await?;
+        Ok(self.connection.remove(&[key]).await?)
     }
 
     async fn read(&self, session: &Session) -> Result<Vec<Message>> {

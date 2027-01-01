@@ -168,7 +168,7 @@ impl RedisCollection {
                     }
                 }
             }
-            let done: Result<(), Failure> = self.connection.ask(&change).await;
+            let done: Result<(), Failure> = self.connection.change(&change).await;
             done.map_err(|failure| partly_written(failure.into(), written, changes.len()))?;
             written += part.len();
         }
@@ -331,7 +331,7 @@ impl RawCollection for RedisCollection {
             }
             self.require().await?;
             for part in places.chunks(RECORDS_AT_ONCE) {
-                let _: u64 = self.connection.ask(cmd("DEL").arg(part)).await?;
+                self.connection.remove(part).await?;
             }
             Ok(())
         })

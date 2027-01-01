@@ -9,7 +9,7 @@ use agent_framework_types::{ErrorKind, Message};
 use tokio::time::timeout;
 
 use crate::support::Fake;
-use crate::support::server::Trouble;
+use crate::support::server::{Trouble, words};
 use crate::support::talk::{KEY, history, keeping, load, s1, save, seed, texts};
 
 /// A history that does not wait long for an answer.
@@ -142,4 +142,101 @@ async fn a_very_long_message_and_a_long_list_are_no_problem() {
     let loaded = store.load(&session).await.unwrap();
     assert_eq!(loaded.len(), 5000);
     assert_eq!(loaded[0].text(), "0");
+}
+
+/// The server has the messages, but its answer got lost. Then somebody else saves, and the limit moves them to another place.
+#[tokio::test]
+async fn a_lost_answer_and_another_saver_never_double_the_messages() {
+    let fake = Fake::new().await;
+    seed(&fake, &["X", "Y", "Z"].map(Message::user));
+    let (mut is_sent, mut is_lost) = (false, false);
+    let row = |text: &str| serde_json::to_string(&Message::user(text)).unwrap();
+    let other = [
+        vec!["RPUSH", KEY, &row("B")],
+        vec!["LTRIM", KEY, "-3", "-1"],
+    ]
+    .map(|one| words(&one));
+    fake.plan(move |command| {
+        if command[0] == b"EXEC" && !is_sent {
+            is_sent = true;
+            return Trouble::BreakAfter;
+        }
+        if command[0] == b"WATCH" && is_sent && !is_lost {
+            is_lost = true;
+            return Trouble::After(other.to_vec());
+        }
+        Trouble::None
+    });
+    let saved = keeping(&fake, 3).save(&s1(), &[Message::user("A")]).await;
+    assert_eq!(texts(&load(&history(&fake)).await), ["Z", "A", "B"]);
+    // Nobody can see in the list if it worked.
+    let error = saved.unwrap_err();
+    assert!(error.message().contains("not known"), "{error}");
+}
+
+/// The server did not get the messages, and somebody else added one. The next try sees that, and saves them.
+#[tokio::test]
+async fn a_lost_request_and_another_saver_lose_nothing() {
+    for limit in [None, Some(5)] {
+        let fake = Fake::new().await;
+        seed(&fake, &["X", "Y", "Z"].map(Message::user));
+        let row = serde_json::to_string(&Message::user("B")).unwrap();
+        let other = words(&["RPUSH", KEY, &row]);
+        let (mut is_sent, mut is_lost) = (false, false);
+        fake.plan(move |command| {
+            if command[0] == b"EXEC" && !is_sent {
+                is_sent = true;
+                return Trouble::BreakBefore;
+            }
+            if command[0] == b"WATCH" && is_sent && !is_lost {
+                is_lost = true;
+                return Trouble::After(vec![other.clone()]);
+            }
+            Trouble::None
+        });
+        let store = limit.map_or_else(|| history(&fake), |limit| keeping(&fake, limit));
+        save(&store, &[Message::user("A")]).await;
+        assert_eq!(texts(&load(&store).await), ["X", "Y", "Z", "B", "A"]);
+    }
+}
+
+/// The server cleared the list, but its answer got lost. What somebody saves after it must stay.
+#[tokio::test]
+async fn a_lost_answer_of_a_clear_does_not_clear_again() {
+    for has_new in [false, true] {
+        let fake = Fake::new().await;
+        let store = history(&fake);
+        save(&store, &[Message::user("old")]).await;
+        load(&store).await;
+        let row = serde_json::to_string(&Message::user("new")).unwrap();
+        let (mut is_cleared, mut is_late) = (false, !has_new);
+        fake.plan(move |command| {
+            if command[0] == b"DEL" && !is_cleared {
+                is_cleared = true;
+                return Trouble::BreakAfter;
+            }
+            if is_cleared && !is_late && command[0] != b"CLIENT" {
+                is_late = true;
+                return Trouble::After(vec![words(&["RPUSH", KEY, &row])]);
+            }
+            Trouble::None
+        });
+        let cleared = store.clear(&s1()).await;
+        // With new messages in the list, nobody can say if the clear worked.
+        assert_eq!(cleared.is_err(), has_new, "{cleared:?}");
+        assert_eq!(fake.list(KEY).len(), usize::from(has_new));
+        assert_eq!(fake.commands("DEL").len(), 1);
+    }
+}
+
+/// A connection that the server closed in the meantime does not make a clear fail.
+#[tokio::test]
+async fn a_clear_works_after_a_long_pause() {
+    let fake = Fake::new().await;
+    let store = history(&fake);
+    save(&store, &[Message::user("old")]).await;
+    load(&store).await;
+    fake.close_all();
+    store.clear(&s1()).await.unwrap();
+    assert_eq!(fake.list(KEY).len(), 0);
 }

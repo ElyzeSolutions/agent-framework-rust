@@ -1641,7 +1641,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A new message without values clears the values of the run before.
 - The mark that holds back results of tools next to a call for a computer goes away with the run, also when the run is dropped.
 - An answer is always the word of the agent. An agent on another machine can write a message with the role of the system or of a user. In
-  Python the other agents get it with this role.
+  Python the other agents get it with this role. This is the same in a durable workflow and for `InvokeAzureAgent`.
 
 **A workflow as an agent**
 

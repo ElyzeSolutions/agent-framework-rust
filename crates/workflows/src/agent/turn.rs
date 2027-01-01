@@ -112,8 +112,8 @@ impl Drop for Mark {
 }
 
 /// An answer is always the word of the agent. An agent on another machine can write any role, and its message must not become an
-/// instruction of the system or the word of the user for the other agents.
-fn speak_for_itself(role: &mut Role) {
+/// instruction of the system or the word of the user for the other agents. Each kind of workflow calls this for each message.
+pub fn speak_for_itself(role: &mut Role) {
     if *role != Role::ASSISTANT && *role != Role::TOOL {
         *role = Role::ASSISTANT;
     }

@@ -23,6 +23,7 @@ pub use executor::{AgentExecutor, AgentExecutorContext};
 pub use host::AgentHost;
 pub use messages::{AgentExecutorRequest, AgentExecutorResponse};
 pub use requests::{agent_answer_messages, agent_question_id};
+pub use turn::speak_for_itself;
 pub(crate) use values::RUN_VALUES;
 pub use values::RunValues;
 pub use view::AgentView;

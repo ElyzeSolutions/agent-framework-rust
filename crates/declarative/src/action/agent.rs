@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use agent_framework_core::types::{AgentResponse, ContentKind, Error, ErrorKind, Message, Result};
 use agent_framework_core::{Agent, Delivery, RunRequest, Session};
+use agent_framework_workflows::speak_for_itself;
 use uuid::Uuid;
 
 use self::input::Input;
@@ -120,7 +121,10 @@ impl CallAgent {
         request.values = call.ctx.values()?;
         request.delivery = Delivery::Whole;
         let answer = agent.respond(request).finish().await;
-        let answer = answer.map_err(|error| about(name, error))?;
+        let mut answer = answer.map_err(|error| about(name, error))?;
+        for message in &mut answer.messages {
+            speak_for_itself(&mut message.role);
+        }
         if let Some(error) = failure_of(name, &answer) {
             return Err(error);
         }

@@ -133,6 +133,10 @@ impl State {
         let Some(old) = old else {
             return refused(404, "BlobNotFound");
         };
+        let wanted = request.headers.get("if-match");
+        if wanted.is_some_and(|tag| tag.as_bytes() != old.tag.as_bytes()) {
+            return refused(412, "ConditionNotMet");
+        }
         let headers = headers_of(old);
         match request.method {
             Method::GET => done(200, headers, &old.body),

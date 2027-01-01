@@ -153,17 +153,19 @@ impl Blobs {
         }
     }
 
-    /// Removes a blob with its snapshots. The answer is false when it was not there.
-    pub(crate) async fn delete(&self, blob: &str) -> Result<bool> {
+    /// Removes this version of a blob with its snapshots. The answer is false when another version is there.
+    pub(crate) async fn delete(&self, blob: &str, tag: &Tag) -> Result<bool> {
         let mut headers = HeaderMap::new();
+        headers.insert(IF_MATCH, tag.clone());
         let snapshots = HeaderValue::from_static("include");
         headers.insert("x-ms-delete-snapshots", snapshots);
         let answer = self
             .send(&Method::DELETE, self.path(blob), headers, &[])
             .await?;
         match answer.code() {
-            None => Ok(true),
-            Some(NO_BLOB | NO_CONTAINER) => Ok(false),
+            // It is not there any more, perhaps because of a first try whose answer got lost.
+            None | Some(NO_BLOB | NO_CONTAINER) => Ok(true),
+            Some("ConditionNotMet") => Ok(false),
             Some(_) => Err(answer.refusal()),
         }
     }
@@ -178,7 +180,7 @@ impl Blobs {
         }
     }
 
-    /// Sends a request, and sends it again when the service is busy or gives no answer. So a write can happen two times: its condition
+    /// Sends a request, and sends it again when the service is busy or gives no answer. So a write or a delete can happen two times: its condition
     /// refuses the second one.
     async fn send(
         &self,

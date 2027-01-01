@@ -1950,6 +1950,9 @@ framework, so a .NET program cannot read it.
 - So a new session cannot take the place of one that is there, and a session that somebody removed does not come back. To start again
   with the same key, delete it first.
 - A save whose answer was lost is no change of somebody else: each blob has the id of its last save.
+- A delete removes only the version that is there when it starts. When somebody saves the session in the same moment, the delete is an error
+  with the source `SessionChanged`, and the newer session stays.
+- A session with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is not saved.
 - The container is made by the first save that finds none, and not before the first read. A store that only reads needs no right to make
   one.
 - An answer 404 without the code of the service is an error. It can come from a gateway, and "no session" would start a new conversation.

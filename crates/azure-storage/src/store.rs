@@ -46,7 +46,8 @@ impl fmt::Debug for BlobSessionStore {
 
 /// Somebody else saved or removed the session after it was loaded, so it was not saved. Load it again to continue.
 ///
-/// It is the source of the error of [`save`](SessionStore::save).
+/// It is the source of the error of [`save`](SessionStore::save). A [`delete`](SessionStore::delete) has it too, when somebody saves
+/// the session at the same time: the newer session stays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionChanged;
 
@@ -165,6 +166,13 @@ impl BlobSessionStore {
                 "The session is larger than 100 MiB, so it was not saved.",
             ));
         }
+        // For example, lists in lists in lists. Nobody could load such a blob, or replace it after a load.
+        if serde_json::from_slice::<Session>(&body).is_err() {
+            return Err(Error::new(
+                ErrorKind::Storage,
+                "The session cannot be read back, so it was not saved. A value in it has perhaps too many levels.",
+            ));
+        }
         let place = self.blobs.place(&name);
         let mut known: Known = session.store_note(&place).unwrap_or_default();
         let id = uuid::Uuid::new_v4().simple().to_string();
@@ -232,10 +240,16 @@ impl BlobSessionStore {
         mark_feature_used(features::SESSION_STORE);
         let name = self.name(key)?;
         let _turn = self.turns.wait(&name).await;
-        if !self.blobs.delete(&name).await? {
+        let Some(head) = self.blobs.head(&name).await? else {
             tracing::debug!("There was no session to remove from Azure Blob Storage.");
+            return Ok(());
+        };
+        // A delete whose answer got lost is sent again. It must not remove a session that somebody saved in between.
+        if self.blobs.delete(&name, &head.tag).await? {
+            return Ok(());
         }
-        Ok(())
+        let text = "The session was not removed: somebody else changed it at the same time.";
+        Err(Error::new(ErrorKind::Storage, text).with_source(SessionChanged))
     }
 }
 

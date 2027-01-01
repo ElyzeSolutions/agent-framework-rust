@@ -188,3 +188,50 @@ async fn a_new_conversation_takes_the_place_of_the_old_one() {
     }
     assert_eq!(service.names().len(), 1);
 }
+
+/// The first delete did its work, but its answer was lost. The next one must not take what came after it.
+#[tokio::test(start_paused = true)]
+async fn a_repeated_delete_does_not_remove_a_new_session() {
+    let service = Service::new();
+    let (here, there) = (service.store(), service.store());
+    here.save(&one(), &session("old")).await.unwrap();
+    let lost = HttpReply::Fail(TransportErrorKind::Interrupted);
+    service.trouble(Method::DELETE, Trouble::After(lost));
+    let replace = async {
+        while service.count("DELETE") == 0 {
+            tokio::task::yield_now().await;
+        }
+        assert!(there.load(&one()).await.unwrap().is_none());
+        there.save(&one(), &session("new")).await.unwrap();
+    };
+    let key = one();
+    let (end, ()) = tokio::join!(here.delete(&key), replace);
+    assert!(is_changed(&end.unwrap_err()));
+    assert_eq!(text(&stored(&service).await), "new");
+
+    // Without a new session, the lost answer is no problem.
+    let lost = HttpReply::Fail(TransportErrorKind::Interrupted);
+    service.trouble(Method::DELETE, Trouble::After(lost));
+    here.delete(&key).await.unwrap();
+    assert_eq!(service.names(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn a_session_that_nobody_could_read_replaces_nothing() {
+    let nested = |depth: usize| {
+        (0..depth).fold(serde_json::json!(0), |inside, _| {
+            serde_json::json!([inside])
+        })
+    };
+    let service = Service::new();
+    let store = service.store();
+    let own = session("good");
+    // The session and its state are two more.
+    own.set("deep", nested(125));
+    store.save(&one(), &own).await.unwrap();
+    assert_eq!(text(&stored(&service).await), "good");
+    own.set("deep", nested(126));
+    let error = store.save(&one(), &own).await.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::Storage);
+    assert_eq!(text(&stored(&service).await), "good");
+}

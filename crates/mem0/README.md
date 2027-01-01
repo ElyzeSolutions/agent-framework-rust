@@ -14,6 +14,9 @@ fn memory(key: &str, user: &str) -> Result<Mem0Provider> {
 }
 ```
 
+With a user and an agent in one scope, Mem0 gets one search for each. The memories of the agent are then not limited to this user, so an
+agent for several people must not keep private facts under its own name.
+
 ## Features
 
 - `reqwest`: the ready way to send requests. On by default.

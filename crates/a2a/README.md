@@ -15,6 +15,8 @@ async fn ask() -> Result<String> {
 }
 ```
 
+The additional properties of a content go to the caller as metadata of the artifact. So an agent must not write internal values there.
+
 ## Features
 
 - `client`: the agent on another machine. On by default.

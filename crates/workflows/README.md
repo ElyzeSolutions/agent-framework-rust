@@ -24,6 +24,8 @@ fn text_workflow() -> Result<Workflow> {
 }
 ```
 
+Files of checkpoints get the default rights of the process. On a machine with several users, the folder must be private.
+
 ## Features
 
 - `evaluation`: scores the agents and the output of a workflow.

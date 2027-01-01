@@ -1,6 +1,7 @@
 //! Images as a tool of every model.
 
 mod choice;
+mod counts;
 
 use std::sync::{Arc, Mutex};
 

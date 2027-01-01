@@ -216,6 +216,7 @@ impl LocalShellTool {
             is_windows,
             options.timeout,
             options.limits,
+            options.workdir.is_none() || options.keep_directory,
         );
         let executor = Arc::clone(self);
         shell_function(executor, function, description, options.approval)

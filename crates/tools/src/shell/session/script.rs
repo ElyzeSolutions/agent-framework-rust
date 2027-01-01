@@ -81,6 +81,7 @@ fn posix(directory: Option<&str>, command: &str, marker: &str, zsh: bool) -> Str
 
 /// PowerShell waits for more lines when a block is not complete, so the command comes as Base64 in one line.
 ///
+/// - The `.` runs the block in the session itself, so variables and functions stay for the next command. In Python they go away with it.
 /// - `$LASTEXITCODE` stays from an earlier command. Each program sets a new object, so another object says that this command set it.
 /// - `Out-Default` writes tables before the marker. Without it PowerShell writes them after the whole block.
 fn powershell(directory: Option<&str>, command: &str, marker: &str) -> String {
@@ -92,7 +93,7 @@ fn powershell(directory: Option<&str>, command: &str, marker: &str) -> String {
     });
     let encoded = STANDARD.encode(command);
     format!(
-        "& {{ $__af_rc = 0; $__af_last = $LASTEXITCODE; try {{ {go}\
+        ". {{ $__af_rc = 0; $__af_last = $LASTEXITCODE; try {{ {go}\
          $__af_cmd = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('{encoded}')); \
          Invoke-Expression $__af_cmd | Out-Default; $__af_ok = $?; \
          if (-not [object]::ReferenceEquals($LASTEXITCODE, $__af_last)) {{ $__af_rc = $LASTEXITCODE }} \

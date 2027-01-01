@@ -6,7 +6,7 @@ mod lifecycle;
 mod served;
 
 use std::fmt;
-use std::net::Ipv4Addr;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 
 use agent_framework_core::telemetry::{features, mark_feature_used};
@@ -68,6 +68,7 @@ pub struct FoundryServer {
     hooks: Hooks,
     shutdown: Shutdown,
     served: Served,
+    address: Option<IpAddr>,
 }
 
 impl fmt::Debug for FoundryServer {
@@ -98,6 +99,7 @@ impl FoundryServer {
             hooks: Hooks::default(),
             shutdown: Shutdown::default(),
             served: Served::default(),
+            address: None,
         }
     }
 
@@ -129,6 +131,15 @@ impl FoundryServer {
     /// The settings of the protocol do not fit the server.
     pub fn with(self, protocol: impl Protocol) -> Result<Self> {
         protocol.install(self)
+    }
+
+    /// The address on which [`run`](Self::run) takes connections. Without this setting it is the own machine only, and all addresses when
+    /// the service hosts the agent.
+    ///
+    /// The server has no sign-in, so open an address to others only when something in front of it checks who calls.
+    pub fn with_address(mut self, address: impl Into<IpAddr>) -> Self {
+        self.address = Some(address.into());
+        self
     }
 
     /// Adds routes.
@@ -286,16 +297,24 @@ impl FoundryServer {
         })
     }
 
-    /// Answers requests on the port of the settings until the service stops the container.
+    /// Answers requests on the port of the settings until the service stops the container. Outside of the service only this machine can
+    /// call it, see [`with_address`](Self::with_address).
     ///
     /// # Errors
     ///
     /// The port is not free, or the server cannot take connections.
     pub async fn run(self) -> Result<()> {
-        let port = self.config.now().port;
-        let listener = TcpListener::bind((Ipv4Addr::UNSPECIFIED, port)).await;
+        let config = self.config.now();
+        // The server has no sign-in. In the service nobody else reaches the container, but another machine has neighbours.
+        let usual = if config.is_hosted {
+            Ipv4Addr::UNSPECIFIED
+        } else {
+            Ipv4Addr::LOCALHOST
+        };
+        let address = SocketAddr::new(self.address.unwrap_or(usual.into()), config.port);
+        let listener = TcpListener::bind(address).await;
         let listener = listener.map_err(|error| {
-            let text = format!("The server cannot use the port {port}: {error}");
+            let text = format!("The server cannot use the address {address}: {error}");
             Error::new(ErrorKind::Agent, text)
         })?;
         let stop = StopToken::new();
@@ -306,7 +325,7 @@ impl FoundryServer {
                 stop.stop("the process ends");
             }
         });
-        tracing::info!(port, "the server of the hosted agent starts");
+        tracing::info!(%address, "the server of the hosted agent starts");
         let served = self.serve(listener, &stop).await;
         wait.abort();
         served

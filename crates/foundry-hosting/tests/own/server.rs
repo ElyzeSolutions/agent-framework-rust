@@ -239,3 +239,29 @@ async fn a_request_that_hangs_does_not_stop_the_end() {
     let (served, ()) = in_time(async { tokio::join!(server.serve(listener, &stop), caller) }).await;
     served.unwrap();
 }
+
+/// The address that `run` wants, from its error about a port that is not free.
+async fn wanted_address(server: impl FnOnce(u16) -> FoundryServer) -> (String, u16) {
+    let busy = TcpListener::bind("0.0.0.0:0").await.unwrap();
+    let port = busy.local_addr().unwrap().port();
+    // Some systems let a program take one address of a port that another socket has on all addresses.
+    let _local = TcpListener::bind(("127.0.0.1", port)).await;
+    let error = in_time(server(port).run()).await.unwrap_err();
+    (error.to_string(), port)
+}
+
+#[tokio::test]
+async fn only_the_service_opens_the_server_to_other_machines() {
+    let config = |port, is_hosted| HostConfig {
+        port,
+        is_hosted,
+        ..HostConfig::default()
+    };
+    let (error, port) = wanted_address(|port| config(port, false).into()).await;
+    assert!(error.contains(&format!("127.0.0.1:{port}")), "{error}");
+    let (error, port) = wanted_address(|port| config(port, true).into()).await;
+    assert!(error.contains(&format!("0.0.0.0:{port}")), "{error}");
+    let open = |port| FoundryServer::from(config(port, false)).with_address([0, 0, 0, 0]);
+    let (error, port) = wanted_address(open).await;
+    assert!(error.contains(&format!("0.0.0.0:{port}")), "{error}");
+}

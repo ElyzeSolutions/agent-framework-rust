@@ -2101,6 +2101,8 @@ framework, so a .NET program cannot read it.
 - The reason of an internal error is only in the log. Python can send it to the caller in a header.
 - A doubled header for the identity is an error with the status 400. The id of a request has at most 256 letters. An id of an answer has
   plain letters only.
+- Outside of the service, `FoundryServer::run` takes connections only from its own machine, because the server has no sign-in. Python
+  listens on all addresses. `with_address` names another address.
 - A panic in a request gives the status 500. A step of the shutdown that fails or hangs does not stop the next steps.
 - The routes for snapshots are only there in the service. The state store takes its address and its login one time, when it connects.
 - The server sets up no export of telemetry. The program does it with the crate `opentelemetry`.

@@ -12,7 +12,7 @@ use tokio::time::timeout;
 
 use crate::{
     BearerToken, Body, BoxFuture, SocketAnswer, Transport, TransportError, TransportErrorKind,
-    TransportRequest, TransportResponse,
+    TransportRequest, TransportResponse, secret_header,
 };
 
 /// The longest silence when nobody chose one. A model can think for minutes before its first word.
@@ -95,7 +95,8 @@ impl HttpTransport {
         self
     }
 
-    /// Sends a bearer token with each request.
+    /// Sends a bearer token with each request. A request that has its own `Authorization` header gets none, and the same is true for
+    /// [`with_headers`](Self::with_headers).
     #[must_use]
     pub fn with_token(mut self, token: impl BearerToken + 'static) -> Self {
         self.token = Some(Arc::new(token));
@@ -127,19 +128,29 @@ impl HttpTransport {
             TransportError::new(TransportErrorKind::Other, "the path is not valid")
                 .with_source(error)
         })?;
+        // A path with `/` at its start or with a whole address could take the token to another place.
+        let is_below =
+            url.origin() == self.address.origin() && url.path().starts_with(self.address.path());
+        if !is_below || has_dots(&request.path) {
+            let text = "the path leaves the address of the service";
+            return Err(TransportError::new(TransportErrorKind::Other, text));
+        }
         let mut headers = self.headers.clone();
         headers.extend(request.headers);
-        let mut out = client
-            .request(request.method, url)
-            .headers(headers)
-            .body(request.body);
-        if let Some(token) = &self.token {
+        // A header of the program wins over the token, as in `Login` and in the Python client of OpenAI. Two of them would be unclear.
+        if let Some(token) = &self.token
+            && !headers.contains_key(AUTHORIZATION)
+        {
             let token = token.token().await.map_err(|error| {
                 TransportError::new(TransportErrorKind::Credential, "there is no access token")
                     .with_source(error)
             })?;
-            out = out.header(AUTHORIZATION, format!("Bearer {token}"));
+            headers.insert(AUTHORIZATION, secret_header(&format!("Bearer {token}"))?);
         }
+        let out = client
+            .request(request.method, url)
+            .headers(headers)
+            .body(request.body);
         if request
             .call
             .deadline
@@ -169,6 +180,16 @@ impl HttpTransport {
         let work = crate::web_socket::open(out, limit);
         timeout(limit, work).await.map_err(|_| silent(limit))?
     }
+}
+
+/// Whether a step of the path is `.` or `..`, also in an encoded form. The id of a thing can be such a name, and the URL then loses the
+/// step before it: the request would go to something else of the same service.
+fn has_dots(path: &str) -> bool {
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    path.split(['/', '\\']).any(|step| {
+        let step = step.to_ascii_lowercase().replace("%2e", ".");
+        matches!(&*step, "." | "..")
+    })
 }
 
 pub(crate) fn response(answer: reqwest::Response, idle: Duration) -> TransportResponse {

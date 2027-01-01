@@ -12,6 +12,9 @@ fn credential() -> impl TokenCredential {
 }
 ```
 
+`HttpTransport` sends to an address with `http://` too, for a server on your own machine. Keys, tokens and texts then go over the network
+without protection, so use `https://` for each other server.
+
 ## Features
 
 - `reqwest`: `HttpTransport`, which sends with `reqwest` and TLS. On by default.

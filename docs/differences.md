@@ -323,6 +323,14 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The list names a tool of the service by its type, and an MCP server by its label. Python writes each name as a function.
 - An empty list goes out as the choice `none`.
 
+**Parts that come only at the end**
+
+- Reasoning that comes only with the end of its item is shown, and so are arguments of a call that were not complete before. Python drops
+  both from a stream.
+- A stream that has only its last event, for example the one of an old answer, gives the items of this event. In Python the answer is empty.
+- The citation `doc_3` is the fourth document of Azure AI Search, also when a document before it has no address. Python counts only the
+  documents with an address, so a citation can get the address of another one.
+
 ## Names and marks for the services
 
 - The framework calls itself `agent-framework-rust` with its version. The list of features and their numbers are the ones of Python.
@@ -404,6 +412,7 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - The option `instruction_role` does not exist. Python keeps it and never uses it in this client.
 - A strict schema with an object that is open on purpose is an error before something is sent, as in the Responses client. The service
   refuses such a schema.
+- A stream with the option `n` above 1 is an error before something is sent. Python mixes the answers.
 - OpenAI gets all tools and the list of the allowed ones in the field `allowed_tools`, so the prompt cache stays valid. The address decides:
   `api.openai.com` or a region of it. Azure and each other service get only the allowed tools.
 
@@ -585,8 +594,10 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 **Two things that look equal**
 
 - A result closes the call that its framework id names. Python looks only at the `call_id`, so with two calls under one `call_id` it can
-  run the finished one again. The compaction, the history filter for approvals, the skills, the handoffs and the clients for Gemini and
-  Ollama use the framework id too. Without it they follow the `call_id`.
+  run the finished one again. The compaction, the history filter for approvals, the skills, the handoffs and the clients of the
+  providers use the framework id too. Without it they follow the `call_id`, and the oldest open call comes first.
+- Two open calls with one `call_id` go to a service with two ids, and each result with the id of its own call. Python sends the same id two
+  times, and the service cannot tell which result is which. A conversation that the service stored keeps its ids.
 - A result that a middleware or a tool gives with the end of the run gets the ids of its own call. Python keeps the ids that it has, so it
   can become the second result of another call.
 - Arguments behind complete arguments are a second call, also when the name, the `call_id` and the arguments are equal. Python makes
@@ -789,6 +800,8 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   features that they do not know.
 - All nested objects of the schema of an answer are closed. Python closes only the outer one, and the service refuses the request. An
   inner object that is open on purpose is an error that names the place.
+- A schema of an answer that has only a reference at its root gets the fields of this definition there. Python writes the rule for other
+  fields next to the reference, and then no answer fits. A reference at the root that is not in the schema is an error.
 - When there are more than four marks for the prompt cache, the last cache points of the messages count.
 - When a tool is hidden until the model searches for it, the client adds the search of the service.
 - When a program allows only some tools, the service gets only these. When it allows none, all tools go out with the choice `none`, because
@@ -810,7 +823,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - Calls and results without a name or an id belong together in their order.
 - Calls in several messages of the model in a row go out as one turn, because Gemini wants the results of a turn directly behind it. Python
   sends the messages as they are.
-- A schema in `response_schema` that repeats itself without end, or that has more than 10,000 parts, is an error.
+- A schema in `response_schema` that repeats itself without end, that has more than 10,000 parts, or that names a place outside of it, is an
+  error.
+- Counts that come after the reason for the end are shown one time, in a last update.
 - The sign-in at Google Cloud is a part of the crate. It knows a service account, the login of a person and the metadata server. For
   each other kind it says so, and a program gives its own `BearerToken`.
 - `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
@@ -860,6 +875,8 @@ These layers come from Microsoft.Extensions.AI for .NET. Python does not have th
 **Several clients**
 
 - A request that the caller stopped does not start at the next client.
+- A request with a tool that the service runs, for example a search, goes to the next client only when the error says that the service did
+  not work on it. Else the tool could run two times. `FailoverClient::repeat_service_tools` allows it. .NET always asks the next client.
 - Each client that is asked gets the values of the run too, also extra headers, as in .NET.
 - A choice by meaning looks only at the last message of the person, as in .NET. So does the choice of tools: .NET embeds the whole
   conversation again for each request.
@@ -921,6 +938,7 @@ These clients come from Microsoft.Extensions.AI for .NET. Python has only the im
 - The parts of a text or a sound have the kind `updating`, and only a whole one has the kind `updated`. .NET also calls the parts of a text
   `TextUpdated`.
 - A stream that the service cut is an error, as for a chat model.
+- When the last event of a text has more than its parts, the reader gets the rest, or the whole text with `MergeMode::Replace`. .NET drops it.
 - The models `tts-1` and `tts-1-hd` give only a whole sound. A reader of a stream gets it as one update, as in .NET.
 
 **Files**
@@ -930,6 +948,7 @@ These clients come from Microsoft.Extensions.AI for .NET. Python has only the im
 - An answer that says that a file was not deleted gives `false`.
 - The name of a downloaded file comes from the service, so only its last part counts, and a download never replaces a file.
 - A download into memory has a limit that the program names.
+- A list whose service names a page again ends with an error.
 
 **Files of this computer**
 
@@ -974,7 +993,7 @@ Python has no live sessions. The contract follows .NET; these parts are differen
   the service refuses a request while the model still speaks.
 - At a limit of calls or of failures the model gets one answer without tools, as in a run of an agent. .NET leaves the calls without a
   result at the first limit, and ends the reader with the error at the second one.
-- The limits begin again when the person says something. In .NET they count for the whole reader.
+- The limits begin again when the person says something, and not with a new reader. In .NET they count for the whole reader.
 - A tool that needs an approval never runs here: the reader ends, and the program decides. The .NET layer runs it.
 - A tool that asks for a person shows its question in a message of its own.
 
@@ -987,6 +1006,8 @@ Python has no live sessions. The contract follows .NET; these parts are differen
 - The client gives one call of a tool for each turn when the model may choose. `tool_calls` changes the number. Python changes the settings
   of the loop for it, and here a client does not know the loop.
 - `{"$ref": …}` that points to itself is a schema that does not fit. Python follows it until its stack ends.
+- The word for no tool is an answer only when the model may choose. Python also takes it when a tool must run.
+- A constant that does not have the type beside it is a schema that does not fit.
 - A list of constants in `oneOf` counts as an enum, and `"type": ["string", "null"]` as a type that can be empty. Schemas of Rust types have
   these forms.
 - An error names the wrong field and not its value.
@@ -2208,6 +2229,8 @@ framework, so a .NET program cannot read it.
 - A run reads at most 1000 pages of results. When there are more, the results have an error that says it.
 - An evaluation without items, without questions or with a pause of zero is an error before something is sent.
 - A list of evaluators that the program gives is never extended. .NET adds one for tools.
+- A score or a limit without an end passes no check. Python takes an endless score as a good one.
+- Whole numbers in the arguments of a call are compared exactly, also large ones.
 
 **Embeddings**
 
@@ -2456,7 +2479,7 @@ framework, so a .NET program cannot read it.
   same values, and `formula_random` sets the source for a test. In Python and .NET each evaluation chooses again.
 - The kinds of values are known only when a formula runs, because the state comes from data. So `Column` and `ColumnNames` read each record,
   `Patch` can change the kind of a field, a column can miss in some rows, and the name of a column can also be a text: `"age"`. A column that
-  is in no row is an error.
+  is in no row is an error. Only `Search` finds nothing then if the name is a text, as in Python.
 - `ErrorKind.Div0` is the number 13, and `Text(ErrorKind.Div0)` is `13`. `FirstError.Message` has the text of this crate for its own errors.
   `Source`, `Observed` and `Details` are blank.
 - The error of a run shows the text of `Error("No stock")`, because the author wrote it. For `Error(Local.answer)` it says only that the

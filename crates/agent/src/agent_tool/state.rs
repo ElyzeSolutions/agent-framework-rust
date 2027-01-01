@@ -91,21 +91,32 @@ mod tests {
     /// Whoever comes first: a value that another tool sets stays.
     #[test]
     fn a_new_value_of_another_tool_is_never_removed() {
-        for _ in 0..20_000 {
+        // Large values, so that there is time between a look at the value and its end.
+        let long = "x".repeat(2_000);
+        let names: Vec<_> = (0..300).map(|number| format!("k{number}")).collect();
+        for _ in 0..30 {
             let outer = Session::new();
-            outer.set("k", 1);
+            for name in &names {
+                outer.set(name, long.clone());
+            }
             let shared = SharedState::new(&outer, BTreeSet::new()).unwrap();
-            shared.session().remove("k");
+            for name in &names {
+                shared.session().remove(name);
+            }
             let start = Barrier::new(2);
             thread::scope(|scope| {
                 scope.spawn(|| {
                     start.wait();
-                    outer.set("k", 2);
+                    for name in &names {
+                        outer.set(name, 2);
+                    }
                 });
                 start.wait();
                 shared.give_back().unwrap();
             });
-            assert_eq!(outer.get("k").unwrap(), Some(2));
+            for name in &names {
+                assert_eq!(outer.get(name).unwrap(), Some(2), "{name}");
+            }
         }
     }
 }

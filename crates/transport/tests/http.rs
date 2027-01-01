@@ -162,3 +162,25 @@ async fn a_long_answer_is_refused() {
     let error = answer.body.read(5).await.unwrap_err();
     assert_eq!(error.kind(), TransportErrorKind::TooLong);
 }
+
+/// A service that says nothing must not hold a program, also when it does not ask for a stream.
+#[tokio::test]
+async fn a_silent_answer_ends_with_a_time_limit() {
+    let whole = || request(|call| call.idle_timeout = Some(Duration::from_millis(200)));
+    let silent = Duration::from_secs(60);
+    let (address, _server) = serve(vec![("HTTP/1.1 200 OK\r\n\r\n", silent)]).await;
+    let transport = HttpTransport::new(&address).unwrap();
+    let sent = tokio::time::timeout(LIMIT, transport.send(whole())).await;
+    assert_eq!(
+        sent.unwrap().unwrap_err().kind(),
+        TransportErrorKind::TimedOut
+    );
+    let head = "HTTP/1.1 200 OK\r\ncontent-length: 6\r\n\r\none";
+    let (address, _server) = serve(vec![(head, Duration::ZERO), ("two", silent)]).await;
+    let answer = send(&HttpTransport::new(&address).unwrap(), whole()).await;
+    let error = tokio::time::timeout(LIMIT, answer.body.read(10)).await;
+    assert_eq!(
+        error.unwrap().unwrap_err().kind(),
+        TransportErrorKind::TimedOut
+    );
+}

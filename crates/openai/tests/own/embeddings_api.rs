@@ -210,3 +210,12 @@ fn another_service_can_change_an_error() {
     assert_eq!(error.kind(), ErrorKind::Integration);
     assert_eq!(error.message(), "Is the server started?");
 }
+
+#[test]
+fn a_vector_has_only_real_numbers() {
+    for number in [f32::NAN, f32::INFINITY] {
+        let body = answer(&[json!(encoded(&[1.0])), json!(encoded(&[1.0, number]))]);
+        let error = read(&body, 2).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+    }
+}

@@ -156,11 +156,7 @@ fn read(answer: &Value, inputs: usize, asked: &str) -> Result<Embeddings> {
         let count = data.len();
         return Err(FAILURE.invalid(format!("{count} vectors for {inputs} inputs")));
     }
-    data.sort_by_key(|item| {
-        item.get("index")
-            .and_then(Value::as_u64)
-            .unwrap_or_default()
-    });
+    sort(&mut data)?;
     let vector = |item: &Value| {
         let numbers = item.get("embedding").cloned().unwrap_or_default();
         let vector = Vector::from_json(numbers, &Element::Float32);
@@ -185,6 +181,22 @@ fn read(answer: &Value, inputs: usize, asked: &str) -> Result<Embeddings> {
     } else {
         all.with_usage(counts.into_iter().collect())
     })
+}
+
+/// Puts the vectors in the order of the texts. A service that leaves out all numbers sends them in this order already.
+fn sort(data: &mut [&Value]) -> Result<()> {
+    let has_none = |item: &&Value| item.get("index").is_none_or(Value::is_null);
+    if data.iter().all(has_none) {
+        return Ok(());
+    }
+    let index = |item: &&Value| item.get("index").and_then(Value::as_u64);
+    data.sort_by_key(index);
+    // Nobody would see that a vector belongs to another text.
+    if data.iter().map(index).eq((0..).map(Some).take(data.len())) {
+        Ok(())
+    } else {
+        Err(FAILURE.invalid("it has not one vector for each input"))
+    }
 }
 
 impl EmbeddingClient for MistralEmbeddingClient {

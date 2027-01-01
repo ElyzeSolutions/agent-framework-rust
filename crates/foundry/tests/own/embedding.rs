@@ -138,3 +138,14 @@ fn a_refusal_has_its_kind_and_no_key() {
     let shown = format!("{error:?} {client:?}");
     assert!(!shown.contains("test-key"), "{shown}");
 }
+
+/// An option can name another model. An answer without a model belongs to this one.
+#[test]
+fn the_vectors_name_the_model_that_made_them() {
+    let data = json!([{"index": 0, "embedding": [0.5]}]);
+    let service = Service::with(StatusCode::OK, &json!({"data": data}));
+    let options = EmbeddingOptions::new().with("extra_parameters", json!({"model": "other"}));
+    let found = embed_with(&models(&service), &["a"], &options).unwrap();
+    assert_eq!(service.body()["model"], "other");
+    assert_eq!(found.items[0].model.as_deref(), Some("other"));
+}

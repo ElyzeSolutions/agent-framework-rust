@@ -17,6 +17,7 @@ use rmcp::transport::streamable_http_client::{
 use sse_stream::Sse;
 
 use super::http_errors::refusal;
+use super::http_lists;
 use crate::error::wrong_setting;
 use crate::link::{LinkSetup, McpConnector, McpHost, McpLink, SharedHeaders, Target};
 use crate::{McpError, Refusal, RefusalKind};
@@ -158,6 +159,43 @@ impl PersonClient {
     }
 }
 
+impl PersonClient {
+    async fn post_once(
+        &self,
+        uri: &Arc<str>,
+        message: &ClientJsonRpcMessage,
+        session_id: Option<&Arc<str>>,
+        token: Option<&String>,
+        headers: Headers,
+        limits: StreamableHttpResponseLimits,
+    ) -> ClientResult<StreamableHttpPostResponse> {
+        let token = token.cloned();
+        if http_lists::asks_for_definitions(message) {
+            let session_id = session_id.map(AsRef::as_ref);
+            return http_lists::post(
+                &self.client,
+                uri,
+                message,
+                session_id,
+                token,
+                headers,
+                limits,
+            )
+            .await;
+        }
+        self.client
+            .post_message_with_response_limits(
+                Arc::clone(uri),
+                message.clone(),
+                session_id.cloned(),
+                token,
+                headers,
+                limits,
+            )
+            .await
+    }
+}
+
 /// The headers of the SDK win: they belong to the protocol.
 fn join(person: &HeaderMap, protocol: Headers) -> Headers {
     let mut headers = Headers::new();
@@ -203,18 +241,15 @@ impl StreamableHttpClient for PersonClient {
         let mut asked = HashSet::new();
         loop {
             let person = self.headers.get();
-            let result = self
-                .client
-                .post_message_with_response_limits(
-                    Arc::clone(&uri),
-                    message.clone(),
-                    session_id.clone(),
-                    auth_header.clone(),
-                    join(&person, headers.clone()),
-                    limits,
-                )
-                .await
-                .map_err(without_keys);
+            let sent = self.post_once(
+                &uri,
+                &message,
+                session_id.as_ref(),
+                auth_header.as_ref(),
+                join(&person, headers.clone()),
+                limits,
+            );
+            let result = sent.await.map_err(without_keys);
             let refusal = result.as_ref().err().and_then(refusal);
             if !self.has_new_headers(refusal, person, &mut asked).await {
                 return result;
@@ -280,6 +315,7 @@ impl StreamableHttpClient for PersonClient {
                     limit,
                 )
                 .await
+                .map(http_lists::keep)
                 .map_err(without_keys);
             let refusal = result.as_ref().err().and_then(refusal);
             if !self.has_new_headers(refusal, person, &mut asked).await {

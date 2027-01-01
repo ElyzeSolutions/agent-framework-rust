@@ -15,8 +15,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use super::json;
 use super::progress::Listeners;
+use super::{json, known_version};
 use crate::McpError;
 use crate::link::{LinkSetup, McpHost, Notice};
 
@@ -45,10 +45,15 @@ impl HostHandler {
             capabilities.elicitation = Some(modes);
         }
         let program = Implementation::new("agent-framework-rust", env!("CARGO_PKG_VERSION"));
+        let mut config = ClientConfig::new(capabilities, program);
+        let wish = setup.protocol_version.as_deref().map(known_version);
+        if let Some(Ok(version)) = wish {
+            config.protocol_version = version;
+        }
         Self {
             host: Arc::clone(&setup.host),
             listeners,
-            config: ClientConfig::new(capabilities, program),
+            config,
         }
     }
 }

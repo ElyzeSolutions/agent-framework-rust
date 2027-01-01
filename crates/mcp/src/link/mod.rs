@@ -161,6 +161,8 @@ pub struct LinkSetup {
     pub max_response_bytes: usize,
     /// Which lines of its log the server sends, for example `warning`. A server with protocol 2026-07-28 wants it in each request.
     pub log_level: Option<String>,
+    /// The version of the protocol that the program names, for example `2025-11-25`. `None`: the newest one that both sides know.
+    pub protocol_version: Option<String>,
 }
 
 impl LinkSetup {
@@ -176,6 +178,7 @@ impl LinkSetup {
             offers_tasks: false,
             max_response_bytes: 16 * 1024 * 1024,
             log_level: None,
+            protocol_version: None,
         }
     }
 }

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- MCP over HTTP: `RemoteTool::definition` and `McpServer::list_tools` have each tool and prompt as the server sent it, also members that the protocol does not know, for example `execution` or a hint of the server. Before, they were lost. For a server that runs as a child process they are still lost.
+- MCP: `McpServerBuilder::protocol_version` names the version of the protocol for the start of a connection.
+
 ## 0.1.0
 
 Released on 2027-01-01.

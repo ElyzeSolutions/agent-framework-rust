@@ -12,6 +12,7 @@ use crate::arguments::{ArgumentRules, TraceContext};
 use crate::credentials::Credentials;
 use crate::elicitation::Elicitation;
 use crate::error::wrong_setting;
+use crate::sdk::known_version;
 use crate::{
     ApprovalRule, McpError, RemoteTool, ResultContent, Sampling, ServerGuard, TaskOptions,
 };
@@ -88,6 +89,7 @@ pub(crate) struct Settings {
     pub(crate) trace_context: Option<TraceContext>,
     pub(crate) shows_text: bool,
     pub(crate) log_level: Option<String>,
+    pub(crate) protocol_version: Option<String>,
     pub(crate) max_people: NonZeroUsize,
 }
 
@@ -125,6 +127,7 @@ impl Settings {
             trace_context: None,
             shows_text: false,
             log_level: None,
+            protocol_version: None,
             max_people: NonZeroUsize::MIN.saturating_add(63),
         }
     }
@@ -150,6 +153,9 @@ impl Settings {
         if is_zero(self.max_host_payload_bytes) {
             let text = "max_host_payload_size_bytes must be positive or None.";
             return Err(wrong_setting(text));
+        }
+        if let Some(version) = &self.protocol_version {
+            known_version(version).map_err(|error| wrong_setting(error.to_string()))?;
         }
         if self.on_demand.is_some() && !self.load_tools {
             let text = "use_progressive_disclosure=True requires load_tools=True.";

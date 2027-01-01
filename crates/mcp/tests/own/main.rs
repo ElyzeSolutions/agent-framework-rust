@@ -15,6 +15,7 @@ mod support;
 
 mod agent;
 mod cache;
+mod definitions;
 mod elicitation;
 mod failures;
 mod flood;

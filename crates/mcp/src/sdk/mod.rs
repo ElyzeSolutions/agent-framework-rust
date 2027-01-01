@@ -1,6 +1,7 @@
 //! The border to the SDK `rmcp`. No other module names it.
 
 mod call;
+mod definitions;
 mod direct;
 mod errors;
 mod headers;
@@ -9,6 +10,8 @@ mod host;
 mod http;
 #[cfg(feature = "http")]
 mod http_errors;
+#[cfg(feature = "http")]
+mod http_lists;
 mod process;
 mod progress;
 
@@ -69,14 +72,23 @@ struct SdkLink {
     service: Mutex<Option<Service>>,
 }
 
-/// Opens a connection over a transport of the SDK. It tries protocol 2026-07-28 first, then the older handshake.
+/// Opens a connection over a transport of the SDK. Without a wish of the program it tries protocol 2026-07-28 first, then the older
+/// handshake.
 async fn open<T>(transport: T, setup: &LinkSetup) -> Result<Arc<dyn McpLink>, McpError>
 where
     T: Transport<RoleClient> + 'static,
 {
-    let mode = ClientLifecycleMode::Auto {
-        preferred_versions: vec![ProtocolVersion::LATEST],
-        legacy_version: None,
+    let wish = setup.protocol_version.as_deref().map(known_version);
+    let mode = match wish.transpose()? {
+        None => ClientLifecycleMode::Auto {
+            preferred_versions: vec![ProtocolVersion::LATEST],
+            legacy_version: None,
+        },
+        // The handler names the version.
+        Some(version) if version.has_initialize() => ClientLifecycleMode::Initialize,
+        Some(version) => ClientLifecycleMode::Discover {
+            preferred_versions: vec![version],
+        },
     };
     let listeners = Listeners::default();
     let handler = HostHandler::new(setup, listeners.clone());
@@ -98,6 +110,18 @@ where
         stop: std::sync::Mutex::new(Some(service.cancellation_token())),
         service: Mutex::new(Some(service)),
     }))
+}
+
+/// The version of the protocol with this name.
+pub(crate) fn known_version(name: &str) -> Result<ProtocolVersion, McpError> {
+    let mut versions = ProtocolVersion::KNOWN_VERSIONS.iter();
+    let version = versions.find(|version| version.as_str() == name);
+    version.cloned().ok_or_else(|| {
+        McpError::Other(format!(
+            "The protocol version '{name}' is not known. The newest one is {}.",
+            ProtocolVersion::LATEST
+        ))
+    })
 }
 
 fn facts(info: &ServerPeerInfo) -> LinkFacts {
@@ -131,6 +155,11 @@ fn json(result: impl Serialize) -> Result<JsonMap, McpError> {
         Ok(_) => Ok(JsonMap::new()),
         Err(error) => Err(McpError::Other(error.to_string())),
     }
+}
+
+/// A page of tools or prompts, with each definition as the server sent it.
+fn definitions(page: impl Serialize) -> Result<JsonMap, McpError> {
+    json(page).map(definitions::restore)
 }
 
 impl SdkLink {
@@ -175,7 +204,7 @@ impl SdkLink {
                     let request = ListToolsRequest::with_param(params);
                     return self.next_page(request.into()).await;
                 }
-                json(peer.list_tools(Some(params)).await.map_err(failed)?)
+                definitions(peer.list_tools(Some(params)).await.map_err(failed)?)
             }
             McpRequest::ListPrompts { .. } => {
                 let params: PaginatedRequestParams = self.typed(&request)?;
@@ -183,7 +212,7 @@ impl SdkLink {
                     let request = ListPromptsRequest::with_param(params);
                     return self.next_page(request.into()).await;
                 }
-                json(peer.list_prompts(Some(params)).await.map_err(failed)?)
+                definitions(peer.list_prompts(Some(params)).await.map_err(failed)?)
             }
             McpRequest::ListResources { .. } => self.list_resources(&request).await,
             McpRequest::ListResourceTemplates { .. } => self.list_templates(&request).await,
@@ -291,8 +320,8 @@ impl SdkLink {
     /// A page of a list after the first one. Only the first one may come from the memory of the SDK, as in Python.
     async fn next_page(&self, request: ClientRequest) -> Result<JsonMap, McpError> {
         match direct::send(&self.peer, request).await {
-            Ok(ServerResult::ListToolsResult(page)) => json(page),
-            Ok(ServerResult::ListPromptsResult(page)) => json(page),
+            Ok(ServerResult::ListToolsResult(page)) => definitions(page),
+            Ok(ServerResult::ListPromptsResult(page)) => definitions(page),
             Ok(_) => Err(unknown_result()),
             Err(error) => {
                 // The server can have forgotten the place that the first page names.

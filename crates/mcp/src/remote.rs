@@ -112,7 +112,8 @@ impl RemoteTool {
         self.definition.get("_meta")?.as_object()
     }
 
-    /// Everything that the server said.
+    /// Everything that the server said, over HTTP also the members that the protocol does not know. A server that runs as a child process
+    /// gives only the known ones.
     #[must_use]
     pub const fn definition(&self) -> &JsonMap {
         &self.definition

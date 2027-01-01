@@ -134,6 +134,7 @@ impl Core {
             offers_tasks: self.settings.tasks.is_some(),
             max_response_bytes: self.settings.max_response_bytes.get(),
             log_level: self.settings.log_level.clone(),
+            protocol_version: self.settings.protocol_version.clone(),
         };
         let span = self.trace.span("initialize", Subject::Nothing);
         let connect = connection

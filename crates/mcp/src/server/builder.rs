@@ -355,6 +355,17 @@ impl McpServerBuilder {
         self
     }
 
+    /// Names this version of the protocol when a connection opens, for example `2025-11-25`. Without it, the newest version is tried first,
+    /// and then the handshake of the older ones.
+    ///
+    /// Before 2026-07-28, a server can answer with another version that this crate knows, and the connection uses that one.
+    /// [`facts`](McpServer::facts) has the version of the open connection. Use it for a server that says different things in different
+    /// versions, for example when somebody reviewed its tools.
+    pub fn protocol_version(mut self, version: impl Into<String>) -> Self {
+        self.settings.protocol_version = Some(version.into());
+        self
+    }
+
     /// The most persons with an open connection. The one that waits longest is closed. The default is 64.
     pub const fn max_people(mut self, limit: NonZeroUsize) -> Self {
         self.settings.max_people = limit;

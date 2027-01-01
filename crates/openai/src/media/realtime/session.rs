@@ -1,6 +1,6 @@
 //! One open session.
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, StopToken};
@@ -12,6 +12,7 @@ use bytes::Bytes;
 use futures_util::StreamExt as _;
 use futures_util::lock;
 
+use super::read::Known;
 use super::{read, sent_model, write};
 use crate::media::connection::{Connection, until_stop, wrong};
 
@@ -19,7 +20,7 @@ pub(super) struct Session {
     connection: Arc<Connection>,
     writer: lock::Mutex<Box<dyn SocketWriter>>,
     reader: Arc<lock::Mutex<SocketReader>>,
-    options: Arc<Mutex<Option<Arc<RealtimeOptions>>>>,
+    known: Arc<Known>,
     stop: StopToken,
 }
 
@@ -29,7 +30,7 @@ impl Session {
             connection,
             writer: lock::Mutex::new(socket.writer),
             reader: Arc::new(lock::Mutex::new(socket.reader)),
-            options: Arc::default(),
+            known: Arc::default(),
             stop,
         }
     }
@@ -38,15 +39,8 @@ impl Session {
     pub(super) async fn start(&self, options: &RealtimeOptions) -> Result<()> {
         let event = write::event(&ClientMessage::update_session(sent_model(options)))?;
         self.write(event).await?;
-        self.note(options);
+        self.known.note(options);
         Ok(())
-    }
-
-    fn note(&self, options: &RealtimeOptions) {
-        let mut known = self.options.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut all = known.as_deref().cloned().unwrap_or_default();
-        all.update(options);
-        *known = Some(Arc::new(all));
     }
 
     async fn write(&self, event: String) -> Result<()> {
@@ -58,8 +52,7 @@ impl Session {
 
 impl RealtimeSession for Session {
     fn options(&self) -> Option<Arc<RealtimeOptions>> {
-        let options = self.options.lock();
-        options.unwrap_or_else(PoisonError::into_inner).clone()
+        self.known.options()
     }
 
     fn send(&self, message: ClientMessage) -> BoxFuture<'_, Result<()>> {
@@ -67,7 +60,7 @@ impl RealtimeSession for Session {
             let event = write::event(&message)?;
             if let ClientAction::UpdateSession(options) = &message.action {
                 // The next message of the service can already belong to the new options.
-                self.note(options);
+                self.known.note(options);
             }
             until_stop(&self.stop, self.write(event)).await
         })
@@ -75,7 +68,7 @@ impl RealtimeSession for Session {
 
     fn receive(&self) -> RealtimeStream {
         let reader = Arc::clone(&self.reader);
-        let options = Arc::clone(&self.options);
+        let known = Arc::clone(&self.known);
         let connection = Arc::clone(&self.connection);
         let mut stream = RealtimeStream::generate(|out| async move {
             let mut reader = reader
@@ -86,7 +79,7 @@ impl RealtimeSession for Session {
                     SocketMessage::Text(text) => Bytes::from(text),
                     SocketMessage::Binary(bytes) => bytes,
                 };
-                let message = read::message(text, &options);
+                let message = read::message(text, &known);
                 out.send(message.map_err(|error| connection.explain(error))?)
                     .await;
             }

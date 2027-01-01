@@ -9,7 +9,7 @@ use agent_framework_media::realtime::{
     ServerMessageKind as Kind, VoiceDetection,
 };
 use agent_framework_testkit::{FakeSocket, FakeTransport, HttpReply};
-use futures_util::TryStreamExt as _;
+use futures_util::{StreamExt as _, TryStreamExt as _};
 use serde_json::{Value, json};
 
 use crate::media::live;
@@ -47,6 +47,17 @@ fn read(event: &Value) -> ServerMessage {
         let session = live(&service).open(RealtimeRequest::default()).await;
         let message = session.unwrap().receive().try_next().await;
         message.unwrap().unwrap()
+    })
+}
+
+/// The messages of one session for these events.
+fn read_all(events: &[Value]) -> Vec<ServerMessage> {
+    let socket = FakeSocket::new().saying(events);
+    let service = FakeTransport::new().reply(HttpReply::Socket(socket));
+    run(async {
+        let session = live(&service).open(RealtimeRequest::default()).await;
+        let messages = session.unwrap().receive().take(events.len());
+        messages.try_collect().await.unwrap()
     })
 }
 
@@ -363,4 +374,58 @@ fn a_call_of_the_service_comes_with_its_result() {
     let item = item.item.unwrap();
     let kinds: Vec<_> = item.contents.iter().map(Content::type_name).collect();
     assert_eq!(kinds.len(), 2, "{kinds:?}");
+}
+
+/// Two answers can speak at the same time, and the person can have a format of their own.
+#[test]
+fn each_sound_has_the_format_of_its_answer() {
+    let format = |kind: &str| json!({"format": {"type": kind}});
+    let answer = |state: &str, id: &str, format: Value| {
+        let item = json!({"type": "message", "role": "assistant", "content": [
+            {"type": "output_audio", "audio": "AQID"},
+        ]});
+        let output = if state == "done" {
+            json!([item])
+        } else {
+            json!([])
+        };
+        json!({"type": format!("response.{state}"), "response": {
+            "id": id, "audio": {"output": format}, "output": output,
+        }})
+    };
+    let sound = |id: &str| json!({"type": "response.output_audio.delta", "response_id": id, "delta": "AQID"});
+    let person = json!({"type": "conversation.item.added", "item": {
+        "type": "message", "role": "user", "content": [{"type": "input_audio", "audio": "AQID"}],
+    }});
+    let session = json!({
+        "input": format("audio/pcma"), "output": {"format": {"type": "audio/pcm", "rate": 24_000}},
+    });
+    let messages = read_all(&[
+        json!({"type": "session.updated", "session": {"type": "realtime", "audio": session}}),
+        answer("created", "one", format("audio/pcmu")),
+        answer("created", "two", json!({})),
+        sound("one"),
+        sound("two"),
+        person,
+        answer("done", "one", json!({})),
+        sound("one"),
+    ]);
+    let formats = messages.iter().filter_map(|message| {
+        let content = match &message.body {
+            ServerBody::Said(said) => said.audio.as_ref(),
+            ServerBody::Item(item) => item.item.as_ref()?.contents.first(),
+            ServerBody::Response(answer) => answer.items.first()?.contents.first(),
+            _ => None,
+        };
+        content?.media_type().map(str::to_owned)
+    });
+    // The last one comes after the end of its answer, so nobody knows its format any more.
+    let expected = [
+        "audio/pcmu",
+        "audio/pcm",
+        "audio/pcma",
+        "audio/pcmu",
+        "audio/pcm",
+    ];
+    assert_eq!(formats.collect::<Vec<_>>(), expected);
 }

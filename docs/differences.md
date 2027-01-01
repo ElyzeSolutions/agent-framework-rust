@@ -1467,6 +1467,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - All messages of a run are stored in one step, or none.
 - An index that fits is used as it is. After an error the next run looks at the index again, so a deleted index comes back.
 - An empty name for the application, the agent or the user is an error. `overwrite_index` works one time.
+- A prefix with two colons at its end, such as `notes::`, is the start of each key, as it is in the index. The index never finds a memory
+  with the key `notes:<id>` that another version wrote with this prefix. To find it, rename the key to `notes::<id>`.
 
 ## Local shell and shell in a container
 

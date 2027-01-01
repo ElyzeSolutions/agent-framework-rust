@@ -1,5 +1,9 @@
 //! An executor ends a durable run, also next to others and from an inner workflow.
 
+use agent_framework_durable::durabletask::wire::history_event::EventType;
+use agent_framework_durable::durabletask::wire::{
+    ExecutionResumedEvent, ExecutionSuspendedEvent, ExecutionTerminatedEvent,
+};
 use agent_framework_workflows::{Context, Executor, SubWorkflow, Workflow, WorkflowBuilder};
 use serde_json::json;
 
@@ -115,4 +119,39 @@ async fn an_inner_halt_does_not_wait_for_another_inner_run() {
     assert!(matches!(inner.end, Some(End::Completed(_))));
     assert_eq!(notes.all(), [""; 0]);
     bench.same_after_restart("root", &end).await;
+}
+
+/// Somebody can end a run that somebody paused before. Nothing else would end it.
+#[tokio::test]
+async fn a_paused_run_can_be_ended() {
+    let pause = || EventType::ExecutionSuspended(ExecutionSuspendedEvent::default());
+    let stop = || {
+        EventType::ExecutionTerminated(ExecutionTerminatedEvent {
+            input: Some("\"no more\"".to_owned()),
+            ..ExecutionTerminatedEvent::default()
+        })
+    };
+    for is_together in [true, false] {
+        let mut bench = Bench::new(|| single("paused", &asker("gate", "approval")));
+        bench.run("paused", "root", json!("go")).await;
+        let turn = if is_together {
+            bench.feed("root", vec![pause(), stop()]).await
+        } else {
+            let paused = bench.feed("root", vec![pause()]).await;
+            assert_eq!(paused.end, None);
+            bench.feed("root", vec![stop()]).await
+        };
+        assert_eq!(turn.end, Some(End::Terminated), "{is_together}");
+        assert_eq!(turn.todo, [] as [Todo; 0]);
+        bench.same_after_restart("root", &turn).await;
+    }
+    // A pause alone holds the run, and the end of the pause lets it go on.
+    let mut bench = Bench::new(|| single("paused", &pass("start")));
+    let turn = bench.start("paused", "root", json!("go")).await;
+    let done = bench.perform("root", turn.only()).await;
+    let paused = bench.feed("root", vec![pause(), done]).await;
+    assert_eq!((paused.end, paused.todo.len()), (None, 0));
+    let resume = EventType::ExecutionResumed(ExecutionResumedEvent::default());
+    let turn = bench.feed("root", vec![resume]).await;
+    assert!(matches!(turn.end, Some(End::Completed(_))), "{turn:?}");
 }

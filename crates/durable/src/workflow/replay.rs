@@ -431,12 +431,12 @@ where
         }
     }
     let mut actions: Vec<_> = actions.into_iter().collect();
-    if is_suspended {
+    if let Some(Terminated(reason)) = terminated {
+        // Nobody would read the results of new steps. A paused run ends too: nothing else would end it.
+        actions = vec![(next, terminate(reason))];
+    } else if is_suspended {
         // The first turn after the pause makes these actions again.
         actions.clear();
-    } else if let Some(Terminated(reason)) = terminated {
-        // Nobody would read the results of new steps.
-        actions = vec![(next, terminate(reason))];
     } else if let Poll::Ready(end) = end {
         actions = vec![(next, complete(end))];
     }

@@ -52,7 +52,9 @@ impl CheckResult {
     }
 
     fn of_score(score: f64, threshold: f64) -> Self {
-        Self::new(score >= threshold, format!("score={score:.3}")).with_score(score)
+        // A text such as `1e999` is no score, although it is larger than each threshold.
+        let passed = score.is_finite() && threshold.is_finite() && score >= threshold;
+        Self::new(passed, format!("score={score:.3}")).with_score(score)
     }
 }
 

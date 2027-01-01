@@ -156,7 +156,7 @@ async fn a_prefix_cannot_change_the_request() {
     let store = service.store().name_prefix("a b?c#d/%2e%2e").unwrap();
     store.delete(&one()).await.unwrap();
     let paths = service.transport.paths();
-    assert!(paths[0].starts_with("DELETE sessions/a%20b%3Fc%23d/%252e%252e/v2/"));
+    assert!(paths[0].starts_with("HEAD sessions/a%20b%3Fc%23d/%252e%252e/v2/"));
 }
 
 #[test]

@@ -175,3 +175,22 @@ async fn a_number_that_the_index_cannot_hold_is_refused() {
         assert_eq!(fake.commands("HSET").len(), 0);
     }
 }
+
+/// The index finds a memory only when its key starts with the prefix of the index.
+#[tokio::test]
+async fn each_prefix_finds_its_memories() {
+    for (prefix, start) in [
+        ("notes", "notes:"),
+        ("notes:", "notes:"),
+        ("notes::", "notes::"),
+        (":notes", ":notes:"),
+    ] {
+        let fake = Fake::new().await;
+        let provider = memory(&fake).key_prefix(prefix).build().unwrap();
+        remember(&provider, &["green tea"]).await;
+        let key = fake.keys().remove(0);
+        let id = key.strip_prefix(start).unwrap();
+        assert!(Uuid::parse_str(id).is_ok(), "{key}");
+        assert_eq!(provider.all().await.unwrap().len(), 1, "{prefix}");
+    }
+}

@@ -88,6 +88,7 @@ impl Step {
 
 /// A statement that writes a record with its key.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Upsert {
     /// The text. The placeholder of a column is its place in the definition.
     pub text: String,
@@ -95,8 +96,20 @@ pub struct Upsert {
     pub returns_key: bool,
 }
 
+impl Upsert {
+    /// A statement, and if it gives the key back.
+    #[must_use]
+    pub fn new(text: impl Into<String>, returns_key: bool) -> Self {
+        Self {
+            text: text.into(),
+            returns_key,
+        }
+    }
+}
+
 /// Where a search reads, and its distance.
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Scored {
     /// The text after `FROM`. The table has the name `t` in it.
     pub from: String,
@@ -104,6 +117,22 @@ pub struct Scored {
     pub distance: String,
     /// The condition for a distance that is a number.
     pub is_number: String,
+}
+
+impl Scored {
+    /// The text after `FROM`, the distance, and the condition for a distance that is a number.
+    #[must_use]
+    pub fn new(
+        from: impl Into<String>,
+        distance: impl Into<String>,
+        is_number: impl Into<String>,
+    ) -> Self {
+        Self {
+            from: from.into(),
+            distance: distance.into(),
+            is_number: is_number.into(),
+        }
+    }
 }
 
 /// How a search runs.
@@ -283,10 +312,7 @@ pub trait Dialect: Send + Sync + 'static {
             "INSERT INTO {} ({names}) VALUES ({places}) ON CONFLICT ({key}) DO UPDATE SET {set} RETURNING {key}",
             table.text
         );
-        Upsert {
-            text,
-            returns_key: true,
-        }
+        Upsert::new(text, true)
     }
 
     /// Writes a record without a key, and gives the key that the database made. The placeholders are for the other columns.

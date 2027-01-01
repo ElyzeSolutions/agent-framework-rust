@@ -156,3 +156,31 @@ fn each_request_has_an_address_of_its_own() {
         .collect();
     assert_eq!(events.len(), count);
 }
+
+/// A refused agent must not take a name, or it gets the sessions of another one.
+#[test]
+fn a_refused_agent_leaves_no_name() {
+    use std::sync::Arc;
+
+    use agent_framework_durable::{DurableAgent, Tasks};
+    use agent_framework_testkit::ActingAgent;
+
+    let agent = |version| {
+        let agent = DurableAgent::named("orders", Arc::new(ActingAgent::saying("ok"))).unwrap();
+        agent.with_version(version)
+    };
+    for first in [AddressVersion::V1, AddressVersion::V2] {
+        let mut tasks = Tasks::new();
+        agent(first).register(&mut tasks).unwrap();
+        let before = tasks.names();
+        let both = agent(AddressVersion::V2).with_old_sessions();
+        both.register(&mut tasks).unwrap_err();
+        assert_eq!(tasks.names(), before);
+        let other = match first {
+            AddressVersion::V1 => AddressVersion::V2,
+            _ => AddressVersion::V1,
+        };
+        agent(other).register(&mut tasks).unwrap();
+        assert_eq!(tasks.names().entities.len(), 2);
+    }
+}

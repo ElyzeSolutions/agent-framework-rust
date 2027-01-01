@@ -307,3 +307,46 @@ async fn the_longest_times_are_only_very_long() {
         ours(journal.claim(&key()).await.unwrap());
     }
 }
+
+/// A step without a result of its own can end with null. That is an answer, too.
+#[tokio::test]
+async fn a_finished_step_without_a_value_does_not_run_again() {
+    let (_folder, stores) = stores();
+    for store in stores {
+        let (journal, clock) = journal(store);
+        let turn = ours(journal.claim(&key()).await.unwrap());
+        turn.save(&Session::with_id("s1")).await.unwrap();
+        turn.finish(json!(null)).await.unwrap();
+        for _ in 0..2 {
+            let claim = journal.claim(&key()).await.unwrap();
+            assert!(
+                matches!(&claim, Claim::Finished(answer) if answer.is_null()),
+                "{claim:?}"
+            );
+            wait(&clock);
+        }
+    }
+}
+
+/// Else another worker finds nothing, and starts the work a second time beside the first worker.
+#[tokio::test]
+async fn a_note_stays_as_long_as_its_worker_has_the_right() {
+    let (_folder, stores) = stores();
+    for store in stores {
+        let (mut journal, clock) = journal(store);
+        journal.keep = Duration::from_secs(5);
+        let first = ours(journal.claim(&key()).await.unwrap());
+        for _ in 0..2 {
+            clock.advance(Duration::from_secs(59));
+            journal.purge().await.unwrap();
+            let claim = journal.claim(&key()).await.unwrap();
+            assert!(matches!(claim, Claim::Busy(_)), "{claim:?}");
+            assert!(first.renew().await.unwrap());
+        }
+        // The answer needs no right any more.
+        first.finish(json!("done")).await.unwrap();
+        clock.advance(Duration::from_secs(6));
+        journal.purge().await.unwrap();
+        ours(journal.claim(&key()).await.unwrap());
+    }
+}

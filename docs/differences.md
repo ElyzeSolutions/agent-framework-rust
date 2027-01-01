@@ -722,7 +722,7 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 - The records of a call are written in the order of their keys. So two calls with the same records do not wait for each other forever.
 - Records with the same distance or the same place in an order come in the order of their keys.
 - An error has the number of the server, and its text only when it cannot quote a record.
-- A caller that stops closes its connection, and the server takes the open changes back.
+- A caller that stops closes its connection, and the server takes the open changes back. A delete has a transaction for this, too.
 
 **PostgreSQL**
 
@@ -744,7 +744,9 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
 
 - The library of DuckDB is a feature that is off. The program chooses if it compiles the library or links one that is there. It can also
   give its own driver.
-- When a caller stops in the middle of a write, nothing of the write stays. Python finishes it.
+- When a caller stops in the middle of a write or a delete, nothing of it stays. Python finishes it. A `COMMIT` that is on its way comes to
+  its end.
+- When a rollback fails, the connection closes, and the next call opens a new one. A database in memory is gone then, and each call says so.
 - A vector has numbers of 32 bits without another choice. Python takes 64 bits.
 - The database that a program gives has its own transactions. Python writes into an open transaction of the program.
 
@@ -1450,7 +1452,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - A session always has an id. The list `<prefix>:default` of old Python versions has no use.
 - An entry that is no message is left out with a warning, as in .NET. In Python it stops the load.
-- After a lost answer the save first looks if the messages are there. So no message is there two times.
+- After a lost answer the save first looks if the messages are there. So no message is there two times. When others changed the list in the
+  meantime and the list does not show it, the save is an error that says so.
+- A `clear` is sent one time. When its answer is lost and there are messages, it is an error: they can be new ones.
 - `max_loaded` and `count` come from .NET.
 
 **Vector store**
@@ -1461,6 +1465,10 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - Dates, times, durations, decimals and UUIDs can be stored, but not indexed.
 - A field without a type is JSON. In Python it is a text.
 - To delete a collection that is not there is no error.
+- A write or a delete is sent one time. When its answer is lost, it is an error that says so, because a second time could take away what
+  somebody else wrote. A delete is no error when nothing is there any more.
+- A search finds the records first and reads them after that, as in Python. A record that changes between the two steps comes with its new
+  values and its old distance.
 
 **Memory**
 
@@ -1469,6 +1477,8 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - All messages of a run are stored in one step, or none.
 - An index that fits is used as it is. After an error the next run looks at the index again, so a deleted index comes back.
 - An empty name for the application, the agent or the user is an error. `overwrite_index` works one time.
+- A prefix with two colons at its end, such as `notes::`, is the start of each key, as it is in the index. The index never finds a memory
+  with the key `notes:<id>` that another version wrote with this prefix. To find it, rename the key to `notes::<id>`.
 
 ## Local shell and shell in a container
 
@@ -1572,7 +1582,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A checkpoint with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is refused when it is
   saved. The checkpoint before it stays the last good one.
 - A saved checkpoint file is on the disk when the save is done, so a power failure does not take it away. Python leaves the time to the
-  system.
+  system. When the disk does not confirm the name of the file, the save is an error, and the same checkpoint can be saved again. A file
+  system that cannot confirm the names in a folder gives no error, and the newest files can be missing there after a power failure.
+- A time that does not exist, such as 30 February, is older than each real time.
 - `Debug` shows the types of values, not the values. Python writes the data of an event into its text.
 
 **Requests and answers**
@@ -1670,6 +1682,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 - A save or a delete whose answer is lost is sent again.
 - When two workflows have a checkpoint with the same id, `delete` is an error. Python deletes one of the two.
 - `ids_after` lists the checkpoints that follow another one, as in .NET.
+- The newest checkpoint is the one with the latest time, also when the times have different zones or forms. Python takes the last text.
 
 ## Agents behind a server
 
@@ -1952,6 +1965,9 @@ framework, so a .NET program cannot read it.
 - So a new session cannot take the place of one that is there, and a session that somebody removed does not come back. To start again
   with the same key, delete it first.
 - A save whose answer was lost is no change of somebody else: each blob has the id of its last save.
+- A delete removes only the version that is there when it starts. When somebody saves the session in the same moment, the delete is an error
+  with the source `SessionChanged`, and the newer session stays.
+- A session with a value that is too deep for the reader (more than 127 lists and objects inside of each other) is not saved.
 - The container is made by the first save that finds none, and not before the first read. A store that only reads needs no right to make
   one.
 - An answer 404 without the code of the service is an error. It can come from a gateway, and "no session" would start a new conversation.
@@ -2241,7 +2257,8 @@ framework, so a .NET program cannot read it.
   times without harm says so with its kind.
 - The entity does not compare the prepared request of a second delivery with the one of the first delivery. The id of the turn decides.
 - A program that uses a journal removes old notes itself, once in an hour and beside a turn.
-- The notes about a turn go away when the scheduler gives out the state that has the turn.
+- The notes about a turn go away when the scheduler gives out the state that has the turn. The note of a turn that runs stays at least as
+  long as the right of its worker, also with a shorter `keep`.
 - With a journal, a `delete` and the end of the time to live leave a small state: the number of the conversation, and nothing of its
   content. This number is a part of the address of the notes, so a request that comes again after the delete runs as a new one and never
   finds an old answer. No clock decides it. The entity sends itself two signals. `forget_notes` removes the notes of the old conversation,

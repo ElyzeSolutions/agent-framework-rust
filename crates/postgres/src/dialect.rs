@@ -323,12 +323,9 @@ impl Dialect for Postgres {
     ) -> Scored {
         let (operator, _) = operator(&vector.metric);
         let distance = format!("(t.{} {operator} {parameter})", column.text);
-        Scored {
-            from: format!("{} t", table.text),
-            // NaN is greater than infinity here. A vector of zeros has no direction, so its cosine distance is NaN.
-            is_number: format!("{distance} < 'Infinity'::double precision"),
-            distance,
-        }
+        // NaN is greater than infinity here. A vector of zeros has no direction, so its cosine distance is NaN.
+        let is_number = format!("{distance} < 'Infinity'::double precision");
+        Scored::new(format!("{} t", table.text), distance, is_number)
     }
 
     fn ranking(&self, distance: &str, key: &str, plan: &SearchPlan) -> String {

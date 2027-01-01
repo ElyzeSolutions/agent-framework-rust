@@ -1,10 +1,11 @@
 //! The text of a note.
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
 /// The version of the text. A program reads its own version only: a turn that another version left cannot go on.
@@ -29,9 +30,21 @@ pub(super) struct Record {
     /// The model answered in this turn, so a service that keeps the conversation has the input.
     #[serde(default)]
     pub(super) is_input_sent: bool,
-    /// The finished answer.
+    /// The numbers of the input messages in the conversation that the service keeps with this session. `None`: nobody counted them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) inputs: Option<BTreeSet<usize>>,
+    /// The finished answer. It can be null.
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub(super) answer: Option<Value>,
+}
+
+/// Serde reads a null as `None`, and then a finished turn would run again.
+fn present<'de, D: Deserializer<'de>>(answer: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(answer).map(Some)
 }
 
 impl Default for Record {
@@ -44,6 +57,7 @@ impl Default for Record {
             until: 0,
             session: None,
             is_input_sent: false,
+            inputs: None,
             answer: None,
         }
     }

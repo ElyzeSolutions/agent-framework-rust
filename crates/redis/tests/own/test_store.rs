@@ -11,7 +11,7 @@ use serde_json::json;
 
 use crate::records::{STORAGES, Table, definition, keep, one, place, ready, record, store};
 use crate::support::Fake;
-use crate::support::server::Trouble;
+use crate::support::server::{Trouble, words};
 
 /// The parts before the broken one are there, and the error says how many.
 #[tokio::test]
@@ -53,18 +53,88 @@ async fn a_bad_record_at_the_end_stops_the_whole_batch() {
     }
 }
 
-/// A write is sent again after a broken connection, because it writes the same again.
+/// The answer got lost, and somebody else writes the same record. The older values must not come back.
 #[tokio::test]
-async fn a_write_survives_a_broken_connection() {
+async fn a_write_with_a_lost_answer_is_not_sent_again() {
     for storage in STORAGES {
         for trouble in [Trouble::BreakBefore, Trouble::BreakAfter] {
             let (fake, table) = ready(storage).await;
-            fake.once("EXEC", trouble);
+            fake.once("EXEC", trouble.clone());
+            let error = table.upsert_with(&[one()], &keep()).await.unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::Integration);
+            assert!(error.message().contains("not known"), "{error}");
+            assert_eq!(fake.commands("EXEC").len(), 1);
+            // The caller decides.
             table.upsert_with(&[one()], &keep()).await.unwrap();
             assert_eq!(fake.keys(), [place("one")]);
-            assert_eq!(fake.commands("EXEC").len(), 2);
         }
     }
+}
+
+/// The server closed the connection in the meantime. The look at the index before the write opens a new one.
+#[tokio::test]
+async fn a_write_works_after_a_long_pause() {
+    for storage in STORAGES {
+        let (fake, table) = ready(storage).await;
+        fake.close_all();
+        table.upsert_with(&[one()], &keep()).await.unwrap();
+        fake.close_all();
+        table.delete(["one"]).await.unwrap();
+        assert_eq!(fake.keys(), Vec::<String>::new());
+    }
+}
+
+/// Somebody stores the record again after the delete, and the answer of the delete got lost.
+#[tokio::test]
+async fn a_lost_answer_of_a_delete_does_not_delete_a_new_record() {
+    for has_new in [false, true] {
+        let (fake, table) = ready(Storage::Hash).await;
+        table.upsert_with(&[one()], &keep()).await.unwrap();
+        let (mut is_gone, mut is_late) = (false, !has_new);
+        fake.plan(move |command| {
+            if command[0] == b"DEL" && !is_gone {
+                is_gone = true;
+                return Trouble::BreakAfter;
+            }
+            if is_gone && !is_late && command[0] != b"CLIENT" {
+                is_late = true;
+                return Trouble::After(vec![words(&["HSET", &place("one"), "content", "new"])]);
+            }
+            Trouble::None
+        });
+        let deleted = table.delete(["one"]).await;
+        assert_eq!(deleted.is_err(), has_new, "{deleted:?}");
+        assert_eq!(fake.keys().len(), usize::from(has_new));
+    }
+}
+
+/// Somebody makes the collection again after the delete, and the answer of the delete got lost.
+#[tokio::test]
+async fn a_lost_answer_of_a_delete_does_not_delete_a_new_collection() {
+    let (fake, table) = ready(Storage::Hash).await;
+    table.upsert_with(&[one()], &keep()).await.unwrap();
+    // `ready` has forgotten the command that made the index.
+    let other = Fake::new().await;
+    let same = Table::open(&store(&other, Storage::Hash), "unit", definition()).unwrap();
+    same.ensure_exists().await.unwrap();
+    let mut again = Some(vec![
+        other.commands("FT.CREATE").remove(0),
+        words(&["HSET", &place("new"), "content", "new"]),
+    ]);
+    let mut is_gone = false;
+    fake.plan(move |command| {
+        if command[0] == b"FT.DROPINDEX" && !is_gone {
+            is_gone = true;
+            return Trouble::BreakAfter;
+        }
+        if is_gone && command[0] != b"CLIENT" {
+            return again.take().map_or(Trouble::None, Trouble::After);
+        }
+        Trouble::None
+    });
+    table.ensure_deleted().await.unwrap_err();
+    assert_eq!(fake.keys(), [place("new")]);
+    assert!(table.exists().await.unwrap());
 }
 
 /// The first try deleted the index, but its answer got lost. The second one finds nothing, and that is what the caller wants.

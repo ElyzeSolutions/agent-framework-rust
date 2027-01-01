@@ -54,7 +54,8 @@ pub struct Journal {
     purged: Arc<Mutex<Option<SystemTime>>>,
     /// A worker that wrote nothing for this time is dead. Default: 60 seconds.
     pub lease: Duration,
-    /// Notes stay for this time after the last write. Default: 24 hours.
+    /// Notes stay for this time after the last write. Default: 24 hours. The note of a turn that runs stays at least as long as the right
+    /// of its worker, so a time that is shorter than `lease` counts only after the turn.
     pub keep: Duration,
     /// How many times a turn can start. After that it ends with an error. Default: 10.
     pub attempts: u32,

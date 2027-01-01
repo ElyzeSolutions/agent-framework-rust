@@ -39,7 +39,7 @@ pub use as_agent::{
 };
 pub use checkpoint::{
     CheckpointStorage, FileCheckpointStorage, InMemoryCheckpointStorage, WorkflowCheckpoint,
-    latest_checkpoint,
+    checkpoint_time, latest_checkpoint,
 };
 pub use data::{Any, At, Carries, DataType, DataTypes, DataValue, Open, WorkflowData};
 pub use drawing::{DrawingFormat, WorkflowDrawing};

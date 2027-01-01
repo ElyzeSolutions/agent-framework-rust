@@ -56,7 +56,7 @@ async fn with_azure_blob_session_store_configured_prefix_qualifies_blob_name_asy
     let paths = service.transport.paths();
     let names: Vec<_> = paths
         .iter()
-        .map(|path| path.strip_prefix("DELETE sessions/").unwrap())
+        .map(|path| path.strip_prefix("HEAD sessions/").unwrap())
         .collect();
     assert_eq!(names.len(), 2);
     assert_eq!(names[1], format!("tenant/sessions/{}", names[0]));

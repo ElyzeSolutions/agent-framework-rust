@@ -9,6 +9,8 @@ use redis::{ErrorKind as RedisKind, RedisError};
 pub(crate) enum Failure {
     /// The driver or the server says why.
     Redis(RedisError),
+    /// The connection broke after a change was sent, and the change is not sent again.
+    Unclear(RedisError),
     /// There is no token for the login.
     Token(Box<dyn StdError + Send + Sync>),
 }
@@ -70,6 +72,10 @@ impl From<Failure> for Error {
     fn from(failure: Failure) -> Self {
         let error = match failure {
             Failure::Redis(error) => error,
+            Failure::Unclear(error) => {
+                let text = "The connection to Redis broke, and it is not known if the server did the command.";
+                return Self::new(ErrorKind::Integration, text).with_source(error);
+            }
             Failure::Token(error) => {
                 let text = "There is no access token for Redis.";
                 return Self::new(ErrorKind::IntegrationInvalidAuth, text).with_source(error);

@@ -330,6 +330,8 @@ impl DurableAgent {
         }
         if self.0.old_sessions.is_some() {
             let old = AddressVersion::V1.name(&self.0.name)?;
+            // Else a refused agent keeps the old name, and the old sessions of another one come to it.
+            tasks.check_entity(&name)?;
             tasks.entity(&old, self.clone())?;
         }
         tasks.entity(&name, self)

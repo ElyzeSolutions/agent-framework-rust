@@ -1,6 +1,8 @@
 //! The notes of the worker that has the right to do a turn.
 
+use std::collections::BTreeSet;
 use std::fmt;
+use std::time::Duration;
 
 use agent_framework_core::Session;
 use agent_framework_core::types::{Error, ErrorKind, Result};
@@ -9,6 +11,9 @@ use tokio::sync::Mutex;
 
 use super::record::Record;
 use super::{Journal, JournalNote, TurnKey, after};
+
+/// A store can count time a little differently, for example in full seconds.
+const MARGIN: Duration = Duration::from_secs(2);
 
 /// The notes of the worker that has the right to do a turn. The right is lost when another worker takes the turn.
 pub struct TurnJournal {
@@ -26,6 +31,8 @@ pub struct Left {
     /// The service of the model has the input of the turn already, so the run gets no input. Else it gets the same input again, and the
     /// session knows which parts of it are not new.
     pub has_input: bool,
+    /// The numbers of the input messages that the service has. `None`: the notes do not say it.
+    pub(crate) inputs: Option<BTreeSet<usize>>,
 }
 
 struct Notes {
@@ -34,6 +41,8 @@ struct Notes {
     revision: Option<String>,
     /// The state of the session that the store has.
     session_revision: Option<u64>,
+    /// The input messages that arrived with the workers before this one. `None`: their notes do not say it.
+    earlier: Option<BTreeSet<usize>>,
     is_lost: bool,
 }
 
@@ -44,6 +53,11 @@ impl TurnJournal {
         record: Record,
         revision: Option<String>,
     ) -> Self {
+        let earlier = if record.is_input_sent {
+            record.inputs.clone()
+        } else {
+            Some(BTreeSet::new())
+        };
         Self {
             journal,
             key,
@@ -51,6 +65,7 @@ impl TurnJournal {
                 record,
                 revision,
                 session_revision: None,
+                earlier,
                 is_lost: false,
             }),
         }
@@ -81,6 +96,7 @@ impl TurnJournal {
         })?;
         Ok(session.map(|session| Left {
             has_input: notes.record.is_input_sent && session.service_id().is_some(),
+            inputs: notes.record.inputs.clone(),
             session,
         }))
     }
@@ -95,15 +111,28 @@ impl TurnJournal {
     /// # Errors
     /// The store does not answer, or another worker has the turn. Then this worker must not start anything.
     pub async fn save(&self, session: &Session) -> Result<()> {
+        self.save_with(session, None).await
+    }
+
+    /// Also saves which input messages arrived in the conversation of this session.
+    pub(super) async fn save_with(
+        &self,
+        session: &Session,
+        arrived: Option<BTreeSet<usize>>,
+    ) -> Result<()> {
         let mut notes = self.notes.lock().await;
         let revision = session.revision();
-        if notes.session_revision == Some(revision) && !notes.is_lost {
+        let all = notes.earlier.as_ref().zip(arrived);
+        let inputs = all.map(|(earlier, new)| earlier | &new);
+        let is_same = notes.session_revision == Some(revision) && notes.record.inputs == inputs;
+        if is_same && !notes.is_lost {
             return Ok(());
         }
         let text = serde_json::to_value(session).map_err(|_| {
             Error::new(ErrorKind::Storage, "The session cannot be written as JSON.")
         })?;
         notes.record.session = Some(text);
+        notes.record.inputs = inputs;
         self.write(&mut notes).await?;
         // A change during the write has a higher number, and the next call saves it.
         notes.session_revision = Some(revision);
@@ -176,9 +205,17 @@ impl TurnJournal {
         }
         let now = self.journal.clock.wall();
         notes.record.set_right(after(now, self.journal.lease));
+        let is_active = !notes.record.owner.is_empty() && notes.record.answer.is_none();
+        let keep = if is_active {
+            // Without its note, another worker would start the turn beside this one.
+            let right = self.journal.lease.saturating_add(MARGIN);
+            self.journal.keep.max(right)
+        } else {
+            self.journal.keep
+        };
         let note = JournalNote {
             text: notes.record.write()?,
-            expires: after(now, self.journal.keep),
+            expires: after(now, keep),
         };
         let revision = notes.revision.as_deref();
         let mut written = store.write(&self.key, revision, note.clone()).await?;

@@ -184,7 +184,7 @@ impl DurableWorkflow {
             tasks.own_step(&name, &part.version, &workflow, step)?;
         }
         for agent in part.agents {
-            tasks.own_agent(&part.orchestration, agent)?;
+            tasks.own_agent(&part.orchestration, &agent)?;
         }
         let plan = Arc::new(Plan {
             workflow: part.workflow,

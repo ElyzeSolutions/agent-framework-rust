@@ -82,7 +82,17 @@ pub fn run<'a>(
     found.iter().map(project).collect()
 }
 
+const OTHER_FORM: &str = "(NOT ENDSWITH(c.timestamp, '+00:00') OR NOT CONTAINS(c.timestamp, 'T'))";
+
 fn holds(condition: &str, document: &Value, parameter: &dyn Fn(&str) -> Value) -> bool {
+    if condition == OTHER_FORM {
+        let text = document["timestamp"].as_str();
+        return text.is_some_and(|text| !text.ends_with("+00:00") || !text.contains('T'));
+    }
+    if condition == "c.timestamp >= @floor" {
+        let (text, floor) = (document["timestamp"].as_str(), parameter("@floor"));
+        return text.is_some() && text >= floor.as_str();
+    }
     if condition == "(NOT IS_DEFINED(c.superseded_by) OR IS_NULL(c.superseded_by))" {
         return document.get("superseded_by").is_none_or(Value::is_null);
     }

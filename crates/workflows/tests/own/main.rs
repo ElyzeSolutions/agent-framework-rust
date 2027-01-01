@@ -4,6 +4,7 @@
 mod agent_host;
 mod as_agent;
 mod checkpoint_files;
+mod checkpoints;
 mod drawing;
 mod evaluations;
 mod function_agent;

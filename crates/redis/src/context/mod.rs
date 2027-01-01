@@ -163,15 +163,14 @@ impl RedisContext {
             None => Vec::new(),
         };
         let mut vectors = vectors.into_iter();
+        // The index finds only the keys that start with its prefix.
+        let prefix = inner.schema.prefix.as_str();
+        let between = if prefix.ends_with(':') { "" } else { ":" };
         // One transaction: the server has all messages of a run or none.
         let mut change = pipe();
         change.atomic();
         for (message, text) in &messages {
-            let place = format!(
-                "{}:{}",
-                inner.schema.prefix.trim_end_matches(':'),
-                Uuid::new_v4()
-            );
+            let place = format!("{prefix}{between}{}", Uuid::new_v4());
             change.cmd("HSET").arg(place);
             change.arg("role").arg(message.role.as_str());
             change.arg(TEXT).arg(text);

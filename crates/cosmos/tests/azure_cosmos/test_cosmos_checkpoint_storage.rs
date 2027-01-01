@@ -272,7 +272,7 @@ async fn test_list_checkpoint_ids_returns_ids() {
     assert!(
         fake.queries()[0]
             .query()
-            .starts_with("SELECT c.checkpoint_id FROM")
+            .starts_with("SELECT c.checkpoint_id, c.timestamp FROM")
     );
 }
 

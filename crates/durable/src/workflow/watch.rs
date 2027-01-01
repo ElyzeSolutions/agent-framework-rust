@@ -79,7 +79,7 @@ impl WorkflowHandle {
         let reader = Reader::new(self.client.clone(), self.id.clone());
         let news = futures_util::stream::try_unfold(
             (reader, HashSet::new()),
-            async |(mut reader, asked): (Reader, HashSet<String>)| {
+            async |(mut reader, mut asked): (Reader, HashSet<String>)| {
                 let Some((state, events)) = reader.next().await? else {
                     return Ok::<_, Error>(None);
                 };
@@ -89,12 +89,12 @@ impl WorkflowHandle {
                 let mut news: Vec<_> = events.map(RunNews::Event).collect();
                 let end = end(&state);
                 let open = reader.client.open(state).await?;
-                let known = open.iter().map(|one| one.request_id.clone()).collect();
+                // A status without room can hide a request for a time. It is still the same one when it comes back.
                 let open = open.into_iter();
-                let open = open.filter(|request| !asked.contains(&request.request_id));
+                let open = open.filter(|request| asked.insert(request.request_id.clone()));
                 news.extend(open.map(RunNews::Request));
                 news.extend(end);
-                Ok(Some((news, (reader, known))))
+                Ok(Some((news, (reader, asked))))
             },
         );
         flat(news)

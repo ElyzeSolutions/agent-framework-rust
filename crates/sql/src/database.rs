@@ -20,7 +20,7 @@ pub trait Database: Send + Sync {
     /// Takes a connection and starts a transaction.
     fn begin(&self) -> BoxFuture<'_, Result<Box<dyn Transaction>>>;
 
-    /// Closes the open connections. Work that runs comes to its end.
+    /// Closes the open connections. Work that runs comes to its end. A store calls it again when a caller stopped waiting for the end.
     fn close(&self) -> BoxFuture<'_, ()>;
 }
 

@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::{HistoryMode, Settings};
 use crate::history::{Kept, TurnEnd, save, session_json, take};
+use crate::journal::Left;
 use crate::request::DurableRunRequest;
 use crate::state::{NewMessages, Outcome, SessionState, StoredResponse, outcome_of};
 use crate::time;
@@ -24,6 +25,22 @@ pub(super) enum Arrived {
 }
 
 impl Arrived {
+    /// What an earlier worker sent.
+    pub(super) fn before(left: Option<&Left>) -> Self {
+        match left {
+            Some(left) if left.has_input => left.inputs.clone().map_or(Self::All, Self::Some),
+            _ => Self::Some(BTreeSet::new()),
+        }
+    }
+
+    /// With the messages that this worker sent.
+    pub(super) fn and(mut self, more: BTreeSet<usize>) -> Self {
+        if let Self::Some(numbers) = &mut self {
+            numbers.extend(more);
+        }
+        self
+    }
+
     fn has(&self, number: usize) -> bool {
         match self {
             Self::All => true,

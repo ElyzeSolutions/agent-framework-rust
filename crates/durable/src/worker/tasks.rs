@@ -37,6 +37,16 @@ impl Tasks {
         added.map_err(|_| refused("entity", name))
     }
 
+    /// Says if the name of an entity is free.
+    pub(crate) fn check_entity(&self, name: &str) -> Result<()> {
+        let name = name.to_lowercase();
+        let known = self.0.snapshot().entities;
+        if known.iter().any(|known| known.to_lowercase() == name) {
+            return Err(refused("entity", &name));
+        }
+        Ok(())
+    }
+
     /// Adds the code of a step. An empty version is for calls without a version.
     ///
     /// # Errors
@@ -114,11 +124,12 @@ impl Tasks {
     }
 
     /// Adds an agent of a workflow.
-    pub(crate) fn own_agent(&mut self, orchestration: &str, agent: DurableAgent) -> Result<()> {
+    pub(crate) fn own_agent(&mut self, orchestration: &str, agent: &DurableAgent) -> Result<()> {
+        agent.clone().register(self)?;
         for entity in agent.entities()? {
             self.1.own(&entity, orchestration, agent.clone());
         }
-        agent.register(self)
+        Ok(())
     }
 
     /// Adds a step of this workflow.

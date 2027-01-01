@@ -74,11 +74,8 @@ impl Dialect for Plain {
 
     fn score(&self, table: &Table, column: &Column, _: &VectorField, parameter: &str) -> Scored {
         let distance = format!("DISTANCE(t.{}, {parameter})", column.text);
-        Scored {
-            from: format!("{} t", table.text),
-            is_number: format!("{distance} < 'inf'"),
-            distance,
-        }
+        let is_number = format!("{distance} < 'inf'");
+        Scored::new(format!("{} t", table.text), distance, is_number)
     }
 }
 

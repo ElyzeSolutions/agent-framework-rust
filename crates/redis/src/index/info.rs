@@ -52,10 +52,10 @@ pub(super) async fn drop_index(
     index: &str,
     command: &Cmd,
 ) -> Result<(), Failure> {
-    let answer: Result<Value, Failure> = connection.ask(command).await;
+    let answer: Result<Value, Failure> = connection.change(command).await;
     match answer {
         Ok(_) => Ok(()),
-        // Somebody else was faster, or the first try did it and its answer got lost.
+        // Somebody else was faster, or the server did it and its answer got lost. An index that is there can be a new one.
         Err(failure) => match read(connection, index).await? {
             None => Ok(()),
             Some(_) => Err(failure),

@@ -1,6 +1,8 @@
 //! The store for search.
 
-use agent_framework_contentunderstanding::{DocumentStatus, FileSearchBackend, OpenAiFiles};
+use agent_framework_contentunderstanding::{
+    ContentUnderstandingProvider, DocumentStatus, FileSearch, FileSearchBackend, OpenAiFiles,
+};
 use agent_framework_core::Session;
 use agent_framework_testkit::{FakeTransport, HttpReply, in_time};
 use http::StatusCode;
@@ -8,7 +10,7 @@ use serde_json::json;
 
 use crate::support::{
     FakeStore, Store, before, document, file_search, has_note, message, milliseconds, notes, pdf,
-    pdf_service, provider, restored, service, state, status, waiting_session,
+    pdf_service, provider, restored, search_tool, service, state, status, waiting_session,
 };
 
 fn openai_files(service: &FakeTransport) -> OpenAiFiles {
@@ -31,6 +33,7 @@ async fn openai_gets_the_file_and_the_store_reads_it() {
         .upload_file("vs/1", "my \"x\".pdf.md", b"# Text")
         .await
         .unwrap();
+    files.attach_file("vs/1", &id).await.unwrap();
     files.wait_until_indexed("vs/1", &id).await.unwrap();
     assert_eq!(
         service.paths(),
@@ -72,16 +75,53 @@ async fn a_file_that_the_store_cannot_read_is_an_error() {
     assert!(error.to_string().contains("unsupported_file"), "{error}");
 }
 
+/// A provider with a store of OpenAI at this service.
+fn with_openai(service: &FakeTransport) -> ContentUnderstandingProvider {
+    let search = FileSearch::openai(service.clone(), "vs", search_tool());
+    provider(&pdf_service()).with_file_search(search)
+}
+
 #[tokio::test]
 async fn a_file_that_does_not_get_into_the_store_is_deleted() {
     let service = FakeTransport::new()
         .reply(ok(&json!({"id": "file-1"})))
         .reply(HttpReply::status(StatusCode::NOT_FOUND, "no store"));
-    openai_files(&service)
-        .upload_file("vs", "a", b"x")
-        .await
-        .unwrap_err();
+    let provider = with_openai(&service);
+    let session = Session::new();
+    before(&provider, &session, message("Read", [pdf("a.pdf")])).await;
+    assert_eq!(status(&provider, &session, "a.pdf"), DocumentStatus::Failed);
     assert_eq!(service.paths()[2], "DELETE files/file-1");
+}
+
+/// The file is there, and the store does not know it yet. Without its id nobody could ever delete it.
+#[tokio::test]
+async fn a_stop_before_the_store_has_the_file_does_not_lose_it() {
+    let service = FakeTransport::new()
+        .reply(ok(&json!({"id": "file-1"})))
+        .reply(HttpReply::Silent)
+        .reply(HttpReply::status(StatusCode::NOT_FOUND, ""))
+        .reply(ok(&json!({"status": "in_progress"})))
+        .reply(ok(&json!({"status": "completed"})));
+    let first = with_openai(&service).with_max_wait(milliseconds(100));
+    let session = Session::new();
+    before(&first, &session, message("Read", [pdf("a.pdf")])).await;
+    assert_eq!(status(&first, &session, "a.pdf"), DocumentStatus::Uploading);
+
+    let second = with_openai(&service);
+    let session = restored(&session);
+    before(&second, &session, message("Ready?", [])).await;
+    assert_eq!(status(&second, &session, "a.pdf"), DocumentStatus::Ready);
+    second.close().await;
+    let store = "vector_stores/vs/files";
+    let expected = [
+        "POST files".to_owned(),
+        format!("POST {store}"),
+        format!("GET {store}/file-1"),
+        format!("POST {store}"),
+        format!("GET {store}/file-1"),
+        "DELETE files/file-1".to_owned(),
+    ];
+    assert_eq!(service.paths(), expected);
 }
 
 #[tokio::test]

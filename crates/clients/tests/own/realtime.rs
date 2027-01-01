@@ -12,7 +12,7 @@ use agent_framework_media::realtime::{
     RealtimeRequest, ServerBody, ServerMessage, ServerMessageKind as Kind,
 };
 use agent_framework_testkit::{failing_tool, in_time, tool};
-use futures_util::TryStreamExt as _;
+use futures_util::{StreamExt as _, TryStreamExt as _};
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
@@ -351,4 +351,44 @@ async fn a_broken_connection_and_a_stop_end_the_tools() {
         end.unwrap_err();
         assert_eq!(service.sent().len(), 0);
     }
+}
+
+/// One good tool does not hide the broken one beside it.
+#[tokio::test]
+async fn a_round_with_a_failure_is_a_failed_round() {
+    for names in [["broken", "good"], ["good", "broken"]] {
+        let rounds = ["a", "b", "c"].map(|id| {
+            let call = |name| Content::function_call(format!("{id}-{name}"), name, "{}");
+            calls(id, names.map(call).into())
+        });
+        let service = Service::saying(rounds);
+        let client = RealtimeToolClient::new(service.clone());
+        let client = client.with_max_failed_rounds(NonZeroU32::new(2).unwrap());
+        let broken = failing_tool("broken", "no");
+        run(&client, vec![broken.clone(), say("good")]).await;
+        assert_eq!(broken.call_count(), 2, "{names:?}");
+        assert_eq!(
+            answers_with_tools(&service).last(),
+            Some(&false),
+            "{names:?}"
+        );
+    }
+}
+
+/// A program can read a session in parts. The model must not get new rounds with each of them.
+#[tokio::test]
+async fn a_new_reader_goes_on_with_the_counts() {
+    let service = Service::new();
+    let client = RealtimeToolClient::new(service.clone()).with_max_rounds(NonZeroU32::MIN);
+    let one = say("one");
+    let session = open(&client, vec![one.clone()]).await;
+    service.say(call("a", "one", "{}"));
+    service.say(note("sound"));
+    service.say(note("sound"));
+    let first = in_time(session.receive().take(3).collect::<Vec<_>>()).await;
+    assert_eq!(first.len(), 3);
+    service.say(call("b", "one", "{}"));
+    service.end();
+    read(session.as_ref()).await;
+    assert_eq!(one.call_count(), 1);
 }

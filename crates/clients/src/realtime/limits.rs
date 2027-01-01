@@ -15,6 +15,8 @@ pub(super) struct Limits {
     failed_rounds: u32,
     /// The last round with a failure.
     failed: u32,
+    /// The last round with a good call and no failure so far, or 0. It is a good round when the next one starts.
+    good: u32,
     is_reached: bool,
 }
 
@@ -28,6 +30,7 @@ impl Limits {
             answer: None,
             failed_rounds: 0,
             failed: 0,
+            good: 0,
             is_reached: false,
         }
     }
@@ -37,6 +40,7 @@ impl Limits {
         self.start = self.round;
         self.answer = None;
         self.failed_rounds = 0;
+        self.good = 0;
         self.is_reached = false;
     }
 
@@ -60,12 +64,14 @@ impl Limits {
         if round <= self.start || self.failed == round {
             return;
         }
+        if self.good != 0 && self.good != round {
+            self.failed_rounds = 0;
+        }
+        self.good = if is_failure { 0 } else { round };
         if is_failure {
             self.failed = round;
             self.failed_rounds = self.failed_rounds.saturating_add(1);
             self.is_reached |= self.failed_rounds >= self.max_failed_rounds;
-        } else {
-            self.failed_rounds = 0;
         }
     }
 

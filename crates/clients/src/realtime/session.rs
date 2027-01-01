@@ -1,7 +1,7 @@
 //! A session whose tools run by themselves.
 
 use std::collections::HashSet;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use agent_framework_core::types::Result;
 use agent_framework_core::{BoxFuture, ModelCallInfo, Tool, ToolRunner};
@@ -12,6 +12,7 @@ use agent_framework_media::realtime::{
 
 use super::Rules;
 use super::drive::Drive;
+use super::limits::Limits;
 
 pub(super) struct ToolSession(Arc<Shared>);
 
@@ -23,6 +24,8 @@ pub(super) struct Shared {
     pub(super) call: ModelCallInfo,
     /// The answers that began and have no end. The service takes no request for an answer before that.
     active: Mutex<HashSet<Option<String>>>,
+    /// A new reader goes on with the counts of the one before. Only the person begins them again.
+    limits: Mutex<Limits>,
 }
 
 impl ToolSession {
@@ -33,6 +36,7 @@ impl ToolSession {
     ) -> Self {
         Self(Arc::new(Shared {
             session,
+            limits: Mutex::new(Limits::new(&rules)),
             rules,
             call,
             active: Mutex::default(),
@@ -41,6 +45,11 @@ impl ToolSession {
 }
 
 impl Shared {
+    /// Nobody may wait for something else while this is open.
+    pub(super) fn limits(&self) -> MutexGuard<'_, Limits> {
+        self.limits.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// The tool with this name. A tool of the service never gets a call.
     pub(super) fn tool(&self, name: &str) -> Option<Tool> {
         let options = self.session.options();

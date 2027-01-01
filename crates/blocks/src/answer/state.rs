@@ -5,6 +5,7 @@ use serde::{Deserialize, Serialize};
 use super::changes::Log;
 use super::size::{self, FRAME};
 use super::{Answer, Block, Phase, Placed};
+use crate::HIGHEST;
 
 /// One text of the model with its blocks.
 ///
@@ -71,8 +72,20 @@ impl From<Answer> for Stored {
     }
 }
 
-impl From<Stored> for Answer {
-    fn from(stored: Stored) -> Self {
+impl TryFrom<Stored> for Answer {
+    type Error = &'static str;
+
+    fn try_from(stored: Stored) -> Result<Self, Self::Error> {
+        let blocks = stored.parts.iter().flat_map(|part| &part.blocks);
+        let numbers: Vec<u64> = blocks.map(|block| block.block).collect();
+        let highest = [
+            stored.last,
+            stored.next,
+            numbers.last().copied().unwrap_or_default(),
+        ];
+        if !numbers.is_sorted_by(|one, next| one < next) || highest.iter().any(|it| *it > HIGHEST) {
+            return Err("the stored state of an answer is damaged");
+        }
         let mut answer = Self {
             log: Log::new(stored.last),
             ..Self::new()
@@ -91,7 +104,7 @@ impl From<Stored> for Answer {
             .last()
             .map_or(0, |placed| placed.block.block + 1);
         answer.next = stored.next.max(used);
-        answer
+        Ok(answer)
     }
 }
 

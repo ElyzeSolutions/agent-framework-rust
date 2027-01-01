@@ -90,9 +90,9 @@ pub fn blocks(text: &str, rules: Rules) -> Vec<Block> {
 /// [`Answer::changes_since`] gives the rest in one step. A reader that is new gets [`Answer::state`].
 ///
 /// The form for a store is the JSON of this type. It keeps all text, also the text of a registered fence that
-/// cannot be used. Readers never get that text.
+/// cannot be used. Readers never get that text. A damaged form is an error.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(from = "state::Stored", into = "state::Stored")]
+#[serde(try_from = "state::Stored", into = "state::Stored")]
 pub struct Answer {
     blocks: Vec<Placed>,
     /// The phase of each part. The number of a part is its place here.

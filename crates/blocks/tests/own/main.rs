@@ -5,6 +5,7 @@
 mod always;
 mod answer;
 mod cutter;
+mod damaged;
 mod long;
 mod markdown;
 mod pace;

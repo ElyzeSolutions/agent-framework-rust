@@ -1,4 +1,4 @@
-//! Parts of the inside, for the tests of this repository.
+//! Parts of the inside, for the tests of this repository. They are no part of the interface.
 
 use std::collections::BTreeMap;
 

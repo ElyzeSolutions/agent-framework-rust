@@ -20,7 +20,7 @@ name = "agent_framework_foundry_hosting_responses"
 default = ["reqwest"]
 # Opens the stores of the service with the ready transport.
 reqwest = ["agent-framework-rust-foundry-hosting/reqwest", "agent-framework-rust-transport/reqwest"]
-# Parts of the inside, only for the tests of this repository.
+# Only for the tests of this workspace. It is no part of the interface: what it shows can change or go with each version.
 testkit = []
 
 [dependencies]

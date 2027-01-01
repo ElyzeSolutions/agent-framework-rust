@@ -61,7 +61,7 @@ reqwest = [
   "agent-framework-rust-typesafe?/reqwest",
 ]
 
-# Agents on other machines, and a server for your own ones, over the A2A protocol.
+# Agents on other machines, and a server for your own ones, over the A2A protocol. It always brings `reqwest` and `axum`.
 a2a = [
   "dep:agent-framework-rust-a2a",
   "agent-framework-rust-a2a/client",
@@ -267,10 +267,10 @@ workflows = [
   "agent-framework-rust-cosmos?/checkpoints",
 ]
 
-# Live sessions with speech at OpenAI and Azure OpenAI, over a WebSocket.
+# Live sessions with speech at OpenAI and Azure OpenAI, over a WebSocket. It always brings `reqwest`.
 openai-realtime = ["openai", "agent-framework-rust-openai/realtime"]
 
-# The driver of DuckDB. It compiles DuckDB itself, so the first build takes long.
+# The driver of DuckDB. The program brings the library: the crate `duckdb` with its feature `bundled`, or `DUCKDB_LIB_DIR`.
 duckdb-driver = ["duckdb", "agent-framework-rust-duckdb/driver"]
 # The SDK of Microsoft that starts the service of Foundry Local.
 foundry-local-sdk = ["foundry-local", "agent-framework-rust-foundry-local/sdk"]

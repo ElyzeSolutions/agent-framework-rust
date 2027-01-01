@@ -325,7 +325,10 @@ impl FoundryServer {
                 stop.stop("the process ends");
             }
         });
-        tracing::info!(%address, "the server of the hosted agent starts");
+        tracing::info!(
+            port = address.port(),
+            "the server of the hosted agent starts"
+        );
         let served = self.serve(listener, &stop).await;
         wait.abort();
         served

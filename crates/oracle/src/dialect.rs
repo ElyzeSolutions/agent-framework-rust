@@ -255,10 +255,7 @@ impl Dialect for Oracle {
             names.join(", "),
             values.join(", ")
         );
-        Upsert {
-            text,
-            returns_key: false,
-        }
+        Upsert::new(text, false)
     }
 
     fn check_number(&self, field: &Field, how: Comparison, number: &Number) -> Result<()> {
@@ -286,11 +283,8 @@ impl Dialect for Oracle {
             column.text,
             metric(&vector.metric)
         );
-        Scored {
-            from: format!("{} t", table.text),
-            is_number: format!("{distance} IS NOT NAN"),
-            distance,
-        }
+        let is_number = format!("{distance} IS NOT NAN");
+        Scored::new(format!("{} t", table.text), distance, is_number)
     }
 }
 

@@ -284,10 +284,7 @@ impl Dialect for SqlServer {
     }
 
     fn upsert(&self, table: &Table) -> Upsert {
-        Upsert {
-            text: table::upsert(self, table),
-            returns_key: true,
-        }
+        Upsert::new(table::upsert(self, table), true)
     }
 
     fn insert(&self, table: &Table) -> String {
@@ -315,15 +312,12 @@ impl Dialect for SqlServer {
         parameter: &str,
     ) -> Scored {
         let metric = metric(&vector.metric);
-        Scored {
-            // The name `d` keeps the distance in one place, so the server computes it once.
-            from: format!(
-                "{} AS t CROSS APPLY (VALUES (VECTOR_DISTANCE('{metric}', {parameter}, t.{}))) AS d([distance])",
-                table.text, column.text
-            ),
-            distance: "d.[distance]".to_owned(),
-            is_number: "d.[distance] IS NOT NULL".to_owned(),
-        }
+        // The name `d` keeps the distance in one place, so the server computes it once.
+        let from = format!(
+            "{} AS t CROSS APPLY (VALUES (VECTOR_DISTANCE('{metric}', {parameter}, t.{}))) AS d([distance])",
+            table.text, column.text
+        );
+        Scored::new(from, "d.[distance]", "d.[distance] IS NOT NULL")
     }
 }
 

@@ -14,7 +14,7 @@ use tracing::{debug, warn};
 use super::memory::{encode, not_found};
 use super::{CheckpointStorage, WorkflowCheckpoint, checkpoint_error};
 
-/// Saves each checkpoint as `<id>.json` in one folder.
+/// Saves each checkpoint as `<id>.json` in one folder. An id with `/`, for example `batch/one`, makes folders inside of it.
 ///
 /// A reader never sees a half file: a new file gets its name only when it is complete. Two saves with the same id happen in the
 /// order of their calls, also from two storages of one process. When a save is done, the checkpoint is on the disk: a power failure
@@ -216,6 +216,35 @@ fn read(path: &Path, checkpoint_id: &str) -> Result<WorkflowCheckpoint> {
     })
 }
 
+/// The files with checkpoints in a folder and in the folders inside of it. It follows no link to a folder, so it stays inside and comes
+/// to an end.
+fn files(folder: &Path) -> Result<Vec<PathBuf>> {
+    let entries = std::fs::read_dir(folder)
+        .map_err(|error| failed("The folder of the checkpoints cannot be read", error))?;
+    let mut open = vec![entries];
+    let mut found = Vec::new();
+    while let Some(entries) = open.pop() {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+                match std::fs::read_dir(&path) {
+                    Ok(entries) => open.push(entries),
+                    // It can be a folder of the system, and the other checkpoints still count.
+                    Err(error) => {
+                        warn!(kind = ?error.kind(), "A folder inside of the one with the checkpoints cannot be read.");
+                    }
+                }
+            } else if path
+                .extension()
+                .is_some_and(|extension| extension == "json")
+            {
+                found.push(path);
+            }
+        }
+    }
+    Ok(found)
+}
+
 impl CheckpointStorage for FileCheckpointStorage {
     fn save<'a>(&'a self, checkpoint: &'a WorkflowCheckpoint) -> BoxFuture<'a, Result<String>> {
         Box::pin(async move {
@@ -245,18 +274,18 @@ impl CheckpointStorage for FileCheckpointStorage {
         &'a self,
         workflow_name: &'a str,
     ) -> BoxFuture<'a, Result<Vec<WorkflowCheckpoint>>> {
-        let (folder, name) = (self.folder.clone(), workflow_name.to_owned());
+        let (storage, name) = (self.clone(), workflow_name.to_owned());
         Box::pin(blocking(None, move || {
-            let files = std::fs::read_dir(&folder)
-                .map_err(|error| failed("The folder of the checkpoints cannot be read", error))?;
             let mut found = Vec::new();
-            for path in files.flatten().map(|file| file.path()) {
+            for path in files(&storage.folder)? {
                 let id = path.file_stem().unwrap_or_default().to_string_lossy();
-                if path.extension().is_none_or(|extension| extension != "json") {
-                    continue;
-                }
                 match read(&path, &id) {
-                    Ok(checkpoint) if checkpoint.workflow_name == name => found.push(checkpoint),
+                    Ok(checkpoint) if checkpoint.workflow_name == name => {
+                        // A folder inside can be the one of another storage. Its checkpoints have ids that do not lead to this file.
+                        let is_own = path.parent() == Some(&storage.folder)
+                            || storage.path(&checkpoint.checkpoint_id).ok().as_ref() == Some(&path);
+                        found.extend(is_own.then_some(checkpoint));
+                    }
                     Ok(_) => {}
                     Err(error) => {
                         // Safe in a log: `path` is a file of the program, and its name is the id of the checkpoint.

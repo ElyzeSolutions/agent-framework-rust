@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 use agent_framework_core::types::ErrorKind;
 use agent_framework_durable::backend::EntitySignal;
 use agent_framework_durable::worker::{EntityCall, EntityReply, Fault, StateWrite};
-use agent_framework_durable::{Backend, MemoryHub, Tasks, Worker};
+use agent_framework_durable::{Backend, MemoryHub, Scheduler, Tasks, Worker};
 use agent_framework_testkit::{ManualClock, in_time};
 use serde_json::json;
 use tokio::sync::{Barrier, Notify};
@@ -39,6 +39,24 @@ async fn a_signal_for_later_waits_for_the_clock() {
     until_state(&hub, "a", Some("10")).await;
     clock.advance(month + Duration::from_secs(1));
     until_state(&hub, "a", Some("11")).await;
+}
+
+/// A clock can show times that the scheduler does not know.
+#[tokio::test]
+async fn a_signal_for_an_impossible_time_is_an_error() {
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = server.local_addr().unwrap().port();
+    let scheduler = Scheduler::emulator(port, "default").await.unwrap();
+    let far = [10_000_000_000_000, 253_402_300_800].map(Duration::from_secs);
+    let times = far.map(|far| UNIX_EPOCH.checked_add(far));
+    let before = UNIX_EPOCH.checked_sub(Duration::from_secs(62_135_596_801));
+    for time in times.into_iter().chain([before]).flatten() {
+        let backends: [&dyn Backend; 2] = [&scheduler, &MemoryHub::new()];
+        for backend in backends {
+            let sent = in_time(backend.signal(signal("a", "add", 1).at(time))).await;
+            assert_eq!(sent.unwrap_err().kind(), ErrorKind::InvalidValue);
+        }
+    }
 }
 
 /// The host of the SDK does one operation at a time, and then a long turn would block all others.

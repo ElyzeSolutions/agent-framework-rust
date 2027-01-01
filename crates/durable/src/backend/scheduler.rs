@@ -50,9 +50,10 @@ impl fmt::Debug for Scheduler {
 impl Backend for Scheduler {
     fn signal(&self, signal: EntitySignal) -> BoxFuture<'_, Result<()>> {
         Box::pin(async move {
+            let due = signal.due()?;
             let options = SignalEntityOptions {
                 input: signal.input.map(|input| input.to_string()),
-                scheduled_time: signal.at.map(schedule_time),
+                scheduled_time: due.map(|due| ScheduleTime::Aware(due.fixed_offset())),
                 ..SignalEntityOptions::default()
             };
             let mut client = self.0.clone();
@@ -127,10 +128,6 @@ impl Backend for Scheduler {
             Ok(removed.deleted_instance_count > 0)
         })
     }
-}
-
-fn schedule_time(time: SystemTime) -> ScheduleTime {
-    ScheduleTime::Aware(chrono::DateTime::<chrono::Utc>::from(time).fixed_offset())
 }
 
 /// The start has no name or no id, or its id is the one of an entity.

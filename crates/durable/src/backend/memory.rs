@@ -79,6 +79,9 @@ fn ready<'a, T: Send + 'a>(result: Result<T>) -> BoxFuture<'a, Result<T>> {
 
 impl Backend for MemoryHub {
     fn signal(&self, signal: EntitySignal) -> BoxFuture<'_, Result<()>> {
+        if let Err(error) = signal.due() {
+            return ready(Err(error));
+        }
         let request = SignalEntityRequest {
             instance_id: signal.entity.to_string(),
             name: signal.operation,

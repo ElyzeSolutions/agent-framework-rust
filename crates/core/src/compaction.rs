@@ -1,5 +1,6 @@
 //! Makes the conversation smaller.
 
+use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
@@ -60,7 +61,8 @@ impl CompactionContext {
 pub struct PreparedCompaction {
     /// The summary.
     pub summary: Message,
-    /// The ids of the messages that it covers, in their order.
+    /// The ids of the messages that it covers, in their order. An id that other messages have too makes the summary useless, see
+    /// [`fits`](Self::fits).
     pub covers: Vec<String>,
 }
 
@@ -72,8 +74,25 @@ impl PreparedCompaction {
     }
 
     /// True when the model still sees all covered messages of the list, in the same order. If not, the summary is of no use.
+    ///
+    /// It is also false when the list has one more message with a covered id, hidden or not, or had one. Nobody can say then which one
+    /// the summary covers, and it could hide a later question.
     #[must_use]
     pub fn fits(&self, messages: &MessageList) -> bool {
+        let mut covered: HashMap<&str, usize> = HashMap::new();
+        for id in &self.covers {
+            *covered.entry(id).or_default() += 1;
+        }
+        let entries = messages.entries().iter();
+        let ids = entries.filter_map(|entry| entry.message.message_id.as_deref());
+        for id in ids.chain(messages.removed_ids()) {
+            if let Some(left) = covered.get_mut(id) {
+                let Some(less) = left.checked_sub(1) else {
+                    return false;
+                };
+                *left = less;
+            }
+        }
         let mut ids = self.covers.iter().peekable();
         for message in messages.visible() {
             ids.next_if(|id| message.message_id.as_ref() == Some(*id));

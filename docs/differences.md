@@ -1848,6 +1848,9 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
   never leaves the folder, also not through a link.
 - A definition that names the address of a service must bring its own key. The key of the environment stays with its own service. A
   definition reads only the variables that its `.env` file has or that `--env` allows.
+- When the `.env` file names the address of a service, the key comes from the same file or from the definition. Without one, the
+  definition does not load. `${NAME}` in the file reads only the file and what `--env` allows. So a folder of somebody else cannot send a
+  key of the developer away.
 - The page of an agent names its context providers, but no middleware, which has no name in Rust.
 - There is no `--reload`. The button of the screen reads a changed definition again.
 

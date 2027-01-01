@@ -30,7 +30,8 @@ Options:
       --auth-token <TOKEN> Custom Bearer token. Required for non-loopback hosts when DEVUI_AUTH_TOKEN is not set.
                            Other people of this computer can see it in the list of programs; the variable is hidden.
       --env <NAME>         Let definitions read this variable of the environment as =Env.NAME. Can be used again.
-                           The names in the file .env beside a definition are always allowed.
+                           The names in the file .env beside a definition are always allowed. When this file names
+                           the address of a service, it must have the key for it too.
       --version            Show the version
   -h, --help               Show this text
 

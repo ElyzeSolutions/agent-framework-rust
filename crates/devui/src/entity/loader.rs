@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agent_framework_core::types::{Error, ErrorKind, Result};
-use agent_framework_core::{BoxFuture, Settings};
+use agent_framework_core::{BoxFuture, Environment, Settings};
 use agent_framework_declarative::{
     AgentFactory, AllowedValues, Value, WorkflowDefinition, WorkflowFactory, from_yaml,
 };
@@ -20,7 +20,8 @@ const LARGEST: u64 = 4 * 1024 * 1024;
 #[derive(Debug)]
 #[non_exhaustive]
 pub struct Needs<'a> {
-    /// The settings: the file `.env` beside the definition, or else of the folder above, and then the environment.
+    /// The settings: the file `.env` beside the definition, or else of the folder above, and then the environment. `${NAME}` in the
+    /// file reads only the file: it can come from somebody else, and it must not get a secret into an address.
     pub settings: &'a Settings,
     /// Only the values of the file `.env`.
     pub file: &'a Settings,
@@ -84,13 +85,11 @@ impl DefinitionLoader {
     async fn read(&self, path: &Path) -> Result<Entity> {
         let definition = parse(path)?;
         let env_file = path.parent().and_then(env_file);
-        let settings = Settings::new("");
-        let empty = agent_framework_core::Environment::empty();
-        let only_file = Settings::new("").with_environment(empty);
-        let (settings, file) = match &env_file {
-            Some(env) => (settings.with_env_file(env)?, only_file.with_env_file(env)?),
-            None => (settings, only_file),
-        };
+        let mut file = Settings::new("").with_environment(Environment::empty());
+        if let Some(path) = &env_file {
+            file = file.with_env_file(path)?;
+        }
+        let settings = file.clone().with_environment(Environment::process());
         let factories = (self.make)(&Needs {
             settings: &settings,
             file: &file,

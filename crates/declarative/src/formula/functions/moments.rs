@@ -16,8 +16,8 @@ pub(super) const FUNCTIONS: &[Function] = &[
         finish(&call, DateKind::Date, civil_date(&call)?)
     }),
     Function::new("DateTime", 6, 7, |call| {
-        let at = civil_date(&call)?;
-        let at = at.and_then(|at| at.checked_add(span(&call, 3).ok()?).ok());
+        let (at, span) = (civil_date(&call)?, span(&call, 3)?);
+        let at = at.and_then(|at| at.checked_add(span).ok());
         finish(&call, DateKind::DateTime, at)
     }),
     Function::new("DateTimeValue", 1, 2, |call| {

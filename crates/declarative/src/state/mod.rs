@@ -248,11 +248,27 @@ impl WorkflowState {
     ///
     /// # Errors
     ///
-    /// The state gets too large.
+    /// The state gets too large. Then nothing has changed.
     pub fn add_message(&mut self, message: impl Into<Value>) -> Result<()> {
+        const MESSAGES: [&str; 2] = ["Conversation", "messages"];
         let message = message.into();
-        self.append("Conversation.messages", message.clone())?;
-        self.append("Conversation.history", message)
+        let is_table = |value: Option<&Value>| value.is_some_and(|it| it.as_table().is_some());
+        let had_table = is_table(path::find(&self.data, &MESSAGES));
+        let size = self.size;
+        self.push(&MESSAGES, message.clone())?;
+        let end = self.push(&["Conversation", "history"], message);
+        if end.is_err() {
+            // The two lists have the same messages.
+            let messages = path::place(&mut self.data, &MESSAGES)?;
+            match messages {
+                Value::Table(rows) if had_table => {
+                    rows.pop();
+                }
+                messages => *messages = Value::Blank,
+            }
+            self.size = size;
+        }
+        end
     }
 
     /// The value of a text of a definition: of its formula when it starts with `=`, else the text itself.
@@ -318,7 +334,7 @@ impl WorkflowState {
     ///
     /// The text gets longer than the limit for texts, or a function fails.
     pub fn interpolate(&self, template: &str) -> Result<String> {
-        let limit = template.len().max(self.limits.max_characters());
+        let limit = template.chars().count().max(self.limits.max_characters());
         let text = template::fill(template, limit, |slot| {
             Ok(match slot {
                 Slot::Path(path) => self.get(path).map_or_default(Value::to_text),

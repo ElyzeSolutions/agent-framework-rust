@@ -110,6 +110,9 @@ fn numbers(call: Call<'_>) -> Result<Vec<Number>, FormulaError> {
         }
         return Ok(numbers);
     }
+    if call.count() > 2 {
+        return Err(call.fail("With a table, there is only one formula"));
+    }
     let rows = call.rows_of(first)?;
     for row in rows.iter() {
         call.spend(1)?;

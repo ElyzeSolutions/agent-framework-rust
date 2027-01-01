@@ -23,7 +23,7 @@ pub(super) enum Slot<'t> {
 /// Puts a value at the place of each `{Path.of.a.value}` and of each function call. Other braces stay as they are, and a value is never
 /// read as a template.
 ///
-/// None: the text gets longer than `limit`. A short template can name a long value many times.
+/// None: the text gets longer than `limit` characters. A short template can name a long value many times.
 pub(super) fn fill<'v>(
     template: &str,
     limit: usize,
@@ -31,18 +31,25 @@ pub(super) fn fill<'v>(
 ) -> Result<Option<String>> {
     let mut text = String::with_capacity(template.len());
     let mut rest = template;
+    let mut length = 0_usize;
+    let mut is_too_long = |more: &str| {
+        length = length.saturating_add(more.chars().count());
+        length > limit
+    };
     while let Some((before, after)) = rest.split_once('{') {
         text.push_str(before);
-        if let Some((slot, after)) = path_at_start(after).or_else(|| call_at_start(after)) {
-            text.push_str(&value(slot)?);
-            if text.len() > limit {
-                return Ok(None);
-            }
-            rest = after;
-        } else {
-            text.push('{');
-            rest = after;
+        let (piece, after) = match path_at_start(after).or_else(|| call_at_start(after)) {
+            Some((slot, after)) => (value(slot)?, after),
+            None => (Cow::Borrowed("{"), after),
+        };
+        if is_too_long(before) || is_too_long(&piece) {
+            return Ok(None);
         }
+        text.push_str(&piece);
+        rest = after;
+    }
+    if is_too_long(rest) {
+        return Ok(None);
     }
     text.push_str(rest);
     Ok(Some(text))

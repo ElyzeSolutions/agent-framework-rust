@@ -108,7 +108,7 @@ fn text(call: Call<'_>) -> Evaluated<'_> {
         return if value.is_blank() {
             give(Value::Blank)
         } else {
-            give(call.text(0)?.into_owned())
+            give(call.text_of(value, 0)?.into_owned())
         };
     }
     let (format, language) = (call.text(1)?, call.language(2)?);

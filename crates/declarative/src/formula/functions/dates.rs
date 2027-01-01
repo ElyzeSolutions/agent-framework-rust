@@ -74,8 +74,11 @@ pub(super) const FUNCTIONS: &[Function] = &[
 
 /// The date of an argument. A number counts days, and nothing is the day zero.
 fn moment(call: &Call<'_>, index: usize) -> Result<Moment, FormulaError> {
-    let value = call.value(index)?;
-    let moment = match &*value {
+    moment_of(call, &*call.value(index)?)
+}
+
+fn moment_of(call: &Call<'_>, value: &Value) -> Result<Moment, FormulaError> {
+    let moment = match value {
         Value::Text(text) => {
             call.spend(text.len())?;
             let read = format::read_date(text, format::AMERICAN, call.clock());
@@ -96,10 +99,11 @@ fn moment(call: &Call<'_>, index: usize) -> Result<Moment, FormulaError> {
 
 /// One number of a date, or the one for a missing date.
 fn part(call: Call<'_>, missing: i32, read: fn(DateTime) -> i32) -> Evaluated<'_> {
-    if call.value(0)?.is_blank() {
+    let value = call.value(0)?;
+    if value.is_blank() {
         return give(missing);
     }
-    give(read(moment(&call, 0)?.civil()))
+    give(read(moment_of(&call, &value)?.civil()))
 }
 
 /// The first day of the week from 0 for Sunday, and if the days count from zero.

@@ -134,7 +134,7 @@ impl Formula {
     pub(crate) fn reads(&self, name: &str) -> bool {
         let mut is_read = false;
         walk(&self.root, &mut |expr| {
-            is_read |= matches!(&expr.kind, ExprKind::Name(known) if known == name);
+            is_read |= is_name(expr, name);
         });
         is_read
     }
@@ -143,7 +143,7 @@ impl Formula {
     pub(crate) fn add_fields_of(&self, name: &str, found: &mut BTreeSet<String>) {
         walk(&self.root, &mut |expr| {
             if let ExprKind::Field(target, field) = &expr.kind
-                && matches!(&target.kind, ExprKind::Name(known) if known == name)
+                && is_name(target, name)
             {
                 found.insert(field.clone());
             }
@@ -168,6 +168,11 @@ impl Names for Record {
     fn find(&self, name: &str) -> Option<&Value> {
         self.get(name)
     }
+}
+
+/// True for this name, also in quotation marks: `Env` and `'Env'`.
+fn is_name(expr: &Expr, name: &str) -> bool {
+    matches!(&expr.kind, ExprKind::Name(known) | ExprKind::QuotedName(known) if known == name)
 }
 
 fn walk(expr: &Expr, visit: &mut dyn FnMut(&Expr)) {

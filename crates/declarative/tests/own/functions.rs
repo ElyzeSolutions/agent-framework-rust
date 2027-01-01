@@ -358,3 +358,84 @@ fn large_and_small_numbers_do_not_break_a_function() {
         }
     }
 }
+
+/// An empty table would send the workflow to the wrong branch.
+#[test]
+fn a_search_in_an_unknown_column_is_an_error() {
+    let names = Record::new();
+    let run = |formula: &str| Formula::parse(formula).unwrap().evaluate(&names);
+    let error = run("Search([{city: \"Rome\"}], \"Rome\", ctiy)").unwrap_err();
+    assert!(error.to_string().contains("ctiy"), "{error}");
+    // A row can miss a column that another one has, and a table without rows has no known columns.
+    for (formula, count) in [
+        (
+            "CountRows(Search([{city: \"Rome\"}, {name: \"Romeo\"}], \"Rome\", city))",
+            1,
+        ),
+        ("CountRows(Search([], \"Rome\", city))", 0),
+        // As in Python, where the name is a text.
+        (
+            "CountRows(Search([{city: \"Rome\"}], \"Rome\", \"ctiy\"))",
+            0,
+        ),
+    ] {
+        assert_eq!(run(formula), Ok(count.into()), "{formula}");
+    }
+}
+
+/// As floating point numbers both large numbers are the same one.
+#[test]
+fn the_order_does_not_change_which_numbers_are_equal() {
+    let large = 9_007_199_254_740_992_i64;
+    let values = [
+        Value::from(large),
+        Value::float(9_007_199_254_740_992.0),
+        Value::from(large + 1),
+    ];
+    for order in [[0, 1, 2], [1, 0, 2], [2, 1, 0], [1, 2, 0]] {
+        let rows = order.map(|place| Record::new().with("n", values[place].clone()).into());
+        let names = Record::new().with("rows", Vec::<Value>::from(rows));
+        for formula in [
+            "CountRows(Distinct(rows, n))",
+            "CountRows(Summarize(rows, n))",
+            "CountRows(Distinct(rows, ThisRecord))",
+        ] {
+            assert_eq!(evaluate(&names, formula), 2.into(), "{formula} {order:?}");
+        }
+    }
+    // The numbers of JSON and the ones of a formula are equal, and so are the two zeros.
+    let rows = vec![Value::float(0.1), Value::float(-0.0), Value::float(1e300)];
+    let names = Record::new().with("rows", rows);
+    let all = "CountRows(Distinct(Table(rows, [0.1, 0, 1]), Value))";
+    assert_eq!(evaluate(&names, all), 4.into());
+}
+
+#[test]
+fn a_function_over_a_table_takes_one_formula() {
+    for name in ["Sum", "Average", "Min", "Max", "VarP", "StdevP"] {
+        let formula = format!("{name}([{{price: 10}}], price, 100)");
+        let result = Formula::parse(&formula).unwrap().evaluate(&Record::new());
+        assert!(result.is_err(), "{formula}");
+        evaluate(&Record::new(), &format!("{name}(1, 2, 100)"));
+    }
+}
+
+#[test]
+fn a_wrong_hour_keeps_its_own_error() {
+    let names = Record::new();
+    for call in ["DateTime(2025, 1, 1, 1/0, 0, 0)", "Time(1/0, 0, 0)"] {
+        let kind = evaluate(&names, &format!("IfError({call}, FirstError.Kind)"));
+        assert_eq!(kind, 13.into(), "{call}");
+    }
+}
+
+/// The row after the last one can be too large for a number.
+#[test]
+fn a_sequence_calculates_only_its_rows() {
+    let large = "50000000000000000000000000000";
+    let first = evaluate(
+        &Record::new(),
+        &format!("First(Sequence(1, {large}, {large})).Value = {large}"),
+    );
+    assert_eq!(first, true.into());
+}

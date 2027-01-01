@@ -45,7 +45,6 @@ IfError(Error({Kind:ErrorKind.Custom,Message:"a",x:1}),FirstError.Message) => "a
 IsError(Error([])) => true => error
 Sin([]) => [] => error
 StdevP([1,2,3]) => 0.816496580927726 => error
-StdevP([{a:1}],a,a) => 0 => error
 Summarize([{g:"x",v:1}],g,Blank() As s) => [{"g": "x", "s": blank}] => error
 SortByColumns([{a:1},{a:2},{a:3}],a,[]) => [1, 2, 3] => error
 SortByColumns([{a:1},{a:2},{a:3}],a,["3"]) => [1, 2, 3] => error

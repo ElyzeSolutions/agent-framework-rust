@@ -1,6 +1,7 @@
 //! Tests that do not come from Microsoft.
 #![cfg(test)]
 
+mod agents;
 mod formula;
 mod functions;
 mod holders;
@@ -10,6 +11,7 @@ mod powerfx;
 mod questions;
 mod restarts;
 mod samples;
+mod states;
 #[expect(
     dead_code,
     unused_imports,

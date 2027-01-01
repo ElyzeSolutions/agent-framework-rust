@@ -78,6 +78,9 @@ impl Fake {
                     () = async { while gone.changed().await.is_ok() {} } => return,
                 };
                 let Ok((stream, _)) = stream else { return };
+                // As Redis does. Else Linux holds back the second of several small answers, for 40 ms each time. On macOS it is an
+                // error when the client has left already.
+                let _ = stream.set_nodelay(true);
                 let number = {
                     let mut inner = state.lock().unwrap();
                     inner.connections += 1;

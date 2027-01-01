@@ -4,8 +4,10 @@ use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
-use agent_framework_core::transcript::Tokenizer;
-use agent_framework_core::types::{Error, ErrorKind, JsonMap, Letters, Result, spaced_json};
+use agent_framework_core::transcript::{Entry, Tokenizer};
+use agent_framework_core::types::{
+    Error, ErrorKind, JsonMap, Letters, Message, Result, spaced_json,
+};
 use agent_framework_core::{
     ChatOptions, ChatRequest, ClientInfo, Compaction, CompactionContext, CompactionStrategy,
     Instructions, ResponseFormat, Tool, ToolRunner, ToolVisibility,
@@ -15,6 +17,7 @@ use serde_json::Value;
 use crate::annotate::visible_tokens;
 use crate::apply::{Phase, apply_compaction_with};
 use crate::scope::Scope;
+use crate::token_text::token_text;
 use crate::whole::annotate_whole;
 
 /// The id that means "the program keeps the history here".
@@ -51,6 +54,8 @@ pub struct RequestCounter {
     per_item: u64,
     has_tool_search: bool,
     tools: Mutex<HashMap<ToolKey, (Weak<Value>, u64)>>,
+    /// The place of a message, and its tokens. A count in the list can be the one of another tokenizer.
+    messages: Mutex<HashMap<usize, (Weak<Message>, u64)>>,
 }
 
 /// The place of the schema, and a number for the name and the description.
@@ -74,6 +79,7 @@ impl RequestCounter {
             per_item: 0,
             has_tool_search: false,
             tools: Mutex::default(),
+            messages: Mutex::default(),
         }
     }
 
@@ -91,10 +97,12 @@ impl RequestCounter {
         self
     }
 
-    /// Counts the request. The messages keep their counts, and the run learns them.
+    /// Counts the request. The messages get the counts of this counter, also when another tokenizer counted them before, and the run
+    /// learns them.
     pub fn count(&self, request: &mut ChatRequest) -> RequestTokens {
         let mut scope = Scope::open(&mut request.messages);
-        annotate_whole(scope.list(), Some(self.tokenizer.as_ref()));
+        annotate_whole(scope.list(), None);
+        self.count_messages(scope.list().entries_mut());
         let visible = u64::try_from(scope.list().visible().count()).unwrap_or(u64::MAX);
         let messages =
             visible_tokens(scope.list()).saturating_add(visible.saturating_mul(self.per_item));
@@ -157,6 +165,26 @@ impl RequestCounter {
         );
         Err(Error::new(ErrorKind::ChatClientInvalidRequest, text)
             .with_detail(OverBudget { tokens, limit }))
+    }
+
+    fn count_messages(&self, entries: &mut [Entry]) {
+        let mut known = self.messages.lock().unwrap_or_else(PoisonError::into_inner);
+        for entry in &mut *entries {
+            let message = &entry.message;
+            // The weak pointer keeps the place, so no other message can come to it.
+            let make = || {
+                let tokens = self.tokenizer.count(&token_text(message));
+                (Arc::downgrade(message), tokens)
+            };
+            let place = Arc::as_ptr(message) as usize;
+            let tokens = known.entry(place).or_insert_with(make).1;
+            if let Some(group) = &mut entry.marks.group {
+                group.token_count = Some(tokens);
+            }
+        }
+        if known.len() > 2 * entries.len() + 64 {
+            known.retain(|_, (message, _)| message.strong_count() > 0);
+        }
     }
 
     fn json(&self, value: &Value) -> u64 {

@@ -248,6 +248,38 @@ async fn a_corrupt_session_stays_when_it_cannot_go_aside() {
     }
 }
 
+/// Another program can save a good session between the last look at the corrupt file and its move. That session is not lost.
+#[tokio::test]
+async fn a_good_session_never_goes_aside_as_a_corrupt_one() {
+    /// Another program saves directly before the move, and with `true` once more behind it.
+    struct Late(bool);
+    impl MoveFile for Late {
+        fn move_file(&self, from: &Path, to: &Path) -> io::Result<()> {
+            fs::write(from, snapshot("1"))?;
+            fs::rename(from, to)?;
+            if self.0 {
+                fs::write(from, snapshot("2"))?;
+            }
+            Ok(())
+        }
+    }
+    for saves_again in [false, true] {
+        let (_folder, _, store) = files();
+        let path = store.path_of(&key()).unwrap();
+        fs::write(&path, "{").unwrap();
+        let late = store.clone().with_mover(Late(saves_again));
+        let error = late.load(&key()).await.unwrap_err().to_string();
+        assert!(error.contains("changed while being read; retry"), "{error}");
+        let loaded = store.load(&key()).await.unwrap().unwrap();
+        let newest = if saves_again { 2 } else { 1 };
+        assert_eq!(loaded.get("x").unwrap(), Some(newest));
+        let names = fs::read_dir(path.parent().unwrap()).unwrap();
+        let names = names.map(|one| one.unwrap().file_name().into_string().unwrap());
+        let aside = names.filter(|name| name.contains("corrupt"));
+        assert_eq!(aside.count(), 0);
+    }
+}
+
 mod links {
     use super::*;
 

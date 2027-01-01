@@ -1363,7 +1363,7 @@ The types and the connections are the ones of the Rust SDK of the A2A project, f
 
 - An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all callers would share it. In
   Python they do.
-- An agent that has such an agent as a tool, in a wrapper or behind a context provider is an error too.
+- An agent that has such an agent as a tool, in a wrapper, behind a context provider or as one of its model clients is an error too.
 - A cancel stops only the runs of the caller, also when two callers have a task with the same id.
 - Each message of the agent is an artifact of the task, also when the agent does not stream. Python writes status messages, and a server
   that does not keep the history of states loses them.
@@ -2274,7 +2274,7 @@ framework, so a .NET program cannot read it.
 ## Durable agents
 
 - An agent that keeps the state of its conversation itself, for example a workflow as an agent, is an error: all conversations would share it.
-- An agent that has such an agent as a tool, in a wrapper or behind a context provider is an error too.
+- An agent that has such an agent as a tool, in a wrapper, behind a context provider or as one of its model clients is an error too.
 
 **The end of a conversation**
 

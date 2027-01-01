@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agent_framework_clients::{FailoverClient, SemanticRouter, router_fn};
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings};
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
-use agent_framework_core::{BoxFuture, ChatClient, ClientInfo, Delivery, StopToken};
+use agent_framework_core::{BoxFuture, ChatClient, ClientInfo, Delivery, StateId, StopToken};
 use agent_framework_testkit::{FakeClient, Logs, Reply, in_time, say};
 
 use crate::{ask, request};
@@ -47,6 +47,21 @@ fn shared_facts_are_only_what_is_true_for_all() {
     assert_eq!([mixed.model, mixed.server_address], [None, None]);
     assert!(mixed.stores_by_default && mixed.has_no_streams);
     assert_eq!(mixed.session_keys, ["handle"]);
+}
+
+/// Each request can reach each client, so the place of the one that remembers makes no difference.
+#[test]
+fn the_memories_of_all_clients_count() {
+    let id = StateId::new();
+    let remembers = with_info(|info| info.state_ids = vec![id.clone()]);
+    let plain = with_info(|_| {});
+    for clients in [
+        [plain.clone(), remembers.clone()],
+        [remembers.clone(), plain],
+    ] {
+        let client = FailoverClient::ordered(clients).unwrap();
+        assert_eq!(client.info().state_ids, [id.clone()]);
+    }
 }
 
 #[test]

@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use agent_framework_agent::{AgentTool, ChatAgent};
+use agent_framework_agent::{AgentClient, AgentTool, ChatAgent, SessionRoutes};
 use agent_framework_core::types::ErrorKind;
 use agent_framework_core::{Agent, StopToken};
 use agent_framework_hosting::{AgentState, WorkflowState};
@@ -33,6 +33,19 @@ async fn one_agent_for_all_requests_has_no_workflow_behind_a_tool() {
         error.to_string().contains("behind one of its tools"),
         "{error}"
     );
+}
+
+/// A session chooses one of two clients, and the second one is an agent with its own memory.
+#[tokio::test]
+async fn one_agent_for_all_requests_has_no_workflow_behind_a_route() {
+    let client = SessionRoutes::builder()
+        .route("plain", FakeClient::default())
+        .route("flow", AgentClient::new(remembering()))
+        .build()
+        .unwrap();
+    let agent = ChatAgent::builder(client).name("outer").build().unwrap();
+    let error = AgentState::new(agent).agent().await.err().unwrap();
+    assert_eq!(error.kind(), ErrorKind::InvalidValue, "{error}");
 }
 
 #[tokio::test]

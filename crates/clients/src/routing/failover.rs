@@ -11,12 +11,17 @@ use agent_framework_core::{
     BoxFuture, ChatClient, ChatRequest, ChatStream, ClientInfo, Emitter, StopToken,
 };
 
+use super::replay::{did_not_run, has_service_tools};
 use super::{Attempt, OrderedRouter, Router, RoutingContext};
 
 /// Asks its [`Router`] for another client when a client fails.
 ///
 /// This works only until the reader has the first update. After it, a failure goes to the reader, because nobody can take back a
-/// text. A stop of the caller never leads to another try. Tools do not run inside of a client, so no try repeats one.
+/// text. A stop of the caller never leads to another try.
+///
+/// A service can finish its work before its answer gets lost. Then another try can cost the tokens a second time. When the request
+/// has a tool that the service runs, for example a web search, such a failure goes to the reader. Another try follows only when the
+/// error says that the service did not work on the request. See [`repeat_service_tools`](Self::repeat_service_tools).
 ///
 /// ```no_run
 /// # use std::sync::Arc;
@@ -31,6 +36,7 @@ pub struct FailoverClient {
     router: Arc<dyn Router>,
     info: ClientInfo,
     max_attempts: Option<NonZeroU32>,
+    repeats_tools: bool,
 }
 
 impl FailoverClient {
@@ -43,6 +49,7 @@ impl FailoverClient {
             router: Arc::new(router),
             info,
             max_attempts: None,
+            repeats_tools: false,
         }
     }
 
@@ -63,6 +70,13 @@ impl FailoverClient {
         self.max_attempts = Some(limit);
         self
     }
+
+    /// Allows another try also when a tool of the service can have run already. Use it when a second run does no harm.
+    #[must_use]
+    pub const fn repeat_service_tools(mut self) -> Self {
+        self.repeats_tools = true;
+        self
+    }
 }
 
 impl fmt::Debug for FailoverClient {
@@ -70,6 +84,7 @@ impl fmt::Debug for FailoverClient {
         f.debug_struct("FailoverClient")
             .field("info", &self.info)
             .field("max_attempts", &self.max_attempts)
+            .field("repeats_tools", &self.repeats_tools)
             .finish_non_exhaustive()
     }
 }
@@ -89,6 +104,7 @@ impl ChatClient for FailoverClient {
             context: RoutingContext::new(request),
             stops: stops.clone(),
             limit: self.max_attempts,
+            repeats_tools: self.repeats_tools,
         };
         let mut stream = ChatStream::generate_with(stops.stream, |out| run.answer(out));
         stream.follow(&stops.caller);
@@ -132,9 +148,16 @@ struct Run {
     context: RoutingContext,
     stops: Stops,
     limit: Option<NonZeroU32>,
+    repeats_tools: bool,
 }
 
 impl Run {
+    /// A tool of the service can have run before this failure. Nobody knows, so nobody may start it again.
+    fn can_have_run_tools(&self, error: &Error) -> bool {
+        let options = &self.context.request.options;
+        !self.repeats_tools && !did_not_run(error) && has_service_tools(options)
+    }
+
     async fn answer(mut self, out: Emitter<ChatResponseUpdate>) -> Result<ChatResponse> {
         loop {
             let select = self.router.select(&mut self.context);
@@ -155,6 +178,9 @@ impl Run {
             let is_last = attempt.is_complete()
                 || attempt.has_output()
                 || self.stops.stopped()
+                || end
+                    .as_ref()
+                    .is_err_and(|error| self.can_have_run_tools(error))
                 || self.limit.is_some_and(|limit| count + 1 >= limit.get());
             // Not under the guard: a router must see the end also after a stop.
             self.router

@@ -5,8 +5,11 @@ use std::sync::Arc;
 use agent_framework_clients::{FailoverClient, SemanticRouter, router_fn};
 use agent_framework_core::embedding::{EmbeddingClient, EmbeddingOptions, Embeddings};
 use agent_framework_core::types::{Content, Error, ErrorKind, Message, Result};
-use agent_framework_core::{BoxFuture, ChatClient, ClientInfo, Delivery, StopToken};
+use agent_framework_core::{BoxFuture, ChatClient, ClientInfo, Delivery, StopToken, Tool};
 use agent_framework_testkit::{FakeClient, Logs, Reply, in_time, say};
+use agent_framework_transport::ServiceError;
+use http::{HeaderMap, StatusCode};
+use serde_json::json;
 
 use crate::{ask, request};
 
@@ -134,4 +137,36 @@ async fn a_question_without_text_goes_to_the_default_client() {
     let mut request = request(" ");
     request.messages.push(Message::assistant("example"));
     assert_eq!(ask(&client, request).await.unwrap().text(), "default");
+}
+
+fn refusal(status: StatusCode) -> Error {
+    let error = ServiceError::new(status, HeaderMap::new(), "");
+    Error::new(ErrorKind::ChatClient, "refused").with_source(error)
+}
+
+/// A tool of the service can have sent or paid something before its answer got lost.
+#[tokio::test]
+async fn a_tool_of_the_service_does_not_run_again() {
+    let lost = || Error::new(ErrorKind::ChatClient, "the connection was lost");
+    for (error, may_repeat, tries) in [
+        (lost(), false, 0),
+        (refusal(StatusCode::INTERNAL_SERVER_ERROR), false, 0),
+        // The service did not begin.
+        (refusal(StatusCode::TOO_MANY_REQUESTS), false, 1),
+        (lost(), true, 1),
+    ] {
+        let first = FakeClient::new([error]);
+        let second = FakeClient::new([say("second")]);
+        let clients: [Shared; 2] = [Arc::new(first), Arc::new(second.clone())];
+        let mut client = FailoverClient::ordered(clients).unwrap();
+        if may_repeat {
+            client = client.repeat_service_tools();
+        }
+        let mut request = request("hi");
+        let search = json!({"type": "web_search"});
+        request.options.tools = vec![Tool::service(search.as_object().unwrap().clone())];
+        let end = ask(&client, request).await;
+        assert_eq!(second.calls(), tries);
+        assert_eq!(end.is_ok(), tries == 1);
+    }
 }

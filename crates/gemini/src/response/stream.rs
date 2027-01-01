@@ -117,7 +117,8 @@ impl Answer<'_> {
         let mut events = Vec::new();
         while let Some(part) = body.next().await {
             let part = part.map_err(|error| CHAT.no_answer(error))?;
-            reader.read(&part, &mut events);
+            let read = reader.read(&part, &mut events);
+            read.map_err(|error| CHAT.no_answer(error))?;
             for event in events.drain(..) {
                 self.add(&event, may_go_on).await?;
             }

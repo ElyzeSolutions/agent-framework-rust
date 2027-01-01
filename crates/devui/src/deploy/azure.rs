@@ -182,8 +182,9 @@ impl Azure {
             };
             if bytes.is_empty() {
                 lines.finish(&mut keep);
-            } else {
-                lines.read(bytes, &mut keep);
+            } else if let Err(error) = lines.read(bytes, &mut keep) {
+                end(program.running.as_mut()).await;
+                return Err(failed(format!("Azure deployment failed: {error}")));
             }
             for line in new {
                 tracing::debug!("az: {line}");

@@ -61,7 +61,8 @@ pub(crate) fn read_stream(mut body: Body, failure: Failure) -> ChatStream {
         while is_open {
             if let Some(part) = body.next().await {
                 let part = part.map_err(|error| failure.no_answer(error))?;
-                reader.read(&part, |line| lines.push(line.to_vec()));
+                let read = reader.read(&part, |line| lines.push(line.to_vec()));
+                read.map_err(|error| failure.no_answer(error))?;
             } else {
                 reader.finish(|line| lines.push(line.to_vec()));
                 is_open = false;

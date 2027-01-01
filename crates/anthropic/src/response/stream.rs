@@ -113,10 +113,7 @@ enum Cutter {
 impl Cutter {
     fn read(&mut self, part: &[u8], events: &mut Vec<Event>) -> Result<()> {
         match self {
-            Self::Lines(reader) => {
-                reader.read(part, events);
-                Ok(())
-            }
+            Self::Lines(reader) => reader.read(part, events).map_err(no_answer),
             Self::Frames(reader) => frames::read(reader, part, events),
         }
     }

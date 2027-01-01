@@ -8,28 +8,59 @@ use std::mem::{replace, take};
 
 use bytes::Bytes;
 
+use crate::TransportError;
+
+/// The most bytes of an open line or event, when nobody chose a limit. The clients take a whole body up to this length.
+const LONGEST: usize = 256 * 1024 * 1024;
+
 /// Reads lines from parts of a body. A line ends with `\n`, `\r\n` or `\r`.
-#[derive(Default)]
 pub struct LineReader {
     line: Vec<u8>,
+    limit: usize,
     /// The last byte was `\r`. A `\n` after it belongs to the same line end.
     after_return: bool,
     /// The first line was read. Only before it a byte order mark can stand.
     started: bool,
 }
 
+impl Default for LineReader {
+    fn default() -> Self {
+        Self {
+            line: Vec::new(),
+            limit: LONGEST,
+            after_return: false,
+            started: false,
+        }
+    }
+}
+
 impl LineReader {
+    /// Sets how many bytes a line can have. The default is 256 MiB: a service can send a line without an end.
+    #[must_use]
+    pub fn with_limit(mut self, bytes: usize) -> Self {
+        self.limit = bytes;
+        self
+    }
+
     /// Reads the next part of the body and gives each line that is complete now to `line`.
-    pub fn read(&mut self, mut part: &[u8], mut line: impl FnMut(&[u8])) {
+    ///
+    /// # Errors
+    ///
+    /// A line is longer than the limit. The lines before it are out, and the reader cannot go on.
+    pub fn read(
+        &mut self,
+        mut part: &[u8],
+        mut line: impl FnMut(&[u8]),
+    ) -> Result<(), TransportError> {
         if part.is_empty() {
-            return;
+            return Ok(());
         }
         if take(&mut self.after_return) {
             part = part.strip_prefix(b"\n").unwrap_or(part);
         }
         while let Some(end) = part.iter().position(|byte| matches!(byte, b'\n' | b'\r')) {
             let (last, rest) = part.split_at(end);
-            self.line.extend_from_slice(last);
+            self.add(last)?;
             self.end_line(&mut line);
             part = match rest {
                 [b'\r'] => {
@@ -40,7 +71,15 @@ impl LineReader {
                 [] => &[],
             };
         }
+        self.add(part)
+    }
+
+    fn add(&mut self, part: &[u8]) -> Result<(), TransportError> {
+        if part.len() > self.limit.saturating_sub(self.line.len()) {
+            return Err(TransportError::too_long(self.limit));
+        }
         self.line.extend_from_slice(part);
+        Ok(())
     }
 
     /// The body ended. Gives the last line when its line end is missing.
@@ -113,10 +152,33 @@ struct OpenEvent {
 }
 
 impl EventReader {
+    /// Sets how many bytes an event can have. The default is 256 MiB: a service can send an event without an end.
+    #[must_use]
+    pub fn with_limit(mut self, bytes: usize) -> Self {
+        self.lines = self.lines.with_limit(bytes);
+        self
+    }
+
     /// Reads the next part of the body and adds each event that is complete now.
-    pub fn read(&mut self, part: &[u8], events: &mut Vec<Event>) {
+    ///
+    /// # Errors
+    ///
+    /// An event is longer than the limit. The events before it are in the list, and the reader cannot go on.
+    pub fn read(&mut self, part: &[u8], events: &mut Vec<Event>) -> Result<(), TransportError> {
+        let limit = self.lines.limit;
         let open = &mut self.open;
-        self.lines.read(part, |line| events.extend(open.line(line)));
+        let mut fits = true;
+        self.lines.read(part, |line| {
+            fits = fits && line.len() <= limit.saturating_sub(open.name.len() + open.data.len());
+            if fits {
+                events.extend(open.line(line));
+            }
+        })?;
+        if fits {
+            Ok(())
+        } else {
+            Err(TransportError::too_long(limit))
+        }
     }
 
     /// The body ended. Gives the last event when its empty line is missing. It can be cut.

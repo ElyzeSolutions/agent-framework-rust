@@ -337,6 +337,11 @@ A model writes a call of a tool before its provider knows how the answer ends. S
 - A name of a host that is not a normal part of a header is refused with a warning. Python writes it.
 - The mark of the memory in files is missing, because the list of Python has no number for it.
 
+## Streams of a service
+
+- A line or an event of more than 256 MiB ends the stream with an error, for each client that reads with `LineReader` or `EventReader`. A
+  service that sends one without an end could fill the memory. Python leaves this to the library of each service.
+
 ## Amazon Bedrock
 
 **Connection**

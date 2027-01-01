@@ -6,7 +6,9 @@ use std::time::{Duration, Instant};
 use agent_framework_agent::{
     ChatAgent, FileHistory, SessionHistory, new_messages, remove_finished_approvals,
 };
-use agent_framework_core::types::{Content, ErrorKind, Message, Role};
+use agent_framework_core::types::{
+    Content, ErrorKind, FunctionCall, FunctionResult, Message, Role,
+};
 use agent_framework_core::{
     Agent as _, AgentExt as _, ChatOptions, ClientInfo, History, HistoryStore, Session,
     SkipHistories,
@@ -144,6 +146,38 @@ fn equal_messages_in_a_long_history_take_linear_time() {
     incoming[25_000] = Message::user("yes");
     incoming.push(Message::assistant("new"));
     assert_eq!(quickly(|| new_messages(&stored, &incoming)).len(), 1);
+}
+
+/// A program can put an old call with its result behind a new question. The question and the new answer must not get lost.
+#[test]
+fn a_new_question_before_a_known_result_stays() {
+    let mut call = FunctionCall::new("call-1", "lookup", "{}");
+    call.id = Some("fc-1".to_owned());
+    let mut result = FunctionResult::new("call-1", vec!["found".into()]);
+    result.id = Some("fc-1".to_owned());
+    let pair = [
+        Message::new(Role::ASSISTANT, vec![call.into()]),
+        Message::tool(vec![result.into()]),
+    ];
+    let run = |question: &str, answer: &str| -> Vec<Message> {
+        let (question, answer) = (Message::user(question), Message::assistant(answer));
+        [
+            vec![question.with_id(answer.text())],
+            pair.to_vec(),
+            vec![answer],
+        ]
+        .concat()
+    };
+    let stored = run("first?", "one");
+    let next = run("second?", "two");
+    assert_eq!(new_messages(&stored, &next), next);
+    // Also behind the complete first run, or behind its start when the answer of the store got lost.
+    let all = [&stored[..], &next].concat();
+    assert_eq!(new_messages(&stored, &all), next);
+    let again = [&stored[..3], &next].concat();
+    assert_eq!(new_messages(&stored, &again), next);
+    // The same question again is the same run.
+    assert_eq!(new_messages(&stored, &stored[..3]), []);
 }
 
 #[test]

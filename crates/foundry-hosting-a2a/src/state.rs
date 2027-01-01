@@ -1,5 +1,6 @@
 //! The tasks of one owner in the state store of the service.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_a2a::protocol::{
@@ -199,6 +200,7 @@ impl TaskStore for StateTasks {
         let mut place = Place::read(request.page_token.as_deref())?;
         let mut tasks = Vec::new();
         let mut seen = 0;
+        let mut followed = HashSet::new();
         let next = 'pages: loop {
             let page = self
                 .store(call)
@@ -216,7 +218,8 @@ impl TaskStore for StateTasks {
                 let found = found.map(|(task, _)| task);
                 tasks.extend(found.filter(|task| is_wanted(task, request)));
             }
-            let Some(after) = page.next else {
+            // A page that came before would bring the same pages forever.
+            let Some(after) = page.next.filter(|next| followed.insert(next.clone())) else {
                 break String::new();
             };
             place = Place {

@@ -179,7 +179,8 @@ Some types of other crates are in the interface. Use them from here, then your p
 - `agent_framework::core::serde_json` (version 1) and `agent_framework::core::schemars` (1). `#[derive(JsonSchema)]` still needs `schemars`
   in your `Cargo.toml`.
 - `agent_framework::transport::http` (1) and `agent_framework::transport::bytes` (1).
-- `agent_framework::transport::reqwest` (0.13), with the feature `reqwest` and at least one client.
+- `agent_framework::transport::reqwest` (0.13), with the feature `reqwest` and at least one client of a model or a service. The features `mcp` and
+  `declarative` alone do not bring it. There it is `agent_framework::mcp::reqwest` and `agent_framework::declarative::reqwest`.
 - `axum` (0.8) in each module for a server, for example `agent_framework::hosting_openai::axum`.
 - The SDK or the driver of a service in the module for it, for example `agent_framework::mongodb::mongodb` (3). The README of each part names
   them with their versions.

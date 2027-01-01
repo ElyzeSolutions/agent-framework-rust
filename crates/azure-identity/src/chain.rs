@@ -3,6 +3,7 @@
 use std::sync::OnceLock;
 
 use agent_framework_transport::{CredentialError, TokenCredential};
+use tokio::sync::Mutex;
 
 use crate::AzureCredential;
 use crate::failure::Failure;
@@ -11,14 +12,21 @@ use crate::failure::Failure;
 pub(crate) struct Chain {
     pub(crate) members: Vec<AzureCredential>,
     chosen: OnceLock<usize>,
+    /// Held by the one call that looks for the member. Two calls could find two: not each member has a token for a chosen tenant.
+    choosing: Mutex<()>,
 }
 
 impl Chain {
-    pub(crate) const fn new(members: Vec<AzureCredential>) -> Self {
+    pub(crate) fn new(members: Vec<AzureCredential>) -> Self {
         Self {
             members,
             chosen: OnceLock::new(),
+            choosing: Mutex::new(()),
         }
+    }
+
+    fn chosen(&self) -> Option<&AzureCredential> {
+        self.members.get(*self.chosen.get()?)
     }
 
     /// # Errors
@@ -30,16 +38,20 @@ impl Chain {
         scope: &str,
         tenant: Option<&str>,
     ) -> Result<String, CredentialError> {
-        let chosen = self.chosen.get().and_then(|index| self.members.get(*index));
-        if let Some(member) = chosen {
+        if let Some(member) = self.chosen() {
+            return ask(member, scope, tenant).await;
+        }
+        // When this future is dropped or finds nobody, the next call looks.
+        let choice = self.choosing.lock().await;
+        if let Some(member) = self.chosen() {
+            drop(choice);
             return ask(member, scope, tenant).await;
         }
         let mut reasons = Vec::new();
         for (index, member) in self.members.iter().enumerate() {
             match ask(member, scope, tenant).await {
                 Ok(token) => {
-                    // Two first requests can end at the same time. Both know the same members, so both choices are good.
-                    let _ = self.chosen.set(index);
+                    self.chosen.get_or_init(|| index);
                     return Ok(token);
                 }
                 Err(error) => match error.downcast_ref::<Failure>() {

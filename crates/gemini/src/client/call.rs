@@ -10,7 +10,7 @@ use http::header::{ACCEPT, CONTENT_TYPE, HeaderValue};
 use serde_json::Value;
 
 use super::Inner;
-use crate::response::{CHAT, Next, Reader, Whole, confirmed, read_stream, stuck, unreadable};
+use crate::response::{CHAT, Next, Reader, Tokens, Whole, confirmed, read_stream, unreadable};
 
 /// An answer can hold images.
 const LONGEST_BODY: usize = 256 * 1024 * 1024;
@@ -34,7 +34,8 @@ pub(super) async fn open(client: Arc<Inner>, request: ChatRequest) -> Result<Cha
         return Ok(read_stream(body, call));
     }
     let mut whole = Whole::default();
-    let mut token = None;
+    let mut followed = Tokens::default();
+    let mut token: Option<String> = None;
     let answer = loop {
         let body = call.send(token.as_deref()).await?;
         let body = body.read(LONGEST_BODY).await;
@@ -44,8 +45,10 @@ pub(super) async fn open(client: Arc<Inner>, request: ChatRequest) -> Result<Cha
             return Err(error);
         }
         match whole.add(piece, call.may_go_on) {
-            Next::Piece(next) if token.as_ref() == Some(&next) => return Err(stuck()),
-            Next::Piece(next) => token = Some(next),
+            Next::Piece(next) => {
+                followed.follow(&next)?;
+                token = Some(next);
+            }
             Next::Done(answer) => break answer,
         }
     };

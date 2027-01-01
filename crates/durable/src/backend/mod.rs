@@ -16,9 +16,12 @@ use std::fmt;
 use std::time::SystemTime;
 
 use agent_framework_core::BoxFuture;
-use agent_framework_core::types::Result;
+use agent_framework_core::types::{Error, ErrorKind, Result};
+use chrono::{DateTime, Utc};
 use durabletask::EntityId;
 use serde_json::Value;
+
+use crate::time;
 
 /// One message to an entity. Nobody waits for an answer.
 #[derive(Clone)]
@@ -45,11 +48,20 @@ impl EntitySignal {
         }
     }
 
-    /// Delivers the signal at this time.
+    /// Delivers the signal at this time. The scheduler knows the years 1 to 9999, and each other time is an error when the signal goes out.
     #[must_use]
     pub fn at(mut self, time: SystemTime) -> Self {
         self.at = Some(time);
         self
+    }
+
+    /// The time for the scheduler.
+    fn due(&self) -> Result<Option<DateTime<Utc>>> {
+        let due = |at| {
+            let text = "A signal needs a time between the years 1 and 9999.";
+            time::of_clock(at).ok_or_else(|| Error::new(ErrorKind::InvalidValue, text))
+        };
+        self.at.map(due).transpose()
     }
 }
 

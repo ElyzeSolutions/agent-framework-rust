@@ -1,5 +1,6 @@
 //! The indexes of one service.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 
 use agent_framework_core::BoxFuture;
@@ -109,7 +110,7 @@ impl AzureSearchStore {
         if let Some(size) = options.page_size {
             call = call.query("pageSize", size);
         }
-        let (mut names, mut last) = (Vec::new(), String::new());
+        let (mut names, mut followed) = (Vec::new(), HashSet::new());
         loop {
             let answer = self.connection.send(call).await?.body;
             let page = answer.get("value").and_then(Value::as_array);
@@ -119,10 +120,10 @@ impl AzureSearchStore {
             let Some(next) = answer.get("@odata.nextLink").and_then(Value::as_str) else {
                 return Ok(names);
             };
-            if next == last {
+            // The service would give the same pages forever.
+            if !followed.insert(next.to_owned()) {
                 return Err(invalid("repeats a page").into());
             }
-            next.clone_into(&mut last);
             call = next_page(next)?;
         }
     }

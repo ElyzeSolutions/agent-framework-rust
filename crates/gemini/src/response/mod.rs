@@ -12,7 +12,7 @@ use agent_framework_core::types::{Error, ErrorKind, JsonMap};
 use serde_json::Value;
 
 pub(crate) use answer::{Reader, confirmed};
-pub(crate) use continuation::{Next, Whole};
+pub(crate) use continuation::{Next, Tokens, Whole};
 pub(crate) use parts::{generated_id, normal_base64};
 pub(crate) use stream::read as read_stream;
 
@@ -65,11 +65,6 @@ pub(crate) fn unreadable(cause: serde_json::Error) -> Error {
 pub(crate) fn invalid(what: &str) -> Error {
     let text = format!("Gemini chat request failed: {what}");
     Error::new(ErrorKind::ChatClientInvalidResponse, text)
-}
-
-/// The service cut the answer and gave the token that this very piece began with. To follow it would never end.
-pub(crate) fn stuck() -> Error {
-    invalid("the next piece of the answer has the token of the piece before")
 }
 
 /// The first candidate. The client asks for one, so there is no other.

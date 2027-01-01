@@ -255,6 +255,44 @@ fn a_token_that_leads_nowhere_ends_the_answer() {
     assert_eq!(service.requests().len(), 4);
 }
 
+/// Two tokens in turn lead nowhere too.
+#[test]
+fn tokens_in_a_circle_end_the_answer() {
+    let pieces = || {
+        let tokens = ["a", "b"].into_iter().cycle().take(8);
+        tokens.map(|token| piece("x", Some(token), Some("CONTINUATION")))
+    };
+    let whole = Service::new(pieces().map(body));
+    let error = ask(&whole, ChatOptions::default()).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+    assert_eq!(whole.requests().len(), 3);
+
+    let stream = Service::new(pieces().map(|piece| Answer::Events(vec![piece], None)));
+    let error = send(&client_of(&stream), hello(ChatOptions::default())).unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::ChatClientInvalidResponse);
+    assert_eq!(stream.requests().len(), 3);
+
+    // Also when each body breaks after its token.
+    let service = Service::new(pieces().map(|piece| broken(vec![piece])));
+    send(&client_of(&service), hello(ChatOptions::default())).unwrap_err();
+    assert_eq!(service.requests().len(), 3);
+}
+
+/// A service can also have a new token each time.
+#[test]
+fn an_answer_has_a_limit_of_pieces() {
+    let pieces = || (0..1_100).map(|number| piece("x", Some(&number.to_string()), None));
+    let whole = Service::new(pieces().map(body));
+    let error = ask(&whole, ChatOptions::default()).unwrap_err();
+    assert!(error.message().contains("too many pieces"), "{error}");
+    assert_eq!(whole.requests().len(), 1_001);
+
+    let stream = Service::new(pieces().map(|piece| Answer::Events(vec![piece], None)));
+    let error = send(&client_of(&stream), hello(ChatOptions::default())).unwrap_err();
+    assert!(error.message().contains("too many pieces"), "{error}");
+    assert_eq!(stream.requests().len(), 1_001);
+}
+
 /// The page of a gateway is no answer, also with the status of a success.
 #[test]
 fn a_stream_without_an_event_is_an_error() {

@@ -60,6 +60,19 @@ async fn a_service_that_repeats_a_page_does_not_hold_the_reader() {
     assert_eq!(service.seen().len(), 1);
 }
 
+#[tokio::test]
+async fn names_whose_pages_go_in_a_circle_are_an_error() {
+    let page = |next: &str| {
+        let next = format!("https://search.example/indexes?continuationToken={next}");
+        Answer::Json(200, json!({ "value": [], "@odata.nextLink": next }))
+    };
+    let service = FakeService::in_order(["a", "b", "a", "b"].map(page).to_vec());
+    let names = store(&service).list_collections(&JsonMap::new()).await;
+    let error = names.unwrap_err();
+    assert_eq!(error.kind(), ErrorKind::IntegrationInvalidResponse);
+    assert_eq!(service.seen().len(), 3);
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_busy_service_gets_the_request_again() {
     let mut answers = vec![Answer::Busy(503, 2), Answer::Busy(429, 1)].into_iter();

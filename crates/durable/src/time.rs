@@ -1,8 +1,8 @@
 //! Times in saved data.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use chrono::{DateTime, NaiveDateTime, SecondsFormat, TimeDelta, Utc};
+use chrono::{DateTime, Datelike as _, NaiveDateTime, SecondsFormat, TimeDelta, Utc};
 use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serializer};
 
@@ -16,6 +16,23 @@ fn last() -> DateTime<Utc> {
     let day = chrono::NaiveDate::from_ymd_opt(9999, 12, 31);
     let last = day.and_then(|day| day.and_hms_nano_opt(23, 59, 59, 999_999_999));
     last.unwrap_or_default().and_utc()
+}
+
+/// The time of a clock of this computer. `None`: it is outside of the years 1 to 9999, and the scheduler, Python and .NET have no such time.
+pub(crate) fn of_clock(at: SystemTime) -> Option<DateTime<Utc>> {
+    let (seconds, nanos) = match at.duration_since(UNIX_EPOCH) {
+        Ok(since) => (i64::try_from(since.as_secs()).ok()?, since.subsec_nanos()),
+        Err(error) => {
+            let before = error.duration();
+            let seconds = i64::try_from(before.as_secs()).ok()?.checked_neg()?;
+            match before.subsec_nanos() {
+                0 => (seconds, 0),
+                nanos => (seconds.checked_sub(1)?, 1_000_000_000 - nanos),
+            }
+        }
+    };
+    let at = DateTime::from_timestamp(seconds, nanos)?;
+    (at.year() >= 1 && at <= last()).then_some(at)
 }
 
 /// The time after a pause. `None`: Python and .NET have no such time.

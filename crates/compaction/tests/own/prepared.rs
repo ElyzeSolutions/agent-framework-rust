@@ -94,6 +94,25 @@ async fn a_summary_that_does_not_fit_any_more_changes_nothing() {
     assert!(!strategy.apply(&prepared, &mut other));
 }
 
+/// A host can give the same id to two messages. The model must see the later question.
+#[tokio::test]
+async fn a_later_question_with_the_id_of_an_old_one_stays() {
+    let strategy = strategy("short");
+    let mut run = talk();
+    let prepared = prepare(&strategy, &run).await;
+    run.push(Message::assistant("four").with_id("m5"), Origin::Run);
+    run.push(Message::user("new question").with_id("m0"), Origin::Input);
+    let mut list = run.for_call();
+    assert!(!strategy.apply(&prepared, &mut list));
+    assert_eq!(texts(&list), texts(&run.for_call()));
+    assert_eq!(list.take_changes().len(), 0);
+
+    // Nobody asks the model for a summary that cannot fit.
+    let context = CompactionContext::default();
+    let again = strategy.prepare(run.for_call(), &context).await.unwrap();
+    assert_eq!(again, None);
+}
+
 #[tokio::test]
 async fn a_budget_prepares_with_its_strategies_from_half_of_it_on() {
     let budget = |tokens: u64| {

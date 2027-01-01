@@ -4,11 +4,13 @@
 //! answer of the model behind them, or only a part of them. No service accepts a request with one call two times.
 
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 
 use agent_framework_core::transcript::Marks;
 use agent_framework_core::types::{Content, Message};
 
 use super::is_excluded;
+use super::overlap::id_of;
 
 /// The calls and results in the messages of a store. The framework gives each call an id of its own, and the result has it too.
 pub(crate) struct Stored<'a> {
@@ -62,30 +64,69 @@ impl<'a> Stored<'a> {
 
     /// The messages that the store does not have.
     ///
-    /// A store gets the messages in their order. So when it has a result, it has everything before it too. A call is a weaker proof,
-    /// because a conversation can get an old call again behind a new question. There, all messages before it must be the same.
+    /// A known call or result alone is no proof: a conversation can get an old one again behind a new question. So the messages before it
+    /// must be the ones of the store too.
     pub(crate) fn behind<'b>(&self, incoming: &'b [Message]) -> &'b [Message] {
-        let last = incoming.iter().rposition(|one| self.has_results(one));
-        let rest = last.and_then(|last| incoming.get(last + 1..));
-        let rest = rest.unwrap_or(incoming);
-        let call = rest.iter().rposition(|one| self.has_calls(one));
-        let Some((sent, behind)) = call.and_then(|call| rest.split_at_checked(call + 1)) else {
-            return rest;
-        };
-        if self.has_run(sent) { behind } else { rest }
+        let mut count = 0;
+        // The place in the store of the last message that it has.
+        let mut last = None;
+        for (index, message) in incoming.iter().enumerate() {
+            let Some(places) = self.places_of(message) else {
+                continue;
+            };
+            let before = incoming.get(count..index).unwrap_or_default();
+            if !self.has_before(before, last, *places.start()) {
+                break;
+            }
+            count = index + 1;
+            last = Some(*places.end());
+        }
+        incoming.get(count..).unwrap_or_default()
     }
 
-    /// True when these messages stand in the store, up to their last call. The start can be missing: a load can have a limit. A summary
-    /// that compaction put between them does not count.
-    fn has_run(&self, run: &[Message]) -> bool {
-        let id = run.last().and_then(|last| call_ids(last).next());
-        let place = id.and_then(|id| self.calls.get(id));
-        let Some(stored) = place.and_then(|place| self.messages.get(..=*place)) else {
+    /// Where the store has this message with calls or results.
+    fn places_of(&self, message: &Message) -> Option<RangeInclusive<usize>> {
+        if self.has_results(message) {
+            let places = || {
+                let ids = message.contents.iter().filter_map(result_id);
+                ids.filter_map(|id| Some(self.results.get(id)?.0))
+            };
+            return Some(places().min()?..=places().max()?);
+        }
+        let place = *self.calls.get(call_ids(message).next()?)?;
+        self.is_at(place, message).then_some(place..=place)
+    }
+
+    /// True when these messages stand in the store directly before `place`, and behind `last`.
+    ///
+    /// Without `last` the start can be missing on both sides: a load can have a limit. What compaction hid or put between them does not
+    /// count.
+    fn has_before(&self, messages: &[Message], last: Option<usize>, place: usize) -> bool {
+        let start = match last {
+            None => 0,
+            // One message of the store can have the results of several ones.
+            Some(last) if last == place => return messages.is_empty(),
+            Some(last) => last + 1,
+        };
+        let Some(stored) = self.messages.get(start..place) else {
             return false;
         };
-        let stored = stored.iter().rev().filter(|message| !is_summary(message));
-        let mut both = stored.zip(run.iter().rev());
-        both.all(|(known, message)| is_same(known, message))
+        let is_between = |known: &Message| is_summary(known) || is_excluded(known);
+        let mut stored = stored.iter().rev();
+        for message in messages.iter().rev() {
+            loop {
+                let Some(known) = stored.next() else {
+                    return last.is_none();
+                };
+                if is_same(known, message) || has_same_calls(known, message) {
+                    break;
+                }
+                if !is_between(known) {
+                    return false;
+                }
+            }
+        }
+        last.is_none() || stored.all(is_between)
     }
 
     fn is_at(&self, place: usize, message: &Message) -> bool {
@@ -112,10 +153,17 @@ fn is_summary(message: &Message) -> bool {
     group.is_some_and(|group| !group.summary_of_messages.is_empty())
 }
 
-/// A store can give a message an id of its own, so only the role and the contents count.
+/// A result proves its call, also when the text around the call is another one now.
+fn has_same_calls(one: &Message, other: &Message) -> bool {
+    call_ids(one).next().is_some() && call_ids(one).eq(call_ids(other))
+}
+
+/// The role and the contents count. A store can give an id to a message that had none, so ids count only when both have one.
 fn is_same(one: &Message, other: &Message) -> bool {
     let contents = || one.contents.iter().zip(&other.contents);
-    one.role == other.role
+    let ids = id_of(one).zip(id_of(other));
+    ids.is_none_or(|(one, other)| one == other)
+        && one.role == other.role
         && one.contents.len() == other.contents.len()
         && contents().all(|(one, other)| json(one) == json(other))
 }

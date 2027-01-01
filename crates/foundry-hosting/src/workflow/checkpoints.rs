@@ -1,5 +1,6 @@
 //! Checkpoints of workflows in the state store of the service.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -149,6 +150,7 @@ impl CheckpointStorage for FoundryCheckpointStore {
             let store = self.open().await?;
             let mut all = Vec::new();
             let mut after: Option<String> = None;
+            let mut followed = HashSet::new();
             loop {
                 let page = store.keys(after.as_deref(), self.call.as_ref()).await?;
                 for key in &page.keys {
@@ -156,10 +158,12 @@ impl CheckpointStorage for FoundryCheckpointStore {
                     let checkpoint = self.read(&*store, key).await?;
                     all.extend(checkpoint.filter(|one| one.workflow_name == workflow_name));
                 }
-                if page.next.is_none() || page.next == after {
+                // A page that came before would bring the same pages forever.
+                let next = page.next.filter(|next| followed.insert(next.clone()));
+                if next.is_none() {
                     return Ok(all);
                 }
-                after = page.next;
+                after = next;
             }
         })
     }

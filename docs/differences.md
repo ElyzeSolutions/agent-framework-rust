@@ -815,8 +815,10 @@ The crate `security` is the FIDES feature of Python. .NET does not have it. Labe
   each other kind it says so, and a program gives its own `BearerToken`.
 - `{"type": "text"}` as a response format asks for a text. Python asks for JSON.
 - `AGENT_FRAMEWORK_USER_AGENT_DISABLED` turns off the name of the product here too. Python reads it for other clients, but not for this one.
-- The same continuation token twice, without anything new, is an error, because the client would ask without end. A stream without an event
-  is an error too: it is the page of a gateway and no answer.
+- A continuation token that comes again in the same answer is an error, also when other tokens were between, because the client would ask
+  without end. An answer with more than 1,000 further pieces is an error too. After a broken connection the client still asks for the same
+  piece again, at most three times.
+- A stream without an event is an error: it is the page of a gateway and no answer.
 
 ## Ollama client
 

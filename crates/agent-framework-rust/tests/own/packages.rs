@@ -190,6 +190,39 @@ fn a_readme_names_each_foreign_crate_that_the_interface_gives_on() {
     assert!(wrong.is_empty(), "not in the README: {wrong:#?}");
 }
 
+/// With the feature `reqwest` of the front package, `transport::reqwest` is there for each part, or the README names the other place.
+#[test]
+fn the_readme_says_where_reqwest_is() {
+    let packages = packages();
+    let manifest = |part: &str| {
+        let found = packages.iter().find(|package| package.short_name == part);
+        found.unwrap().manifest.as_str()
+    };
+    let brings_transport = |line: &str| {
+        let (part, feature) = line.split_once("?/").unwrap();
+        let (_, rest) = manifest(part)
+            .split_once(&format!("\n{feature} = ["))
+            .unwrap();
+        let all = rest.split(']').next().unwrap();
+        // A part over another client has it from there. A `?` only changes a part that somebody else chose.
+        all.contains("/reqwest\"") || all.contains("\"reqwest\"")
+    };
+    let front = manifest("agent-framework-rust");
+    let (_, features) = front.split_once("\nreqwest = [\n").unwrap();
+    let parts = features.split("\n]").next().unwrap().lines();
+    let parts = parts.map(|line| line.trim().trim_matches(['"', ',']));
+    let parts = parts.map(|line| line.strip_prefix("agent-framework-rust-").unwrap());
+    let readme = include_str!("../../README.md");
+    let mut count = 0;
+    for part in parts.filter(|part| !brings_transport(part)) {
+        let name = part.split('?').next().unwrap();
+        let place = format!("`agent_framework::{name}::reqwest`");
+        assert!(readme.contains(&place), "{place} is not in the README");
+        count += 1;
+    }
+    assert_eq!(count, 2);
+}
+
 /// The features of a part that the front package does not have, and why. With a `/` it is the one of this part only.
 const NOT_IN_FRONT: [(&str, &str); 8] = [
     ("cli", "It is a program, and `cargo install` brings it."),

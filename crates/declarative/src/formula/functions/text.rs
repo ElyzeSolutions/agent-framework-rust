@@ -280,15 +280,16 @@ fn substitute(call: Call<'_>) -> Evaluated<'_> {
     if old.is_empty() {
         return give(text.into_owned());
     }
-    let places = text.matches(&*old).count();
-    call.spend(places.saturating_mul(new.len()))?;
     if call.count() < 4 {
+        let places = text.matches(&*old).count();
+        call.spend(places.saturating_mul(new.len()))?;
         return give(text.replace(&*old, &new));
     }
     let wanted = start(&call, 3)?;
     let Some((place, _)) = text.match_indices(&*old).nth(wanted) else {
         return give(text.into_owned());
     };
+    call.spend(new.len())?;
     let (before, after) = text.split_at_checked(place).unwrap_or((&text, ""));
     let after = after.strip_prefix(&*old).unwrap_or(after);
     give(format!("{before}{new}{after}"))

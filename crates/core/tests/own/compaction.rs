@@ -139,6 +139,13 @@ async fn a_prepared_summary_of_other_messages_is_thrown_away() {
         assert!(!Summary.apply(&prepared, &mut changed));
         assert_eq!(texts(&changed), ids);
     }
+    // Nobody can say which of the two messages the summary is about, also when one is hidden or gone.
+    let mut twice = list(&["a", "b", "c", "a"]);
+    assert!(!prepared.fits(&twice));
+    twice.entries_mut()[3].marks.exclude("old");
+    assert!(!prepared.fits(&twice));
+    twice.remove(3);
+    assert!(!prepared.fits(&twice));
     let nothing = PreparedCompaction::new(Message::assistant("short"), Vec::new());
     assert!(!nothing.fits(&list(&["a"])));
 }

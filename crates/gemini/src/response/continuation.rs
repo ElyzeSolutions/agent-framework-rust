@@ -2,9 +2,39 @@
 //!
 //! A long answer can stop with a token. The same request with the token gives the next piece. The caller sees one answer.
 
+use std::collections::HashSet;
+
+use agent_framework_core::types::Result;
 use serde_json::{Map, Value};
 
-use super::{candidate, text};
+use super::{candidate, invalid, text};
+
+/// The most pieces after the first one. A service that always has a new token would keep the client busy without an end.
+const MOST_PIECES: usize = 1000;
+
+/// The tokens that the client followed for one answer.
+#[derive(Default)]
+pub(crate) struct Tokens(HashSet<String>);
+
+impl Tokens {
+    /// Remembers a token before the client follows it.
+    ///
+    /// # Errors
+    ///
+    /// The client followed this token before, so the same pieces would come again. Or the answer has too many pieces.
+    pub(crate) fn follow(&mut self, token: &str) -> Result<()> {
+        if self.0.contains(token) {
+            return Err(invalid(
+                "the next piece of the answer has the token of an earlier piece",
+            ));
+        }
+        if self.0.len() >= MOST_PIECES {
+            return Err(invalid("the answer has too many pieces"));
+        }
+        self.0.insert(token.to_owned());
+        Ok(())
+    }
+}
 
 /// The token of the next piece.
 pub(super) fn token(answer: &Value) -> Option<&str> {

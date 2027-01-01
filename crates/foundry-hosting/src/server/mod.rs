@@ -17,6 +17,7 @@ use agent_framework_hosting::web::json;
 use axum::Router;
 use axum::response::Response;
 use axum::routing::get;
+use axum::serve::ListenerExt as _;
 use http::request::Parts;
 use http::{HeaderValue, StatusCode};
 use serde_json::json;
@@ -260,6 +261,10 @@ impl FoundryServer {
             let reason = stop.stopped().await;
             signal.stop(reason);
         };
+        // As the Python server does. Without it, Linux can hold a small part of a stream back for 40 ms.
+        let listener = listener.tap_io(|socket| {
+            let _ = socket.set_nodelay(true);
+        });
         let server = axum::serve(listener, router).with_graceful_shutdown(ends);
         let late = async {
             let _ = stopping.stopped().await;

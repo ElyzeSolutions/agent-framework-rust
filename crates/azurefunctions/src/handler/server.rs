@@ -9,6 +9,7 @@ use axum::body::{Body, to_bytes};
 use axum::extract::{Request, State};
 use axum::http::header::CONTENT_TYPE;
 use axum::response::{IntoResponse, Response};
+use axum::serve::ListenerExt as _;
 use http::{Method, StatusCode};
 use percent_encoding::percent_decode_str;
 use tokio::net::TcpListener;
@@ -55,6 +56,10 @@ impl AppHandler {
             // The server still answers here, so that the host gets the items back.
             app.stop(GRACE).await;
         };
+        // As the Python server does. Without it, Linux can hold a small part of a stream back for 40 ms.
+        let listener = listener.tap_io(|socket| {
+            let _ = socket.set_nodelay(true);
+        });
         axum::serve(listener, router)
             .with_graceful_shutdown(ending)
             .await

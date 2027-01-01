@@ -8,6 +8,7 @@ use std::time::Duration;
 use agent_framework_core::StopToken;
 use agent_framework_core::types::{Error, ErrorKind, Result};
 use axum::Router;
+use axum::serve::ListenerExt as _;
 use tokio::net::TcpListener;
 use tracing::Dispatch;
 use tracing_subscriber::layer::SubscriberExt as _;
@@ -92,6 +93,10 @@ impl Place {
         }
         let service = router.into_make_service_with_connect_info::<SocketAddr>();
         let wait = stop.clone();
+        // As the Python server does. Without it, Linux can hold a small part of a stream back for 40 ms.
+        let listener = listener.tap_io(|socket| {
+            let _ = socket.set_nodelay(true);
+        });
         let server = axum::serve(listener, service).with_graceful_shutdown(async move {
             wait.stopped().await;
         });

@@ -1155,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "agent-framework-rust-mcp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "agent-framework-rust-agent",
  "agent-framework-rust-core",
